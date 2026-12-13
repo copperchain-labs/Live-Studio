@@ -2558,8 +2558,8 @@
       if (M.otaBusy && !manual) return;
       try {
         const branch = getOtaChannel();
-        const latestRef = await resolveLatestCommitSha(DEFAULT_CLOUD_OTA_REPO, branch);
-        const verUrl = `https://raw.githubusercontent.com/${DEFAULT_CLOUD_OTA_REPO}/${latestRef}/version.json?nocache=${Date.now()}`;
+        const pagesSha = await resolveLatestCommitSha("livestage-labs/livestage-labs.github.io", "main");
+        const verUrl = `https://raw.githubusercontent.com/livestage-labs/livestage-labs.github.io/${pagesSha}/downloads/version.json?nocache=${Date.now()}`;
         let rv = null;
         if (window.GP200Android.httpRequest) {
           const { status, data } = await callNative("http", { url: verUrl, method: "GET" }, 8000);
