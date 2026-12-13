@@ -118,20 +118,32 @@ _CACHE = {"src_path": "", "src_mtime": 0.0, "base": None, "plans": None, "bitmap
 _EDITOR_SPRITE_CACHE: dict[tuple[str, float], dict[int, bytearray]] = {}
 
 
-def find_custom_html() -> str | None:
+def find_base_firmware() -> str | None:
+    """Locate best available Goaltoday Mod firmware base (prefers v0.8 with NAMs, then v0.8, then HTML patchers)."""
     candidates = [
+        os.path.join(fw_mod.MOD_DIR, "Custom0.8_with_NAMs.bin"),
+        os.path.join(fw_mod.MOD_DIR, "Custom0.8.bin"),
+        os.path.join(fw_mod.PATCHER_DIR, "Custom0.8.html"),
         os.path.join(fw_mod.PATCHER_DIR, "Custom0.7.5.html"),
+        os.path.expanduser("~/Descargas/Custom0.8.html"),
         os.path.expanduser("~/Descargas/Custom0.7.5.html"),
+        os.path.expanduser("~/Downloads/Custom0.8.html"),
         os.path.expanduser("~/Downloads/Custom0.7.5.html"),
     ]
-    if os.path.isdir(fw_mod.PATCHER_DIR):
-        for fn in sorted(os.listdir(fw_mod.PATCHER_DIR), reverse=True):
-            if fn.lower().startswith("custom0.7") and fn.lower().endswith(".html"):
-                candidates.insert(0, os.path.join(fw_mod.PATCHER_DIR, fn))
+    if os.path.isdir(fw_mod.MOD_DIR):
+        for fn in sorted(os.listdir(fw_mod.MOD_DIR), reverse=True):
+            if fn.lower().startswith("custom0.") and fn.lower().endswith(".bin") and "nochecarmesi" not in fn.lower() and "custom_" not in fn.lower():
+                p = os.path.join(fw_mod.MOD_DIR, fn)
+                if p not in candidates:
+                    candidates.insert(2, p)
     for p in candidates:
         if os.path.isfile(p):
             return p
     return None
+
+
+def find_custom_html() -> str | None:
+    return find_base_firmware()
 
 
 def calc_checksum(buf: bytes | bytearray) -> int:
@@ -162,29 +174,33 @@ def _validate_rle_bitmap(fw: bytes, struct_off: int, w: int, h: int, bpp: int, p
     return None
 
 
-def _load_base_context():
-    src = find_custom_html()
-    if not src:
-        raise FileNotFoundError("No se encontró Custom0.7.5.html en ~/Descargas ni en ~/Documentos/GP200/firmware/patchers.")
+def _load_base_context(explicit_path: str | None = None):
+    src = explicit_path or find_base_firmware()
+    if not src or not os.path.isfile(src):
+        raise FileNotFoundError("No se encontró Custom0.8_with_NAMs.bin, Custom0.8.bin ni Custom0.8.html en ~/Documentos/GP200/firmware/.")
     mt = os.path.getmtime(src)
     if _CACHE["base"] is not None and _CACHE["src_path"] == src and _CACHE["src_mtime"] == mt:
         return _CACHE
 
-    txt = open(src, "r", encoding="utf-8", errors="replace").read()
-    m_fw = re.search(r'<script[^>]*id=["\']firmware-data["\'][^>]*>([\s\S]*?)</script>', txt, re.I)
-    if not m_fw:
-        raise ValueError("El HTML no contiene la imagen embebida firmware-data.")
-    base = base64.b64decode(m_fw.group(1).strip())
-    sha = hashlib.sha256(base).hexdigest()
-    if len(base) != EXPECTED_BASE_SIZE or sha != EXPECTED_BASE_SHA:
-        raise ValueError(f"Base de firmware inesperada (len={len(base)}, sha={sha[:12]}).")
-
-    scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", txt, re.I)
     plans = {}
-    if len(scripts) >= 2:
-        p_idx = scripts[1].find("plans={")
-        if p_idx >= 0:
-            plans, _ = json.JSONDecoder().raw_decode(scripts[1], p_idx + 6)
+    if src.lower().endswith(".bin"):
+        base = open(src, "rb").read()
+    else:
+        txt = open(src, "r", encoding="utf-8", errors="replace").read()
+        m_fw = re.search(r'<script[^>]*id=["\']firmware-data["\'][^>]*>([\s\S]*?)</script>', txt, re.I)
+        if not m_fw:
+            raise ValueError("El HTML no contiene la imagen embebida firmware-data.")
+        base = base64.b64decode(m_fw.group(1).strip())
+        scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", txt, re.I)
+        if len(scripts) >= 2:
+            p_idx = scripts[1].find("plans={")
+            if p_idx >= 0:
+                plans, _ = json.JSONDecoder().raw_decode(scripts[1], p_idx + 6)
+
+    if len(base) != EXPECTED_BASE_SIZE or base[:4] != b"FRMW" or base[16:22] != b"GP-200":
+        raise ValueError(f"Base de firmware GP-200 inválida (len={len(base)}).")
+    if base[14] != calc_checksum(base):
+        raise ValueError(f"Checksum de entrada inválido (archivo=0x{base[14]:02x}, esperado=0x{calc_checksum(base):02x}).")
 
     bitmaps = []
     for off in range(0x422b9, 0x3ff000, 4):
@@ -196,6 +212,10 @@ def _load_base_context():
                     info = _validate_rle_bitmap(base, off, xs, ys, bpp, pdata)
                     if info:
                         bitmaps.append(info)
+
+    matched_blocks = sum(1 for b in bitmaps if b["struct_off"] in BLOCK_MAP)
+    if matched_blocks != len(BLOCK_MAP):
+        raise ValueError(f"Mapa de bloques incompleto en esta base ({matched_blocks}/{len(BLOCK_MAP)}). Abortando por seguridad.")
 
     _CACHE.update({"src_path": src, "src_mtime": mt, "base": base, "plans": plans, "bitmaps": bitmaps})
     return _CACHE
@@ -606,7 +626,7 @@ entries.forEach((e, idx) => {
     familyName: e.fam, algorithmName: algs[e.fam] || e.fam,
     enabled: !isOff, parameters: [50,50,50,50,50], paramDefs: []
   };
-  let svg = PA.render(ef, mode);
+  let svg = PA.render(ef, mode, false);
   const vb = cropViewBox(e.fam, mode);
   const pad = isSel ? 2 : 0;
   const iw = Math.max(8, e.w - pad * 2);
