@@ -23,6 +23,28 @@ Editor de escritorio (Windows y Linux) y App Android nativa para **Valeton GP-20
 - **Backup de Presets + Escenas:** respaldo completo de presets junto con sus 4 escenas en `.zip`.
 - **Interfaz renovada:** apartado NAM reorganizado e íconos SVG en toda la app.
 
+### v1.7.2
+- **Cloud OTA sin caché en Android:** verificación por commit-SHA para detectar siempre la última actualización disponible.
+- **Mejoras en PC:** zoom de interfaz (`75%–130%` y `Ctrl +/-/0`) e indicador LED rojo en los bloques de efectos en todos los temas.
+
+### v1.7.1
+- **Estabilidad y QA:** correcciones en OTA, personalización, carga de IRs desde TONE3000, sincronización con Live Stage y cobertura completa ES/EN/PT.
+
+### v1.7.0
+- **Motor de color unificado:** 20 acentos × Modo Oscuro / Claro con estilo Glass siempre activo, alineado con Live Stage.
+
+### v1.6.0 – v1.6.3
+- **Personalización y Glass:** modo Glass permanente, switches táctiles en PC, selector Preset/Escenas en Android y motor multi-idioma completo (Español, Inglés y Portugués).
+- **Enfoque 100% GP-200:** separación del módulo de cancionero/afinador externo hacia Live Stage.
+
+### v1.5.7 – v1.5.9
+- **Instalador Windows:** nuevo instalador independiente `Live-Studio-Windows-Setup.exe` con Inno Setup.
+- **Skins y perillas dinámicas:** sincronización del color de perillas y halo del showcase con el color del pedal seleccionado en modos 3D y Hardware.
+
+### v1.5.1 – v1.5.6
+- **Actualizaciones OTA en Android:** pestaña dedicada de actualizaciones en la nube con descarga e instalación automática de APK en segundo plano.
+- **Conectividad mejorada:** descubrimiento Wi-Fi/Hotspot por `MulticastLock` y barrido paralelo de subred, además de soporte independiente para modo Offline y USB-C OTG directo.
+
 </details>
 
 ---
