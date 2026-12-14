@@ -22,6 +22,7 @@ from .preset import (
 )
 from .protocol import (
     CAP_FLAGS,
+    MXE_SVC_DRUM,
     RawMidiTransport,
     build_read_request,
     crc32_bytes,
@@ -83,7 +84,7 @@ class Gp200Device:
         self.ui_revision: int = 1
         self._last_state_cache: dict | None = None
         self._last_poll_fp: str | None = None
-        self._backup_lock = threading.Lock()
+        self._backup_lock = threading.RLock()
         self._backup_cancel = threading.Event()
         self._backup_state: dict = {
             "running": False,
@@ -641,7 +642,7 @@ class Gp200Device:
             "devicePath": "OFFLINE STUDIO",
             "isCustomFirmware": True,
             "capabilities": self.cap_list or list(CAP_FLAGS.values()),
-            "capabilitiesMask": self.capabilities or 0x1FFF,
+            "capabilitiesMask": self.capabilities or 0xFFFF,
             "autoCabMatch": False,
             "preset": preset_dict,
             "dualChain": enriched_chain,
@@ -1031,6 +1032,9 @@ class Gp200Device:
                 or cur.get("start") != start
                 or cur.get("split") != split
                 or cur.get("end") != end
+                or round(float(cur.get("blend", 0.5)), 2) != round(float(blend), 2)
+                or int(cur.get("align", 0)) != int(align)
+                or bool(cur.get("inverted", False)) != bool(inverted)
             )
             # 1. Apply MX42 CHAIN cuts FIRST (matches Goaltoday LiveEditing.ApplyCore order!)
             if cuts_changed:
@@ -1475,6 +1479,9 @@ class Gp200Device:
             return slots
 
     def upload_nam(self, slot: int, name: str, nam_json_bytes: bytes) -> dict:
+        slot = int(slot)
+        if not (0 <= slot <= 31):
+            raise ValueError("Slot NAM inválido (debe ser 0..31).")
         if not self.supports(512) or not self.supports(1024):
             raise RuntimeError("El firmware no expone NamUpload + NamRecovery.")
         weights = self.catalog.parse_nam_a2_lite(nam_json_bytes)
@@ -1993,6 +2000,158 @@ class Gp200Device:
             return f"{slot_label(doc.index)}_{safe}.prst", doc.to_bytes()
 
     # --- Global Settings, Global EQ, Footswitches (Templates + SFU1 Scenes), Drum, Preset CTRL/Loop ---
+    # --- Drum Live (Mod 0.8.1+): patrón activo en RAM, edición verificada por relectura ---
+    def _drum_read_active(self, expected_slot: int | None = None) -> dict:
+        from . import drum as drum_mod
+
+        for _ in range(8):
+            st, rev, a0, a1, payload = self.midi.mxe_request(MXE_SVC_DRUM, 0)
+            if st == 4:
+                time.sleep(0.012)
+                continue
+            if st != 0 or a0 >= 100 or a1 > 1 or rev == 0 or len(payload) > drum_mod.CAPACITY:
+                raise IOError("Respuesta Drum Live inválida.")
+            if expected_slot is not None and a0 != expected_slot:
+                raise IOError("Cambió el patrón activo. Volvé a leer.")
+            pat = drum_mod.decode_pattern(payload)
+            return {
+                "slot": a0,
+                "revision": rev,
+                "playing": a1 == 1,
+                "bytes": len(payload),
+                "pattern": pat,
+                "voices": drum_mod.VOICES,
+                "voiceNames": drum_mod.VOICE_NAMES,
+                "stepTicks": drum_mod.STEP_TICKS,
+                "lengthEditable": self.supports(32768),
+                "bankEditable": self.supports(16384),
+            }
+        raise IOError("Secuenciador ocupado. Volvé a leer.")
+
+    def drum_live_read(self) -> dict:
+        if self.offline_mode or not self.connected:
+            raise RuntimeError("Conectá la GP-200 para editar el patrón de batería.")
+        if not self.supports(8192):
+            raise RuntimeError("Tu firmware no incluye Drum Live (requiere Goaltoday Mod 0.8.1+).")
+        with self.midi.lock:
+            return self._drum_read_active()
+
+    def drum_live_write(self, slot: int, revision: int, pattern: dict) -> dict:
+        from . import drum as drum_mod
+
+        if self.offline_mode or not self.connected:
+            raise RuntimeError("Conectá la GP-200 para editar el patrón de batería.")
+        if not self.supports(8192):
+            raise RuntimeError("Tu firmware no incluye Drum Live (requiere Goaltoday Mod 0.8.1+).")
+        desired = drum_mod.encode_pattern(pattern)
+        if pattern.get("meter") and not self.supports(32768):
+            raise RuntimeError("La duración variable requiere firmware Drum Length.")
+        with self.midi.lock:
+            before = self._drum_read_active(int(slot))
+            if before["revision"] != int(revision):
+                raise IOError("El patrón cambió en la pedalera. Volvé a leer.")
+            st, rev, a0, a1, payload = self.midi.mxe_request(
+                MXE_SVC_DRUM, 1, revision=int(revision), arg0=int(slot), payload=desired
+            )
+            if st == 4:
+                raise IOError("Pedalera ocupada. Detené el looper antes de cambiar la duración.")
+            if st != 0 or a0 != int(slot) or rev != int(revision) or a1 != 0 or payload:
+                raise IOError("Edición rechazada. Volvé a leer la GP-200.")
+            after = self._drum_read_active(int(slot))
+            if after["revision"] == int(revision) or drum_mod.encode_pattern(after["pattern"]) != desired:
+                raise IOError("La verificación de RAM no coincide. Volvé a leer.")
+            return after
+
+    def _drum_bank_info(self, after_commit: bool = False) -> tuple[int, int, int]:
+        for i in range(16 if after_commit else 1):
+            st, rev, a0, a1, payload = self.midi.mxe_request(MXE_SVC_DRUM, 2)
+            if after_commit and st == 4 and i < 15:
+                time.sleep(0.04)
+                continue
+            if st == 4:
+                raise IOError("Detené primero la batería y el looper.")
+            if st != 0 or a0 > 2 or a1 > 1 or (a0 == 0) != (rev == 0) or payload:
+                raise IOError(f"Error de verificación del banco de batería (status={st}).")
+            return rev, a0, a1
+        raise IOError("El banco de batería no respondió tras grabar.")
+
+    def _drum_bank_read_all(self, info_rev: int) -> bytearray:
+        from . import drum as drum_mod
+
+        count = 100
+        cap = drum_mod.CAPACITY
+        pair = 2 * cap
+        buf = bytearray(count * cap)
+        for i in range(0, count, 2):
+            st, rev, a0, a1, payload = self.midi.mxe_request(MXE_SVC_DRUM, 3, revision=info_rev, arg0=i)
+            if st == 4:
+                raise IOError("Detené primero la batería y el looper.")
+            if st != 0 or rev != info_rev or a0 != i or a1 != 0 or len(payload) != pair:
+                raise IOError(f"Error leyendo banco de batería en slot {i} (status={st}).")
+            buf[i * cap : (i + 2) * cap] = payload
+        return buf
+
+    def drum_bank_save_slot(self, slot: int, pattern: dict) -> dict:
+        from . import drum as drum_mod
+
+        slot = int(slot)
+        if not (0 <= slot < 100):
+            raise ValueError("Slot de batería inválido (0..99).")
+        if self.offline_mode or not self.connected:
+            raise RuntimeError("Conectá la GP-200 para guardar el banco de batería.")
+        if not self.supports(16384):
+            raise RuntimeError("Tu firmware no incluye Drum Bank (requiere Goaltoday Mod 0.8.1+).")
+        if pattern.get("meter") and not self.supports(32768):
+            raise RuntimeError("La duración variable requiere firmware Drum Length.")
+
+        desired = drum_mod.encode_pattern(pattern)
+        padded = desired.ljust(drum_mod.CAPACITY, b"\x00")
+        count = 100
+        cap = drum_mod.CAPACITY
+        pair = 2 * cap
+
+        with self.midi.lock:
+            g, bank_id, idle = self._drum_bank_info()
+            if idle != 1:
+                raise IOError("Detené primero la batería y el looper antes de guardar en Flash.")
+            old = self._drum_bank_read_all(g)
+            wanted = bytearray(old)
+            wanted[slot * cap : (slot + 1) * cap] = padded
+            if wanted == old:
+                return {"ok": True, "changed": False, "slot": slot, "revision": g}
+
+            crc = crc32_bytes(wanted)
+            st, rev, a0, token, payload = self.midi.mxe_request(MXE_SVC_DRUM, 4, revision=g, arg0=crc)
+            if st == 4:
+                raise IOError("Detené primero la batería y el looper.")
+            if st != 0 or rev != g or a0 != 0 or token == 0 or payload:
+                raise IOError(f"No se pudo iniciar la grabación del banco (status={st}).")
+
+            for i in range(0, count, 2):
+                chunk = bytes(wanted[i * cap : (i + 2) * cap])
+                st, rev, a0, a1, payload = self.midi.mxe_request(
+                    MXE_SVC_DRUM, 5, revision=g, arg0=i, arg1=token, payload=chunk
+                )
+                if st == 4:
+                    raise IOError("Detené primero la batería y el looper.")
+                if st != 0 or rev != g or a0 != i + 2 or a1 != token or payload:
+                    raise IOError(f"Error enviando bloque {i} del banco (status={st}).")
+
+            st, ack_rev, ack_a0, ack_crc, payload = self.midi.mxe_request(
+                MXE_SVC_DRUM, 6, revision=g, arg0=count, arg1=token
+            )
+            next_id = 2 if bank_id == 1 else 1
+            if st != 0 or ack_rev != g + 1 or ack_a0 != next_id or ack_crc != crc or payload:
+                raise IOError(f"Error confirmando grabación del banco (status={st}).")
+
+            after_rev, after_id, _ = self._drum_bank_info(after_commit=True)
+            if after_rev != ack_rev or after_id != next_id:
+                raise IOError("Verificación post-grabación del banco falló.")
+            readback = self._drum_bank_read_all(after_rev)
+            if readback != wanted:
+                raise IOError("La verificación byte a byte del banco no coincide.")
+            return {"ok": True, "changed": True, "slot": slot, "revision": after_rev}
+
     def get_settings(self) -> dict:
         with self.midi.lock:
             if not self.connected:
@@ -2436,7 +2595,7 @@ class Gp200Device:
 
         # Exit offline mode and ensure fresh hardware connection (handles USB replug cleanly)
         self.offline_mode = False
-        if not self.connected or self.midi.fd is None:
+        if not self.connected or not self.midi.is_open:
             self.connect()
         else:
             try:
@@ -2663,7 +2822,7 @@ class Gp200Device:
 
     def poll_live_state(self) -> dict:
         """Lightweight readback for Auto-Sync with physical GP-200 footswitches & knobs."""
-        if self.offline_mode or not self.connected or self.midi.fd is None:
+        if self.offline_mode or not self.connected or not self.midi.is_open:
             return {"changed": False, "offlineMode": self.offline_mode, "connected": self.connected}
         if not self.midi.lock.acquire(blocking=False):
             return {"changed": False, "busy": True}

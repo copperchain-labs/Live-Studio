@@ -57,41 +57,51 @@ class BtDiscoveryBridge:
         }
 
     # ---------- 1. UDP LAN AUTO-DISCOVERY ----------
+    def stop(self):
+        self._stop.set()
+
     def _udp_discovery_loop(self):
+        sock = None
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             sock.bind(("0.0.0.0", DISCOVERY_UDP_PORT))
             sock.settimeout(2.0)
+
+            hostname = socket.gethostname()
+            while not self._stop.is_set():
+                try:
+                    data, addr = sock.recvfrom(512)
+                except socket.timeout:
+                    continue
+                except Exception:
+                    break
+                if not data or b"GP200_DISCOVER" not in data:
+                    continue
+                try:
+                    st = self.remote.status()
+                    reply = json.dumps(
+                        {
+                            "app": "gp200-mod-studio",
+                            "name": hostname,
+                            "port": self.http_port,
+                            "enabled": st.get("enabled", False),
+                            "ips": [x["ip"] for x in st.get("interfaces", [])],
+                        },
+                        ensure_ascii=False,
+                    ).encode("utf-8")
+                    sock.sendto(reply, addr)
+                except Exception:
+                    pass
         except Exception:
             return
-
-        hostname = socket.gethostname()
-        while not self._stop.is_set():
-            try:
-                data, addr = sock.recvfrom(512)
-            except socket.timeout:
-                continue
-            except Exception:
-                break
-            if not data or b"GP200_DISCOVER" not in data:
-                continue
-            try:
-                st = self.remote.status()
-                reply = json.dumps(
-                    {
-                        "app": "gp200-mod-studio",
-                        "name": hostname,
-                        "port": self.http_port,
-                        "enabled": st.get("enabled", False),
-                        "ips": [x["ip"] for x in st.get("interfaces", [])],
-                    },
-                    ensure_ascii=False,
-                ).encode("utf-8")
-                sock.sendto(reply, addr)
-            except Exception:
-                pass
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
 
     # ---------- 2. BLUEZ D-BUS SPP SERVER ----------
     def _bt_dbus_loop(self):

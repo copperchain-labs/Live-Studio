@@ -2592,7 +2592,7 @@
             window.GP200Android.otaInstallApkFromUrl(apkUrl, String(rv.version || remoteVc));
           }
         } else if (manual) {
-          const okMsg = `✓ Al día: v${lv.versionName || "1.7.2"} (build ${localVc} · nube ${remoteVc} en ${branch}).`;
+          const okMsg = `✓ Al día: v${lv.versionName || "1.8.2"} (build ${localVc} · nube ${remoteVc} en ${branch}).`;
           if ($("mUpdOtaStatus")) $("mUpdOtaStatus").textContent = okMsg;
           if ($("mOtaStatusText")) $("mOtaStatusText").textContent = okMsg;
           toast(okMsg);

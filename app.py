@@ -226,6 +226,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.get_scene_footswitches())
             if path == "/api/settings":
                 return self._send_json(DEVICE.get_settings())
+            if path == "/api/drum/live":
+                return self._send_json(DEVICE.drum_live_read())
             if path == "/api/library":
                 start = int(qs.get("start", ["0"])[0])
                 count = int(qs.get("count", ["32"])[0])
@@ -250,8 +252,9 @@ class Handler(BaseHTTPRequestHandler):
                 sb_file = os.path.join(os.path.expanduser("~"), "Documentos", "GP200", "songbook.json")
                 if not os.path.isfile(sb_file):
                     return self._send_json({"songs": [], "setlists": [], "path": sb_file})
-                with open(sb_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
+                with _SONGBOOK_LOCK:
+                    with open(sb_file, "r", encoding="utf-8") as f:
+                        data = json.load(f)
                 songs = data.get("songs", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
                 setlists = data.get("setlists", []) if isinstance(data, dict) else []
                 return self._send_json({"songs": songs, "setlists": setlists, "path": sb_file})
@@ -460,7 +463,7 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/artwork/"):
                 rel_art = unquote(path[len("/artwork/") :]).lstrip("/")
                 full = os.path.normpath(os.path.join(ARTWORK_DIR, rel_art))
-                if not full.startswith(ARTWORK_DIR) or not os.path.isfile(full):
+                if os.path.commonpath([full, ARTWORK_DIR]) != ARTWORK_DIR or not os.path.isfile(full):
                     return self._send_json({"error": "Artwork not found"}, 404)
                 ctype, _ = mimetypes.guess_type(full)
                 with open(full, "rb") as f:
@@ -476,14 +479,14 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 rel = path.lstrip("/")
             full = os.path.normpath(os.path.join(WEB_DIR, rel))
-            if not full.startswith(WEB_DIR) or not os.path.isfile(full):
+            if os.path.commonpath([full, WEB_DIR]) != WEB_DIR or not os.path.isfile(full):
                 return self._send_json({"error": "Not found"}, 404)
             ctype, _ = mimetypes.guess_type(full)
             with open(full, "rb") as f:
                 return self._send_bytes(f.read(), ctype or "application/octet-stream")
         except FileNotFoundError as e:
             return self._send_json({"error": str(e), "disconnected": True}, 503)
-        except (ValueError, RuntimeError) as e:
+        except (KeyError, TypeError, ValueError, RuntimeError, json.JSONDecodeError) as e:
             return self._send_json({"error": str(e)}, 400)
         except Exception as e:
             traceback.print_exc()
@@ -666,6 +669,14 @@ class Handler(BaseHTTPRequestHandler):
                         tempo=body.get("tempo"),
                         playing=body.get("playing"),
                     )
+                )
+            if path == "/api/drum/live/write":
+                return self._send_json(
+                    DEVICE.drum_live_write(int(body["slot"]), int(body["revision"]), body["pattern"])
+                )
+            if path == "/api/drum/bank/save":
+                return self._send_json(
+                    DEVICE.drum_bank_save_slot(int(body["slot"]), body["pattern"])
                 )
             if path == "/api/preset/ctrl":
                 return self._send_json(DEVICE.set_preset_ctrl(int(body["slot"]), int(body["mask"])))
@@ -1056,7 +1067,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"error": f"Ruta desconocida: {path}"}, 404)
         except FileNotFoundError as e:
             return self._send_json({"error": str(e), "disconnected": True}, 503)
-        except (ValueError, RuntimeError) as e:
+        except (KeyError, TypeError, ValueError, RuntimeError, json.JSONDecodeError) as e:
             return self._send_json({"error": str(e)}, 400)
         except Exception as e:
             traceback.print_exc()

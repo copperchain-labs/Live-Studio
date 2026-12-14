@@ -621,10 +621,15 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = null
         stopNativeTunerInternal()
         closeBluetooth()
         usbMidi.disconnect()
         ioPool.shutdownNow()
+        try { webView.destroy() } catch (_: Exception) {}
+        try { browserWebView?.destroy() } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -1039,6 +1044,11 @@ class MainActivity : Activity() {
             ioPool.execute {
                 closeBluetooth()
                 try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        throw SecurityException("Falta permiso de Bluetooth (BLUETOOTH_CONNECT). Concedelo en Ajustes.")
+                    }
                     val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
                     val adapter = bm.adapter ?: throw IllegalStateException("Sin adaptador Bluetooth.")
                     if (!adapter.isEnabled) throw IllegalStateException("Activá el Bluetooth del teléfono.")
@@ -1061,8 +1071,12 @@ class MainActivity : Activity() {
                             }
                         } catch (_: Exception) {
                         } finally {
-                            closeBluetooth()
-                            evalJs("window.__onBtState && window.__onBtState(false, 'Bluetooth desconectado');")
+                            if (btSocket === socket) {
+                                closeBluetooth()
+                                evalJs("window.__onBtState && window.__onBtState(false, 'Bluetooth desconectado');")
+                            } else {
+                                try { socket.close() } catch (_: Exception) {}
+                            }
                         }
                     }
 
@@ -1180,7 +1194,8 @@ class MainActivity : Activity() {
                     evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Descargando nueva interfaz desde tu PC...');")
                     val htmlBytes = downloadBytes("$base/mobile", pin)
                     val pedalBytes = downloadBytes("$base/pedal-art.js", pin)
-                    val songbookBytes = downloadBytes("$base/songbook.js", pin)
+                    val i18nBytes = try { downloadBytes("$base/i18n.js", pin) } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
+                    val songbookBytes = try { downloadBytes("$base/songbook.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/cloud-sync.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val iconBytes = downloadBytes("$base/icon.svg", pin)
                     val catBytes = downloadBytes("$base/api/mobile/catalog.js", pin)
@@ -1189,6 +1204,7 @@ class MainActivity : Activity() {
                         .replace("src=\"/icon.svg\"", "src=\"icon.svg\"")
                         .replace("href=\"/icon.svg\"", "href=\"icon.svg\"")
                         .replace("src=\"/pedal-art.js\"", "src=\"pedal-art.js\"")
+                        .replace("src=\"/i18n.js\"", "src=\"i18n.js\"")
                         .replace("src=\"/songbook.js\"", "src=\"songbook.js\"")
                         .replace("src=\"/cloud-sync.js\"", "src=\"cloud-sync.js\"")
                         .toByteArray(Charsets.UTF_8)
@@ -1200,6 +1216,7 @@ class MainActivity : Activity() {
                     }
                     if (iconBytes.isNotEmpty()) writeToDir("icon.svg", iconBytes)
                     writeToDir("pedal-art.js", pedalBytes)
+                    if (i18nBytes.isNotEmpty()) writeToDir("i18n.js", i18nBytes)
                     if (songbookBytes.isNotEmpty()) writeToDir("songbook.js", songbookBytes)
                     if (cloudBytes.isNotEmpty()) writeToDir("cloud-sync.js", cloudBytes)
                     writeToDir("catalog.js", catBytes)
@@ -1328,6 +1345,7 @@ class MainActivity : Activity() {
                     evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Descargando interfaz desde la nube (sin PC)...');")
                     val htmlBytes = downloadBytes("$base/web/mobile.html", "")
                     val pedalBytes = downloadBytes("$base/web/pedal-art.js", "")
+                    val i18nBytes = try { downloadBytes("$base/web/i18n.js", "") } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/web/songbook.js", "") } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/web/cloud-sync.js", "") } catch (_: Exception) { ByteArray(0) }
                     val iconBytes = try { downloadBytes("$base/web/icon.svg", "") } catch (_: Exception) { ByteArray(0) }
@@ -1341,6 +1359,7 @@ class MainActivity : Activity() {
                         .replace("src=\"/icon.svg\"", "src=\"icon.svg\"")
                         .replace("href=\"/icon.svg\"", "href=\"icon.svg\"")
                         .replace("src=\"/pedal-art.js\"", "src=\"pedal-art.js\"")
+                        .replace("src=\"/i18n.js\"", "src=\"i18n.js\"")
                         .replace("src=\"/songbook.js\"", "src=\"songbook.js\"")
                         .replace("src=\"/cloud-sync.js\"", "src=\"cloud-sync.js\"")
                         .toByteArray(Charsets.UTF_8)
@@ -1352,6 +1371,7 @@ class MainActivity : Activity() {
                     }
                     if (iconBytes.isNotEmpty()) writeToDir("icon.svg", iconBytes)
                     writeToDir("pedal-art.js", pedalBytes)
+                    if (i18nBytes.isNotEmpty()) writeToDir("i18n.js", i18nBytes)
                     if (songbookBytes.isNotEmpty()) writeToDir("songbook.js", songbookBytes)
                     if (cloudBytes.isNotEmpty()) writeToDir("cloud-sync.js", cloudBytes)
                     writeToDir("catalog.js", catBytes)

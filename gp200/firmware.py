@@ -19,7 +19,7 @@ PATCHER_DIR = os.path.join(FW_ROOT, "patchers")
 KNOWN_HASHES = {
     "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af": {
         "kind": "stock",
-        "label": "Valeton GP-200 Stock oficial V1.8.2 (base compatible con Goaltoday 0.8)",
+        "label": "Valeton GP-200 Stock oficial V1.8.2 (base compatible con Goaltoday 0.8 y 0.8.1)",
     },
     "533e11db06afd16950a57df710e85537626551fca84040c7db09d3c58e8514e8": {
         "kind": "stock",
@@ -136,7 +136,9 @@ def check_goaltoday_updates() -> dict:
     try:
         readme_txt = _http_get_bytes(f"{GOALTODAY_RAW}/README.md", timeout=15).decode("utf-8", errors="replace")
         m = re.search(r"## 1\. What's New.*?(?=## 2\.)", readme_txt, re.S)
-        changelog = m.group(0).strip() if m else readme_txt[:2500]
+        if not m:  # README nuevo (0.8+): bloque <details> "What's New"
+            m = re.search(r"<summary>\s*<strong>What's New</strong>\s*</summary>(.*?)</details>", readme_txt, re.S | re.I)
+        changelog = m.group(1 if m.re.groups else 0).strip() if m else readme_txt[:2500]
     except Exception:
         pass
 

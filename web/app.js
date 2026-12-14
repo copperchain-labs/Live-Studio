@@ -363,7 +363,8 @@ async function api(path, opts = {}) {
     ...opts,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
-  const data = await res.json();
+  let data = {};
+  try { data = await res.json(); } catch (_) { data = { error: `HTTP ${res.status}` }; }
   if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
   if (!path.startsWith("/api/sync/version") && data && typeof data.uiRevision === "number" && data.uiRevision > (state.uiRevision || 0)) {
     state.uiRevision = data.uiRevision;
@@ -543,13 +544,15 @@ function createRotaryKnob({ label, value, min, max, step, defaultVal, unit = "",
       onChange?.(cur);
     }
   });
-  wrap.addEventListener("pointerup", (e) => {
+  const finishDrag = (e) => {
     if (!dragging) return;
     dragging = false;
     state.isDraggingKnob = false;
     try { wrap.releasePointerCapture(e.pointerId); } catch (_) {}
     onCommit?.(cur);
-  });
+  };
+  wrap.addEventListener("pointerup", finishDrag);
+  wrap.addEventListener("pointercancel", finishDrag);
   wrap.addEventListener("wheel", (e) => {
     e.preventDefault();
     const dir = e.deltaY < 0 ? 1 : -1;
@@ -3096,6 +3099,212 @@ function renderDrum(s) {
       catch (err) { toast(err.message, "error"); }
     },
   }));
+
+  // Mod 0.8.1: editor de patrón Drum Live
+  const hasLive = ((s.system?.capabilities) || []).includes("DrumLive") && !state.device?.offlineMode;
+  $("drumGridCard")?.classList.toggle("hidden", !hasLive);
+  if (hasLive && state.drumGrid?.slotShown !== d.pattern && !state.drumGrid?.loading) loadDrumGrid();
+}
+
+/* ---- Drum Live (Mod 0.8.1): rejilla de pasos 1/16 ---- */
+function drumFactoryMeter(slot) {
+  if (slot >= 90 && slot <= 96) return { beats: slot - 89, unit: 4 };
+  if (slot === 97) return { beats: 6, unit: 8 };
+  if (slot === 98) return { beats: 7, unit: 8 };
+  if (slot === 99) return { beats: 9, unit: 8 };
+  if (slot === 29) return { beats: 5, unit: 4 };
+  if ([43, 61, 79, 82, 83, 86].includes(slot)) return { beats: 3, unit: 4 };
+  return { beats: 4, unit: 4 };
+}
+
+function setDrumGridStatus(text, kind = "") {
+  const el = $("drumGridStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "drum-grid-status " + kind;
+}
+
+async function loadDrumGrid() {
+  state.drumGrid = { ...(state.drumGrid || {}), loading: true };
+  setDrumGridStatus("Leyendo…");
+  try {
+    const r = await api("/api/drum/live");
+    state.drumGrid = { data: r, slotShown: r.slot, loading: false, dirty: false };
+    renderDrumGrid();
+    setDrumGridStatus("Sincronizado", "ok");
+  } catch (err) {
+    state.drumGrid = { ...(state.drumGrid || {}), loading: false, slotShown: state.settings?.drum?.pattern };
+    $("drumGrid").innerHTML = "";
+    $("drumGridInfo").textContent = err.message || "No se pudo leer el patrón.";
+    setDrumGridStatus("Sin lectura", "err");
+  }
+}
+
+function renderDrumGrid() {
+  const g = state.drumGrid?.data;
+  const host = $("drumGrid");
+  if (!g || !host) return;
+  const pat = g.pattern;
+  const meter = pat.meter || drumFactoryMeter(g.slot);
+  const step = g.stepTicks || 30;
+  const steps = Math.max(1, Math.round(pat.duration / step));
+  const beatSteps = meter.unit === 8 ? 2 : 4;
+  const barSteps = Math.max(1, beatSteps * meter.beats);
+  const bars = Math.max(1, Math.round(steps / barSteps));
+  const offGrid = pat.hits.filter((h) => h.tick % step !== 0).length;
+  const total = pat.hits.length;
+  $("drumGridInfo").textContent =
+    `Patrón ${String(g.slot + 1).padStart(3, "0")} · ${meter.beats}/${meter.unit} · ${bars} compás(es) · ${total} golpes` +
+    (offGrid ? ` · ${offGrid} fuera de rejilla (se conservan)` : "");
+
+  // Controles DrumLength y DrumBank (Mod 0.8.1+)
+  $("btnDrumBankSave")?.classList.toggle("hidden", !g.bankEditable);
+  const lenBar = $("drumLengthBar");
+  if (lenBar) {
+    lenBar.classList.toggle("hidden", !g.lengthEditable);
+    const selB = $("drumMeterBeats"), selU = $("drumMeterUnit"), selBars = $("drumMeterBars");
+    if (selB && !selB.options.length) {
+      for (let n = 1; n <= 12; n++) { const o = document.createElement("option"); o.value = o.textContent = String(n); selB.appendChild(o); }
+    }
+    if (selBars && !selBars.options.length) {
+      for (let n = 1; n <= 16; n++) { const o = document.createElement("option"); o.value = o.textContent = String(n); selBars.appendChild(o); }
+    }
+    if (selB) selB.value = String(meter.beats);
+    if (selU) selU.value = String(meter.unit);
+    if (selBars) selBars.value = String(Math.min(16, bars));
+  }
+
+  host.style.gridTemplateColumns = `118px repeat(${steps}, 26px)`;
+  const frag = document.createDocumentFragment();
+  const mk = (cls, txt) => { const e = document.createElement("div"); e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  frag.appendChild(mk("dg-label", ""));
+  for (let i = 0; i < steps; i++) {
+    const isBeat = i % beatSteps === 0;
+    const h = mk("dg-head" + (isBeat ? " beat" : ""), isBeat ? String((Math.floor((i % barSteps) / beatSteps)) + 1) : "·");
+    if (i % barSteps === 0 && i > 0) h.style.marginLeft = "8px";
+    frag.appendChild(h);
+  }
+  const byCell = new Map();
+  pat.hits.forEach((h, idx) => { if (h.tick % step === 0) { const k = `${h.voice}|${h.tick / step}`; if (!byCell.has(k)) byCell.set(k, idx); } });
+
+  g.voices.forEach((voice, vi) => {
+    frag.appendChild(mk("dg-label", g.voiceNames[vi] || `Voz ${voice}`));
+    for (let i = 0; i < steps; i++) {
+      const idx = byCell.get(`${voice}|${i}`);
+      const hit = idx != null ? pat.hits[idx] : null;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dg-cell" + (i % beatSteps === 0 ? " beat" : "") + (i % barSteps === 0 && i > 0 ? " bar-start" : "") +
+        (hit ? " on" + (hit.value >= 110 ? " accent" : hit.value <= 70 ? " ghost" : "") : "");
+      b.title = `${g.voiceNames[vi] || voice} · paso ${i + 1}` + (hit ? ` · vel ${hit.value}` : "");
+      b.addEventListener("click", () => cycleDrumCell(voice, i));
+      frag.appendChild(b);
+    }
+  });
+  host.innerHTML = "";
+  host.appendChild(frag);
+}
+
+function cycleDrumCell(voice, stepIdx) {
+  const dg = state.drumGrid;
+  if (!dg?.data) return;
+  const pat = dg.data.pattern;
+  const tick = stepIdx * (dg.data.stepTicks || 30);
+  const i = pat.hits.findIndex((h) => h.voice === voice && h.tick === tick);
+  if (i < 0) {
+    const sameTick = pat.hits.filter((h) => h.tick === tick).length;
+    if (sameTick >= 4) {
+      toast("Máximo 4 golpes simultáneos en el mismo paso.", "error");
+      return;
+    }
+    pat.hits.push({ tick, voice, value: 100 });
+  } else {
+    const v = pat.hits[i].value;
+    if (v >= 110) pat.hits[i].value = 60;            // acento → suave
+    else if (v <= 70) pat.hits.splice(i, 1);          // suave → quitar
+    else pat.hits[i].value = 127;                     // normal → acento
+  }
+  pat.hits.sort((a, b) => a.tick - b.tick);
+  renderDrumGrid();
+  setDrumGridStatus("Aplicando…");
+  clearTimeout(dg.timer);
+  if (dg.saving) { dg.pending = true; return; }
+  dg.timer = setTimeout(applyDrumGrid, 350);
+}
+
+async function applyDrumGrid() {
+  const dg = state.drumGrid;
+  if (!dg?.data) return;
+  if (dg.saving) { dg.pending = true; return; }
+  dg.saving = true;
+  dg.pending = false;
+  try {
+    const r = await api("/api/drum/live/write", {
+      method: "POST",
+      body: { slot: dg.data.slot, revision: dg.data.revision, pattern: dg.data.pattern },
+    });
+    if (!dg.pending) {
+      dg.data = r;
+      renderDrumGrid();
+      setDrumGridStatus("Aplicado en la GP-200", "ok");
+    } else {
+      dg.data.revision = r.revision;
+    }
+  } catch (err) {
+    toast(err.message || "No se pudo aplicar el patrón", "error");
+    dg.saving = false;
+    dg.pending = false;
+    await loadDrumGrid();
+    return;
+  }
+  dg.saving = false;
+  if (dg.pending) {
+    dg.pending = false;
+    dg.timer = setTimeout(applyDrumGrid, 150);
+  }
+}
+
+function applyDrumLength() {
+  const dg = state.drumGrid;
+  if (!dg?.data?.lengthEditable) return;
+  const beats = Number($("drumMeterBeats")?.value || 4);
+  const unit = Number($("drumMeterUnit")?.value || 4);
+  const bars = Number($("drumMeterBars")?.value || 4);
+  const barTicks = (unit === 8 ? 60 : 120) * beats;
+  const newDur = barTicks * bars;
+  const pat = dg.data.pattern;
+  const dropped = pat.hits.filter((h) => h.tick >= newDur).length;
+  if (dropped > 0 && !confirm(`Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final. ¿Continuar?`)) return;
+  pat.hits = pat.hits.filter((h) => h.tick < newDur);
+  pat.duration = newDur;
+  pat.meter = { beats, unit };
+  renderDrumGrid();
+  setDrumGridStatus("Aplicando duración…");
+  clearTimeout(dg.timer);
+  dg.timer = setTimeout(applyDrumGrid, 100);
+}
+
+async function saveDrumBank() {
+  const dg = state.drumGrid;
+  if (!dg?.data?.bankEditable) return;
+  if (!confirm("Esto graba el patrón actual en la memoria Flash de la GP-200 (detené batería y looper antes). No apagues la pedalera hasta que termine. ¿Grabar?")) return;
+  const btn = $("btnDrumBankSave");
+  if (btn) btn.disabled = true;
+  setDrumGridStatus("Grabando Flash…");
+  try {
+    const res = await api("/api/drum/bank/save", {
+      method: "POST",
+      body: { slot: dg.data.slot, pattern: dg.data.pattern },
+    });
+    toast(res.changed ? "Banco de batería guardado y verificado en Flash." : "El patrón ya coincide con la Flash.", "ok");
+    setDrumGridStatus("Guardado en Flash", "ok");
+  } catch (err) {
+    toast(err.message || "Error grabando banco de batería", "error");
+    setDrumGridStatus("Error Flash", "err");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 /* ==================== NAM TAB ==================== */
@@ -4042,9 +4251,9 @@ let _pollHwInFlight = false;
 async function pollLiveHardwareOnce() {
   if (_pollHwInFlight || !state.autoSync || document.hidden || state.isDraggingKnob || state.isDraggingBlock || state.dcBusy || state.dcFxDirty || state.device?.offlineMode) return;
   if (
-    !$("patchModal").classList.contains("hidden") ||
-    !$("appearanceModal").classList.contains("hidden") ||
-    !$("presetPickerMenu").classList.contains("hidden")
+    ($("patchModal") && !$("patchModal").classList.contains("hidden")) ||
+    ($("appearanceModal") && !$("appearanceModal").classList.contains("hidden")) ||
+    ($("presetPickerMenu") && !$("presetPickerMenu").classList.contains("hidden"))
   ) return;
   const activeTag = document.activeElement?.tagName;
   if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") return;
@@ -4666,7 +4875,7 @@ function startStopRemoteSyncLoop(active) {
   // Automatic USB plug-and-play connection watcher (runs immediately on load + every 2.5s when disconnected)
   let _usbAutoBusy = false;
   const tryUsbAutoConnect = async (silent = true) => {
-    if (_usbAutoBusy || document.hidden || (state.device && state.device.connected && !state.device.offlineMode)) return;
+    if (_usbAutoBusy || document.hidden || state.device?.offlineMode || (state.device && state.device.connected)) return;
     _usbAutoBusy = true;
     try {
       const res = await fetch("/api/connect", { method: "POST" });
@@ -6193,9 +6402,16 @@ function wireEvents() {
     if (state.settings) renderMidiCcTable(state.settings.midiCcList || [], e.target.value);
   });
   $("drumPatternSelect").addEventListener("change", async (e) => {
-    try { state.settings = await api("/api/settings/drum", { method: "POST", body: { pattern: Number(e.target.value) } }); }
+    try {
+      state.settings = await api("/api/settings/drum", { method: "POST", body: { pattern: Number(e.target.value) } });
+      if (state.drumGrid) state.drumGrid.slotShown = null;
+      renderDrum(state.settings);
+    }
     catch (err) { toast(err.message, "error"); }
   });
+  $("btnDrumGridReload")?.addEventListener("click", loadDrumGrid);
+  $("btnDrumLengthApply")?.addEventListener("click", applyDrumLength);
+  $("btnDrumBankSave")?.addEventListener("click", saveDrumBank);
   $("btnDrumPlay").addEventListener("click", async () => {
     const playing = !(state.settings?.drum?.playing);
     try {

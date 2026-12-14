@@ -119,14 +119,19 @@ _EDITOR_SPRITE_CACHE: dict[tuple[str, float], dict[int, bytearray]] = {}
 
 
 def find_base_firmware() -> str | None:
-    """Locate best available Goaltoday Mod firmware base (prefers v0.8 with NAMs, then v0.8, then HTML patchers)."""
+    """Locate best available Goaltoday Mod firmware base (prefers v0.8.1/v0.8 with NAMs, then .bin, then HTML patchers)."""
     candidates = [
+        os.path.join(fw_mod.MOD_DIR, "Custom0.8.1_with_NAMs.bin"),
+        os.path.join(fw_mod.MOD_DIR, "Custom0.8.1.bin"),
+        os.path.join(fw_mod.PATCHER_DIR, "Custom0.8.1.html"),
         os.path.join(fw_mod.MOD_DIR, "Custom0.8_with_NAMs.bin"),
         os.path.join(fw_mod.MOD_DIR, "Custom0.8.bin"),
         os.path.join(fw_mod.PATCHER_DIR, "Custom0.8.html"),
         os.path.join(fw_mod.PATCHER_DIR, "Custom0.7.5.html"),
+        os.path.expanduser("~/Descargas/Custom0.8.1.html"),
         os.path.expanduser("~/Descargas/Custom0.8.html"),
         os.path.expanduser("~/Descargas/Custom0.7.5.html"),
+        os.path.expanduser("~/Downloads/Custom0.8.1.html"),
         os.path.expanduser("~/Downloads/Custom0.8.html"),
         os.path.expanduser("~/Downloads/Custom0.7.5.html"),
     ]
@@ -177,7 +182,7 @@ def _validate_rle_bitmap(fw: bytes, struct_off: int, w: int, h: int, bpp: int, p
 def _load_base_context(explicit_path: str | None = None):
     src = explicit_path or find_base_firmware()
     if not src or not os.path.isfile(src):
-        raise FileNotFoundError("No se encontró Custom0.8_with_NAMs.bin, Custom0.8.bin ni Custom0.8.html en ~/Documentos/GP200/firmware/.")
+        raise FileNotFoundError("No se encontró Custom0.8.1 / Custom0.8 (.bin o .html) en ~/Documentos/GP200/firmware/.")
     mt = os.path.getmtime(src)
     if _CACHE["base"] is not None and _CACHE["src_path"] == src and _CACHE["src_mtime"] == mt:
         return _CACHE

@@ -87,59 +87,73 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     fun connect(preferredId: Int = -1): Pair<Boolean, String> {
-        disconnect()
-        val mgr = midiManager ?: return false to "Este Android no soporta MIDI por USB."
-        @Suppress("DEPRECATION")
-        val infos = mgr.devices.filter { it.inputPortCount > 0 && it.outputPortCount > 0 }
-        if (infos.isEmpty()) {
-            return false to "No se detectó la GP-200 por USB-C OTG. Conectá el cable USB-C a la pedalera y volvé a intentar."
-        }
-        val target = infos.firstOrNull { it.id == preferredId }
-            ?: infos.firstOrNull {
-                val n = (it.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "") +
-                    (it.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "")
-                n.contains("GP-200", true) || n.contains("GP200", true) || n.contains("VALETON", true)
+        ioLock.lock()
+        try {
+            disconnectLocked()
+            val mgr = midiManager ?: return false to "Este Android no soporta MIDI por USB."
+            @Suppress("DEPRECATION")
+            val infos = mgr.devices.filter { it.inputPortCount > 0 && it.outputPortCount > 0 }
+            if (infos.isEmpty()) {
+                return false to "No se detectó la GP-200 por USB-C OTG. Conectá el cable USB-C a la pedalera y volvé a intentar."
             }
-            ?: infos.first()
+            val target = infos.firstOrNull { it.id == preferredId }
+                ?: infos.firstOrNull {
+                    val n = (it.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "") +
+                        (it.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "")
+                    n.contains("GP-200", true) || n.contains("GP200", true) || n.contains("VALETON", true)
+                }
+                ?: infos.first()
 
-        val latch = CountDownLatch(1)
-        var opened: MidiDevice? = null
-        mgr.openDevice(target, { dev ->
-            opened = dev
-            latch.countDown()
-        }, mainHandler)
+            val latch = CountDownLatch(1)
+            var opened: MidiDevice? = null
+            mgr.openDevice(target, { dev ->
+                opened = dev
+                latch.countDown()
+            }, mainHandler)
 
-        if (!latch.await(4, TimeUnit.SECONDS) || opened == null) {
-            return false to "No se pudo abrir el puerto USB-MIDI de la GP-200."
-        }
-
-        val dev = opened!!
-        val inp = dev.openInputPort(0)
-        val outp = dev.openOutputPort(0)
-        if (inp == null || outp == null) {
-            try { inp?.close() } catch (_: Exception) {}
-            try { outp?.close() } catch (_: Exception) {}
-            try { dev.close() } catch (_: Exception) {}
-            return false to "Puerto MIDI ocupado en la GP-200."
-        }
-
-        outp.connect(object : MidiReceiver() {
-            override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-                feedMidiBytes(msg, offset, count)
+            if (!latch.await(4, TimeUnit.SECONDS) || opened == null) {
+                return false to "No se pudo abrir el puerto USB-MIDI de la GP-200."
             }
-        })
 
-        midiDevice = dev
-        inPort = inp
-        outPort = outp
-        connectedName = target.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
-            ?: target.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
-            ?: "Valeton GP-200 USB"
+            val dev = opened!!
+            val inp = dev.openInputPort(0)
+            val outp = dev.openOutputPort(0)
+            if (inp == null || outp == null) {
+                try { inp?.close() } catch (_: Exception) {}
+                try { outp?.close() } catch (_: Exception) {}
+                try { dev.close() } catch (_: Exception) {}
+                return false to "Puerto MIDI ocupado en la GP-200."
+            }
 
-        return true to "Conectado directo por USB a $connectedName"
+            outp.connect(object : MidiReceiver() {
+                override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+                    feedMidiBytes(msg, offset, count)
+                }
+            })
+
+            midiDevice = dev
+            inPort = inp
+            outPort = outp
+            connectedName = target.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
+                ?: target.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
+                ?: "Valeton GP-200 USB"
+
+            return true to "Conectado directo por USB a $connectedName"
+        } finally {
+            ioLock.unlock()
+        }
     }
 
     fun disconnect() {
+        ioLock.lock()
+        try {
+            disconnectLocked()
+        } finally {
+            ioLock.unlock()
+        }
+    }
+
+    private fun disconnectLocked() {
         try { outPort?.close() } catch (_: Exception) {}
         try { inPort?.close() } catch (_: Exception) {}
         try { midiDevice?.close() } catch (_: Exception) {}
@@ -147,6 +161,16 @@ class Gp200UsbMidi(private val context: Context) {
         inPort = null
         midiDevice = null
         connectedName = ""
+        synchronized(rxLock) {
+            inSysex = false
+            sysexBuf.reset()
+            asmBuf = null
+            asmCmd = -1
+            asmTotal = 0
+            asmReceived = 0
+            lastCompletedPayload = null
+            rxLock.notifyAll()
+        }
     }
 
     private fun feedMidiBytes(data: ByteArray, offset: Int, count: Int) {
@@ -199,7 +223,7 @@ class Gp200UsbMidi(private val context: Context) {
             }
             System.arraycopy(chunk, 0, asmBuf!!, off, byteLen)
             asmReceived += byteLen
-            if (off + byteLen >= total) {
+            if (off + byteLen >= total && asmReceived >= total) {
                 lastCompletedCmd = cmd
                 lastCompletedPayload = asmBuf!!.copyOf()
                 asmBuf = null
@@ -467,7 +491,7 @@ class Gp200UsbMidi(private val context: Context) {
                     Thread.sleep(220)
                     parseAndBuildState(readActivePresetRaw())
                 }
-                else -> JSONObject().put("ok", true)
+                else -> throw UnsupportedOperationException("Función disponible solo conectado al PC ($path)")
             }
         } finally {
             ioLock.unlock()

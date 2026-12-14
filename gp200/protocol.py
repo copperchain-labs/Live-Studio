@@ -143,8 +143,10 @@ def _card_usb_pid(card_path: str) -> tuple[str, str]:
         pid_p = os.path.join(cur, "idProduct")
         if os.path.isfile(vid_p) and os.path.isfile(pid_p):
             try:
-                vid = open(vid_p, "r", encoding="utf-8", errors="ignore").read().strip().lower()
-                pid = open(pid_p, "r", encoding="utf-8", errors="ignore").read().strip().lower()
+                with open(vid_p, "r", encoding="utf-8", errors="ignore") as f:
+                    vid = f.read().strip().lower()
+                with open(pid_p, "r", encoding="utf-8", errors="ignore") as f:
+                    pid = f.read().strip().lower()
                 return vid, pid
             except OSError:
                 return "", ""
@@ -461,6 +463,10 @@ class RawMidiTransport:
         self.fd: int | None = None
         self.winmm: _WinMmMidiBackend | None = None
         self.dev_path: str | None = None
+
+    @property
+    def is_open(self) -> bool:
+        return (self.winmm is not None) if IS_WINDOWS else (self.fd is not None)
 
     def open(self, force: bool = False) -> str:
         with self.lock:

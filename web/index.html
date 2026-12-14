@@ -768,6 +768,37 @@
                 </div>
               </div>
             </div>
+
+            <!-- DRUM LIVE (Mod 0.8.1+): editor de patrón en rejilla -->
+            <div class="glass-card drum-grid-card hidden" id="drumGridCard" style="margin-top:14px;">
+              <div class="card-head">
+                <div>
+                  <h2>Editor de Patrón <span class="badge-v08">v0.8.1</span></h2>
+                  <div class="subtitle" id="drumGridInfo">Tocá una celda para agregar o quitar un golpe. Los cambios se aplican en vivo a la RAM de la pedalera.</div>
+                </div>
+                <div class="row-gap">
+                  <span class="drum-grid-status" id="drumGridStatus"></span>
+                  <button type="button" class="btn btn-primary btn-sm hidden" id="btnDrumBankSave">Guardar en Flash</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnDrumGridReload"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg> Releer</button>
+                </div>
+              </div>
+              <div class="drum-length-bar hidden" id="drumLengthBar">
+                <label class="dg-ctl">Compás
+                  <select id="drumMeterBeats" class="select-sm"></select>
+                  <span>/</span>
+                  <select id="drumMeterUnit" class="select-sm">
+                    <option value="4">4</option>
+                    <option value="8">8</option>
+                  </select>
+                </label>
+                <label class="dg-ctl">Compases
+                  <select id="drumMeterBars" class="select-sm"></select>
+                </label>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnDrumLengthApply">Aplicar duración</button>
+              </div>
+              <div class="drum-grid-scroll"><div id="drumGrid" class="drum-grid"></div></div>
+              <div class="hint" style="margin-top:8px;">Click: normal → acento → suave → quitar (máx. 4 golpes por paso). Los cambios viven en RAM hasta que uses «Guardar en Flash».</div>
+            </div>
           </div>
 
           <!-- SUBSECTION: MIDI, CLOCK & SISTEMA -->
@@ -1119,7 +1150,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </div>
             <div class="fw-drop-main">Arrastrá tu archivo <code>.bin</code> acá o tocá para elegirlo</div>
-            <div class="fw-drop-sub">Compatible con Stock oficial V1.8.2 y Mods Goaltoday (Custom 0.8) · Verificación FRMW automática</div>
+            <div class="fw-drop-sub">Compatible con Stock oficial V1.8.2 y Mods Goaltoday (Custom 0.8 y 0.8.1) · Verificación FRMW automática</div>
           </div>
           <div class="fw-drop-loaded hidden" id="fwDropLoaded">
             <div class="fw-file-badge" id="fwFileStatusIcon">✓</div>

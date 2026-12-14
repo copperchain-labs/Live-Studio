@@ -830,9 +830,18 @@ class WinMmBootloaderIo(BootloaderIo):
         deadline = time.monotonic() + max(0.5, timeout)
         while (hdr.dwFlags & 0x01) == 0 and time.monotonic() < deadline:
             time.sleep(0.001)
+        timed_out = (hdr.dwFlags & 0x01) == 0
+        if timed_out:
+            try:
+                self._winmm.midiOutReset(self.h_out)
+                time.sleep(0.02)
+            except Exception:
+                pass
         self._winmm.midiOutUnprepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
         if rc != 0:
             raise IOError(f"WinMM midiOutLongMsg falló (código {rc})")
+        if timed_out:
+            raise TimeoutError("WinMM midiOutLongMsg expiró esperando MHDR_DONE.")
 
     def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
         if self._closed:
@@ -1016,8 +1025,9 @@ class NativeFirmwareFlasher:
 
     def probe_bootloader(self) -> dict:
         """Read-only bootloader identity check (F0 7E 48 01 F7). Writes ZERO bytes to flash."""
-        if self.active:
-            raise RuntimeError("Hay una actualización de firmware en curso.")
+        with self._lock:
+            if self.active:
+                raise RuntimeError("Hay una actualización de firmware en curso.")
         usb = detect_usb_mode()
         if not usb["platformSupported"]:
             raise RuntimeError(usb["message"])

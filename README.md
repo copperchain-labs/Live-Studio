@@ -118,8 +118,30 @@
 | Global Settings, Global EQ 4 bandas, Footswitches, IRs y Backups | Sí | Sí |
 | Escenas instantáneas (`BASE / A / B / C / D`) y `.gpscene` | — | Sí |
 | Carga nativa de capturas **NAM A2 Lite** (32 slots) | — | Sí |
-| **Dual Chain v0.8** (2 carriles paralelos, Pan A/B y CHAIN + FX Loop) | — | Sí |
+| **Dual Chain v0.8+** (2 carriles paralelos, Pan A/B y CHAIN + FX Loop) | — | Sí |
+| **Drum Live / Length / Bank v0.8.1** (rejilla 1/16, compás/compases y Flash) | — | Sí |
 | **Actualizador nativo de Firmware (Windows y Linux)** (Auto Mod / Stock / `.bin`) | Sí | Sí |
+
+---
+
+## Historial de cambios
+
+### v1.8.2 (build 40)
+- **Soporte completo para Goaltoday Mod v0.8.1**:
+  - **Drum Live**: editor de patrones de batería en rejilla 1/16 en vivo (normal, acento, suave y quitar) con validación de máximo 4 golpes simultáneos por paso.
+  - **Drum Length**: edición de compás (`1..12` / `4` o `8`) y cantidad de compases (`1..16`) con aviso antes de recortar golpes.
+  - **Drum Bank**: guardado del patrón editado en la memoria Flash de la GP-200 con verificación CRC32 y relectura byte a byte.
+  - Detección automática de `Custom0.8.1.html` / `Custom0.8.1.bin` y parser de changelog actualizado.
+- **Parches críticos en PC**:
+  - **Windows Auto-Sync**: corregido `poll_live_state()` y `push_offline_to_device()` que chequeaban `midi.fd` en lugar de `midi.is_open`.
+  - **Respaldo de Presets/Escenas**: eliminado deadlock en `start_presets_scenes_backup()` usando `RLock`.
+  - **Dual Chain**: `set_dual_chain_move()` ahora aplica cambios de `blend`, `align` e `inverted` aunque no cambien los cortes.
+  - **Estabilidad y seguridad**: validación de slot NAM (`0..31`), HTTP `400` limpio ante JSON incompleto, `os.path.commonpath` para archivos estáticos, lock en lectura de `songbook.json`, cierre limpio de FDs/sockets UDP y timeout seguro en WinMM bootloader.
+  - **Interfaz PC**: manejo de `pointercancel` en perillas (no traba el Auto-Sync), `try/catch` en respuestas no-JSON y protección para que el auto-connect USB no pise el Modo Offline.
+- **Parches críticos en Android**:
+  - **USB-OTG**: endpoints no soportados ya no devuelven `{ok: true}` (evita corromper el estado al tocar Escenas en USB directo), `connect()`/`disconnect()` protegidos con `ioLock`, reset de estado SysEx al desconectar y validación `asmReceived >= total`.
+  - **OTA UI (LAN y Nube)**: corregido 404 fatal por `songbook.js` e incluida la descarga de `i18n.js` en ambos flujos OTA.
+  - **Bluetooth y ciclo de vida**: eliminada race condition al reconectar BT, chequeo de `BLUETOOTH_CONNECT` en Android 12+ y limpieza completa de callbacks y WebViews en `onDestroy()`.
 
 ---
 
