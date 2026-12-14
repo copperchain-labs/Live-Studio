@@ -29,7 +29,7 @@ class Gp200UsbMidi(private val context: Context) {
 
     private val midiManager: MidiManager? = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val ioLock = Any()
+    private val ioLock = java.util.concurrent.locks.ReentrantLock()
 
     @Volatile private var midiDevice: MidiDevice? = null
     @Volatile private var inPort: MidiInputPort? = null
@@ -381,91 +381,96 @@ class Gp200UsbMidi(private val context: Context) {
         }
     }
 
-    fun handleApi(path: String, body: JSONObject): JSONObject = synchronized(ioLock) {
-        if (!isConnected) throw IllegalStateException("GP-200 USB no conectada.")
-        return@synchronized when (path) {
-            "/api/state" -> parseAndBuildState(readActivePresetRaw())
-            "/api/preset/select" -> {
-                val slot = body.getInt("slot").coerceIn(0, 255)
-                val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(slot.toShort()).array()
-                writeRecords(listOf(0x1008 to v))
-                Thread.sleep(160)
-                parseAndBuildState(readActivePresetRaw())
-            }
-            "/api/effect/bypass" -> {
-                val mod = body.getInt("module").coerceIn(0, 10)
-                val en = body.getBoolean("enabled")
-                val v = byteArrayOf(mod.toByte(), if (en) 1 else 0, 0, 0)
-                writeRecords(listOf(0 to ByteArray(4), 0x15 to v))
-                activeEnabled[mod] = en
-                currentStateJson()
-            }
-            "/api/effect/param" -> {
-                val mod = body.getInt("module").coerceIn(0, 10)
-                val slot = body.getInt("slot").coerceIn(0, 14)
-                val value = body.getDouble("value").toFloat()
-                val code = if (body.has("code")) body.getLong("code").toInt() else activeCodes[mod]
-                val v = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
-                    .put(mod.toByte()).put(slot.toByte()).putShort(0).putInt(code).putFloat(value).array()
-                writeRecords(listOf(0 to ByteArray(4), 5 to v))
-                activeParams[mod][slot] = value
-                JSONObject().put("ok", true)
-            }
-            "/api/effect/algorithm" -> {
-                val mod = body.getInt("module").coerceIn(0, 10)
-                val code = body.getLong("code").toInt()
-                val v = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-                    .put(mod.toByte()).put(0).putShort(0).putInt(code).array()
-                writeRecords(listOf(0 to ByteArray(4), 0x16 to v))
-                Thread.sleep(120)
-                parseAndBuildState(readActivePresetRaw())
-            }
-            "/api/chain/order" -> {
-                val arr = body.getJSONArray("order")
-                if (arr.length() == 11) {
-                    val rec = activeChainRaw.copyOf()
-                    for (i in 0 until 11) rec[4 + i] = arr.getInt(i).toByte()
-                    writeRecords(listOf(0 to ByteArray(4), 8 to rec))
-                    activeChainRaw = rec
+    fun handleApi(path: String, body: JSONObject): JSONObject {
+        ioLock.lock()
+        try {
+            if (!isConnected) throw IllegalStateException("GP-200 USB no conectada.")
+            return when (path) {
+                "/api/state" -> parseAndBuildState(readActivePresetRaw())
+                "/api/preset/select" -> {
+                    val slot = body.getInt("slot").coerceIn(0, 255)
+                    val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(slot.toShort()).array()
+                    writeRecords(listOf(0x1008 to v))
+                    Thread.sleep(160)
+                    parseAndBuildState(readActivePresetRaw())
                 }
-                currentStateJson()
-            }
-            "/api/preset/general" -> {
-                if (body.has("name")) {
-                    val nm = body.getString("name").trim().take(16)
+                "/api/effect/bypass" -> {
+                    val mod = body.getInt("module").coerceIn(0, 10)
+                    val en = body.getBoolean("enabled")
+                    val v = byteArrayOf(mod.toByte(), if (en) 1 else 0, 0, 0)
+                    writeRecords(listOf(0 to ByteArray(4), 0x15 to v))
+                    activeEnabled[mod] = en
+                    currentStateJson()
+                }
+                "/api/effect/param" -> {
+                    val mod = body.getInt("module").coerceIn(0, 10)
+                    val slot = body.getInt("slot").coerceIn(0, 14)
+                    val value = body.getDouble("value").toFloat()
+                    val code = if (body.has("code")) body.getLong("code").toInt() else activeCodes[mod]
+                    val v = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+                        .put(mod.toByte()).put(slot.toByte()).putShort(0).putInt(code).putFloat(value).array()
+                    writeRecords(listOf(0 to ByteArray(4), 5 to v))
+                    activeParams[mod][slot] = value
+                    JSONObject().put("ok", true)
+                }
+                "/api/effect/algorithm" -> {
+                    val mod = body.getInt("module").coerceIn(0, 10)
+                    val code = body.getLong("code").toInt()
+                    val v = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+                        .put(mod.toByte()).put(0).putShort(0).putInt(code).array()
+                    writeRecords(listOf(0 to ByteArray(4), 0x16 to v))
+                    Thread.sleep(120)
+                    parseAndBuildState(readActivePresetRaw())
+                }
+                "/api/chain/order" -> {
+                    val arr = body.getJSONArray("order")
+                    if (arr.length() == 11) {
+                        val rec = activeChainRaw.copyOf()
+                        for (i in 0 until 11) rec[4 + i] = arr.getInt(i).toByte()
+                        writeRecords(listOf(0 to ByteArray(4), 8 to rec))
+                        activeChainRaw = rec
+                    }
+                    currentStateJson()
+                }
+                "/api/preset/general" -> {
+                    if (body.has("name")) {
+                        val nm = body.getString("name").trim().take(16)
+                        val v = ByteArray(20)
+                        ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).putShort(0, activeSlot.toShort())
+                        val nb = nm.toByteArray(Charsets.US_ASCII)
+                        System.arraycopy(nb, 0, v, 4, minOf(16, nb.size))
+                        writeRecords(listOf(0 to ByteArray(4), 7 to v))
+                        activeName = nm
+                    }
+                    if (body.has("volume")) {
+                        val vol = body.getInt("volume").coerceIn(0, 100)
+                        val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(vol.toShort()).array()
+                        writeRecords(listOf(0 to ByteArray(4), 6 to v))
+                        activeVol = vol
+                    }
+                    if (body.has("tempo")) {
+                        val bpm = body.getInt("tempo").coerceIn(40, 250)
+                        val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(1).putShort(bpm.toShort()).array()
+                        writeRecords(listOf(0 to ByteArray(4), 6 to v))
+                        activeTempo = bpm
+                    }
+                    currentStateJson()
+                }
+                "/api/preset/save" -> {
+                    val slot = body.optInt("slot", activeSlot).coerceIn(0, 255)
+                    val nm = body.optString("name", activeName).trim().take(16).ifEmpty { "Preset" }
                     val v = ByteArray(20)
-                    ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).putShort(0, activeSlot.toShort())
+                    ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
                     val nb = nm.toByteArray(Charsets.US_ASCII)
                     System.arraycopy(nb, 0, v, 4, minOf(16, nb.size))
-                    writeRecords(listOf(0 to ByteArray(4), 7 to v))
-                    activeName = nm
+                    writeRecords(listOf(0x2003 to v))
+                    Thread.sleep(220)
+                    parseAndBuildState(readActivePresetRaw())
                 }
-                if (body.has("volume")) {
-                    val vol = body.getInt("volume").coerceIn(0, 100)
-                    val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(vol.toShort()).array()
-                    writeRecords(listOf(0 to ByteArray(4), 6 to v))
-                    activeVol = vol
-                }
-                if (body.has("tempo")) {
-                    val bpm = body.getInt("tempo").coerceIn(40, 250)
-                    val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(1).putShort(bpm.toShort()).array()
-                    writeRecords(listOf(0 to ByteArray(4), 6 to v))
-                    activeTempo = bpm
-                }
-                currentStateJson()
+                else -> JSONObject().put("ok", true)
             }
-            "/api/preset/save" -> {
-                val slot = body.optInt("slot", activeSlot).coerceIn(0, 255)
-                val nm = body.optString("name", activeName).trim().take(16).ifEmpty { "Preset" }
-                val v = ByteArray(20)
-                ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
-                val nb = nm.toByteArray(Charsets.US_ASCII)
-                System.arraycopy(nb, 0, v, 4, minOf(16, nb.size))
-                writeRecords(listOf(0x2003 to v))
-                Thread.sleep(220)
-                parseAndBuildState(readActivePresetRaw())
-            }
-            else -> JSONObject().put("ok", true)
+        } finally {
+            ioLock.unlock()
         }
     }
 }

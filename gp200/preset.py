@@ -114,16 +114,25 @@ class PresetDocument:
         sec_count = struct.unpack_from("<H", self.data, 22)[0]
         self.records: list[tuple[int, int, int]] = []  # (type, offset, total_len_incl_4B_hdr)
         for n in range(sec_count):
-            start = struct.unpack_from("<I", self.data, 32 + 8 * n)[0]
+            offset_idx = 32 + 8 * n
+            if offset_idx + 4 > len(self.data):
+                break
+            start = struct.unpack_from("<I", self.data, offset_idx)[0]
+            if start + 8 > len(self.data):
+                continue
             size = struct.unpack_from("<I", self.data, start + 4)[0]
             end = start + 8 + size
+            if end > len(self.data):
+                end = len(self.data)
             if self.data[start : start + 4] != b"MRAP":
                 continue
             pos = start + 8
             body_end = end - 4
-            while pos < body_end:
+            while pos + 4 <= body_end:
                 rtype, rlen = struct.unpack_from("<HH", self.data, pos)
                 total_len = 4 + rlen
+                if pos + total_len > len(self.data):
+                    break
                 self.records.append((rtype, pos, total_len))
                 pos += total_len
 

@@ -35,7 +35,13 @@ CAP_FLAGS = {
     1024: "NamRecovery",
     2048: "CabMap",
     4096: "BranchPan",
+    8192: "DrumLive",
+    16384: "DrumBank",
+    32768: "DrumLength",
 }
+
+# Servicio MXE1 del secuenciador de batería (Mod 0.8.1+)
+MXE_SVC_DRUM = 0x44
 
 
 def crc32_bytes(data: bytes) -> int:
@@ -401,6 +407,13 @@ class _WinMmMidiBackend:
         t0 = time.monotonic()
         while (hdr.dwFlags & 0x01) == 0 and (time.monotonic() - t0) < 0.5:
             time.sleep(0.001)
+
+        if (hdr.dwFlags & 0x01) == 0:
+            self.winmm.midiOutReset(self.h_out)
+            t1 = time.monotonic()
+            while (hdr.dwFlags & 0x01) == 0 and (time.monotonic() - t1) < 0.1:
+                time.sleep(0.001)
+
         self.winmm.midiOutUnprepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
         if rc != 0:
             raise IOError(f"WinMM midiOutLongMsg falló (código {rc})")
@@ -635,7 +648,9 @@ class RawMidiTransport:
         timeout: float | None = None,
     ) -> tuple[int, int, int, int, bytes]:
         if timeout is None:
-            timeout = 15.0 if (service == 5 and op == 3) else (0.8 if service == 0 else 3.0)
+            # NAM commit y commit del banco de batería (0.8.1) borran/escriben varios sectores
+            slow_commit = (service == 5 and op == 3) or (service == MXE_SVC_DRUM and op == 6)
+            timeout = 15.0 if slow_commit else (0.8 if service == 0 else 3.0)
         nonce = 0
         while nonce == 0:
             nonce = secrets.randbits(32)
