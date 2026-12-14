@@ -1,52 +1,194 @@
-# Live Studio
+<p align="center">
+  <img src="web/icon.svg" alt="Live Studio" width="88" height="88" />
+</p>
 
-Editor de escritorio (Windows y Linux) y App Android nativa para **Valeton GP-200**.
+<h1 align="center">Live Studio</h1>
 
-## Descarga oficial
+<p align="center">
+  <strong>Editor profesional de escritorio (Windows y Linux) + App Android nativa para la pedalera Valeton GP-200.</strong><br/>
+  Compatible con <strong>Firmware Original (Stock)</strong> y <strong>Mod Comunitario Goaltoday MX42 / MX43</strong> (NAM A2 Lite, Dual Chain y SnapTone).
+</p>
 
-- **Portal oficial de descargas:** https://livestage-labs.github.io/
-- **Última versión:** v1.8.1 (build 39)
+<p align="center">
+  <a href="https://livestage-labs.github.io/">
+    <img src="https://img.shields.io/badge/Portal_Oficial-Descargar-D71921?style=for-the-badge&logo=githubpages&logoColor=white" alt="Portal Oficial de Descargas" />
+  </a>
+  <a href="https://livestage-labs.github.io/">
+    <img src="https://img.shields.io/badge/Versi%C3%B3n-v1.8.1-10b981?style=for-the-badge" alt="Versión v1.8.1" />
+  </a>
+  <img src="https://img.shields.io/badge/Plataformas-Windows_%C2%B7_Linux_%C2%B7_Android-0ea5e9?style=for-the-badge" alt="Windows · Linux · Android" />
+  <br/>
+  <img src="https://img.shields.io/badge/Estado-Experimental_%C2%B7_En_desarrollo-f59e0b?style=for-the-badge" alt="Proyecto experimental en desarrollo" />
+</p>
 
-<details>
-<summary>Historial de versiones y cambios</summary>
-
-### v1.8.1 (build 39)
-- **Visor de Dual Chain en Android:** vista paralela de Entrada, Rama A / Rama B con Pan, mezcla A/B y pines de FX Loop cuando Dual Chain está activo.
-- **Modo claro Pergamino y Noche Carmesí:** paleta clara más descansada para la vista, cable trenzado claro con acento y regreso del tema oscuro rojo como **Noche Carmesí**.
-- **Correcciones y seguridad:** eliminado el parpadeo de paneles y bloques en PC, corregido el botón cerrar (`✕`) y buscador en los desplegables de Android, ofuscación R8 en el APK y actualización automática apuntando al portal público.
-
-### v1.8.0
-- **Soporte para Goaltoday Mod v0.8:** Pan A / Pan B independiente, uso simultáneo de **Dual Chain + FX Loop externo** (Serie / Paralelo) y gestión completa de los 32 slots NAM (renombrar, exportar y respaldar en `.zip`).
-- **Actualizador nativo de Firmware (Windows y Linux):** actualización en 1 clic al último Mod Goaltoday (conservando NAMs instalados), vuelta al Firmware Stock oficial o carga manual de `.bin`.
-- **Dual Chain rediseñado:** vista real de 2 cadenas paralelas (A / B) con arrastre fluido entre cadenas y panel de mezcla desplegable.
-- **Global completo (PC y Android):** todos los ajustes globales de la GP-200 más control en vivo de **Afinador, Looper, Tap Tempo, EXP 1 y CTRL 1–8**.
-- **Backup de Presets + Escenas:** respaldo completo de presets junto con sus 4 escenas en `.zip`.
-- **Interfaz renovada:** apartado NAM reorganizado e íconos SVG en toda la app.
-
-### v1.7.2
-- **Cloud OTA sin caché en Android:** verificación por commit-SHA para detectar siempre la última actualización disponible.
-- **Mejoras en PC:** zoom de interfaz (`75%–130%` y `Ctrl +/-/0`) e indicador LED rojo en los bloques de efectos en todos los temas.
-
-### v1.7.1
-- **Estabilidad y QA:** correcciones en OTA, personalización, carga de IRs desde TONE3000, sincronización con Live Stage y cobertura completa ES/EN/PT.
-
-### v1.7.0
-- **Motor de color unificado:** 20 acentos × Modo Oscuro / Claro con estilo Glass siempre activo, alineado con Live Stage.
-
-### v1.6.0 – v1.6.3
-- **Personalización y Glass:** modo Glass permanente, switches táctiles en PC, selector Preset/Escenas en Android y motor multi-idioma completo (Español, Inglés y Portugués).
-- **Enfoque 100% GP-200:** separación del módulo de cancionero/afinador externo hacia Live Stage.
-
-### v1.5.7 – v1.5.9
-- **Instalador Windows:** nuevo instalador independiente `Live-Studio-Windows-Setup.exe` con Inno Setup.
-- **Skins y perillas dinámicas:** sincronización del color de perillas y halo del showcase con el color del pedal seleccionado en modos 3D y Hardware.
-
-### v1.5.1 – v1.5.6
-- **Actualizaciones OTA en Android:** pestaña dedicada de actualizaciones en la nube con descarga e instalación automática de APK en segundo plano.
-- **Conectividad mejorada:** descubrimiento Wi-Fi/Hotspot por `MulticastLock` y barrido paralelo de subred, además de soporte independiente para modo Offline y USB-C OTG directo.
-
-</details>
+> [!WARNING]
+> **Proyecto experimental en desarrollo activo:** Live Studio es un proyecto experimental que todavía se encuentra en desarrollo continuo, por lo que puede contener bugs, errores inesperados o cambios entre versiones. Se recomienda hacer un **backup completo de tus presets** antes de realizar cambios importantes o pruebas de firmware.
 
 ---
 
-Copyright © 2026 Live Stage Labs. Todos los derechos reservados. Ver [LICENSE](LICENSE).
+## Novedades en v1.8.1
+
+- **Visor de Dual Chain en Android**: muestra la cadena paralela (Entrada, Rama A / Rama B con Pan, mezcla A/B y pines de FX Loop) cuando Dual Chain está activo.
+- **Modo claro Pergamino cálido y nuevo tema Noche Carmesí**: paleta pergamino más cómoda para la vista en todos los temas claros, cable trenzado claro con acento y regreso del tema oscuro rojo como **Noche Carmesí**.
+- **Estabilidad en PC**: corregido el parpadeo de paneles y bloques por re-dibujados innecesarios del auto-sync y mejorada la selección de bloques con clic.
+
+---
+
+## Descarga oficial
+
+- **Portal oficial de descargas:** [https://livestage-labs.github.io/](https://livestage-labs.github.io/)
+- **Windows 10 / 11 (Instalador):** [Live-Studio-Windows-Setup.exe](https://livestage-labs.github.io/downloads/Live-Studio-Windows-Setup.exe)
+- **Android (APK):** [Live-Studio-Android.apk](https://livestage-labs.github.io/downloads/Live-Studio-Android.apk)
+- **Linux (Arch / Ubuntu / Fedora):** instalación rápida en una línea (ver [Guía de instalación](#guía-de-instalación-y-uso))
+
+---
+
+## Capturas de pantalla
+
+### Live Studio PC (Windows & Linux)
+![Live Studio PC — Cobalto Nocturno](docs/screenshots/live-studio-pc.jpg)
+![Live Studio PC — Pergamino Vintage](docs/screenshots/live-studio-pc-vintage.jpg)
+
+### Live Studio Android (Wi-Fi / Hotspot, USB-C OTG y Modo Offline)
+<p align="center">
+  <img src="docs/screenshots/live-studio-android.jpg" alt="Live Studio Android Cobalto Nocturno" width="280" />
+  <img src="docs/screenshots/live-studio-android-light.jpg" alt="Live Studio Android Pergamino Vintage" width="280" />
+</p>
+
+---
+
+## Cómo funciona
+
+**Live Studio** se comunica de forma bidireccional y en tiempo real con tu **Valeton GP-200** mediante protocolo USB-MIDI SysEx, ofreciendo **cuatro formas de trabajo** que se adaptan tanto al estudio como al escenario en vivo:
+
+1. **PC directo por USB (Plug & Play)**: conectás tu GP-200 por USB a Windows o Linux. Live Studio detecta automáticamente la pedalera sin instalar drivers ni software extra, lee el preset activo, la cadena de 11 bloques, escenas y nombres de los 256 slots, y refleja cada movimiento de perilla al instante.
+2. **Android ↔ PC por Wi-Fi o Hotspot privado (sin PIN)**: la app de PC expone un puente en tu red local o zona Wi-Fi privada. **Live Studio Android** encuentra tu PC automáticamente por descubrimiento local (UDP + escaneo de subred) sin pedir códigos ni PIN, sincronizando ambos dispositivos en vivo.
+3. **Android ↔ GP-200 directo por cable USB-C OTG (sin PC)**: conectás tu teléfono directo a la pedalera con un cable USB-C OTG para editar presets, cadena de efectos, modelos y perillas directo en el escenario sin llevar computadora.
+4. **Modo Offline Studio (sin pedalera ni PC)**: armá, editá, cloná y organizá presets completos con los más de 360 efectos del catálogo en cualquier lugar. Se guardan como archivos `.prst` reales compatibles con la GP-200 y podés enviarlos a la pedalera en un toque cuando volvés a conectarla.
+
+---
+
+## Funciones y características
+
+### Editor en tiempo real y Cadena de Señal
+- **Cadena interactiva de 11 bloques** (`PRE`, `WAH`, `DST`, `AMP`, `NR`, `CAB`, `EQ`, `MOD`, `DLY`, `RVB`, `VOL`) con cableado visual y reordenamiento libre (arrastrar y soltar en PC; botones `◀ / ▶` en Android).
+- **366 modelos catalogados** con **skins 3D realistas únicas** por pedal, amplificador y cabina, o modo visual **GP-200 Stock**.
+- **Perillas y switches táctiles con brillo skin-matched**: los anillos luminosos, los indicadores y el halo del showcase adoptan automáticamente el color real de la carcasa del pedal seleccionado. Incluye **3 estilos de perillas** (*Anillo LED*, *Hardware* y *Clásico*), switches táctiles (`FAT`, `AIR`, `SYNC`) y menús emergentes de vidrio.
+- **Copiar / Pegar bloque**, historial **Deshacer / Rehacer**, comparador **A/B**, **Tap Tempo** instantáneo (`Espacio` en PC / botón `TAP` en Android) y doble clic para resetear cualquier perilla a su valor por defecto.
+- **Escenas `BASE / A / B / C / D` y selector rápido `Modo Preset | Modo Escenas`**: capturá y dispará hasta 4 escenas por preset y exportá/restaurá backups `.gpscene`.
+
+### Personalización y Motor de Color Glass
+- **20 paletas de color profesionales × Modo Oscuro y Modo Claro** unificadas en PC y Android.
+- **Estilo Glass atmosférico predefinido** en todas las paletas y modos, con tarjetas traslúcidas, iluminación radial dinámica y contraste adaptado automáticamente (`--accent-ink`).
+- **Selector de apariencia en vivo**: combiná cualquiera de los 20 colores, Oscuro/Claro, 2 estilos de pedales (*Stompbox 3D* / *GP-200 Stock*), 3 estilos de perillas, **zoom de interfaz en PC (`75% – 130%` con previsualización transparente)** y orden personalizable de paneles.
+
+### TONE3000, Capturas NAM e Impulsos IR
+- **Buscador integrado de TONE3000** desde PC y Android con traducción automática de descripciones y filtro opcional **Solo NAM A2 Lite**.
+- **Enrutamiento inteligente de destino**:
+  - Archivos `.wav` (cabinas/impulsos) → directo a **Bloque CAB · Slots IR (01–20)** con vista previa de curva de frecuencia (`25 Hz – 20 kHz`).
+  - Capturas **NAM A2 Lite 48 kHz** → **Bloque NAM (Slots 01–32)** o conversión a **SnapTone**.
+  - Capturas **NAM estándar** → conversión automática a **SnapTone (AMP / DST)**.
+- **Reconocimiento automático de skins**: al cargar un IR o perfil NAM nombrado por marca/modelo (ej. *Match DC30*, *Vox AC30*, *Klon*), Live Studio le asigna automáticamente su skin 3D y color de brillo.
+
+### Motor de Presets Offline y Biblioteca
+- Creación desde cero, clonación de presets actuales, renombre, edición completa de bloques/knobs/switches y guardado local.
+- **Exportación e importación real de archivos `.prst`** (formato nativo 1224 bytes de Valeton GP-200) y respaldos `.json`.
+- **Sincronización bidireccional PC ↔ Android**: editá presets offline en el celular y sincronizalos como `.prst` reales hacia tu computadora o probalos en vivo en la GP-200 sin sobrescribir ningún slot.
+
+### Configuración Global, Ritmos y Actualizador de Firmware
+- **Global Settings completos**: Volumen Maestro, Nivel/Modo de Entrada (`E.GT` / `A.GT` / `Line`), `No CAB (L/R)`, Auto CAB Match, Audio USB 6-In/4-Out, **Global EQ Paramétrico de 4 Bandas** con gráfica interactiva y Reset Plano, **Looper, Afinador, EXP1 y CTRL 1–8 en vivo vía MIDI CC**, **MIDI & Clock**, **EXP2 / Footswitches Externos** y **Diagnóstico de Sistema GP-200**.
+- **Caja de ritmos (100 patrones)** con control de tempo y volumen desde PC y Android.
+- **Backup completo de los 256 presets + Escenas** (`.prst` + `.gpscene` + `.zip`) con progreso en vivo.
+- **Actualizador Nativo de Firmware (Windows y Linux)**: actualización en 1 clic a la última versión del Mod Goaltoday (conservando NAMs instalados) o al Firmware Stock oficial de Valeton, más soporte manual `.bin` y verificación `FRMW` + SHA-256.
+
+### Idiomas y Actualizaciones Automáticas (OTA)
+- **3 idiomas completos al 100%**: **Español**, **English** y **Português** en toda la interfaz de PC y Android (incluyendo cuadros dinámicos, tooltips, placeholders y notificaciones).
+- **Actualizador OTA integrado en Android**: pestaña dedicada que consulta nuevas versiones desde la nube, descarga e instala el APK actualizado en un toque y soporta canal Estable (`main`) y canal Desarrollador (`dev`).
+
+---
+
+## Compatibilidad: Firmware Stock vs Mod MX42 / MX43
+
+| Función | Firmware Original (Stock) | Mod Goaltoday MX42 / MX43 |
+|---|:---:|:---:|
+| Edición en vivo de los 11 bloques, 366 modelos y cadena | Sí | Sí |
+| Skins 3D, 20 colores Glass, 3 estilos de perillas y ES/EN/PT | Sí | Sí |
+| Modo Offline Studio y archivos `.prst` reales | Sí | Sí |
+| Control Android por Wi-Fi / Hotspot y cable USB-C OTG | Sí | Sí |
+| Global Settings, Global EQ 4 bandas, Footswitches, IRs y Backups | Sí | Sí |
+| Escenas instantáneas (`BASE / A / B / C / D`) y `.gpscene` | — | Sí |
+| Carga nativa de capturas **NAM A2 Lite** (32 slots) | — | Sí |
+| **Dual Chain v0.8+** (2 carriles paralelos, Pan A/B y CHAIN + FX Loop) | — | Sí |
+| **Drum Live / Length / Bank v0.8.1** (rejilla 1/16, compás/compases y Flash) | — | Sí |
+| **Actualizador nativo de Firmware (Windows y Linux)** (Auto Mod / Stock / `.bin`) | Sí | Sí |
+
+---
+
+## Historial de cambios
+
+### v1.8.2 (build 40)
+- **Soporte completo para Goaltoday Mod v0.8.1**:
+  - **Drum Live**: editor de patrones de batería en rejilla 1/16 en vivo (normal, acento, suave y quitar) con validación de máximo 4 golpes simultáneos por paso.
+  - **Drum Length**: edición de compás (`1..12` / `4` o `8`) y cantidad de compases (`1..16`) con aviso antes de recortar golpes.
+  - **Drum Bank**: guardado del patrón editado en la memoria Flash de la GP-200 con verificación CRC32 y relectura byte a byte.
+  - Detección automática de `Custom0.8.1.html` / `Custom0.8.1.bin` y parser de changelog actualizado.
+- **Parches críticos en PC**:
+  - **Windows Auto-Sync**: corregido `poll_live_state()` y `push_offline_to_device()` que chequeaban `midi.fd` en lugar de `midi.is_open`.
+  - **Respaldo de Presets/Escenas**: eliminado deadlock en `start_presets_scenes_backup()` usando `RLock`.
+  - **Dual Chain**: `set_dual_chain_move()` ahora aplica cambios de `blend`, `align` e `inverted` aunque no cambien los cortes.
+  - **Estabilidad y seguridad**: validación de slot NAM (`0..31`), HTTP `400` limpio ante JSON incompleto, `os.path.commonpath` para archivos estáticos, lock en lectura de `songbook.json`, cierre limpio de FDs/sockets UDP y timeout seguro en WinMM bootloader.
+  - **Interfaz PC**: manejo de `pointercancel` en perillas (no traba el Auto-Sync), `try/catch` en respuestas no-JSON y protección para que el auto-connect USB no pise el Modo Offline.
+- **Parches críticos en Android**:
+  - **USB-OTG**: endpoints no soportados ya no devuelven `{ok: true}` (evita corromper el estado al tocar Escenas en USB directo), `connect()`/`disconnect()` protegidos con `ioLock`, reset de estado SysEx al desconectar y validación `asmReceived >= total`.
+  - **OTA UI (LAN y Nube)**: corregido 404 fatal por `songbook.js` e incluida la descarga de `i18n.js` en ambos flujos OTA.
+  - **Bluetooth y ciclo de vida**: eliminada race condition al reconectar BT, chequeo de `BLUETOOTH_CONNECT` en Android 12+ y limpieza completa de callbacks y WebViews en `onDestroy()`.
+
+---
+
+## Guía de instalación y uso
+
+### 1. Windows 10 / 11
+1. Descargá **`Live-Studio-Windows-Setup.exe`** desde **[livestage-labs.github.io](https://livestage-labs.github.io/)**.
+2. Ejecutá el instalador. Es 100% autocontenido (no requiere instalar Python ni drivers externos), crea accesos directos en el Escritorio y Menú Inicio, e incluye desinstalador oficial.
+3. Enchufá tu Valeton GP-200 por USB y abrí **Live Studio**.
+
+### 2. Linux (Arch / Ubuntu / Fedora)
+Instalá desde la terminal en una sola línea (funciona con `git` o solo `curl`/`wget` + `python3`):
+
+```bash
+curl -fsSL https://livestage-labs.github.io/downloads/install_linux.sh | bash
+```
+
+*(Si no tenés `curl`, podés usar `wget -qO- https://livestage-labs.github.io/downloads/install_linux.sh | bash`)*
+
+Crea automáticamente el acceso directo **Live Studio** en el menú de aplicaciones (con ícono oficial) y el comando de terminal `live-studio`. Para desinstalarlo en cualquier momento, ejecutá el script con `--uninstall`.
+
+### 3. Android
+1. Descargá **`Live-Studio-Android.apk`** desde **[livestage-labs.github.io](https://livestage-labs.github.io/)** e instalalo.
+2. Elegí cómo querés trabajar desde el asistente de conexión:
+   - **Wi-Fi / Hotspot**: asegurate de estar en la misma red que tu PC (o activá el Hotspot del teléfono) y tocá **Buscar mi PC**.
+   - **USB-C OTG**: enchufá un cable USB-C OTG directo del celular a la Valeton GP-200 y tocá **Conectar GP-200 por USB-C**.
+   - **Modo Offline**: entrá directo a crear y editar presets sin hardware conectado.
+
+### Atajos útiles en PC
+- `Espacio`: Tap Tempo en vivo.
+- `Ctrl + K`: Buscador rápido de presets (`01A–64D`), bloques o efectos.
+- `Ctrl + Z` / `Ctrl + Y`: Deshacer / Rehacer cambios de tono.
+- `Ctrl + S`: Guardar preset en GP-200 o archivo Offline.
+- **Doble clic en cualquier perilla**: restablecer a su valor por defecto.
+- **Rueda del mouse sobre perillas o switches**: ajuste fino sin arrastrar.
+
+---
+
+## Créditos y tecnologías base
+
+Live Studio se apoya en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday MX42/MX43**, **Neural Amp Modeler (NAM)** y **TONE3000**.
+
+---
+
+## Reportar bugs y enviar comentarios
+
+¿Encontraste un error, un problema con tu pedalera o tenés una sugerencia para mejorar Live Studio? Podés enviarlo directamente desde GitHub Issues (con formulario guiado):
+
+- **Reportar un error o enviar sugerencias:** [Abrir un nuevo reporte en GitHub Issues](https://github.com/livestage-labs/Live-Studio/issues/new/choose)
+- **Ver reportes y mejoras en curso:** [Lista de Issues](https://github.com/livestage-labs/Live-Studio/issues)
