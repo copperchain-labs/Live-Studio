@@ -13,8 +13,11 @@
   <a href="https://livestage-labs.github.io/">
     <img src="https://img.shields.io/badge/Portal_Oficial-Descargar-D71921?style=for-the-badge&logo=githubpages&logoColor=white" alt="Portal Oficial de Descargas" />
   </a>
-  <a href="https://livestage-labs.github.io/">
-    <img src="https://img.shields.io/badge/Versi%C3%B3n-v1.8.1-10b981?style=for-the-badge" alt="Versión v1.8.1" />
+  <a href="https://github.com/livestage-labs/Live-Studio/releases/latest">
+    <img src="https://img.shields.io/badge/Versi%C3%B3n-v1.8.2-10b981?style=for-the-badge" alt="Versión v1.8.2" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
   </a>
   <img src="https://img.shields.io/badge/Plataformas-Windows_%C2%B7_Linux_%C2%B7_Android-0ea5e9?style=for-the-badge" alt="Windows · Linux · Android" />
   <br/>
@@ -26,11 +29,11 @@
 
 ---
 
-## Novedades en v1.8.1
+## Novedades en v1.8.2
 
-- **Visor de Dual Chain en Android**: muestra la cadena paralela (Entrada, Rama A / Rama B con Pan, mezcla A/B y pines de FX Loop) cuando Dual Chain está activo.
-- **Modo claro Pergamino cálido y nuevo tema Noche Carmesí**: paleta pergamino más cómoda para la vista en todos los temas claros, cable trenzado claro con acento y regreso del tema oscuro rojo como **Noche Carmesí**.
-- **Estabilidad en PC**: corregido el parpadeo de paneles y bloques por re-dibujados innecesarios del auto-sync y mejorada la selección de bloques con clic.
+- **Soporte completo para Goaltoday Mod v0.8.1**: editor de batería en vivo con rejilla 1/16 (**Drum Live**), ajuste de compás/compases (**Drum Length**) y guardado en la Flash de la GP-200 con verificación CRC32 (**Drum Bank**).
+- **Código abierto bajo GNU GPL v3.0**: ahora todo el código fuente de PC (Python + Web UI) y Android (Kotlin) es público y auditable en este repositorio.
+- **Estabilidad en Windows, Linux y Android**: corrección de Auto-Sync en Windows, deadlock en backups de Presets + Escenas, Dual Chain, USB-C OTG y Bluetooth en Android 12+.
 
 ---
 
@@ -192,3 +195,29 @@ Live Studio se apoya en la investigación abierta de la comunidad de **Valeton G
 
 - **Reportar un error o enviar sugerencias:** [Abrir un nuevo reporte en GitHub Issues](https://github.com/livestage-labs/Live-Studio/issues/new/choose)
 - **Ver reportes y mejoras en curso:** [Lista de Issues](https://github.com/livestage-labs/Live-Studio/issues)
+
+---
+
+## Ejecutar desde el código fuente
+
+```bash
+git clone https://github.com/livestage-labs/Live-Studio.git
+cd Live-Studio
+./launch.sh          # Linux (Python 3, sin dependencias pip obligatorias)
+# En Windows:
+launch_windows.bat
+```
+
+Para compilar la app Android desde el código fuente (requiere JDK 17, Android SDK y Gradle 8.10+):
+```bash
+./build_android_apk.sh
+```
+
+---
+
+## Licencia
+
+**Live Studio** es software libre publicado bajo la licencia **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
+
+Podés usar, estudiar, modificar y redistribuir el código respetando los términos de la GPL v3.0 (cualquier obra derivada distribuida debe conservar los avisos de autoría y publicarse bajo la misma licencia GPL v3.0).  
+*Live Studio es un proyecto independiente y no está afiliado ni respaldado por Valeton / Hotone.*

@@ -1,0 +1,422 @@
+"""Firmware manager for Goaltoday Custom Firmware <-> Stock Valeton GP-200."""
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+import zipfile
+
+FW_ROOT = os.path.expanduser("~/Documentos/GP200/firmware")
+STOCK_DIR = os.path.join(FW_ROOT, "stock")
+MOD_DIR = os.path.join(FW_ROOT, "mod")
+PATCHER_DIR = os.path.join(FW_ROOT, "patchers")
+
+KNOWN_HASHES = {
+    "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af": {
+        "kind": "stock",
+        "label": "Valeton GP-200 Stock oficial V1.8.2 (base compatible con Goaltoday 0.8 y 0.8.1)",
+    },
+    "533e11db06afd16950a57df710e85537626551fca84040c7db09d3c58e8514e8": {
+        "kind": "stock",
+        "label": "Valeton GP-200 Stock V1.8.2 (base alternativa)",
+    },
+}
+
+GOALTODAY_API = "https://api.github.com/repos/Goaltoday/GP-200-FIRMWARE-MODS/contents"
+GOALTODAY_RAW = "https://raw.githubusercontent.com/Goaltoday/GP-200-FIRMWARE-MODS/main"
+VALETON_WPFD_GP200 = (
+    "https://www.valeton.net/wp-admin/admin-ajax.php"
+    "?juwpfisadmin=false&action=wpfd&task=files.display&view=files&id=131"
+)
+
+
+def ensure_dirs():
+    for d in (STOCK_DIR, MOD_DIR, PATCHER_DIR):
+        os.makedirs(d, exist_ok=True)
+
+
+def sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def inspect_bin(path: str) -> dict:
+    digest = sha256_file(path)
+    size = os.path.getsize(path)
+    known = KNOWN_HASHES.get(digest)
+    # Heuristic detection for Goaltoday MX42/MX43 strings in .bin
+    detected_mod = False
+    if not known and size < 32 * 1024 * 1024:
+        with open(path, "rb") as f:
+            blob = f.read()
+        if b"MXE1" in blob or b"NAM1" in blob or b"A2L1" in blob or b"MX42" in blob:
+            detected_mod = True
+    return {
+        "name": os.path.basename(path),
+        "path": path,
+        "size": size,
+        "sha256": digest,
+        "detected": known["label"] if known else ("Firmware Mod Goaltoday (MX42/NAM detectado)" if detected_mod else "Imagen .bin (revisar origen/SHA-256)"),
+        "isVerifiedStock": bool(known and known["kind"] == "stock"),
+        "isDetectedMod": detected_mod,
+    }
+
+
+def list_local_firmware() -> dict:
+    ensure_dirs()
+    stock = []
+    mod = []
+    patchers = []
+    for fname in sorted(os.listdir(STOCK_DIR)):
+        p = os.path.join(STOCK_DIR, fname)
+        if os.path.isfile(p) and fname.lower().endswith(".bin"):
+            stock.append(inspect_bin(p))
+    for fname in sorted(os.listdir(MOD_DIR)):
+        p = os.path.join(MOD_DIR, fname)
+        if os.path.isfile(p) and fname.lower().endswith((".bin", ".zip")):
+            if fname.lower().endswith(".bin"):
+                mod.append(inspect_bin(p))
+            else:
+                mod.append({"name": fname, "path": p, "size": os.path.getsize(p), "sha256": sha256_file(p), "detected": "Paquete ZIP de firmware mod"})
+    for fname in sorted(os.listdir(PATCHER_DIR)):
+        p = os.path.join(PATCHER_DIR, fname)
+        if os.path.isfile(p) and fname.lower().endswith(".html"):
+            patchers.append({"name": fname, "path": p, "size": os.path.getsize(p)})
+    return {
+        "rootDir": FW_ROOT,
+        "stock": stock,
+        "mod": mod,
+        "patchers": patchers,
+    }
+
+
+def save_uploaded_bin(category: str, filename: str, content: bytes) -> dict:
+    ensure_dirs()
+    if category not in ("stock", "mod"):
+        raise ValueError("Categoría inválida (usa 'stock' o 'mod').")
+    clean = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(filename))
+    if not clean.lower().endswith((".bin", ".zip")):
+        raise ValueError("Solo se aceptan archivos .bin o .zip.")
+    if len(content) < 1024 or len(content) > 32 * 1024 * 1024:
+        raise ValueError("Tamaño de archivo de firmware fuera de rango.")
+    dest_dir = STOCK_DIR if category == "stock" else MOD_DIR
+    dest = os.path.join(dest_dir, clean)
+    with open(dest, "wb") as f:
+        f.write(content)
+    return inspect_bin(dest) if clean.lower().endswith(".bin") else {"name": clean, "path": dest, "size": len(content), "sha256": sha256_file(dest)}
+
+
+def _http_get_bytes(url: str, timeout: int = 20) -> bytes:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Live-Studio/1.8"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except Exception:
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+        out = subprocess.check_output(
+            ["curl", "-4", "-fsSL", "--max-time", str(timeout), "-A", "Live-Studio/1.8", url],
+            stderr=subprocess.PIPE,
+            creationflags=cflags,
+        )
+        return out
+
+
+def check_goaltoday_updates() -> dict:
+    ensure_dirs()
+    changelog = ""
+    readme_txt = ""
+    try:
+        readme_txt = _http_get_bytes(f"{GOALTODAY_RAW}/README.md", timeout=15).decode("utf-8", errors="replace")
+        m = re.search(r"## 1\. What's New.*?(?=## 2\.)", readme_txt, re.S)
+        if not m:  # README nuevo (0.8+): bloque <details> "What's New"
+            m = re.search(r"<summary>\s*<strong>What's New</strong>\s*</summary>(.*?)</details>", readme_txt, re.S | re.I)
+        changelog = m.group(1 if m.re.groups else 0).strip() if m else readme_txt[:2500]
+    except Exception:
+        pass
+
+    html_files = []
+    try:
+        items = json.loads(_http_get_bytes(GOALTODAY_API, timeout=15).decode("utf-8"))
+        if isinstance(items, list):
+            html_files = [
+                {"name": it["name"], "size": it["size"], "downloadUrl": it["download_url"]}
+                for it in items
+                if it.get("type") == "file" and it["name"].lower().endswith(".html")
+            ]
+    except Exception:
+        # Fallback if api.github.com is rate-limited (403): extract Custom0.x.x.html & tools from README.md
+        found = sorted(set(re.findall(r"\b(?:Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
+        for name in found:
+            html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
+
+    custom_patchers = [f for f in html_files if f["name"].lower().startswith("custom")]
+    custom_patchers.sort(
+        key=lambda x: tuple(int(n) for n in re.findall(r"\d+", x["name"])) or (0,),
+        reverse=True,
+    )
+    local_names = set(os.listdir(PATCHER_DIR))
+    for p in html_files:
+        p["downloaded"] = p["name"] in local_names
+    return {
+        "latestPatcher": custom_patchers[0] if custom_patchers else None,
+        "allHtmlTools": html_files,
+        "changelog": changelog,
+    }
+
+
+def download_patcher(filename: str) -> dict:
+    ensure_dirs()
+    clean = os.path.basename(filename)
+    if not re.match(r"^[A-Za-z0-9._-]+\.html$", clean):
+        raise ValueError("Nombre de patcher inválido.")
+    url = f"{GOALTODAY_RAW}/{clean}"
+    dest = os.path.join(PATCHER_DIR, clean)
+    data = _http_get_bytes(url, timeout=60)
+    with open(dest, "wb") as f:
+        f.write(data)
+    return {"ok": True, "name": clean, "path": dest, "size": len(data)}
+
+
+def _version_tuple(text: str) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", text or "")
+    return tuple(int(n) for n in nums) if nums else (0,)
+
+
+def _download_url_follow_redirects(url: str, timeout: int = 90) -> bytes:
+    """Download URL safely even when CDN redirect headers contain unencoded spaces."""
+    try:
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+        return subprocess.check_output(
+            ["curl", "-4", "-fsSL", "--max-time", str(timeout), "-A", "Mozilla/5.0", url],
+            stderr=subprocess.PIPE,
+            creationflags=cflags,
+        )
+    except Exception:
+        # Fallback to urllib with manual Location space-encoding
+        cur = url
+        for _ in range(5):
+            req = urllib.request.Request(cur, headers={"User-Agent": "Mozilla/5.0"})
+            class _NoRedir(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            opener = urllib.request.build_opener(_NoRedir)
+            try:
+                with opener.open(req, timeout=timeout) as resp:
+                    return resp.read()
+            except urllib.error.HTTPError as e:
+                loc = e.headers.get("Location")
+                if e.code in (301, 302, 303, 307, 308) and loc:
+                    parts = urllib.parse.urlsplit(urllib.parse.urljoin(cur, loc))
+                    cur = urllib.parse.urlunsplit(
+                        (parts.scheme, parts.netloc, urllib.parse.quote(urllib.parse.unquote(parts.path)), parts.query, parts.fragment)
+                    )
+                    continue
+                raise
+        raise IOError("Demasiadas redirecciones descargando firmware.")
+
+
+def check_valeton_stock_updates() -> dict:
+    """Query official valeton.net GP-200 firmware list (category 131)."""
+    ensure_dirs()
+    releases = []
+    try:
+        raw = _http_get_bytes(VALETON_WPFD_GP200, timeout=15).decode("utf-8", errors="replace")
+        data = json.loads(raw)
+        for f in data.get("files", []):
+            title = str(f.get("post_title") or f.get("title") or "").strip()
+            link = str(f.get("linkdownload") or "").strip()
+            ext = str(f.get("ext") or "").lower()
+            if not link or ext not in ("zip", "bin"):
+                continue
+            if "gp-200" not in title.lower():
+                continue
+            vm = re.search(r"V(\d+\.\d+\.\d+)", title, re.I)
+            ver = f"V{vm.group(1)}" if vm else title
+            releases.append({
+                "id": f.get("ID"),
+                "title": title,
+                "version": ver,
+                "downloadUrl": link,
+                "sortKey": _version_tuple(ver),
+            })
+        releases.sort(key=lambda r: r["sortKey"], reverse=True)
+    except Exception:
+        pass
+    latest = None
+    if releases:
+        top = dict(releases[0])
+        top.pop("sortKey", None)
+        latest = top
+    return {
+        "latestStock": latest,
+        "releases": [{k: v for k, v in r.items() if k != "sortKey"} for r in releases[:6]],
+    }
+
+
+def get_online_catalog() -> dict:
+    """Combined latest Mod (Goaltoday GitHub) + latest Stock (valeton.net) + local cache fallback."""
+    ensure_dirs()
+    mod_info = check_goaltoday_updates()
+    stock_info = check_valeton_stock_updates()
+    local = list_local_firmware()
+
+    latest_mod = mod_info.get("latestPatcher")
+    if not latest_mod and local.get("patchers"):
+        ps = sorted(
+            [p for p in local["patchers"] if p["name"].lower().startswith("custom")],
+            key=lambda x: _version_tuple(x["name"]),
+            reverse=True,
+        )
+        if ps:
+            latest_mod = {"name": ps[0]["name"], "size": ps[0]["size"], "downloaded": True, "offlineOnly": True}
+
+    latest_stock = stock_info.get("latestStock")
+    cached_stock = [s for s in local.get("stock", []) if s.get("isVerifiedStock") or s["name"].lower().endswith(".bin")]
+
+    return {
+        "latestMod": latest_mod,
+        "latestStock": latest_stock,
+        "cachedStock": cached_stock[0] if cached_stock else None,
+        "modChangelog": mod_info.get("changelog") or "",
+    }
+
+
+def extract_mod_bin_from_html(
+    html_path: str,
+    nam_records: list[tuple[int, str, bytes]] | None = None,
+) -> tuple[bytes, str, dict, int]:
+    """Extract embedded FRMW .bin from Goaltoday Custom0.x.html, optionally injecting preserved NAM slots."""
+    from .flasher import inspect_frmw_image
+
+    with open(html_path, "r", encoding="utf-8", errors="replace") as f:
+        txt = f.read()
+    m_fw = re.search(r'<script[^>]*id=["\']firmware-data["\'][^>]*>([\s\S]*?)</script>', txt, re.I)
+    if not m_fw:
+        raise ValueError(f"{os.path.basename(html_path)} no contiene una imagen embebida 'firmware-data'.")
+    raw = bytearray(base64.b64decode(m_fw.group(1).strip()))
+
+    preserved = 0
+    if nam_records:
+        c_idx = txt.find("const C={")
+        if c_idx != -1:
+            try:
+                cfg, _ = json.JSONDecoder().raw_decode(txt, c_idx + len("const C="))
+                bank_off = int(cfg.get("bank", 0))
+                rec_bytes = int(cfg.get("recordBytes", 7552))
+                max_slots = int(cfg.get("slots", 32))
+                if bank_off > 48 and rec_bytes >= 7548 and bank_off + max_slots * rec_bytes <= len(raw):
+                    for slot, _, rec_raw in nam_records:
+                        if 0 <= slot < max_slots and len(rec_raw) in (7548, rec_bytes):
+                            dst = bank_off + slot * rec_bytes
+                            raw[dst : dst + rec_bytes] = b"\x00" * rec_bytes
+                            raw[dst : dst + len(rec_raw)] = rec_raw
+                            preserved += 1
+                    # Recompute Valeton 8-bit additive FRMW checksum at offset 14
+                    raw[14] = sum(raw[48:]) & 0xFF
+            except Exception:
+                preserved = 0
+
+    final_bytes = bytes(raw)
+    base_name = re.sub(r"\.html$", "", os.path.basename(html_path), flags=re.I)
+    bin_name = f"{base_name}_with_NAMs.bin" if preserved > 0 else f"{base_name}.bin"
+    img = inspect_frmw_image(final_bytes, bin_name)
+    out_path = os.path.join(MOD_DIR, bin_name)
+    with open(out_path, "wb") as out_f:
+        out_f.write(final_bytes)
+    return final_bytes, bin_name, img.summary(), preserved
+
+
+def fetch_latest_mod_bin(
+    device=None,
+    preserve_nams: bool = True,
+    progress_cb=None,
+) -> tuple[bytes, str, dict, int]:
+    """Download latest Goaltoday Custom0.x.html (or use cache), preserve NAMs if connected, return verified .bin."""
+    ensure_dirs()
+    if progress_cb:
+        progress_cb("Buscando última versión del Mod Goaltoday en GitHub...")
+    cat = get_online_catalog()
+    latest = cat.get("latestMod")
+    if not latest:
+        raise RuntimeError("No se encontró ninguna versión de Goaltoday Mod online ni descargada localmente.")
+    html_name = latest["name"]
+    html_path = os.path.join(PATCHER_DIR, html_name)
+    if not os.path.isfile(html_path):
+        if progress_cb:
+            progress_cb(f"Descargando {html_name} desde Goaltoday GitHub...")
+        download_patcher(html_name)
+
+    nam_records: list[tuple[int, str, bytes]] = []
+    if preserve_nams and device is not None and getattr(device, "connected", False) and not getattr(device, "offline_mode", False):
+        if device.supports(512):
+            if progress_cb:
+                progress_cb("Leyendo tus NAMs instalados en la GP-200 para conservarlos...")
+            try:
+                nam_records = device.read_all_nam_records()
+            except Exception:
+                nam_records = []
+
+    if progress_cb:
+        progress_cb(
+            f"Extrayendo y verificando {html_name}"
+            + (f" (+ {len(nam_records)} NAMs conservados)..." if nam_records else "...")
+        )
+    return extract_mod_bin_from_html(html_path, nam_records=nam_records if nam_records else None)
+
+
+def fetch_latest_stock_bin(progress_cb=None) -> tuple[bytes, str, dict]:
+    """Download latest official Valeton GP-200 Stock firmware ZIP from valeton.net and extract verified .bin."""
+    from .flasher import inspect_frmw_image
+
+    ensure_dirs()
+    if progress_cb:
+        progress_cb("Consultando última versión Stock oficial en valeton.net...")
+    info = check_valeton_stock_updates()
+    latest = info.get("latestStock")
+    if not latest:
+        # Fallback to local cached verified stock .bin
+        local = list_local_firmware()
+        for s in local.get("stock", []):
+            if s["name"].lower().endswith(".bin") and os.path.isfile(s["path"]):
+                with open(s["path"], "rb") as f:
+                    raw = f.read()
+                img = inspect_frmw_image(raw, s["name"])
+                return raw, s["name"], img.summary()
+        raise RuntimeError("No se pudo conectar a valeton.net y no hay ningún .bin Stock guardado localmente.")
+
+    ver_clean = re.sub(r"[^A-Za-z0-9._-]", "_", latest["version"])
+    cached_name = f"GP-200_Stock_{ver_clean}.bin"
+    cached_path = os.path.join(STOCK_DIR, cached_name)
+    if os.path.isfile(cached_path):
+        with open(cached_path, "rb") as f:
+            raw = f.read()
+        img = inspect_frmw_image(raw, cached_name)
+        return raw, cached_name, img.summary()
+
+    if progress_cb:
+        progress_cb(f"Descargando Stock oficial {latest['version']} desde valeton.net...")
+    blob = _download_url_follow_redirects(latest["downloadUrl"], timeout=90)
+    bin_bytes = None
+    if blob[:4] == b"FRMW":
+        bin_bytes = blob
+    else:
+        with zipfile.ZipFile(io.BytesIO(blob)) as zf:
+            bin_members = [n for n in zf.namelist() if n.lower().endswith(".bin") and not os.path.basename(n).startswith(".")]
+            if not bin_members:
+                raise ValueError("El archivo .zip oficial de Valeton no contiene ningún archivo .bin.")
+            bin_bytes = zf.read(bin_members[0])
+
+    if progress_cb:
+        progress_cb(f"Verificando integridad FRMW de {cached_name}...")
+    img = inspect_frmw_image(bin_bytes, cached_name)
+    with open(cached_path, "wb") as f:
+        f.write(bin_bytes)
+    return bin_bytes, cached_name, img.summary()
