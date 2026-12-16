@@ -19,7 +19,7 @@ from .netsec import validate_public_http_url
 UA = "Mozilla/5.0 (X11; Linux x86_64) Live-Studio/1.9.0"
 GP_BASE = "https://guitarpatches.com"
 MYTHIC_URL = "https://www.mythicfx.co.uk/mfx-patches"
-LIVESTAGE_CLOUD_INDEX = "https://copperchainlabs.github.io/presets/index.json"
+LIVESTAGE_CLOUD_INDEX = "https://copperchain-labs.github.io/presets/index.json"
 
 _CACHE: dict[tuple, tuple[float, dict]] = {}
 CACHE_TTL = 300.0
@@ -201,7 +201,7 @@ def _fetch_livestage(query: str = "") -> dict:
                 "sourceLabel": "Live Studio",
                 "image": str(x.get("image") or ""),
                 "description": str(x.get("description") or "Preset oficial de Live Studio para Valeton GP-200."),
-                "pageUrl": str(x.get("pageUrl") or "https://copperchainlabs.github.io/"),
+                "pageUrl": str(x.get("pageUrl") or "https://copperchain-labs.github.io/"),
                 "downloadUrl": str(x.get("downloadUrl") or x.get("url") or ""),
             }
             if item["downloadUrl"]:

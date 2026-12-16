@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://copperchainlabs.github.io/">
+  <a href="https://copperchain-labs.github.io/">
     <img src="https://img.shields.io/badge/Portal_Oficial-Descargar-D71921?style=for-the-badge&logo=githubpages&logoColor=white" alt="Portal Oficial de Descargas" />
   </a>
-  <a href="https://github.com/copperchainlabs/Live-Studio/releases/latest">
+  <a href="https://github.com/copperchain-labs/Live-Studio/releases/latest">
     <img src="https://img.shields.io/badge/Versi%C3%B3n-v1.9.0-10b981?style=for-the-badge" alt="Versión v1.9.0" />
   </a>
   <a href="LICENSE">
@@ -42,9 +42,9 @@
 
 ## Descarga oficial
 
-- **Portal oficial de descargas:** [https://copperchainlabs.github.io/](https://copperchainlabs.github.io/)
-- **Windows 10 / 11 (Instalador):** [Live-Studio-Windows-Setup.exe](https://copperchainlabs.github.io/downloads/Live-Studio-Windows-Setup.exe)
-- **Android (APK):** [Live-Studio-Android.apk](https://copperchainlabs.github.io/downloads/Live-Studio-Android.apk)
+- **Portal oficial de descargas:** [https://copperchain-labs.github.io/](https://copperchain-labs.github.io/)
+- **Windows 10 / 11 (Instalador):** [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe)
+- **Android (APK):** [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk)
 - **Linux (Arch / Ubuntu / Fedora):** instalación rápida en una línea (ver [Guía de instalación](#guía-de-instalación-y-uso))
 
 ---
@@ -195,7 +195,7 @@
 ## Guía de instalación y uso
 
 ### 1. Windows 10 / 11
-1. Descargá **`Live-Studio-Windows-Setup.exe`** desde **[copperchainlabs.github.io](https://copperchainlabs.github.io/)**.
+1. Descargá **`Live-Studio-Windows-Setup.exe`** desde **[copperchain-labs.github.io](https://copperchain-labs.github.io/)**.
 2. Ejecutá el instalador. Es 100% autocontenido (no requiere instalar Python ni drivers externos), crea accesos directos en el Escritorio y Menú Inicio, e incluye desinstalador oficial.
 3. Enchufá tu Valeton GP-200 por USB y abrí **Live Studio**.
 
@@ -203,15 +203,15 @@
 Instalá desde la terminal en una sola línea (funciona con `git` o solo `curl`/`wget` + `python3`):
 
 ```bash
-curl -fsSL https://copperchainlabs.github.io/downloads/install_linux.sh | bash
+curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh | bash
 ```
 
-*(Si no tenés `curl`, podés usar `wget -qO- https://copperchainlabs.github.io/downloads/install_linux.sh | bash`)*
+*(Si no tenés `curl`, podés usar `wget -qO- https://copperchain-labs.github.io/downloads/install_linux.sh | bash`)*
 
 Crea automáticamente el acceso directo **Live Studio** en el menú de aplicaciones (con ícono oficial) y el comando de terminal `live-studio`. Para desinstalarlo en cualquier momento, ejecutá el script con `--uninstall`.
 
 ### 3. Android
-1. Descargá **`Live-Studio-Android.apk`** desde **[copperchainlabs.github.io](https://copperchainlabs.github.io/)** e instalalo.
+1. Descargá **`Live-Studio-Android.apk`** desde **[copperchain-labs.github.io](https://copperchain-labs.github.io/)** e instalalo.
 2. Elegí cómo querés trabajar desde el asistente de conexión:
    - **Wi-Fi / Hotspot**: asegurate de estar en la misma red que tu PC (o activá el Hotspot del teléfono) y tocá **Buscar mi PC**.
    - **USB-C OTG**: enchufá un cable USB-C OTG directo del celular a la Valeton GP-200 y tocá **Conectar GP-200 por USB-C**.
@@ -237,15 +237,15 @@ Live Studio se apoya en la investigación abierta de la comunidad de **Valeton G
 
 ¿Encontraste un error, un problema con tu pedalera o tenés una sugerencia para mejorar Live Studio? Podés enviarlo directamente desde GitHub Issues (con formulario guiado):
 
-- **Reportar un error o enviar sugerencias:** [Abrir un nuevo reporte en GitHub Issues](https://github.com/copperchainlabs/Live-Studio/issues/new/choose)
-- **Ver reportes y mejoras en curso:** [Lista de Issues](https://github.com/copperchainlabs/Live-Studio/issues)
+- **Reportar un error o enviar sugerencias:** [Abrir un nuevo reporte en GitHub Issues](https://github.com/copperchain-labs/Live-Studio/issues/new/choose)
+- **Ver reportes y mejoras en curso:** [Lista de Issues](https://github.com/copperchain-labs/Live-Studio/issues)
 
 ---
 
 ## Ejecutar desde el código fuente
 
 ```bash
-git clone https://github.com/copperchainlabs/Live-Studio.git
+git clone https://github.com/copperchain-labs/Live-Studio.git
 cd Live-Studio
 ./launch.sh          # Linux (Python 3, sin dependencias pip obligatorias)
 # En Windows:
