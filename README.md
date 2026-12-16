@@ -19,8 +19,11 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
   </a>
+  <a href="https://copperchain.gumroad.com/l/Live-Studio">
+    <img src="https://img.shields.io/badge/Support_(USD)-Gumroad-e3a857?style=for-the-badge&logo=gumroad&logoColor=141210" alt="Support on Gumroad (USD)" />
+  </a>
   <a href="https://cafecito.app/copperchain">
-    <img src="https://img.shields.io/badge/Apoyar-Cafecito-d97706?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Apoyar en Cafecito" />
+    <img src="https://img.shields.io/badge/Apoyar_(ARS)-Cafecito-d97706?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Apoyar en Cafecito (Argentina)" />
   </a>
   <img src="https://img.shields.io/badge/Plataformas-Windows_%C2%B7_Linux_%C2%B7_Android-0ea5e9?style=for-the-badge" alt="Windows · Linux · Android" />
   <br/>
@@ -240,7 +243,8 @@ Live Studio se apoya en la investigación abierta de la comunidad de **Valeton G
 
 **Live Studio** es 100% gratuito y de código abierto (GPL-3.0). Si te ahorró tiempo en el estudio o en vivo y querés dar una mano para seguir sumando funciones y manteniendo el proyecto:
 
-- **Invitar un Cafecito (Argentina · ARS):** [cafecito.app/copperchain](https://cafecito.app/copperchain)
+- **Internacional (Tarjeta / Apple Pay / Google Pay · USD):** [copperchain.gumroad.com/l/Live-Studio](https://copperchain.gumroad.com/l/Live-Studio)
+- **Argentina (Mercado Pago · ARS):** [cafecito.app/copperchain](https://cafecito.app/copperchain)
 
 ---
 
