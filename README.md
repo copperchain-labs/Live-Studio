@@ -19,6 +19,9 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
   </a>
+  <a href="https://cafecito.app/copperchain">
+    <img src="https://img.shields.io/badge/Apoyar-Cafecito-d97706?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="Apoyar en Cafecito" />
+  </a>
   <img src="https://img.shields.io/badge/Plataformas-Windows_%C2%B7_Linux_%C2%B7_Android-0ea5e9?style=for-the-badge" alt="Windows · Linux · Android" />
   <br/>
   <img src="https://img.shields.io/badge/Estado-Experimental_%C2%B7_En_desarrollo-f59e0b?style=for-the-badge" alt="Proyecto experimental en desarrollo" />
@@ -230,6 +233,14 @@ Crea automáticamente el acceso directo **Live Studio** en el menú de aplicacio
 ## Créditos y tecnologías base
 
 Live Studio se apoya en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday MX42/MX43**, **Neural Amp Modeler (NAM)** y **TONE3000**.
+
+---
+
+## Apoyar el proyecto
+
+**Live Studio** es 100% gratuito y de código abierto (GPL-3.0). Si te ahorró tiempo en el estudio o en vivo y querés dar una mano para seguir sumando funciones y manteniendo el proyecto:
+
+- **Invitar un Cafecito (Argentina · ARS):** [cafecito.app/copperchain](https://cafecito.app/copperchain)
 
 ---
 
