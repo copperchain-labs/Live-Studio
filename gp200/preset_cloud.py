@@ -1,6 +1,6 @@
 """Unified Online Preset Cloud meta-search & 1-click .prst/.zip importer.
 Aggregates GuitarPatches.com (230+ GP-200 patches), MythicFX.co.uk (27 artist/amp GP-200 packs with studio banners),
-and Live Stage Labs Cloud (livestage-labs.github.io/presets/index.json), plus direct URL import.
+and CopperChain Cloud (copperchain-labs.github.io/presets/index.json), plus direct URL import.
 """
 from __future__ import annotations
 
@@ -14,12 +14,13 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from .netsec import validate_public_http_url
+from .netsec import safe_urlopen, validate_public_http_url
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) Live-Studio/1.9.0"
 GP_BASE = "https://guitarpatches.com"
 MYTHIC_URL = "https://www.mythicfx.co.uk/mfx-patches"
-LIVESTAGE_CLOUD_INDEX = "https://copperchain-labs.github.io/presets/index.json"
+COPPERCHAIN_CLOUD_INDEX = "https://copperchain-labs.github.io/presets/index.json"
+LIVESTAGE_CLOUD_INDEX = COPPERCHAIN_CLOUD_INDEX
 
 _CACHE: dict[tuple, tuple[float, dict]] = {}
 CACHE_TTL = 300.0
@@ -30,11 +31,7 @@ def _http_fetch(url: str, data: bytes | None = None, timeout: int = 16, max_byte
     if data is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded"
     req = urllib.request.Request(url, data=data, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        chunk = resp.read(max_bytes + 1)
-        if len(chunk) > max_bytes:
-            raise ValueError("El archivo remoto supera el límite de tamaño permitido.")
-        return chunk
+    return safe_urlopen(req, timeout=timeout, max_bytes=max_bytes)
 
 
 def _parse_guitarpatches_html(page_html: str, page: int = 1) -> dict:
@@ -230,7 +227,7 @@ def list_cloud_presets(source: str = "all", page: int = 1, query: str = "", sort
         res = _fetch_guitarpatches(page=page, query=q, sort=sort)
     elif src == "mythicfx":
         res = _fetch_mythicfx(query=q)
-    elif src == "livestage":
+    elif src in ("livestage", "copperchain"):
         res = _fetch_livestage(query=q)
     else:
         gp_items: list[dict] = []
@@ -298,7 +295,10 @@ def download_preset_bytes(url: str, suggested_name: str = "cloud_preset.prst") -
             zi = zf.getinfo(prsts[0])
             if zi.file_size > 256 * 1024:
                 raise ValueError("Archivo .prst dentro del ZIP excede el tamaño válido.")
-            fname = prsts[0].rsplit("/", 1)[-1]
+            raw_inner = prsts[0].replace("\\", "/").rsplit("/", 1)[-1]
+            fname = re.sub(r"[^A-Za-z0-9._ -]", "_", raw_inner).strip(". ") or "cloud_preset.prst"
+            if not fname.lower().endswith(".prst"):
+                fname += ".prst"
             raw = zf.read(prsts[0])
             return fname, raw
 

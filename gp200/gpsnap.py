@@ -13,6 +13,8 @@ import os
 import struct
 import time
 import urllib.request
+
+from .netsec import safe_urlopen
 import zlib
 
 from .protocol import encode_frames
@@ -451,8 +453,7 @@ def fetch_gpsnap_catalog(force: bool = False) -> dict | None:
         return _catalog_cache[1]
     try:
         req = urllib.request.Request(GPSNAP_VERSIONS_URL, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        data = json.loads(safe_urlopen(req, timeout=8, max_bytes=512 * 1024, require_https=True).decode("utf-8", errors="replace"))
         versions = [v for v in (data.get("versions") or []) if not v.get("prerelease")]
         latest = versions[0] if versions else (data.get("versions") or [None])[0]
         if not latest:
@@ -540,8 +541,7 @@ def build_latest_gpsnap_bin(progress_cb=None) -> tuple[bytes, str, dict]:
     if progress_cb:
         progress_cb(f"Descargando parche oficial GP-Snap v{cat['version']}...")
     req = urllib.request.Request(cat["patchUrl"], headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        patch_raw = resp.read()
+    patch_raw = safe_urlopen(req, timeout=25, max_bytes=8 * 1024 * 1024, require_https=True)
     if cat.get("patchSha256") and hashlib.sha256(patch_raw).hexdigest().lower() != cat["patchSha256"].lower():
         raise ValueError("El archivo .patch de GP-Snap no coincide con el SHA-256 oficial.")
 

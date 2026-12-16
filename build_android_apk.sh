@@ -11,9 +11,16 @@ python3 "${DIR}/sync_android_assets.py"
 
 echo "[2/2] Building GP200-Mod-Studio.apk..."
 cd "${DIR}/android-app"
-gradle assembleDebug --no-daemon
-
-APK_SRC="${DIR}/android-app/app/build/outputs/apk/debug/app-debug.apk"
+SIGN_PROPS="${LIVESTAGE_SIGNING_PROPS:-$HOME/.config/livestage-labs/signing/signing.properties}"
+if [[ -f "$SIGN_PROPS" ]]; then
+  echo "      (Using Release signing + R8 from $SIGN_PROPS)"
+  gradle assembleRelease --no-daemon
+  APK_SRC="${DIR}/android-app/app/build/outputs/apk/release/app-release.apk"
+else
+  echo "      (No release signing.properties found; building debug APK)"
+  gradle assembleDebug --no-daemon
+  APK_SRC="${DIR}/android-app/app/build/outputs/apk/debug/app-debug.apk"
+fi
 APK_OUT="${DIR}/GP200-Mod-Studio.apk"
 cp -f "$APK_SRC" "$APK_OUT"
 cp -f "$APK_SRC" "${DIR}/Live-Studio.apk"

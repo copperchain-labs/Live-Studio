@@ -19,7 +19,7 @@ from gp200.device import Gp200Device
 from gp200 import firmware as fw
 from gp200 import flasher as fw_flasher
 from gp200 import fw_customizer as fw_custom
-from gp200.netsec import validate_public_http_url
+from gp200.netsec import safe_urlopen, validate_public_http_url
 from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR
 from gp200.remote import RemoteManager, is_local_client
 from gp200.tone3000 import Tone3000Manager
@@ -1123,8 +1123,7 @@ class Handler(BaseHTTPRequestHandler):
                     },
                 )
                 try:
-                    with urllib.request.urlopen(req, timeout=12) as resp:
-                        raw_html = resp.read(2_500_000).decode("utf-8", errors="replace")
+                    raw_html = safe_urlopen(req, timeout=12, max_bytes=2_500_000).decode("utf-8", errors="replace")
                 except Exception as exc:
                     raise ValueError(f"No se pudo leer esa página directamente ({exc}). Copiá la letra/acordes y pegala abajo.")
                 if re_mod.search(r"cf-turnstile|g-recaptcha|captcha|Just a moment", raw_html, re_mod.I):

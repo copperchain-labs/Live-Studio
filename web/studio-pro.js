@@ -780,7 +780,7 @@
           <option value="all">Todas las fuentes</option>
           <option value="mythicfx">MythicFX · Banners</option>
           <option value="guitarpatches">GuitarPatches · 230+</option>
-          <option value="livestage">Live Studio Cloud</option>
+          <option value="livestage">CopperChain Cloud</option>
         </select>
         <select id="cloudSortSel" title="Orden">
           <option value="date">Destacados</option>

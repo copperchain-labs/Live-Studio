@@ -376,6 +376,68 @@ class DemoDeviceProxy:
         self._dual["panA" if int(branch) == 0 else "panB"] = int(value)
         return self._bump()
 
+    def set_chain_fx_loop(self, mode: str, send_group: int = 2, send_rank: int = 0, return_group: int = 2, return_rank: int = 0):
+        if not self.demo_enabled:
+            return self._real.set_chain_fx_loop(mode, send_group, send_rank, return_group, return_rank)
+        self._dual["chainFx"] = {
+            "enabled": str(mode).lower() != "off",
+            "mode": str(mode).lower(),
+            "sendGroup": int(send_group),
+            "sendRank": int(send_rank),
+            "returnGroup": int(return_group),
+            "returnRank": int(return_rank),
+            "word": 0,
+        }
+        return self._bump()
+
+    def set_preset_ctrl(self, slot: int, mask: int):
+        if not self.demo_enabled:
+            return self._real.set_preset_ctrl(slot, mask)
+        self._doc.patch_ctrl_local(int(slot), int(mask))
+        return self._bump()
+
+    def set_preset_expression(self, slot: int, module: int, parameter: int, min_val=None, max_val=None):
+        if not self.demo_enabled:
+            return self._real.set_preset_expression(slot, module, parameter, min_val=min_val, max_val=max_val)
+        self._doc.patch_expression_local(int(slot), int(module), int(parameter), min_val=min_val, max_val=max_val)
+        return self._bump()
+
+    def set_preset_quick(self, slot: int, module: int, parameter: int):
+        if not self.demo_enabled:
+            return self._real.set_preset_quick(slot, module, parameter)
+        self._doc.patch_quick_local(int(slot), int(module), int(parameter))
+        return self._bump()
+
+    def set_preset_patch_options(self, pan=None, send_level=None, return_level=None, loop_mode=None):
+        if not self.demo_enabled:
+            return self._real.set_preset_patch_options(pan=pan, send_level=send_level, return_level=return_level, loop_mode=loop_mode)
+        self._doc.patch_options_local(pan=pan, send_level=send_level, return_level=return_level, loop_mode=loop_mode)
+        return self._bump()
+
+    def send_midi_cc_batch(self, messages: list[dict], channel=None):
+        if not self.demo_enabled:
+            return self._real.send_midi_cc_batch(messages, channel)
+        return {"ok": True, "sent": len(messages or [])}
+
+    def reset_footswitch_template(self, template: int):
+        if not self.demo_enabled:
+            return self._real.reset_footswitch_template(template)
+        return copy.deepcopy(self._settings)
+
+    def get_scene_footswitches(self):
+        if not self.demo_enabled:
+            return self._real.get_scene_footswitches()
+        return {"supported": True, "slots": list(self._settings.get("sceneFootswitches", [0] * 16))}
+
+    def set_scene_footswitch(self, slot: int, action: int):
+        if not self.demo_enabled:
+            return self._real.set_scene_footswitch(slot, action)
+        slots = list(self._settings.get("sceneFootswitches", [0] * 16))
+        if 0 <= int(slot) < len(slots):
+            slots[int(slot)] = int(action)
+        self._settings["sceneFootswitches"] = slots
+        return {"supported": True, "slots": slots}
+
     def scene_action(self, action: str, scene=None, name=None, ctrl=None):
         if not self.demo_enabled:
             return self._real.scene_action(action, scene, name=name, ctrl=ctrl)

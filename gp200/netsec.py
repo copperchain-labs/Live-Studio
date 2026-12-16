@@ -4,6 +4,40 @@ from __future__ import annotations
 import ipaddress
 import socket
 import urllib.parse
+import urllib.request
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Re-validate every HTTP redirect target against SSRF before following it."""
+
+    def __init__(self, *, require_https: bool = False):
+        super().__init__()
+        self._require_https = require_https
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        abs_url = urllib.parse.urljoin(req.full_url, newurl)
+        validate_public_http_url(abs_url, require_https=self._require_https)
+        return super().redirect_request(req, fp, code, msg, headers, abs_url)
+
+
+def safe_urlopen(
+    req_or_url: str | urllib.request.Request,
+    *,
+    timeout: float = 15,
+    max_bytes: int | None = None,
+    require_https: bool = False,
+) -> bytes:
+    """Fetch a public HTTP(S) URL validating both the initial URL and all redirect hops."""
+    url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
+    validate_public_http_url(url, require_https=require_https)
+    opener = urllib.request.build_opener(_SafeRedirectHandler(require_https=require_https))
+    with opener.open(req_or_url, timeout=timeout) as resp:
+        if max_bytes is not None:
+            chunk = resp.read(max_bytes + 1)
+            if len(chunk) > max_bytes:
+                raise ValueError("El archivo remoto supera el límite de tamaño permitido.")
+            return chunk
+        return resp.read()
 
 
 def validate_public_http_url(url: str, *, require_https: bool = False) -> str:
