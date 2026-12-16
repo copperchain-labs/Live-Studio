@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native Linux Desktop Window for GP-200 Mod Studio (GTK3 + WebKit2GTK 4.1, Wayland/Hyprland ready)."""
+"""Native Linux Desktop Window for Live Studio (GTK3 + WebKit2GTK 4.1, Wayland/X11 ready)."""
 import os
 import signal
 import subprocess
@@ -115,7 +115,7 @@ class Gp200Window(Gtk.ApplicationWindow):
 
         self.add(self.webview)
         self.connect("key-press-event", self._on_key_press)
-        self.webview.load_uri(BASE_URL)
+        self.webview.load_uri(f"{BASE_URL}?v={int(time.time())}")
         self.show_all()
 
     def _on_js_set_zoom(self, _ucm, js_result):

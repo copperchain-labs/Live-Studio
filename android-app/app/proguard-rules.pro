@@ -1,6 +1,9 @@
-# Keep WebView JavaScript bridge methods intact while obfuscating the rest of the app
+# Keep WebView JavaScript bridge & USB-MIDI driver completely intact under R8
 -keepattributes *Annotation*,JavascriptInterface
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+-keep class com.gp200.modstudio.MainActivity$GP200Bridge { *; }
+-keep class com.gp200.modstudio.Gp200UsbMidi { *; }
+-keep class com.gp200.modstudio.Gp200UsbMidi$* { *; }
 -dontwarn android.webkit.**

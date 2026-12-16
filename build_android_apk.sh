@@ -22,7 +22,7 @@ python3 - <<'PY' "${DIR}"
 import hashlib, json, os, re, sys
 root = sys.argv[1]
 h = hashlib.sha256()
-for rel in ("web/mobile.html", "web/pedal-art.js", "web/songbook.js", "web/cloud-sync.js", "web/icon.svg"):
+for rel in ("web/mobile.html", "web/pedal-art.js", "web/gear-info.js", "web/i18n.js", "web/songbook.js", "web/cloud-sync.js", "web/icon.svg"):
     p = os.path.join(root, rel)
     if os.path.isfile(p):
         h.update(open(p, "rb").read())

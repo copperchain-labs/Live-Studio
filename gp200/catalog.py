@@ -1,4 +1,5 @@
 """MX42/MX43 Catalog & NAM A2 Lite codec matching Goaltoday's GP200_Custom_Editor."""
+import hashlib
 import json
 import math
 import os
@@ -9,6 +10,23 @@ from .protocol import crc32_bytes
 
 MODULES = ["PRE", "WAH", "DST", "AMP", "NR", "CAB", "EQ", "MOD", "DLY", "RVB", "VOL"]
 FAMILIES = MODULES + ["NAM"]
+
+# Authentic Valeton GP-200 hardware V1.8.2/MX42 CAB ordinal order (confirmed via MXE1 cab_map 3/1).
+# Baking this as default ensures Offline Mode, Android catalog.js, and USB-OTG match real hardware 1:1.
+DEFAULT_GP200_CAB_ORDER = [
+    0x0A000000, 0x0A000001, 0x0A000002, 0x0A000014, 0x0A00000B, 0x0A000003, 0x0A000004, 0x0A000012,
+    0x0A00001B, 0x0A000016, 0x0A00001E, 0x0A000011, 0x0A00000E, 0x0A000013, 0x0A00001F, 0x0A000020,
+    0x0A000021, 0x0A000022, 0x0A000030, 0x0A00002B, 0x0A000008, 0x0A00000F, 0x0A000005, 0x0A000006,
+    0x0A000007, 0x0A000010, 0x0A00000A, 0x0A00000D, 0x0A000024, 0x0A000009, 0x0A000019, 0x0A00000C,
+    0x0A000015, 0x0A000017, 0x0A000018, 0x0A00001A, 0x0A00001C, 0x0A00001D, 0x0A000023, 0x0A000025,
+    0x0A000026, 0x0A000027, 0x0A000028, 0x0A000029, 0x0A00002A, 0x0A00002C, 0x0A00002D, 0x0A00002E,
+    0x0A00002F, 0x0A000031, 0x0A000032, 0x0A000037, 0x0A000033, 0x0A000039, 0x0A000035, 0x0A000036,
+    0x0A000034, 0x0A000038, 0x0A00003B, 0x0A00003A, 0x0A00003C, 0x0A00003D, 0x0A00003E, 0x0A00003F,
+    0x0A000040, 0x0A000041, 0x0A000042, 0x0A000043, 0x0A000044, 0x0A000045,
+    0x0A100000, 0x0A100001, 0x0A100002, 0x0A100003, 0x0A100004, 0x0A100005, 0x0A100006, 0x0A100007,
+    0x0A100008, 0x0A100009, 0x0A10000A, 0x0A10000B, 0x0A10000C, 0x0A10000D, 0x0A10000E, 0x0A10000F,
+    0x0A100010, 0x0A100011, 0x0A100012, 0x0A100013,
+]
 
 NAM_MAGIC = 0x314D414E  # "NAM1"
 NAM_ARCH = 0x41324C31   # "A2L1"
@@ -34,6 +52,8 @@ class Mx42Catalog:
         self.cab_templates: dict[int, dict] = {}
         self.cab_baseline: list[int] = []
         self.has_device_cab_map = False
+        self.active_mod_profile: str = ""
+        self.mod_overrides: dict[int, dict] = {}
         self.nam_labels: list[str] = [f"NAM {i+1:02d} · vacío" for i in range(32)]
         self.nam_names_raw: list[str] = ["" for _ in range(32)]
 
@@ -70,6 +90,37 @@ class Mx42Catalog:
         self.cab_baseline = [self.algorithms[(5, i)]["nativeCode"] for i in range(self.counts[5])]
         for idx, cid in enumerate(self.cab_baseline):
             self.cab_templates[cid] = self.algorithms[(5, idx)]
+        # Label User IR defaults clearly ("IR 01 · vacío" .. "IR 20 · vacío") before device connects
+        for idx in range(20):
+            cid = 0x0A100000 + idx
+            if cid in self.cab_templates:
+                self.cab_templates[cid]["name"] = f"IR {idx+1:02d} · vacío"
+        # Apply authentic Valeton GP-200 hardware CAB order immediately as baseline
+        self.apply_cab_map(DEFAULT_GP200_CAB_ORDER)
+        self.has_device_cab_map = False
+
+    def catalog_revision(self) -> str:
+        """Short stable hash of dynamic catalog state (mod profile + CAB order/User IR names + NAM names)."""
+        h = hashlib.sha1()
+        h.update(self.active_mod_profile.encode("utf-8"))
+        h.update(b"|1|" if self.has_device_cab_map else b"|0|")
+        for i in range(self.counts[5]):
+            a = self.algorithms.get((5, i))
+            if a:
+                h.update(f"{a['nativeCode']}:{a['name']}|".encode("utf-8", errors="ignore"))
+        for nm in self.nam_labels:
+            h.update(f"{nm}|".encode("utf-8", errors="ignore"))
+        return h.hexdigest()[:12]
+
+    def resolve_ordinal(self, family: int, ordinal: int, native_code: int | None = None) -> int:
+        """Prefer exact nativeCode match when provided so stale client caches can never pick the wrong CAB/FX."""
+        if native_code is not None and int(native_code) > 0 and family != 11:
+            nc = int(native_code)
+            for i in range(self.counts[family]):
+                a = self.algorithms.get((family, i))
+                if a and int(a["nativeCode"]) == nc:
+                    return i
+        return int(ordinal)
 
     def apply_cab_map(self, ids: list[int]):
         if not ids or len(ids) > 256 or len(set(ids)) != len(ids):
@@ -152,6 +203,18 @@ class Mx42Catalog:
                     "isNone": False,
                     "known": True,
                 }
+        # Cross-slot nativeCode match (supports GP-Snap Guests: Delays/Reverbs placed in any block)
+        for (fam, ord_idx), alg in self.algorithms.items():
+            if alg["nativeCode"] == code:
+                return {
+                    "slot": physical_slot,
+                    "family": fam,
+                    "familyName": FAMILIES[fam],
+                    "ordinal": ord_idx,
+                    "code": code,
+                    "isNone": False,
+                    "known": True,
+                }
         return {
             "slot": physical_slot,
             "family": physical_slot,
@@ -173,10 +236,56 @@ class Mx42Catalog:
             return self.algorithms[(family, ordinal)]["nativeCode"]
         return 0xE9000000 | (family << 16) | ordinal
 
+    def load_gpforge_overlay(self, enabled: bool):
+        """Enable or disable the GP Forge 72-effect catalog overlay (refs/data/gpforge-catalog.json)."""
+        if not enabled:
+            if self.active_mod_profile == "gpforge":
+                self.apply_mod_profile("", None)
+            return
+        fp = os.path.join(self.data_dir, "gpforge-catalog.json")
+        if os.path.isfile(fp):
+            with open(fp, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.apply_mod_profile("gpforge", data)
+
+    def apply_mod_profile(self, name: str, profile: dict | None):
+        """Apply an optional third-party mod JSON effect/parameter overlay (e.g. GP Forge / custom mods)."""
+        self.active_mod_profile = str(name or "").strip() if profile else ""
+        self.mod_overrides = {}
+        if not isinstance(profile, dict):
+            return
+        for raw_code, spec in (profile.get("effects") or {}).items():
+            try:
+                cid = int(str(raw_code), 0)
+            except Exception:
+                continue
+            if isinstance(spec, dict):
+                self.mod_overrides[cid] = spec
+
     def find_algorithm(self, physical_slot: int, code: int) -> dict | None:
         ident = self.identity(physical_slot, code)
+        override = self.mod_overrides.get(code)
         if not ident["known"]:
-            return None
+            # Safe fallback for unknown effectCodes from third-party/future custom firmware mods
+            fam = physical_slot if 0 <= physical_slot < len(FAMILIES) else 0
+            params = (
+                override.get("parameters")
+                if override and isinstance(override.get("parameters"), list)
+                else [
+                    {"slot": i, "name": f"Param {i + 1}", "min": 0.0, "max": 100.0, "step": 1.0, "default": 50.0, "kind": "Knob", "unit": "", "menus": []}
+                    for i in range(15)
+                ]
+            )
+            return {
+                "family": fam,
+                "familyName": (override.get("familyName") if override else None) or FAMILIES[fam],
+                "ordinal": -1,
+                "code": code,
+                "name": (override.get("name") if override else None) or f"Mod FX 0x{code:08X}",
+                "isNone": False,
+                "customModFx": True,
+                "parameters": params,
+            }
         fam = ident["family"]
         ord_idx = ident["ordinal"]
         if ident["isNone"]:
@@ -194,6 +303,15 @@ class Mx42Catalog:
         base["isNone"] = False
         if fam == 11:
             base["name"] = self.nam_labels[ord_idx]
+        effective_override = override or self.mod_overrides.get(base["nativeCode"])
+        if effective_override:
+            if effective_override.get("name"):
+                base["name"] = str(effective_override["name"])
+            if isinstance(effective_override.get("parameters"), list) and effective_override["parameters"]:
+                base["parameters"] = effective_override["parameters"]
+            if effective_override.get("replaces"):
+                base["replaces"] = str(effective_override["replaces"])
+            base["customModFx"] = True
         return base
 
     def family_algorithms(self, physical_slot: int, family: int) -> list[dict]:
@@ -212,13 +330,17 @@ class Mx42Catalog:
             items = []
             for i in range(self.counts[f_idx]):
                 a = self.algorithms[(f_idx, i)]
-                nm = self.nam_labels[i] if f_idx == 11 else a["name"]
+                ov = self.mod_overrides.get(a["nativeCode"])
+                nm = self.nam_labels[i] if f_idx == 11 else (str(ov["name"]) if (ov and ov.get("name")) else a["name"])
+                params = ov["parameters"] if (ov and isinstance(ov.get("parameters"), list) and ov["parameters"]) else a["parameters"]
                 items.append(
                     {
                         "ordinal": i,
                         "name": nm,
                         "nativeCode": a["nativeCode"],
-                        "parameters": a["parameters"],
+                        "parameters": params,
+                        "customModFx": bool(ov),
+                        "replaces": str(ov.get("replaces") or "") if ov else "",
                     }
                 )
             items.append(
@@ -231,7 +353,12 @@ class Mx42Catalog:
                 }
             )
             fams.append({"id": f_idx, "name": f_name, "algorithms": items})
-        return {"families": fams, "modules": MODULES}
+        return {
+            "families": fams,
+            "modules": MODULES,
+            "activeModProfile": self.active_mod_profile,
+            "catalogRevision": self.catalog_revision(),
+        }
 
     # --- NAM A2 Lite validation & binary encoding (exact port of A2LiteModel.cs + Mx42NamCodec.cs) ---
     def parse_nam_a2_lite(self, raw_json: bytes | str) -> bytes:

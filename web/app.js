@@ -10,12 +10,73 @@ const UI_ICONS = {
   alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
   loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
 };
 function uiIco(name, extraCls = "") {
   const cls = extraCls ? `ui-ico ${extraCls}` : "ui-ico";
   return `<svg class="${cls}" viewBox="0 0 24 24">${UI_ICONS[name] || ""}</svg>`;
 }
+
+/* Reusable Liquid Glass Confirmation Dialog (PC) */
+window.showConfirmModal = function showConfirmModal({
+  title = "Confirmar acción",
+  message = "¿Querés continuar?",
+  detail = "",
+  confirmLabel = "Eliminar",
+  cancelLabel = "Cancelar",
+  danger = true,
+} = {}) {
+  const modal = document.getElementById("lsConfirmModal");
+  if (!modal) return Promise.resolve(window.confirm(`${title}\n\n${detail ? detail + "\n" : ""}${message}`));
+  const titleEl = document.getElementById("lsConfirmTitle");
+  const msgEl = document.getElementById("lsConfirmMsg");
+  const detEl = document.getElementById("lsConfirmDetail");
+  const okBtn = document.getElementById("lsConfirmOk");
+  const cancelBtn = document.getElementById("lsConfirmCancel");
+  const icoEl = document.getElementById("lsConfirmIco");
+
+  titleEl.textContent = title;
+  msgEl.textContent = message;
+  if (detail) {
+    detEl.textContent = detail;
+    detEl.classList.remove("hidden");
+  } else {
+    detEl.textContent = "";
+    detEl.classList.add("hidden");
+  }
+  okBtn.textContent = confirmLabel;
+  cancelBtn.textContent = cancelLabel;
+  okBtn.classList.toggle("danger", !!danger);
+  icoEl?.classList.toggle("danger", !!danger);
+
+  modal.classList.remove("hidden");
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      modal.classList.add("hidden");
+      okBtn.removeEventListener("click", onOk);
+      cancelBtn.removeEventListener("click", onCancel);
+      modal.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      resolve(val);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (ev) => { if (ev.target === modal) finish(false); };
+    const onKey = (ev) => {
+      if (ev.key === "Escape") { ev.preventDefault(); finish(false); }
+      else if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
+    };
+    okBtn.addEventListener("click", onOk);
+    cancelBtn.addEventListener("click", onCancel);
+    modal.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+    requestAnimationFrame(() => cancelBtn.focus());
+  });
+};
 
 const FAMILY_ACCENT = {
   PRE: "#3b82f6", WAH: "#8b5cf6", DST: "#f97316", AMP: "#ef4444",
@@ -78,11 +139,12 @@ const PANEL_META = {
 };
 const DEFAULT_PANEL_ORDER = ["preset", "scenes", "chain", "inspector"];
 
+const DEFAULT_ACCENT_ID = "pergamino-vintage";
 const DEFAULT_PREFS = {
-  theme: "onstage-blue",
+  theme: DEFAULT_ACCENT_ID,
   darkMode: true,
   accent: "",
-  knobStyle: "glyph",
+  knobStyle: "hw",
   pedalStyle: "realistic",
   font: "grotesk",
   radius: "round",
@@ -101,15 +163,14 @@ function loadUiPrefs() {
     const raw = JSON.parse(localStorage.getItem("gp200_ui_prefs") || "{}");
     const legacyTheme = localStorage.getItem("gp200_theme");
     const merged = { ...DEFAULT_PREFS, ...raw };
-    if (!raw.theme && legacyTheme) merged.theme = legacyTheme;
     if (typeof raw.darkMode !== "boolean") {
-      merged.darkMode = !(merged.theme === "glyph-light" || merged.theme === "boutique-cream");
+      const prev = raw.theme || legacyTheme || "";
+      merged.darkMode = !(prev === "glyph-light" || prev === "boutique-cream");
     }
-    if (LEGACY_THEME_MAP[merged.theme]) merged.theme = LEGACY_THEME_MAP[merged.theme];
-    if (!VALID_THEMES.includes(merged.theme)) merged.theme = "onstage-blue";
+    merged.theme = DEFAULT_ACCENT_ID;
     merged.accent = "";
-    if (!["glyph", "hw", "classic"].includes(merged.knobStyle)) merged.knobStyle = "glyph";
-    if (!["realistic", "gp200-hw"].includes(merged.pedalStyle)) merged.pedalStyle = "realistic";
+    if (!["hw", "classic"].includes(merged.knobStyle)) merged.knobStyle = "hw";
+    merged.pedalStyle = "realistic";
     if (!Array.isArray(merged.fsColors) || merged.fsColors.length !== 8) merged.fsColors = [...DEFAULT_PREFS.fsColors];
     if (
       !Array.isArray(merged.panelOrder) ||
@@ -162,7 +223,7 @@ const state = {
 };
 
 function isLightTheme() {
-  return state.prefs.darkMode === false;
+  return document.body?.classList?.contains("light-mode") || state.prefs.darkMode === false;
 }
 
 function pedalArtMode() {
@@ -171,8 +232,7 @@ function pedalArtMode() {
 }
 
 function activeKnobStyle() {
-  if (state.prefs.knobStyle && state.prefs.knobStyle !== "auto") return state.prefs.knobStyle;
-  return "glyph";
+  return state.prefs.knobStyle === "classic" ? "classic" : "hw";
 }
 
 function currentAccentHex() {
@@ -189,55 +249,26 @@ function saveUiPrefs() {
 }
 
 function updateThemePickerUi() {
-  const def = THEME_DEFS.find((t) => t.id === state.theme) || THEME_DEFS[0];
-  if ($("tpLabel")) $("tpLabel").textContent = def.name;
-  if ($("tpSwatch")) $("tpSwatch").style.background = state.prefs.accent || def.red;
+  const qBtn = $("btnQuickColorMode");
+  if (qBtn) {
+    const isLight = state.prefs.darkMode === false;
+    qBtn.innerHTML = isLight
+      ? `<svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Oscuro</span>`
+      : `<svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Claro</span>`;
+    qBtn.title = isLight ? "Cambiar a Modo Oscuro" : "Cambiar a Modo Claro";
+  }
 }
 
-function renderThemePickerMenu() {
-  const list = $("tpList");
-  if (!list) return;
-  list.innerHTML = "";
-  THEME_DEFS.forEach((t) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "tp-item" + (t.id === state.theme ? " active" : "");
-    btn.innerHTML = `
-      <div class="tp-item-left">
-        <span class="tp-item-name">${t.name}</span>
-        <span class="tp-item-sub">${t.sub}</span>
-      </div>
-      <div class="tp-dots">
-        <span style="background:${t.bg}"></span>
-        <span style="background:${t.fg}"></span>
-        <span style="background:${t.red}"></span>
-      </div>
-    `;
-    btn.addEventListener("click", () => {
-      applyTheme(t.id, true);
-      closeThemePicker();
-      toast(`Tema · ${t.name}`, "ok");
-    });
-    list.appendChild(btn);
-  });
-}
-
-function openThemePicker() {
-  renderThemePickerMenu();
-  $("themePickerMenu")?.classList.remove("hidden");
-  $("themePickerBtn")?.classList.add("open");
-}
-
-function closeThemePicker() {
-  $("themePickerMenu")?.classList.add("hidden");
-  $("themePickerBtn")?.classList.remove("open");
-}
+function renderThemePickerMenu() {}
+function openThemePicker() {}
+function closeThemePicker() {}
 
 function applyPrefs(rerender = true) {
   const pr = state.prefs;
-  state.theme = VALID_THEMES.includes(pr.theme) ? pr.theme : "consola-esmeralda";
+  pr.theme = DEFAULT_ACCENT_ID;
+  state.theme = DEFAULT_ACCENT_ID;
   document.body.removeAttribute("data-theme");
-  document.body.dataset.accent = state.theme;
+  document.body.dataset.accent = DEFAULT_ACCENT_ID;
   document.body.classList.toggle("light-mode", pr.darkMode === false);
   document.body.classList.add("glass-mode");
   document.body.dataset.font = pr.font || "doto";
@@ -261,6 +292,7 @@ function applyPrefs(rerender = true) {
   if ($("uiScaleSlider")) $("uiScaleSlider").value = String(uiScale);
   if ($("uiScaleVal")) $("uiScaleVal").textContent = `${uiScale}%`;
   if (!document.body.dataset.activeTab) document.body.dataset.activeTab = "editor";
+  if (rerender && state.settings?.eqMap) requestAnimationFrame(() => drawEqSvg(state.settings.eqMap));
 
   if ($("btnToggleGearInfo")) {
     $("btnToggleGearInfo").textContent = pr.showGearInfo ? "ℹ Ficha ▴" : "ℹ Ficha ▾";
@@ -322,8 +354,8 @@ function syncNativeWindowTitlebar(isDark) {
   } catch (_) {}
 }
 
-function applyTheme(themeId, rerender = true) {
-  state.prefs.theme = VALID_THEMES.includes(themeId) ? themeId : "onstage-blue";
+function applyTheme(_themeId, rerender = true) {
+  state.prefs.theme = DEFAULT_ACCENT_ID;
   applyPrefs(rerender);
 }
 
@@ -365,12 +397,63 @@ async function api(path, opts = {}) {
   });
   let data = {};
   try { data = await res.json(); } catch (_) { data = { error: `HTTP ${res.status}` }; }
-  if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok || (data.error && !opts.allowErrorField)) throw new Error(data.error || `HTTP ${res.status}`);
   if (!path.startsWith("/api/sync/version") && data && typeof data.uiRevision === "number" && data.uiRevision > (state.uiRevision || 0)) {
     state.uiRevision = data.uiRevision;
   }
   return data;
 }
+
+async function saveUrlWithFolderPicker(url, suggestedName, opts = {}) {
+  const cleanName = String(suggestedName || "GP200_Backup.zip").replace(/[\\/]/g, "_");
+  const desc = opts.desc || (cleanName.toLowerCase().endsWith(".zip") ? "Respaldo GP-200 (.zip)" : "Preset GP-200 (.prst)");
+  const mime = opts.mime || (cleanName.toLowerCase().endsWith(".zip") ? "application/zip" : "application/octet-stream");
+  const ext = opts.ext || (cleanName.toLowerCase().endsWith(".zip") ? ".zip" : ".prst");
+
+  // Open native Save-As / Folder Picker FIRST (must be within user gesture!) on Chromium/Edge
+  let fileHandle = null;
+  if (typeof window.showSaveFilePicker === "function") {
+    try {
+      fileHandle = await window.showSaveFilePicker({
+        suggestedName: cleanName,
+        types: [{ description: desc, accept: { [mime]: [ext] } }],
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") return false;
+      fileHandle = null;
+    }
+  }
+
+  toast(`Preparando ${cleanName}...`);
+  const res = await fetch(url);
+  if (!res.ok) {
+    let errMsg = `HTTP ${res.status}`;
+    try { const j = await res.json(); if (j.error) errMsg = j.error; } catch (_) {}
+    throw new Error(errMsg);
+  }
+  const blob = await res.blob();
+
+  if (fileHandle) {
+    const writable = await fileHandle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    toast(`✓ Guardado: ${fileHandle.name}`, "ok");
+    return true;
+  }
+
+  // Fallback for browsers without File System Access API
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = cleanName;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(objUrl); }, 8000);
+  toast(`✓ Descargado: ${cleanName}`, "ok");
+  return true;
+}
+window.saveUrlWithFolderPicker = saveUrlWithFolderPicker;
 
 function slotLabel(slot) {
   return `${String(Math.floor(slot / 4) + 1).padStart(2, "0")}-${String.fromCharCode(65 + (slot % 4))}`;
@@ -401,113 +484,47 @@ function createRotaryKnob({ label, value, min, max, step, defaultVal, unit = "",
 
   let renderVisual;
 
-  if (knobMode === "hw") {
-    // GP-200 Hardware LCD continuous arc + metallic knob
-    const rArc = 35;
-    const polar = (deg) => {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      return [cx + rArc * Math.cos(rad), cy + rArc * Math.sin(rad)];
-    };
-    const arcPath = (d0, d1) => {
-      if (Math.abs(d1 - d0) < 0.5) return "";
-      const [x0, y0] = polar(d0);
-      const [x1, y1] = polar(d1);
-      const large = Math.abs(d1 - d0) > 180 ? 1 : 0;
-      return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rArc} ${rArc} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-    };
-    const trackD = arcPath(startDeg, startDeg + sweepDeg);
-    const arcColor = color || customAcc || "#38bdf8";
-    const trackBg = isLight ? "#d4d4d4" : "#263046";
-    const dialBg = isLight ? "#ececec" : "#1a2130";
-    const dialInner = isLight ? "#ffffff" : "#111622";
-    const ptrCol = isLight ? "#111111" : "#ffffff";
-    const valCol = isLight ? "#111111" : "#eef3fc";
-    wrap.innerHTML = `
-      <svg width="92" height="92" viewBox="0 0 92 92">
-        <path d="${trackD}" fill="none" stroke="${trackBg}" stroke-width="5.5" stroke-linecap="round"/>
-        <path class="hw-arc" d="" fill="none" stroke="${arcColor}" stroke-width="5.5" stroke-linecap="round"/>
-        <circle cx="${cx}" cy="${cy}" r="24" fill="${dialBg}" stroke="${trackBg}" stroke-width="1.5"/>
-        <circle cx="${cx}" cy="${cy}" r="19" fill="${dialInner}"/>
-        <line class="hw-ptr" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 16}" stroke="${ptrCol}" stroke-width="2.6" stroke-linecap="round"/>
-        <text class="hw-val" x="${cx}" y="86" text-anchor="middle" font-family="Space Mono, monospace" font-size="10.5" font-weight="700" fill="${valCol}">0</text>
-      </svg>
-    `;
-    const arcEl = wrap.querySelector(".hw-arc");
-    const ptrEl = wrap.querySelector(".hw-ptr");
-    const valEl = wrap.querySelector(".hw-val");
-    renderVisual = (v, norm) => {
-      const ang = startDeg + norm * sweepDeg;
-      arcEl.setAttribute("d", arcPath(startDeg, ang));
-      ptrEl.setAttribute("transform", `rotate(${ang.toFixed(1)} ${cx} ${cy})`);
-      valEl.textContent = v.toFixed(decimals) + (unit ? " " + unit : "");
-    };
-  } else if (knobMode === "classic") {
-    // Boutique Studio Rotary Dial (minimalist clean potentiometer)
-    const dialFill = isLight ? "#241d17" : "#1c1916";
-    const dialRim = color || customAcc || (isLight ? "#c2410c" : "#f59e0b");
-    const textCol = isLight ? "#1f1914" : "#f5ebd6";
-    const tickCol = isLight ? "#b5a68e" : "#443a30";
-    let ticks = "";
-    for (let i = 0; i <= 10; i++) {
-      const deg = startDeg + (i / 10) * sweepDeg;
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const x1 = cx + 31 * Math.cos(rad), y1 = cy + 31 * Math.sin(rad);
-      const x2 = cx + 36 * Math.cos(rad), y2 = cy + 36 * Math.sin(rad);
-      ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${tickCol}" stroke-width="1.6" stroke-linecap="round"/>`;
-    }
-    wrap.innerHTML = `
-      <svg width="92" height="92" viewBox="0 0 92 92">
-        ${ticks}
-        <circle cx="${cx}" cy="${cy}" r="25" fill="${dialFill}" stroke="${dialRim}" stroke-width="2"/>
-        <circle cx="${cx}" cy="${cy}" r="20" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-        <line class="cl-ptr" x1="${cx}" y1="${cy - 8}" x2="${cx}" y2="${cy - 22}" stroke="${dialRim}" stroke-width="3" stroke-linecap="round"/>
-        <text class="cl-val" x="${cx}" y="87" text-anchor="middle" font-family="Space Mono, monospace" font-size="10.5" font-weight="700" fill="${textCol}">0</text>
-      </svg>
-    `;
-    const ptrEl = wrap.querySelector(".cl-ptr");
-    const valEl = wrap.querySelector(".cl-val");
-    renderVisual = (v, norm) => {
-      const ang = startDeg + norm * sweepDeg;
-      ptrEl.setAttribute("transform", `rotate(${ang.toFixed(1)} ${cx} ${cy})`);
-      valEl.textContent = v.toFixed(decimals) + (unit ? " " + unit : "");
-    };
-  } else {
-    // Glyph Dot-Ring Dial (24 LED dots + Doto center readout)
-    const N = 24;
-    const offColor = isLight ? "#d4cec2" : "#2a2a2a";
-    const textColor = isLight ? "#0b0b0b" : "#f2f2f2";
-    const unitColor = isLight ? "#6e6e6e" : "#8c8c8c";
-    const litColor = color || customAcc || (isLight ? "#0b0b0b" : "#f2f2f2");
+  // Unified Hardware & Classic rotary knob skins (ported 1:1 from mobile knobSvg)
+  const rArc = 34;
+  const polar = (deg) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return [cx + rArc * Math.cos(rad), cy + rArc * Math.sin(rad)];
+  };
+  const arcPath = (d0, d1) => {
+    if (Math.abs(d1 - d0) < 0.5) return "";
+    const [x0, y0] = polar(d0);
+    const [x1, y1] = polar(d1);
+    const large = Math.abs(d1 - d0) > 180 ? 1 : 0;
+    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rArc} ${rArc} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const trackD = arcPath(startDeg, startDeg + sweepDeg);
+  const arcColor = color || customAcc || "#d97706";
+  const isHw = knobMode !== "classic";
+  const trackBg = isLight ? "rgba(94, 76, 52, 0.24)" : "rgba(148, 163, 184, 0.22)";
+  const bodyFill = isHw ? "#232834" : "var(--s2)";
+  const bodyStroke = isHw ? "#64748b" : "var(--s3)";
+  const ptrCol = isHw ? "#f8fafc" : "var(--fg)";
+  const valCol = isLight ? "#1a140e" : "#eef3fc";
 
-    let dotsMarkup = "";
-    for (let i = 0; i < N; i++) {
-      const deg = startDeg + (i / (N - 1)) * sweepDeg;
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const x = cx + r * Math.cos(rad);
-      const y = cy + r * Math.sin(rad);
-      dotsMarkup += `<circle class="g-dot" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="2.2" fill="${offColor}"/>`;
-    }
-    wrap.innerHTML = `
-      <svg width="92" height="92" viewBox="0 0 92 92">
-        ${dotsMarkup}
-        <text class="g-val" x="${cx}" y="${cy + 7}" text-anchor="middle" font-family="Space Grotesk, system-ui, sans-serif" font-size="21" font-weight="800" fill="${textColor}">0</text>
-        <text class="g-unit" x="${cx}" y="${cy + 21}" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="700" fill="${unitColor}" letter-spacing="1">${unit || ""}</text>
-      </svg>
-    `;
-    const dotEls = wrap.querySelectorAll(".g-dot");
-    const valEl = wrap.querySelector(".g-val");
-    renderVisual = (v, norm) => {
-      const lit = Math.round(norm * N);
-      dotEls.forEach((d, idx) => {
-        const isHead = lit > 0 && idx === lit - 1;
-        d.setAttribute("fill", idx < lit ? litColor : offColor);
-        d.setAttribute("r", isHead ? "2.8" : "2.15");
-      });
-      const txt = v.toFixed(decimals);
-      valEl.textContent = txt;
-      valEl.setAttribute("font-size", txt.length >= 5 ? "15" : (txt.length === 4 ? "18" : "21"));
-    };
-  }
+  wrap.innerHTML = `
+    <svg class="knob-svg ${isHw ? "knob-skin-hw" : "knob-skin-classic"}" width="92" height="92" viewBox="0 0 92 92">
+      <path class="knob-track" d="${trackD}" fill="none" stroke="${trackBg}" stroke-width="${isHw ? "6.2" : "5.8"}" stroke-linecap="round"/>
+      <path class="hw-arc" d="" fill="none" stroke="${arcColor}" stroke-width="${isHw ? "6.2" : "5.8"}" stroke-linecap="round"/>
+      <circle class="knob-body" cx="${cx}" cy="${cy}" r="23.5" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="2.2"/>
+      ${isHw ? `<circle class="knob-inner" cx="${cx}" cy="${cy}" r="18.2" fill="#171c26" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>` : ""}
+      <line class="hw-ptr" x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 18}" stroke="${ptrCol}" stroke-width="3.2" stroke-linecap="round"/>
+      <text class="hw-val" x="${cx}" y="87" text-anchor="middle" font-family="Space Mono, monospace" font-size="10.5" font-weight="700" fill="${valCol}">0</text>
+    </svg>
+  `;
+  const arcEl = wrap.querySelector(".hw-arc");
+  const ptrEl = wrap.querySelector(".hw-ptr");
+  const valEl = wrap.querySelector(".hw-val");
+  renderVisual = (v, norm) => {
+    const ang = startDeg + norm * sweepDeg;
+    arcEl.setAttribute("d", arcPath(startDeg, ang));
+    ptrEl.setAttribute("transform", `rotate(${ang.toFixed(1)} ${cx} ${cy})`);
+    valEl.textContent = v.toFixed(decimals) + (unit ? " " + unit : "");
+  };
 
   function clampSnap(v) {
     const clamped = Math.max(min, Math.min(max, v));
@@ -643,6 +660,66 @@ function closePresetPicker() {
   $("presetPickerBtn")?.classList.remove("open");
 }
 
+function getFirmwareProfile(d = state.device) {
+  if (!d || d.offlineMode) return "offline";
+  if (d.fwProfile) return d.fwProfile;
+  if (d.gpforge) return "gpforge";
+  if (d.capabilitiesMask) return "goaltoday";
+  if (d.gpsnap) return "gpsnap";
+  return d.connected ? "stock" : "offline";
+}
+
+let _catalogSyncPending = false;
+function applyFirmwareProfile(d) {
+  const prof = getFirmwareProfile(d);
+  document.body.dataset.fwProfile = prof;
+
+  // Auto-sync effect catalog whenever Mod overlay, CAB map, User IRs, or NAM names change!
+  const devOverlay = String(d?.activeModProfile || "");
+  const devCatRev = String(d?.catalogRevision || "");
+  const needCatSync = state.catalog && !_catalogSyncPending && (
+    String(state.catalog.activeModProfile || "") !== devOverlay ||
+    (devCatRev && String(state.catalog.catalogRevision || "") !== devCatRev)
+  );
+  if (needCatSync) {
+    _catalogSyncPending = true;
+    api("/api/catalog").then((cat) => {
+      state.catalog = cat;
+      renderAll();
+    }).catch(() => {}).finally(() => { _catalogSyncPending = false; });
+  }
+
+  const isOff = prof === "offline";
+  const isLive = !!d?.connected && !isOff;
+  $("connDot")?.classList.toggle("online", isLive);
+  const statusPill = $("connStatusPill");
+  if (statusPill) {
+    statusPill.classList.toggle("is-live", isLive && prof !== "gpsnap" && prof !== "gpforge");
+    statusPill.classList.toggle("is-gpsnap", isLive && prof === "gpsnap");
+    statusPill.classList.toggle("is-gpforge", isLive && prof === "gpforge");
+    statusPill.classList.toggle("is-offline", isOff);
+    if (prof === "gpforge") statusPill.textContent = "● GP FORGE · MX42";
+    else if (prof === "goaltoday") statusPill.textContent = "● GOALTODAY MX42";
+    else if (prof === "gpsnap") statusPill.textContent = `● GP-SNAP v${d?.gpsnap?.version || "1.0.0"}`;
+    else if (prof === "stock") statusPill.textContent = "● GP-200 · STOCK";
+    else statusPill.textContent = isOff ? "MODO OFFLINE" : "USB · SIN CONEXIÓN";
+  }
+
+  // Adapt left rail NAM/IRs button label & auto-select IRs on Stock / GP-Snap
+  const namTabSpan = document.querySelector('.tab[data-tab="nam"] > span:not(.tab-badge)');
+  if (namTabSpan) {
+    namTabSpan.textContent = (prof === "stock" || prof === "gpsnap") ? "IRs" : "NAM";
+  }
+  if (prof === "stock" || prof === "gpsnap") {
+    $("dualPanel")?.classList.add("hidden");
+    const tabNam = $("tab-nam");
+    if (tabNam && tabNam.dataset.tonesView !== "ir" && typeof window.setTonesSection === "function") {
+      window.setTonesSection("ir", false);
+    }
+  }
+  return prof;
+}
+
 function renderAll() {
   const d = state.device;
   if (!d) return;
@@ -652,8 +729,15 @@ function renderAll() {
     state.presetNames = { ...state.presetNames, ...d.presetNames };
   }
 
-  const isOff = !!d.offlineMode;
-  $("connDot").classList.toggle("online", !!d.connected && !isOff);
+  const prof = applyFirmwareProfile(d);
+  const isOff = prof === "offline";
+  const isLive = !!d.connected && !isOff;
+  const btnRec = $("btnReconnect");
+  if (btnRec) {
+    btnRec.textContent = isLive ? "Reconectar" : "Conectar";
+    btnRec.classList.toggle("btn-primary", !isLive);
+    btnRec.classList.toggle("btn-ghost", isLive);
+  }
   if (isOff) {
     $("connSubtitle").style.display = "";
     $("connSubtitle").textContent = `Modo Offline Studio · ${d.offlineFilename || "Preset nuevo sin guardar"}`;
@@ -675,7 +759,13 @@ function renderAll() {
   $("btnNextPreset").disabled = isOff;
   $("presetPickerBtn").disabled = isOff;
   $("btnSavePreset").innerHTML = `${uiIco("save")} ${isOff ? "Guardar Offline (.prst)" : "Guardar en GP-200"}`;
-  document.querySelector(".scenes-bar")?.classList.toggle("hidden", isOff);
+  const isGpSnap = !!d.gpsnap && !isOff;
+  const scBar = document.querySelector(".scenes-bar");
+  scBar?.classList.toggle("hidden", isOff);
+  scBar?.classList.toggle("is-gpsnap", isGpSnap);
+  $("btnOpenGpSnapStudio")?.classList.toggle("hidden", !isGpSnap);
+  $("btnExportScene")?.classList.toggle("hidden", isGpSnap);
+  $("btnImportScene")?.classList.toggle("hidden", isGpSnap);
 
   const p = d.preset;
   if (!isOff && p.name) {
@@ -709,7 +799,10 @@ function renderDsp(dsp) {
 
   const badge = $("dspHwBadge");
   badge.classList.remove("ok", "bad");
-  if (!supported) {
+  if (dsp.hwRealDsp) {
+    badge.textContent = admitted ? "GPF REAL" : "EXCEDE DSP";
+    badge.classList.add(admitted ? "ok" : "bad");
+  } else if (!supported) {
     badge.textContent = "ESTIMADO";
   } else if (admitted) {
     badge.textContent = "GP-200 OK";
@@ -752,21 +845,93 @@ function renderDsp(dsp) {
   });
 }
 
+  let _gsCtrlOn = [false, false, false, false];
+  const GS_SW_LABELS = ["BANK−", "BANK+", "CTRL", "TAP"];
+
+  function renderGpSnapLiveCtrls(sc) {
+    const bar = $("gsLiveCtrlsBar");
+    if (!bar) return;
+    const isGs = sc && sc.backend === "gpsnap";
+    const masks = Array.isArray(sc?.activeCtrls) ? sc.activeCtrls : [0, 0, 0, 0];
+    const hasAny = isGs && typeof sc.activeScene === "number" && masks.some((m) => m > 0);
+    bar.classList.toggle("hidden", !hasAny);
+    if (!hasAny) {
+      bar.innerHTML = "";
+      return;
+    }
+    const effects = state.device?.preset?.effects || [];
+    const ctrl4Enabled = sc.tapTempo === "disabled";
+    bar.innerHTML = `<span class="gs-lc-tag">CTRLS ESCENA ${"ABCD"[sc.activeScene]}</span>`;
+    masks.forEach((mask, ci) => {
+      const bits = [];
+      for (let b = 0; b < 11; b++) if (mask & (1 << b)) bits.push(b);
+      const disabled = !bits.length || (ci === 3 && !ctrl4Enabled);
+      let lbl = "—";
+      if (bits.length === 1) {
+        const ef = effects[bits[0]];
+        lbl = ef ? (ef.algorithmName || ef.familyName) : `B${bits[0] + 1}`;
+      } else if (bits.length > 1) {
+        lbl = bits.map((b) => effects[b]?.familyName || `B${b}`).join("+");
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gs-lc-btn" + (_gsCtrlOn[ci] ? " on" : "") + (disabled ? " empty" : "");
+      btn.disabled = disabled;
+      btn.title = disabled ? `${GS_SW_LABELS[ci]} sin bloques asignados` : `Alternar ${lbl} en vivo`;
+      btn.innerHTML = `<i class="gs-lc-led"></i><span class="gs-lc-sw">${GS_SW_LABELS[ci]}</span><strong>${escHtml(lbl.slice(0, 14))}</strong>`;
+      btn.addEventListener("click", async () => {
+        _gsCtrlOn[ci] = !_gsCtrlOn[ci];
+        btn.classList.toggle("on", _gsCtrlOn[ci]);
+        for (const b of bits) {
+          const curEf = state.device?.preset?.effects?.[b];
+          if (!curEf) continue;
+          try {
+            state.device = await api("/api/effect/bypass", {
+              method: "POST",
+              body: { module: b, enabled: !curEf.enabled },
+            });
+          } catch (err) { toast(err.message, "error"); break; }
+        }
+        renderAll();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
 function renderScenes(sc) {
   if (!sc) return;
+  if (renderScenes._lastAct !== sc.activeScene) {
+    renderScenes._lastAct = sc.activeScene;
+    _gsCtrlOn = [false, false, false, false];
+  }
   $("scenesToggle").checked = !!sc.enabled;
+  const names = Array.isArray(sc.sceneNames) ? sc.sceneNames : [null, null, null, null];
+  const savedMask = Number(sc.savedMask || 0);
   let txt = "OFF";
   if (sc.enabled) {
     if (sc.activeScene === "BASE") txt = "BASE";
-    else if (typeof sc.activeScene === "number") txt = `ESCENA ${"ABCD"[sc.activeScene]}`;
-    else txt = "ON";
+    else if (typeof sc.activeScene === "number") {
+      const nm = names[sc.activeScene];
+      txt = (sc.backend === "gpsnap" && nm) ? nm : `ESCENA ${"ABCD"[sc.activeScene]}`;
+    } else txt = "ON";
   }
   $("sceneStatusText").textContent = txt;
   $("btnSceneBase").classList.toggle("active", sc.enabled && sc.activeScene === "BASE");
   document.querySelectorAll(".scene-btn[data-recall]").forEach((btn) => {
     const idx = Number(btn.dataset.recall);
+    const letter = "ABCD"[idx];
+    const isGpSnap = sc.backend === "gpsnap";
+    const nm = isGpSnap ? names[idx] : null;
+    const isSaved = isGpSnap ? Boolean(savedMask & (1 << idx)) : true;
     btn.classList.toggle("active", sc.enabled && sc.activeScene === idx);
+    btn.classList.toggle("gs-unsaved", isGpSnap && !isSaved);
+    const keyEl = btn.querySelector(".sc-key");
+    if (keyEl) {
+      keyEl.textContent = (isGpSnap && nm) ? nm : letter;
+    }
+    btn.title = isGpSnap ? `Escena ${letter}${nm ? ` · ${nm}` : " (vacía)"}` : `Escena ${letter}`;
   });
+  renderGpSnapLiveCtrls(sc);
 }
 
 function renderChain(p, dc) {
@@ -920,7 +1085,8 @@ function renderChain(p, dc) {
         renderInspector(p);
         requestAnimationFrame(positionInspectorPointer);
       }
-      openBlockPicker(modIdx, "family", e.currentTarget);
+      const prof = getFirmwareProfile();
+      openBlockPicker(modIdx, prof === "stock" ? "model" : "family", e.currentTarget);
     });
 
     tile.querySelector(".block-model-btn").addEventListener("click", (e) => {
@@ -958,8 +1124,8 @@ function renderChain(p, dc) {
       let lastHoverKey = "";
       let tilesSnap = [];
       let lanesSnap = [];
-      const laneLabels = ["→ ENTRADA", "→ CADENA A", "→ CADENA B", "→ SALIDA"];
-      const laneColors = ["#94a3b8", "#38bdf8", "#f43f5e", "#94a3b8"];
+      const laneLabels = ["→ ENTRADA", "→ RUTA A", "→ RUTA B", "→ SALIDA"];
+      const laneColors = ["#94a3b8", "#38bdf8", "#e3a857", "#94a3b8"];
 
       const applyGhostFrame = () => {
         rafId = 0;
@@ -1264,79 +1430,96 @@ function renderChain(p, dc) {
   const panB = Math.round(Number(dc.panB || 0));
   const stereoActive = panA !== 0 || panB !== 0;
 
-  // Lane 0: PRE / Entrada
-  const lanePre = buildLane(
-    0,
-    "lane-pre",
-    "ENTRADA",
-    `<button type="button" class="dc-lane-io-btn" data-quick-io="in" title="Ajustes de Entrada (Input Level / Mode / USB Rec)">IN ${uiIco("gear")}</button>`,
-    "Arrastrá acá"
-  );
-  lanePre.querySelector("[data-quick-io='in']")?.addEventListener("click", (e) => {
+  // Clean Studio Split-Cable Dual Chain (smooth brushed-metal signal bus — Steel Blue A & Warm Tube Amber B)
+  const inJack = document.createElement("button");
+  inJack.type = "button";
+  inJack.className = "cable-endpoint dc-jack-in";
+  inJack.title = "Ajustes de Entrada (Input Level / Mode / USB Rec)";
+  inJack.textContent = "IN";
+  inJack.addEventListener("click", (e) => {
     e.stopPropagation();
     openIoPopover("in", e.currentTarget, { x: e.clientX, y: e.clientY });
   });
 
-  // Y-Split SVG
+  // Lane 0: PRE / Entrada
+  const lanePre = buildLane(0, "lane-pre", "", "", "Arrastrá acá");
+
+  // Y-Split Smooth Studio Signal Bus SVG (zero stripes!)
   const splitConn = document.createElement("div");
-  splitConn.className = "dc-y-connector";
+  splitConn.className = "dc-y-connector dc-y-split";
   splitConn.innerHTML = `
-    <svg viewBox="0 0 36 220" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M 0 110 C 18 110, 18 52, 36 52" fill="none" stroke="rgba(56,189,248,0.85)" stroke-width="2.6"/>
-      <path d="M 0 110 C 18 110, 18 168, 36 168" fill="none" stroke="rgba(244,63,94,0.85)" stroke-width="2.6"/>
+    <svg viewBox="0 0 60 200" preserveAspectRatio="none" aria-hidden="true">
+      <path class="dc-y-shadow" d="M 0 100 C 26 100, 28 48, 60 48" fill="none" stroke="rgba(0,0,0,0.48)" stroke-width="8.5" stroke-linecap="round"/>
+      <path class="dc-y-shadow" d="M 0 100 C 26 100, 28 152, 60 152" fill="none" stroke="rgba(0,0,0,0.48)" stroke-width="8.5" stroke-linecap="round"/>
+      <path class="dc-y-sheath-a" d="M 0 100 C 26 100, 28 48, 60 48" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+      <path class="dc-y-shine-a" d="M 0 100 C 26 100, 28 48, 60 48" fill="none" stroke="#e0f2fe" stroke-width="1.35" stroke-opacity="0.55" stroke-linecap="round"/>
+      <path class="dc-y-sheath-b" d="M 0 100 C 26 100, 28 152, 60 152" fill="none" stroke="#e3a857" stroke-width="5" stroke-linecap="round"/>
+      <path class="dc-y-shine-b" d="M 0 100 C 26 100, 28 152, 60 152" fill="none" stroke="#fef3c7" stroke-width="1.35" stroke-opacity="0.52" stroke-linecap="round"/>
     </svg>
     <button type="button" class="dc-y-pill" data-open-dual="1" title="Abrir Mixer de Dual Chain">SPLIT</button>
   `;
 
-  // Parallel Stack: Lane 1 (A) + Lane 2 (B)
+  // Parallel Stack: Lane 1 (Ruta A - Steel Blue) + Lane 2 (Ruta B - Tube Amber)
   const parallelStack = document.createElement("div");
   parallelStack.className = "dc-parallel-stack";
   const laneA = buildLane(
     1,
     "lane-a",
-    "CADENA A",
-    `<button type="button" class="dc-lane-pan-pill" data-open-dual="1" title="Ajustar Pan Cadena A">PAN ${formatBranchPan(panA)}</button>`,
-    "Arrastrá pedales a Cadena A"
+    "RUTA A",
+    `<button type="button" class="dc-lane-pan-pill" data-open-dual="1" title="Ajustar Pan Ruta A">PAN ${formatBranchPan(panA)}</button>`,
+    "Ruta A vacía"
   );
   const laneB = buildLane(
     2,
     "lane-b",
-    "CADENA B",
-    `<button type="button" class="dc-lane-pan-pill" data-open-dual="1" title="Ajustar Pan Cadena B">PAN ${formatBranchPan(panB)}</button>${dc.inverted ? '<span class="dc-lane-phase-pill" title="Fase B invertida">Ø</span>' : ""}`,
-    "Arrastrá pedales a Cadena B"
+    "RUTA B",
+    `<button type="button" class="dc-lane-pan-pill" data-open-dual="1" title="Ajustar Pan Ruta B">PAN ${formatBranchPan(panB)}</button>${dc.inverted ? '<span class="dc-lane-phase-pill" title="Fase B invertida">Ø</span>' : ""}`,
+    "Ruta B vacía"
   );
   parallelStack.appendChild(laneA);
   parallelStack.appendChild(laneB);
 
-  // Y-Merge SVG
+  // Y-Merge Smooth Studio Signal Bus SVG
   const mergeConn = document.createElement("div");
-  mergeConn.className = "dc-y-connector";
+  mergeConn.className = "dc-y-connector dc-y-merge";
   mergeConn.innerHTML = `
-    <svg viewBox="0 0 36 220" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M 0 52 C 18 52, 18 110, 36 110" fill="none" stroke="rgba(56,189,248,0.85)" stroke-width="2.6"/>
-      <path d="M 0 168 C 18 168, 18 110, 36 110" fill="none" stroke="rgba(244,63,94,0.85)" stroke-width="2.6"/>
+    <svg viewBox="0 0 60 200" preserveAspectRatio="none" aria-hidden="true">
+      <path class="dc-y-shadow" d="M 0 48 C 32 48, 34 100, 60 100" fill="none" stroke="rgba(0,0,0,0.48)" stroke-width="8.5" stroke-linecap="round"/>
+      <path class="dc-y-shadow" d="M 0 152 C 32 152, 34 100, 60 100" fill="none" stroke="rgba(0,0,0,0.48)" stroke-width="8.5" stroke-linecap="round"/>
+      <path class="dc-y-sheath-a" d="M 0 48 C 32 48, 34 100, 60 100" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+      <path class="dc-y-shine-a" d="M 0 48 C 32 48, 34 100, 60 100" fill="none" stroke="#e0f2fe" stroke-width="1.35" stroke-opacity="0.55" stroke-linecap="round"/>
+      <path class="dc-y-sheath-b" d="M 0 152 C 32 152, 34 100, 60 100" fill="none" stroke="#e3a857" stroke-width="5" stroke-linecap="round"/>
+      <path class="dc-y-shine-b" d="M 0 152 C 32 152, 34 100, 60 100" fill="none" stroke="#fef3c7" stroke-width="1.35" stroke-opacity="0.52" stroke-linecap="round"/>
     </svg>
     <button type="button" class="dc-y-pill" data-open-dual="1" title="Ajustar Balance A / B">${Math.round(dc.blend ?? 50)}%</button>
   `;
 
-  // Lane 3: POST / Salida
+  // Lane 3: POST / Salida (open braided cable)
   const lanePost = buildLane(
     3,
     "lane-post",
-    "SALIDA",
-    `${stereoActive ? '<button type="button" class="dc-lane-pan-pill" data-open-dual="1" title="Usá un bloque estéreo acá para mantener el Pan A/B">L/R</button>' : ""}<button type="button" class="dc-lane-io-btn" data-quick-io="out" title="Ajustes de Salida (Master Vol / Preset Vol / No CAB / USB Monitor)">OUT ${uiIco("gear")}</button>`,
+    "",
+    `${stereoActive ? '<button type="button" class="dc-lane-pan-pill" data-open-dual="1" title="Usá un bloque estéreo acá para mantener el Pan A/B">L/R</button>' : ""}`,
     "Arrastrá acá"
   );
-  lanePost.querySelector("[data-quick-io='out']")?.addEventListener("click", (e) => {
+
+  const outJack = document.createElement("button");
+  outJack.type = "button";
+  outJack.className = "cable-endpoint dc-jack-out";
+  outJack.title = "Ajustes de Salida (Master Vol / Preset Vol / No CAB / USB Monitor)";
+  outJack.textContent = "OUT";
+  outJack.addEventListener("click", (e) => {
     e.stopPropagation();
     openIoPopover("out", e.currentTarget, { x: e.clientX, y: e.clientY });
   });
 
+  strip.appendChild(inJack);
   strip.appendChild(lanePre);
   strip.appendChild(splitConn);
   strip.appendChild(parallelStack);
   strip.appendChild(mergeConn);
   strip.appendChild(lanePost);
+  strip.appendChild(outJack);
   strip.querySelectorAll("[data-open-dual]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1409,11 +1592,30 @@ function renderBlockPickerBody() {
   list.innerHTML = "";
   const artMode = pedalArtMode();
 
+  const prof = getFirmwareProfile();
+  const gsAllowedList = state.device?.gpsnapGuestsByBlock?.[String(bpState.modIdx)] || [];
+  const gsAllowedSet = new Set(gsAllowedList);
+  const canSwitchFam = prof === "goaltoday" || prof === "gpforge" || prof === "offline" || (prof === "gpsnap" && gsAllowedList.length > 0);
+  document.querySelector('.bp-tab[data-bptab="family"]')?.classList.toggle("hidden", !canSwitchFam);
+
+  if (bpState.tab === "family" && !canSwitchFam) {
+    bpState.tab = "model";
+  }
   if (bpState.tab === "family") {
     const grid = document.createElement("div");
     grid.className = "bp-fam-grid";
     state.catalog.families.forEach((f) => {
-      const sampleAlgo = f.algorithms?.[0] || { name: f.name, ordinal: 0 };
+      if (prof === "gpsnap") {
+        if (f.id === 11) return;
+        const isNative = f.id === bpState.modIdx;
+        const matchingGuests = (f.algorithms || []).filter((a) => gsAllowedSet.has(a.nativeCode));
+        if (!isNative && !matchingGuests.length) return;
+      }
+      const isGsGuestFam = prof === "gpsnap" && f.id !== bpState.modIdx;
+      const allowedAlgos = isGsGuestFam
+        ? (f.algorithms || []).filter((a) => gsAllowedSet.has(a.nativeCode))
+        : (f.algorithms || []);
+      const sampleAlgo = allowedAlgos[0] || { name: f.name, ordinal: 0 };
       const fakeEf = {
         family: f.id, familyName: f.name, ordinal: sampleAlgo.ordinal || 0,
         algorithmName: sampleAlgo.name || f.name, enabled: true, isNone: false, module: 90 + f.id,
@@ -1424,9 +1626,9 @@ function renderBlockPickerBody() {
       btn.type = "button";
       btn.className = "bp-fam-btn" + (f.id === ef.family ? " active" : "");
       btn.style.setProperty("--mc", glowCol);
-      btn.innerHTML = `<div class="bp-art">${artHtml}</div><span>${f.id === 11 ? "NAM A2" : escHtml(f.name)}</span><span class="bp-sub">${(f.algorithms || []).length} modelos</span>`;
+      btn.innerHTML = `<div class="bp-art">${artHtml}</div><span>${f.id === 11 ? "NAM A2" : escHtml(f.name)}</span><span class="bp-sub">${allowedAlgos.length} ${isGsGuestFam ? "invitados" : "modelos"}</span>`;
       btn.addEventListener("click", () => {
-        if (state._commitAlgorithm) state._commitAlgorithm(bpState.modIdx, f.id, 0);
+        if (state._commitAlgorithm) state._commitAlgorithm(bpState.modIdx, f.id, sampleAlgo.ordinal || 0);
         bpState.tab = "model";
         $("bpSearch").value = "";
         renderBlockPickerBody();
@@ -1441,37 +1643,116 @@ function renderBlockPickerBody() {
   const fam = state.catalog.families.find((f) => f.id === Number(ef.family));
   if (!fam) return;
   const q = searchEl.value.trim().toLowerCase();
-  const items = fam.algorithms.filter((a) => !q || a.name.toLowerCase().includes(q));
-  if (!items.length) {
-    list.innerHTML = `<div class="hint" style="padding:12px;">Sin resultados en ${escHtml(fam.name)}.</div>`;
-    return;
-  }
-  const grid = document.createElement("div");
-  grid.className = "bp-model-grid";
-  items.forEach((a) => {
+  const isGuestMode = prof === "gpsnap" && fam.id !== bpState.modIdx;
+
+  const getModelReal = (famId, famName, a) => {
+    if (a.isNone) return "";
+    const fake = { family: famId, familyName: famName, ordinal: a.ordinal, algorithmName: a.name, enabled: true, isNone: false };
+    const sp = window.PedalArt?.resolveSpec ? window.PedalArt.resolveSpec(fake) : null;
+    return sp?.realModel || "";
+  };
+
+  const makeBpCard = (targetFamId, targetFamName, a, isCurrent, forceTag = "") => {
     const fakeEf = {
-      family: fam.id, familyName: fam.name, ordinal: a.ordinal,
+      family: targetFamId, familyName: targetFamName, ordinal: a.ordinal,
       algorithmName: a.name, enabled: true, isNone: !!a.isNone, module: 100 + a.ordinal,
     };
-    const glowCol = window.PedalArt?.skinColor ? window.PedalArt.skinColor(fakeEf, artMode) : (FAMILY_ACCENT[fam.name] || "#ef4444");
+    const spec = window.PedalArt?.resolveSpec ? window.PedalArt.resolveSpec(fakeEf) : null;
+    const realM = a.isNone ? "" : (spec?.realModel || "");
+    const glowCol = window.PedalArt?.skinColor ? window.PedalArt.skinColor(fakeEf, artMode) : (FAMILY_ACCENT[targetFamName] || "#ef4444");
     const artHtml = window.PedalArt ? window.PedalArt.render(fakeEf, artMode) : "";
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "bp-item" + (a.ordinal === ef.ordinal ? " active" : "");
+    btn.className = "bp-item" + (isCurrent ? " active" : "") + (a.customModFx ? " is-mod-fx" : "");
     btn.style.setProperty("--mc", glowCol);
+    if (a.customModFx && a.replaces) btn.title = `${a.name} · Reemplaza a ${a.replaces}`;
+    else if (realM) btn.title = `${a.name} — ${realM}`;
+    const subTag = a.isNone
+      ? "VACÍO"
+      : (forceTag
+        ? forceTag
+        : (isGuestMode
+          ? `INVITADO · ${escHtml(realM || targetFamName)}`
+          : (a.customModFx ? `GP FORGE · ${escHtml(realM || targetFamName)}` : escHtml(realM || targetFamName))));
     btn.innerHTML = `
       <div class="bp-art">${artHtml}</div>
       <div class="bp-meta">
         <span class="bp-name">${escHtml(a.name)}</span>
-        <span class="bp-sub">${a.isNone ? "VACÍO" : escHtml(fam.name)}${a.ordinal === ef.ordinal ? " · ACTIVO" : ""}</span>
+        <span class="bp-sub">${subTag}${isCurrent ? " · ACTIVO" : ""}</span>
       </div>
     `;
     btn.addEventListener("click", () => {
-      if (state._commitAlgorithm) state._commitAlgorithm(bpState.modIdx, fam.id, a.ordinal);
+      if (state._commitAlgorithm) state._commitAlgorithm(bpState.modIdx, targetFamId, a.ordinal, a.nativeCode);
       closeBlockPicker();
     });
-    grid.appendChild(btn);
+    return btn;
+  };
+
+  const grid = document.createElement("div");
+  grid.className = "bp-model-grid";
+  let shown = 0;
+
+  // Pin loaded User IRs at top of CAB picker, and loaded NAM Amps at top of AMP picker!
+  if (fam.id === 5) {
+    const loadedIrs = fam.algorithms.filter((a) => {
+      if (a.isNone) return false;
+      const nc = Number(a.nativeCode) >>> 0;
+      const isIr = (nc >= 0x0A100000 && nc <= 0x0A100013) || /^IR\s*\d+/i.test(a.name || "");
+      if (!isIr) return false;
+      const clean = String(a.name || "").replace(/^IR\s*\d+\s*·\s*/i, "").trim();
+      return !!clean && !/^(vac[ií]o|user\s*ir|empty|none)$/i.test(clean);
+    }).filter((a) => !q || a.name.toLowerCase().includes(q) || "user ir cabina".includes(q));
+    if (loadedIrs.length) {
+      const h = document.createElement("div");
+      h.className = "bp-sec-hdr";
+      h.textContent = `★ MIS CABINAS CARGADAS (USER IR · ${loadedIrs.length})`;
+      grid.appendChild(h);
+      loadedIrs.forEach((a) => {
+        shown++;
+        grid.appendChild(makeBpCard(5, "CAB", a, a.ordinal === ef.ordinal, "USER IR CARGADA"));
+      });
+      const h2 = document.createElement("div");
+      h2.className = "bp-sec-hdr";
+      h2.textContent = "CABINAS DE FÁBRICA (70) + SLOTS IR";
+      grid.appendChild(h2);
+    }
+  } else if (fam.id === 3) {
+    const namFam = state.catalog.families.find((f) => f.id === 11);
+    const loadedNams = (namFam?.algorithms || []).filter((a) => {
+      if (a.isNone) return false;
+      const clean = String(a.name || "").replace(/^NAM\s*\d+\s*·\s*/i, "").trim();
+      return !!clean && !/^(vac[ií]o|empty|none)$/i.test(clean);
+    }).filter((a) => !q || a.name.toLowerCase().includes(q) || "nam amp captura".includes(q));
+    if (loadedNams.length) {
+      const h = document.createElement("div");
+      h.className = "bp-sec-hdr";
+      h.textContent = `★ MIS AMPLIS CARGADOS (NAM A2 · ${loadedNams.length})`;
+      grid.appendChild(h);
+      loadedNams.forEach((a) => {
+        shown++;
+        grid.appendChild(makeBpCard(11, "NAM", a, false, "NAM A2 CARGADO"));
+      });
+      const h2 = document.createElement("div");
+      h2.className = "bp-sec-hdr";
+      h2.textContent = "AMPLIFICADORES DE FÁBRICA";
+      grid.appendChild(h2);
+    }
+  }
+
+  const items = fam.algorithms.filter((a) => {
+    if (isGuestMode && !gsAllowedSet.has(a.nativeCode)) return false;
+    if (!q) return true;
+    const realM = getModelReal(fam.id, fam.name, a);
+    return a.name.toLowerCase().includes(q) || realM.toLowerCase().includes(q);
   });
+  items.forEach((a) => {
+    shown++;
+    grid.appendChild(makeBpCard(fam.id, fam.name, a, a.ordinal === ef.ordinal));
+  });
+  if (!shown) {
+    list.innerHTML = `<div class="hint" style="padding:12px;">Sin resultados en ${escHtml(fam.name)}.</div>`;
+    return;
+  }
   list.appendChild(grid);
   const activeEl = grid.querySelector(".bp-item.active");
   if (activeEl && !q) activeEl.scrollIntoView({ block: "center" });
@@ -1922,16 +2203,42 @@ function renderParams(ef, accentColor) {
   });
 }
 
+const _paramPending = new Map();
+let _paramInFlight = false;
+let _paramLastSentAt = 0;
+let _paramFlushTimer = null;
+
+async function _flushParamQueue() {
+  if (_paramInFlight || !_paramPending.size) return;
+  _paramInFlight = true;
+  try {
+    while (_paramPending.size) {
+      const [[key, item]] = _paramPending.entries();
+      _paramPending.delete(key);
+      _paramLastSentAt = performance.now();
+      await api("/api/effect/param", { method: "POST", body: item });
+    }
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    _paramInFlight = false;
+    if (_paramPending.size) {
+      clearTimeout(_paramFlushTimer);
+      _paramFlushTimer = setTimeout(_flushParamQueue, 12);
+    }
+  }
+}
+
 function sendParamDebounced(module, slot, value, immediate) {
   const key = `${module}:${slot}`;
-  clearTimeout(state.paramTimers[key]);
-  const run = async () => {
-    try {
-      await api("/api/effect/param", { method: "POST", body: { module, slot, value } });
-    } catch (err) { toast(err.message, "error"); }
-  };
-  if (immediate) run();
-  else state.paramTimers[key] = setTimeout(run, 45);
+  _paramPending.set(key, { module, slot, value });
+  clearTimeout(_paramFlushTimer);
+  const elapsed = performance.now() - _paramLastSentAt;
+  if (immediate || (!_paramInFlight && elapsed >= 18)) {
+    void _flushParamQueue();
+  } else {
+    _paramFlushTimer = setTimeout(_flushParamQueue, Math.max(8, 18 - elapsed));
+  }
 }
 
 /* ==================== PATCH SETTINGS MODAL (CTRL, EXP 1/2, QUICK & LOOP) ==================== */
@@ -2607,25 +2914,240 @@ function openPatchSettingsModal() {
 }
 
 /* ==================== GLOBAL SETTINGS & FOOTSWITCHES ==================== */
-async function loadGlobalSettings() {
+async function loadGlobalSettings(silentIfDisconnected = false) {
   try {
     state.settings = await api("/api/settings");
+    if (state.device && !state.device.connected) state.device.connected = true;
     renderGlobalSettings();
   } catch (err) {
-    toast("Error leyendo configuración global: " + err.message, "error");
+    const msg = String(err?.message || "");
+    if (/No se detect|USB-MIDI|midiC|desconect/i.test(msg)) {
+      renderGlobalOfflineState();
+      if (!silentIfDisconnected) toast("Conectá la GP-200 por USB para leer la Configuración Global.", "info");
+      return;
+    }
+    toast("Error leyendo configuración global: " + msg, "error");
   }
 }
 
-function actionGlowColor(name, fsIdx = -1) {
-  const isLight = isLightTheme();
-  const isHw = pedalArtMode() === "gp200-hw";
-  const acc = currentAccentHex();
-  if (!name || name === "None") return isLight ? "#d9d9d9" : "#2a2a2a";
-  if (name.startsWith("Scene") || name === "Capture") return isHw ? "#f59e0b" : acc;
-  if (name === "Looper" || name === "Tuner") return isHw ? "#22c55e" : acc;
-  if (isHw && name.startsWith("CTRL")) return "#38bdf8";
-  return isLight ? "#0b0b0b" : "#f2f2f2";
+function renderGlobalOfflineState() {
+  const grid = $("fsHardwareGrid");
+  if (!grid || grid.dataset.offlineRendered === "1") return;
+  grid.dataset.offlineRendered = "1";
+  grid.innerHTML = "";
+  const demoNames = ["BANK ▼", "BANK ▲", "CTRL 1", "CTRL 2", "PATCH A", "PATCH B", "PATCH C", "PATCH D"];
+  for (let i = 0; i < 8; i++) {
+    const unit = document.createElement("div");
+    unit.className = "fs-stomp-unit fs-offline-ghost";
+    unit.innerHTML = `
+      <div class="fs-unit-title">FS ${i + 1}</div>
+      <div class="fs-ring" style="border-color:rgba(255,255,255,0.18)">${i + 1}</div>
+      <div class="fs-offline-tag">${demoNames[i]}</div>
+    `;
+    grid.appendChild(unit);
+  }
+  const combos = $("fsCombosGrid");
+  if (combos) {
+    combos.innerHTML = `<div class="global-offline-notice">Conectá tu Valeton GP-200 por USB para leer y editar en vivo los Footswitches, Global EQ, Audio USB y MIDI.</div>`;
+  }
 }
+
+const FS_LED_PALETTE = [
+  { id: "auto",    label: "Auto (función)", hex: null },
+  { id: "red",     label: "Rojo",           hex: "#ef4444" },
+  { id: "green",   label: "Verde",          hex: "#22c55e" },
+  { id: "yellow",  label: "Amarillo",       hex: "#facc15" },
+  { id: "blue",    label: "Azul",           hex: "#38bdf8" },
+  { id: "magenta", label: "Magenta",        hex: "#e879f9" },
+  { id: "cyan",    label: "Cian",           hex: "#22d3ee" },
+  { id: "white",   label: "Blanco",         hex: "#f8fafc" },
+  { id: "off",     label: "Apagado",        hex: "#334155" },
+];
+
+function getSavedFsLedColors() {
+  try { return JSON.parse(localStorage.getItem("gp200_fs_led_colors") || "{}") || {}; }
+  catch (_) { return {}; }
+}
+function setSavedFsLedColor(fsIdx, colorId) {
+  const m = getSavedFsLedColors();
+  if (!colorId || colorId === "auto") delete m[String(fsIdx)];
+  else m[String(fsIdx)] = colorId;
+  try { localStorage.setItem("gp200_fs_led_colors", JSON.stringify(m)); } catch (_) {}
+}
+
+function getCtrlTargetInfo(ctrlNum) {
+  const p = state.device?.preset;
+  if (!p) return null;
+  const mask = Array.isArray(p.ctrl) ? Number(p.ctrl[ctrlNum - 1] || 0) : 0;
+  if (!mask) return null;
+  const mods = [];
+  for (let b = 0; b < 11; b++) if (mask & (1 << b)) mods.push(b);
+  if (!mods.length) return null;
+  const ef0 = p.effects?.[mods[0]];
+  const label = mods.length === 1 && ef0 ? (ef0.algorithmName || ef0.familyName) : mods.map((b) => p.effects?.[b]?.familyName || `B${b + 1}`).join("+");
+  const col = mods.length === 1 && ef0 ? (FAMILY_ACCENT[ef0.familyName] || "#a78bfa") : "#a78bfa";
+  return { label, color: col, modules: mods };
+}
+
+function actionGlowColor(name, fsIdx = -1) {
+  if (fsIdx >= 0) {
+    const customId = getSavedFsLedColors()[String(fsIdx)];
+    if (customId && customId !== "auto") {
+      const hit = FS_LED_PALETTE.find((c) => c.id === customId);
+      if (hit?.hex) return hit.hex;
+    }
+  }
+  const n = String(name || "");
+  if (!n || n === "None") return "#475569";
+  if (/^Scene\s*A/i.test(n)) return "#22d3ee";
+  if (/^Scene\s*B/i.test(n)) return "#f472b6";
+  if (/^Scene\s*C/i.test(n)) return "#fbbf24";
+  if (/^Scene\s*D/i.test(n)) return "#34d399";
+  if (/Scene|Capture/i.test(n)) return "#f59e0b";
+  if (/^Looper/i.test(n)) return "#ef4444";
+  if (/^Drum/i.test(n)) return "#e879f9";
+  if (/^Tuner/i.test(n)) return "#facc15";
+  if (/^TAP$/i.test(n)) return "#fb923c";
+  if (/^EXP1/i.test(n)) return "#22c55e";
+  const ctrlM = n.match(/^CTRL\s*(\d)/i);
+  if (ctrlM) {
+    const info = getCtrlTargetInfo(Number(ctrlM[1]));
+    return info?.color || "#a78bfa";
+  }
+  if (/^Patch\s*([ABCD])$/i.test(n)) {
+    const letter = n.slice(-1).toUpperCase();
+    const curSlot = state.device?.preset?.index;
+    const isCur = typeof curSlot === "number" && "ABCD"[curSlot % 4] === letter;
+    return isCur ? "#f8fafc" : "#38bdf8";
+  }
+  if (/Patch|Bank/i.test(n)) return "#38bdf8";
+  if (/MIDI/i.test(n)) return "#34d399";
+  return "#38bdf8";
+}
+
+const _fsToggleState = { tuner: false, looper: false, expB: false, ctrl: {} };
+
+function updateFootswitchActiveHalos() {
+  const curSlot = state.device?.preset?.index;
+  const curLetter = typeof curSlot === "number" ? "ABCD"[curSlot % 4] : null;
+  document.querySelectorAll("#fsHardwareGrid .fs-stomp-unit").forEach((unit, i) => {
+    const tapSel = unit.querySelector(".fs-sel-tap");
+    const tapName = tapSel?.selectedOptions?.[0]?.textContent || "";
+    const pm = tapName.match(/^Patch\s*([ABCD])$/i);
+    const isCur = Boolean(pm && curLetter && pm[1].toUpperCase() === curLetter);
+    unit.classList.toggle("fs-cur-active", isCur);
+    unit.style.setProperty("--fs-glow", actionGlowColor(tapName, i));
+  });
+}
+
+async function executeFootswitchAction(actionName, fsIdx, gesture = "TAP") {
+  const act = String(actionName || "").trim();
+  if (!act || act === "None") {
+    toast(`FS ${fsIdx + 1} (${gesture}) no tiene función asignada`, "error");
+    return;
+  }
+  const sendCc = (cc, val) => api("/api/midi/cc", { method: "POST", body: { cc, value: val } });
+  const fsModeWait = Number(state.settings?.globalsMap?.[35] ?? 0) === 0;
+  try {
+    const pm = act.match(/^Patch\s*([ABCD])$/i);
+    if (pm) {
+      const letterIdx = "ABCD".indexOf(pm[1].toUpperCase());
+      const curSlot = Number(state.device?.preset?.index ?? 0);
+      const targetSlot = Math.floor(curSlot / 4) * 4 + letterIdx;
+      // Optimistic 0ms halo switch without tearing down the 8-footswitch DOM!
+      if (state.device?.preset) state.device.preset.index = targetSlot;
+      updateFootswitchActiveHalos();
+      state.device = await api("/api/preset/select", { method: "POST", body: { slot: targetSlot } });
+      renderAll();
+      updateFootswitchActiveHalos();
+      return;
+    }
+    if (act === "Patch −" || act === "Patch -") {
+      await sendCc(24, 127);
+      return;
+    }
+    if (act === "Patch +") {
+      await sendCc(25, 127);
+      return;
+    }
+    if (act === "Bank −" || act === "Bank -") {
+      await sendCc(fsModeWait ? 26 : 22, 127);
+      return;
+    }
+    if (act === "Bank +") {
+      await sendCc(fsModeWait ? 27 : 23, 127);
+      return;
+    }
+    if (act === "Bank") {
+      await sendCc(28, 127);
+      return;
+    }
+    const cm = act.match(/^CTRL\s*(\d)$/i);
+    if (cm) {
+      const n = Number(cm[1]);
+      const ccMap = { 1: 69, 2: 70, 3: 71, 4: 72, 5: 76, 6: 77, 7: 78, 8: 79 };
+      const cc = ccMap[n];
+      if (cc) {
+        _fsToggleState.ctrl[n] = !_fsToggleState.ctrl[n];
+        await sendCc(cc, _fsToggleState.ctrl[n] ? 127 : 0);
+        return;
+      }
+    }
+    if (act === "TAP") {
+      await sendCc(75, 127);
+      return;
+    }
+    if (act === "Tuner") {
+      _fsToggleState.tuner = !_fsToggleState.tuner;
+      await sendCc(58, _fsToggleState.tuner ? 127 : 0);
+      toast(`FS ${fsIdx + 1} · Afinador ${_fsToggleState.tuner ? "ON" : "OFF"}`, "ok");
+      return;
+    }
+    if (act === "Looper") {
+      _fsToggleState.looper = !_fsToggleState.looper;
+      await sendCc(59, _fsToggleState.looper ? 127 : 0);
+      toast(`FS ${fsIdx + 1} · Looper ${_fsToggleState.looper ? "ON" : "OFF"}`, "ok");
+      return;
+    }
+    if (act === "Drum") {
+      const playing = !state.settings?.drum?.playing;
+      state.settings = await api("/api/settings/drum", { method: "POST", body: { playing } });
+      toast(`FS ${fsIdx + 1} · Batería ${playing ? "PLAY" : "STOP"}`, "ok");
+      return;
+    }
+    if (act === "Drum Patch +" || act === "Drum Patch −" || act === "Drum Patch -") {
+      const cur = Number(state.settings?.drum?.pattern ?? 0);
+      const next = (cur + (act.includes("+") ? 1 : 99)) % 100;
+      state.settings = await api("/api/settings/drum", { method: "POST", body: { pattern: next } });
+      toast(`FS ${fsIdx + 1} · Ritmo #${next + 1}`, "ok");
+      return;
+    }
+    if (act === "EXP1 A/B") {
+      _fsToggleState.expB = !_fsToggleState.expB;
+      await sendCc(13, _fsToggleState.expB ? 127 : 0);
+      toast(`FS ${fsIdx + 1} · EXP1 ${_fsToggleState.expB ? "B" : "A"}`, "ok");
+      return;
+    }
+    const sm = act.match(/^Scene\s*([ABCD])$/i);
+    if (sm) {
+      const idx = "ABCD".indexOf(sm[1].toUpperCase());
+      state.device = await api("/api/scenes/action", { method: "POST", body: { action: "recall", scene: idx } });
+      renderAll();
+      return;
+    }
+    if (/^Base|Scene Base/i.test(act)) {
+      state.device = await api("/api/scenes/action", { method: "POST", body: { action: "base" } });
+      renderAll();
+      return;
+    }
+    toast(`FS ${fsIdx + 1} · ${act}`, "ok");
+  } catch (err) {
+    toast(err.message || `Error al disparar ${act}`, "error");
+  }
+}
+
+const FS_SILKSCREEN = ["FS 1", "FS 2", "FS 3", "FS 4", "FS 5 · A", "FS 6 · B", "FS 7 · C", "FS 8 · D"];
+const FS_CAP_GLYPH  = ["1", "2", "3", "4", "A", "B", "C", "D"];
 
 function renderGlobalSettings() {
   const s = state.settings;
@@ -2643,12 +3165,15 @@ function renderGlobalSettings() {
   });
 
   const grid = $("fsHardwareGrid");
+  grid.dataset.offlineRendered = "";
   grid.innerHTML = "";
   const isSceneMode = mode === 3;
   const actionsList = isSceneMode ? s.sceneActions : s.standardActions;
   const tplData = isSceneMode
     ? (s.sceneFootswitches?.actions || new Array(16).fill(0))
     : (s.footswitchTemplates?.[mode] || new Array(20).fill(0));
+  const savedColors = getSavedFsLedColors();
+  const curSlot = state.device?.preset?.index;
 
   for (let i = 0; i < 8; i++) {
     const tapSlot = i * 2;
@@ -2656,16 +3181,90 @@ function renderGlobalSettings() {
     const tapVal = tplData[tapSlot] ?? 0;
     const holdVal = tplData[holdSlot] ?? 0;
     const tapName = actionsList[tapVal] || `Acción ${tapVal}`;
+    const holdName = actionsList[holdVal] || "None";
     const glow = actionGlowColor(tapName, i);
+    const isUnassigned = !tapName || tapName === "None";
+    const isCurPatch = /^Patch\s*([ABCD])$/i.test(tapName) && typeof curSlot === "number" && "ABCD"[curSlot % 4] === tapName.slice(-1).toUpperCase();
+    const ctrlMatch = tapName.match(/^CTRL\s*(\d)$/i);
+    const ctrlInfo = ctrlMatch ? getCtrlTargetInfo(Number(ctrlMatch[1])) : null;
+    const scribbleTop = isUnassigned ? "SIN ASIGNAR" : (ctrlInfo ? `${tapName} · ${ctrlInfo.label}` : tapName);
+    const customColId = savedColors[String(i)] || "auto";
+    const colDef = FS_LED_PALETTE.find((c) => c.id === customColId) || FS_LED_PALETTE[0];
 
     const unit = document.createElement("div");
-    unit.className = "fs-stomp-unit";
+    unit.className =
+      "fs-stomp-unit" +
+      (i < 4 ? " fs-row-top" : " fs-row-bot") +
+      (isUnassigned ? " fs-idle" : "") +
+      (isCurPatch ? " fs-cur-active" : "");
+    unit.style.setProperty("--fs-glow", glow);
     unit.innerHTML = `
-      <div class="fs-unit-title">FS ${i + 1}</div>
-      <div class="fs-ring" style="--fs-glow:${glow};border-color:${glow}">${i + 1}</div>
-      <div class="fs-assign-row"><span>TAP</span><select class="fs-sel-tap"></select></div>
-      <div class="fs-assign-row"><span>HOLD</span><select class="fs-sel-hold"></select></div>
+      <div class="fs-unit-head">
+        <span class="fs-unit-title">${FS_SILKSCREEN[i]}</span>
+        <div class="fs-head-right">
+          <button type="button" class="fs-led-col-btn" title="Color visual del aro LED (${colDef.label}) — click para cambiar"></button>
+          <span class="fs-row-pill">${i < 4 ? "SUP" : "INF"}</span>
+        </div>
+      </div>
+      <div class="fs-scribble">
+        <strong class="fs-scr-tap">${escHtml(scribbleTop)}</strong>
+        <span class="fs-scr-hold">${holdName && holdName !== "None" ? `HOLD · ${escHtml(holdName)}` : "HOLD · —"}</span>
+      </div>
+      <div class="fs-hw-stomp">
+        <button type="button" class="fs-led-halo fs-stomp-trigger" title="Click = TAP (${escHtml(tapName)})${holdName && holdName !== "None" ? ` · Mantener 0.5s = HOLD (${escHtml(holdName)})` : ""}">
+          <div class="fs-chrome-cap"><span>${FS_CAP_GLYPH[i]}</span></div>
+        </button>
+      </div>
+      <div class="fs-controls-stack">
+        <div class="fs-assign-row"><span class="fs-tag-tap">TAP</span><select class="fs-sel-tap"></select></div>
+        <div class="fs-assign-row"><span class="fs-tag-hold">HOLD</span><select class="fs-sel-hold"></select></div>
+      </div>
     `;
+
+    // Cycle visual LED ring color (mirrors Goaltoday GLOBAL -> LED Color 1:1)
+    unit.querySelector(".fs-led-col-btn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const idxNow = FS_LED_PALETTE.findIndex((c) => c.id === (getSavedFsLedColors()[String(i)] || "auto"));
+      const next = FS_LED_PALETTE[(idxNow + 1) % FS_LED_PALETTE.length];
+      setSavedFsLedColor(i, next.id);
+      renderGlobalSettings();
+      toast(`FS ${i + 1} · Color LED visual: ${next.label}`, "ok");
+    });
+
+    // Interactive 3D Chrome Stomp Switch: Short click = TAP action, Hold 500ms = HOLD action!
+    const stompBtn = unit.querySelector(".fs-stomp-trigger");
+    let holdTimer = null;
+    let holdFired = false;
+    const triggerPulse = () => {
+      stompBtn.classList.remove("fs-pulsing");
+      void stompBtn.offsetWidth;
+      stompBtn.classList.add("fs-pulsing");
+      setTimeout(() => stompBtn.classList.remove("fs-pulsing"), 340);
+    };
+    stompBtn.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      holdFired = false;
+      stompBtn.classList.add("is-pressed");
+      if (holdName && holdName !== "None") {
+        holdTimer = setTimeout(() => {
+          holdFired = true;
+          stompBtn.classList.remove("is-pressed");
+          triggerPulse();
+          void executeFootswitchAction(holdName, i, "HOLD");
+        }, 480);
+      }
+    });
+    const releaseStomp = (runTap) => {
+      clearTimeout(holdTimer);
+      stompBtn.classList.remove("is-pressed");
+      if (runTap && !holdFired) {
+        triggerPulse();
+        void executeFootswitchAction(tapName, i, "TAP");
+      }
+    };
+    stompBtn.addEventListener("pointerup", () => releaseStomp(true));
+    stompBtn.addEventListener("pointerleave", () => releaseStomp(false));
+    stompBtn.addEventListener("pointercancel", () => releaseStomp(false));
 
     const fillSel = (sel, slotIdx, curVal) => {
       actionsList.forEach((aname, aidx) => {
@@ -2712,9 +3311,24 @@ function renderGlobalSettings() {
     (s.comboNames || []).forEach((cname, cidx) => {
       const slotIdx = 16 + cidx;
       const curVal = tplData[slotIdx] ?? 0;
+      const curName = s.standardActions[curVal] || "None";
+      const glow = actionGlowColor(curName);
+      const isOff = !curName || curName === "None";
+      const parts = String(cname).split("+").map((x) => x.trim());
       const card = document.createElement("div");
-      card.className = "fs-combo-card";
-      card.innerHTML = `<strong>${cname}</strong><select></select>`;
+      card.className = "fs-combo-card" + (isOff ? " is-empty" : " is-active");
+      card.style.setProperty("--fs-glow", glow);
+      card.innerHTML = `
+        <div class="fs-combo-head">
+          <div class="fs-combo-pair">
+            <span class="fs-mini-sw">${escHtml(parts[0] || "FS")}</span>
+            <span class="fs-combo-plus">+</span>
+            <span class="fs-mini-sw">${escHtml(parts[1] || "FS")}</span>
+          </div>
+          <span class="fs-combo-state">${escHtml(isOff ? "LIBRE" : curName)}</span>
+        </div>
+        <select></select>
+      `;
       const sel = card.querySelector("select");
       s.standardActions.forEach((aname, aidx) => {
         const o = document.createElement("option");
@@ -2779,7 +3393,7 @@ function renderGlobalSystemInfo(s) {
   const dispChoices = ["Footswitch", "Patch", "Signal Chain"];
   const midiInChoices = ["DIN Only", "USB Only", "Mixed"];
   const tiles = [
-    ["Puerto USB-MIDI", sys.devPath || state.device?.devPath || "Desconectado"],
+    ["Conexión USB-MIDI", (sys.devPath || state.device?.connected) ? "Conectada (Activa)" : "Desconectada"],
     ["Firmware Detectado", sys.firmwareMode || (s.scenesSupported ? "Mod Goaltoday (MX42)" : "Stock Valeton")],
     ["Auto CAB Match", (s.globalsMap?.[36] ?? 0) ? "Activado (ON)" : "Desactivado (OFF)"],
     ["Pantalla Principal", dispChoices[s.globalsMap?.[40] ?? 0] || "Footswitch"],
@@ -2811,7 +3425,7 @@ function renderSettingGroup(containerId, items) {
   items.forEach((item) => {
     const row = document.createElement("div");
     row.className = "setting-row";
-    row.innerHTML = `<label>${item.name}</label><div class="setting-ctrl"></div>`;
+    row.innerHTML = `<label>${escHtml(item.name)}</label><div class="setting-ctrl"></div>`;
     const ctrl = row.querySelector(".setting-ctrl");
 
     if (item.choices) {
@@ -2864,75 +3478,559 @@ function renderSettingGroup(containerId, items) {
   });
 }
 
-/* ==================== GLOBAL EQ CURVE + BANDS ==================== */
+/* ==================== GLOBAL EQ CURVE + BANDS (PRO-Q STUDIO) ==================== */
+const EQ_BAND_META = [
+  { id: 0, key: "cuts", title: "Cuts & Master", badge: "I/O", color: "#34d399", selectors: [1, 28, 30] },
+  { id: 1, key: "b1", title: "Banda 1 · Low", badge: "1", color: "#fb7185", fSel: 8, gSel: 10, qSel: 9, selectors: [8, 10, 9], defF: 100 },
+  { id: 2, key: "b2", title: "Banda 2 · Low-Mid", badge: "2", color: "#fbbf24", fSel: 12, gSel: 14, qSel: 13, selectors: [12, 14, 13], defF: 500 },
+  { id: 3, key: "b3", title: "Banda 3 · High-Mid", badge: "3", color: "#38bdf8", fSel: 16, gSel: 18, qSel: 17, selectors: [16, 18, 17], defF: 1000 },
+  { id: 4, key: "b4", title: "Banda 4 · High", badge: "4", color: "#a78bfa", fSel: 20, gSel: 22, qSel: 21, selectors: [20, 22, 21], defF: 5000 },
+];
+
+const EQ_QUICK_PRESETS = {
+  flat:  { 1: 19, 28: 20001, 8: 100, 9: 0.7, 10: 0, 12: 500, 13: 0.7, 14: 0, 16: 1000, 17: 0.7, 18: 0, 20: 5000, 21: 0.7, 22: 0 },
+  foh:   { 1: 95, 28: 7500,  8: 110, 9: 0.9, 10: -1.0, 12: 280, 13: 1.4, 14: -2.0, 16: 2600, 17: 1.1, 18: 1.5, 20: 5500, 21: 1.0, 22: -0.5 },
+  frfr:  { 1: 80, 28: 8500,  8: 125, 9: 0.8, 10: 1.5,  12: 340, 13: 1.2, 14: -1.5, 16: 1800, 17: 1.0, 18: 0.5, 20: 4200, 21: 1.6, 22: -2.0 },
+  cut:   { 1: 100, 28: 9000, 8: 120, 9: 1.0, 10: -1.5, 12: 400, 13: 1.5, 14: -1.0, 16: 1600, 17: 1.2, 18: 2.5, 20: 3600, 21: 1.1, 22: 1.5 },
+  clean: { 1: 75, 28: 14000, 8: 95,  9: 0.9, 10: 1.0,  12: 240, 13: 1.4, 14: -2.5, 16: 2200, 17: 1.0, 18: 0.5, 20: 6500, 21: 0.8, 22: 2.0 },
+};
+
+let _eqActiveBand = 0; // 0 = none, 1..4 = band, 10 = LC, 20 = HC
+let _eqHoverNode = 0;
+let _eqDragState = null;
+let _eqCursor = null; // { x, y, freq, db }
+let _eqPendingPairs = new Map();
+let _eqSending = false;
+let _eqFlushTimer = null;
+let _eqRafId = 0;
+
+const EQ_NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+function eqFreqToNote(hz) {
+  if (!hz || hz < 20) return "";
+  const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+  const name = EQ_NOTE_NAMES[((midi % 12) + 12) % 12];
+  const oct = Math.floor(midi / 12) - 1;
+  return `${name}${oct}`;
+}
+
+function eqFmtFreq(v) {
+  if (v >= 10000) return `${(v / 1000).toFixed(1)} kHz`;
+  if (v >= 1000) return `${(v / 1000).toFixed(2)} kHz`;
+  return `${Math.round(v)} Hz`;
+}
+
+function eqFmtParam(selId, def, v) {
+  if (selId === 1 && v <= 19) return "OFF (19 Hz)";
+  if (selId === 28 && v >= 20001) return "OFF (20 kHz)";
+  if (def.unit === "Hz") return eqFmtFreq(v);
+  if (def.unit === "dB") return `${v > 0 ? "+" : ""}${Number(v).toFixed(1)} dB`;
+  if (def.unit === "Q") return Number(v).toFixed(2).replace(/0$/, "");
+  return `${Math.round(v)}%`;
+}
+
+function eqToSlider(hz) {
+  return Math.round(((Math.log10(Math.max(19, hz)) - Math.log10(19)) / (Math.log10(20001) - Math.log10(19))) * 1000);
+}
+
+function eqFromSlider(pos, def) {
+  const hz = Math.pow(10, Math.log10(19) + (pos / 1000) * (Math.log10(20001) - Math.log10(19)));
+  return Math.max(def.min, Math.min(def.max, Math.round(hz)));
+}
+
+/* Exact RBJ Audio EQ Cookbook digital biquad magnitude (fs = 44.1 kHz) */
+function eqPeakingDb(freq, f0, gainDb, Q) {
+  if (Math.abs(gainDb) < 0.01) return 0;
+  const fs = 44100;
+  const fClamped = Math.max(15, Math.min(20500, f0));
+  const w0 = (2 * Math.PI * fClamped) / fs;
+  const cosw0 = Math.cos(w0), sinw0 = Math.sin(w0);
+  const A = Math.pow(10, gainDb / 40);
+  const alpha = sinw0 / (2 * Math.max(0.1, Q));
+  const b0 = 1 + alpha * A, b1 = -2 * cosw0, b2 = 1 - alpha * A;
+  const a0 = 1 + alpha / A, a1 = -2 * cosw0, a2 = 1 - alpha / A;
+  const w = (2 * Math.PI * Math.min(21500, freq)) / fs;
+  const c1 = Math.cos(w), s1 = Math.sin(w);
+  const c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+  const nr = b0 + b1 * c1 + b2 * c2, ni = -(b1 * s1 + b2 * s2);
+  const dr = a0 + a1 * c1 + a2 * c2, di = -(a1 * s1 + a2 * s2);
+  const mag2 = (nr * nr + ni * ni) / Math.max(1e-18, dr * dr + di * di);
+  return 10 * Math.log10(Math.max(1e-12, mag2));
+}
+
+/* Exact 2nd-order Butterworth HPF / LPF magnitude (-3 dB knee, 12 dB/oct) */
+function eqButterworthHpfDb(freq, fc) {
+  if (fc <= 20) return 0;
+  const r = fc / Math.max(1, freq);
+  return -10 * Math.log10(1 + Math.pow(r, 4));
+}
+function eqButterworthLpfDb(freq, fc) {
+  if (fc >= 20000) return 0;
+  const r = freq / Math.max(1, fc);
+  return -10 * Math.log10(1 + Math.pow(r, 4));
+}
+
+function eqHighlightBandCard(bandNum) {
+  _eqActiveBand = bandNum;
+  document.querySelectorAll("#eqBandsGrid .eq-band-card").forEach((c) => {
+    const cid = Number(c.dataset.bandId || -1);
+    const match = (bandNum >= 1 && bandNum <= 4 && cid === bandNum) || ((bandNum === 10 || bandNum === 20) && cid === 0);
+    c.classList.toggle("active-band", match);
+  });
+}
+
+function eqSyncCardSlider(selId, val) {
+  const s = state.settings;
+  if (!s) return;
+  const def = s.eq?.find((x) => x.selector === selId);
+  if (def) def.value = val;
+  s.eqMap[selId] = val;
+  const row = document.querySelector(`#eqBandsGrid .eq-param-row[data-sel="${selId}"]`);
+  if (!row || !def) return;
+  const rng = row.querySelector("input[type='range']");
+  const vSpan = row.querySelector(".eq-val");
+  if (vSpan && !vSpan.querySelector("input")) vSpan.textContent = eqFmtParam(selId, def, val);
+  if (rng) rng.value = String(def.unit === "Hz" ? eqToSlider(val) : val);
+}
+
+function eqScheduleRedraw() {
+  if (_eqRafId) return;
+  _eqRafId = requestAnimationFrame(() => {
+    _eqRafId = 0;
+    if (state.settings?.eqMap) drawEqSvg(state.settings.eqMap);
+  });
+}
+
+function eqShowHud(text, xPct, yPct, color) {
+  const tip = $("eqHudTip");
+  if (!tip) return;
+  if (!text) { tip.classList.add("hidden"); return; }
+  tip.textContent = text;
+  tip.style.setProperty("--hud-col", color || "#38bdf8");
+  tip.style.left = `${Math.max(11, Math.min(89, xPct))}%`;
+  tip.style.top = `${Math.max(11, Math.min(86, yPct))}%`;
+  tip.classList.remove("hidden");
+}
+
+function eqUpdateCursorBadge(cur) {
+  const b = $("eqCursorBadge");
+  if (!b) return;
+  if (!cur) { b.classList.add("hidden"); return; }
+  const note = eqFreqToNote(cur.freq);
+  b.textContent = `${eqFmtFreq(cur.freq)} · ${note} · ${cur.db > 0 ? "+" : ""}${cur.db.toFixed(1)} dB`;
+  b.classList.remove("hidden");
+}
+
+/* Serialized, coalesced atomic batch sender (prevents MIDI lag & cursor rubber-banding) */
+async function eqFlushQueue(finalReadback = false) {
+  if (_eqSending) {
+    if (finalReadback) {
+      clearTimeout(_eqFlushTimer);
+      _eqFlushTimer = setTimeout(() => void eqFlushQueue(true), 70);
+    }
+    return;
+  }
+  const items = Array.from(_eqPendingPairs.entries()).map(([selector, value]) => ({ selector, value }));
+  _eqPendingPairs.clear();
+  if (!items.length && !finalReadback) return;
+  _eqSending = true;
+  try {
+    const res = await api("/api/settings/eq", {
+      method: "POST",
+      body: { items, fast: !finalReadback },
+    });
+    if (finalReadback && res?.eqMap && !_eqDragState && !_eqPendingPairs.size) {
+      state.settings = res;
+      eqScheduleRedraw();
+    }
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    _eqSending = false;
+    if (_eqPendingPairs.size) {
+      clearTimeout(_eqFlushTimer);
+      _eqFlushTimer = setTimeout(() => void eqFlushQueue(!_eqDragState), 45);
+    }
+  }
+}
+
+function eqQueueLive(pairs, immediateFinal = false) {
+  pairs.forEach(([sel, val]) => _eqPendingPairs.set(Number(sel), Number(val)));
+  clearTimeout(_eqFlushTimer);
+  if (immediateFinal) {
+    void eqFlushQueue(true);
+  } else {
+    _eqFlushTimer = setTimeout(() => void eqFlushQueue(false), 55);
+  }
+}
+
+async function eqSendSelectors(pairs) {
+  pairs.forEach(([sel, val]) => _eqPendingPairs.set(Number(sel), Number(val)));
+  clearTimeout(_eqFlushTimer);
+  await eqFlushQueue(true);
+}
+
+function wireEqPresetsBar() {
+  const bar = $("eqPresetsBar");
+  if (!bar || bar.dataset.wired === "1") return;
+  bar.dataset.wired = "1";
+  bar.querySelectorAll(".eq-preset-pill").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const key = btn.dataset.eqpre;
+      const preset = EQ_QUICK_PRESETS[key];
+      if (!preset || !state.settings) return;
+      bar.querySelectorAll(".eq-preset-pill").forEach((b) => b.classList.toggle("active", b === btn));
+      const pairs = Object.entries(preset).map(([k, v]) => [Number(k), Number(v)]);
+      pairs.forEach(([sel, val]) => eqSyncCardSlider(sel, val));
+      eqScheduleRedraw();
+      await eqSendSelectors(pairs);
+      toast(`✓ Curva Global EQ «${btn.textContent}» aplicada`, "ok");
+    });
+  });
+}
+
+function wireEqSvgInteraction() {
+  const svg = $("eqSvg");
+  if (!svg || svg.dataset.interactive === "1") return;
+  svg.dataset.interactive = "1";
+
+  const getDims = () => {
+    const W = Math.max(760, Math.round(svg.clientWidth || svg.parentElement?.clientWidth || 1240));
+    return { W, H: 280, padL: 44, padR: 26, padT: 26, padB: 28 };
+  };
+  const minLog = Math.log10(20), maxLog = Math.log10(20000);
+  const xOfFreq = (f, d) => d.padL + ((Math.log10(Math.max(20, Math.min(20000, f))) - minLog) / (maxLog - minLog)) * (d.W - d.padL - d.padR);
+  const yOfDb = (db, d) => d.padT + ((20 - Math.max(-20, Math.min(20, db))) / 40) * (d.H - d.padT - d.padB);
+  const svgPoint = (ev) => {
+    const d = getDims();
+    const r = svg.getBoundingClientRect();
+    const x = ((ev.clientX - r.left) / Math.max(1, r.width)) * d.W;
+    const y = ((ev.clientY - r.top) / Math.max(1, r.height)) * d.H;
+    return { x, y, xPct: ((ev.clientX - r.left) / Math.max(1, r.width)) * 100, yPct: ((ev.clientY - r.top) / Math.max(1, r.height)) * 100, d };
+  };
+  const freqFromX = (x, d) => {
+    const t = Math.max(0, Math.min(1, (x - d.padL) / (d.W - d.padL - d.padR)));
+    const raw = Math.pow(10, minLog + t * (maxLog - minLog));
+    return raw >= 2000 ? Math.round(raw / 10) * 10 : Math.round(raw);
+  };
+  const dbFromY = (y, d) => {
+    const t = Math.max(0, Math.min(1, (y - d.padT) / (d.H - d.padT - d.padB)));
+    const raw = 20 - t * 40;
+    return Math.max(-20, Math.min(20, Math.round(raw * 10) / 10));
+  };
+  window.addEventListener("resize", () => {
+    if (state.settings?.eqMap && $("gsec-eq")?.classList.contains("active")) eqScheduleRedraw();
+  });
+
+  svg.addEventListener("pointerdown", (ev) => {
+    const node = ev.target.closest?.("[data-eq-node]");
+    if (!node || !state.settings?.eqMap) return;
+    ev.preventDefault();
+    const kind = node.dataset.eqNode;
+    svg.setPointerCapture?.(ev.pointerId);
+    const bandNum = kind === "lc" ? 10 : kind === "hc" ? 20 : Number(kind);
+    eqHighlightBandCard(bandNum);
+    const pt = svgPoint(ev);
+    const eqMap = state.settings.eqMap;
+    let nodeX = pt.x, nodeY = pt.y, startF = 100, startG = 0;
+    if (kind === "lc") {
+      startF = Number(eqMap[1] || 19);
+      nodeX = xOfFreq(startF > 20 ? startF : 20, pt.d);
+      nodeY = yOfDb(startF > 20 ? -3 : 0, pt.d);
+    } else if (kind === "hc") {
+      startF = Number(eqMap[28] || 20001);
+      nodeX = xOfFreq(startF < 20000 ? startF : 20000, pt.d);
+      nodeY = yOfDb(startF < 20000 ? -3 : 0, pt.d);
+    } else {
+      const m = EQ_BAND_META[bandNum];
+      startF = Number(eqMap[m.fSel] || m.defF);
+      startG = Number(eqMap[m.gSel] || 0);
+      nodeX = xOfFreq(startF, pt.d);
+      nodeY = yOfDb(startG, pt.d);
+    }
+    _eqDragState = {
+      kind, bandNum, pointerId: ev.pointerId,
+      lastX: pt.x, lastY: pt.y,
+      curX: nodeX, curY: nodeY,
+      startF, startG,
+      dirty: [],
+    };
+    svg.classList.add("is-dragging");
+    eqScheduleRedraw();
+  });
+
+  svg.addEventListener("pointermove", (ev) => {
+    if (!state.settings?.eqMap) return;
+    const pt = svgPoint(ev);
+    const eqMap = state.settings.eqMap;
+
+    if (!_eqDragState) {
+      // Live hover crosshair + node highlight
+      const over = ev.target.closest?.("[data-eq-node]");
+      const hId = over ? (over.dataset.eqNode === "lc" ? 10 : over.dataset.eqNode === "hc" ? 20 : Number(over.dataset.eqNode)) : 0;
+      const inPlot = pt.x >= pt.d.padL && pt.x <= pt.d.W - pt.d.padR && pt.y >= pt.d.padT && pt.y <= pt.d.H - pt.d.padB;
+      _eqHoverNode = hId;
+      _eqCursor = inPlot ? { x: pt.x, y: pt.y, freq: freqFromX(pt.x, pt.d), db: dbFromY(pt.y, pt.d) } : null;
+      eqUpdateCursorBadge(_eqCursor);
+      eqScheduleRedraw();
+      return;
+    }
+
+    // Offset-preserved & 5x Shift micro-precision delta dragging
+    const scale = ev.shiftKey ? 0.2 : 1.0;
+    const dx = (pt.x - _eqDragState.lastX) * scale;
+    const dy = (pt.y - _eqDragState.lastY) * scale;
+    _eqDragState.lastX = pt.x;
+    _eqDragState.lastY = pt.y;
+    if (!ev.altKey) _eqDragState.curX = Math.max(pt.d.padL, Math.min(pt.d.W - pt.d.padR, _eqDragState.curX + dx));
+    if (!ev.ctrlKey) _eqDragState.curY = Math.max(pt.d.padT, Math.min(pt.d.H - pt.d.padB, _eqDragState.curY + dy));
+
+    const hudXPct = (_eqDragState.curX / pt.d.W) * 100;
+    const hudYPct = (_eqDragState.curY / pt.d.H) * 100;
+    const modeTag = ev.shiftKey ? " · FINO" : ev.ctrlKey ? " · SOLO FREQ" : ev.altKey ? " · SOLO GAIN" : "";
+
+    if (_eqDragState.kind === "lc") {
+      const f = _eqDragState.curX <= pt.d.padL + 4 ? 19 : Math.max(20, Math.min(2000, freqFromX(_eqDragState.curX, pt.d)));
+      eqSyncCardSlider(1, f);
+      _eqDragState.dirty = [[1, f]];
+      eqShowHud(`Low Cut · ${f <= 19 ? "OFF" : `${eqFmtFreq(f)} (${eqFreqToNote(f)})`}${modeTag}`, hudXPct, hudYPct - 8, "#34d399");
+    } else if (_eqDragState.kind === "hc") {
+      const f = _eqDragState.curX >= pt.d.W - pt.d.padR - 4 ? 20001 : Math.max(800, Math.min(20000, freqFromX(_eqDragState.curX, pt.d)));
+      eqSyncCardSlider(28, f);
+      _eqDragState.dirty = [[28, f]];
+      eqShowHud(`High Cut · ${f >= 20001 ? "OFF" : `${eqFmtFreq(f)} (${eqFreqToNote(f)})`}${modeTag}`, hudXPct, hudYPct - 8, "#34d399");
+    } else {
+      const meta = EQ_BAND_META[_eqDragState.bandNum];
+      if (!meta) return;
+      const f = ev.altKey ? _eqDragState.startF : Math.max(20, Math.min(20000, freqFromX(_eqDragState.curX, pt.d)));
+      let g = ev.ctrlKey ? _eqDragState.startG : dbFromY(_eqDragState.curY, pt.d);
+      if (!ev.shiftKey && Math.abs(g) <= 0.25) g = 0; // gentle magnetic snap to 0.0 dB
+      eqSyncCardSlider(meta.fSel, f);
+      eqSyncCardSlider(meta.gSel, g);
+      _eqDragState.dirty = [[meta.fSel, f], [meta.gSel, g]];
+      const qVal = Number(eqMap[meta.qSel] || 0.7).toFixed(2).replace(/0$/, "");
+      eqShowHud(`Banda ${meta.id} · ${eqFmtFreq(f)} (${eqFreqToNote(f)}) · ${g > 0 ? "+" : ""}${g.toFixed(1)} dB · Q ${qVal}${modeTag}`, hudXPct, hudYPct - 9, meta.color);
+    }
+    _eqCursor = { x: _eqDragState.curX, y: _eqDragState.curY, freq: freqFromX(_eqDragState.curX, pt.d), db: dbFromY(_eqDragState.curY, pt.d) };
+    eqUpdateCursorBadge(_eqCursor);
+    eqScheduleRedraw();
+    eqQueueLive(_eqDragState.dirty, false);
+  });
+
+  svg.addEventListener("pointerleave", () => {
+    if (!_eqDragState) {
+      _eqCursor = null;
+      _eqHoverNode = 0;
+      eqUpdateCursorBadge(null);
+      eqScheduleRedraw();
+    }
+  });
+
+  const endDrag = async () => {
+    if (!_eqDragState) return;
+    const finalPairs = _eqDragState.dirty.slice();
+    _eqDragState = null;
+    svg.classList.remove("is-dragging");
+    eqShowHud("");
+    if (finalPairs.length) eqQueueLive(finalPairs, true);
+    eqScheduleRedraw();
+  };
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", endDrag);
+
+  svg.addEventListener("wheel", (ev) => {
+    if (!state.settings?.eqMap) return;
+    const over = ev.target.closest?.("[data-eq-node]");
+    let bandNum = 0;
+    if (over && over.dataset.eqNode !== "lc" && over.dataset.eqNode !== "hc") {
+      bandNum = Number(over.dataset.eqNode);
+    } else if (_eqActiveBand >= 1 && _eqActiveBand <= 4) {
+      bandNum = _eqActiveBand;
+    } else {
+      // Pick closest band horizontally to cursor
+      const pt = svgPoint(ev);
+      const cFreq = freqFromX(pt.x, pt.d);
+      let bestDist = Infinity;
+      EQ_BAND_META.slice(1).forEach((m) => {
+        const bf = Number(state.settings.eqMap[m.fSel] || m.defF);
+        const dist = Math.abs(Math.log2(cFreq / bf));
+        if (dist < bestDist) { bestDist = dist; bandNum = m.id; }
+      });
+    }
+    const meta = EQ_BAND_META[bandNum];
+    if (!meta) return;
+    ev.preventDefault();
+    const curQ = Number(state.settings.eqMap[meta.qSel] || 0.7);
+    const dir = ev.deltaY < 0 ? 1 : -1;
+    let nextQ = ev.shiftKey
+      ? curQ + dir * 0.05
+      : (dir > 0 ? curQ * 1.12 : curQ / 1.12);
+    if (Math.abs(nextQ - curQ) < 0.05) nextQ = curQ + dir * 0.05;
+    nextQ = Math.round(Math.max(0.1, Math.min(10.0, nextQ)) * 100) / 100;
+    eqHighlightBandCard(meta.id);
+    eqSyncCardSlider(meta.qSel, nextQ);
+    eqScheduleRedraw();
+    const pt = svgPoint(ev);
+    const qLbl = nextQ.toFixed(2).replace(/0$/, "");
+    eqShowHud(`Banda ${meta.id} · Q ${qLbl}${ev.shiftKey ? " (FINO)" : ""}`, pt.xPct, pt.yPct - 10, meta.color);
+    eqQueueLive([[meta.qSel, nextQ]], false);
+    clearTimeout(svg._qEndT);
+    svg._qEndT = setTimeout(() => {
+      eqQueueLive([[meta.qSel, nextQ]], true);
+      if (!_eqDragState) eqShowHud("");
+    }, 320);
+  }, { passive: false });
+
+  svg.addEventListener("dblclick", async (ev) => {
+    if (!state.settings?.eqMap) return;
+    const node = ev.target.closest?.("[data-eq-node]");
+    if (node) {
+      const kind = node.dataset.eqNode;
+      if (kind === "lc") {
+        eqSyncCardSlider(1, 19);
+        eqScheduleRedraw();
+        await eqSendSelectors([[1, 19]]);
+        return;
+      }
+      if (kind === "hc") {
+        eqSyncCardSlider(28, 20001);
+        eqScheduleRedraw();
+        await eqSendSelectors([[28, 20001]]);
+        return;
+      }
+      const meta = EQ_BAND_META[Number(kind)];
+      if (!meta) return;
+      eqSyncCardSlider(meta.gSel, 0);
+      eqScheduleRedraw();
+      await eqSendSelectors([[meta.gSel, 0]]);
+      return;
+    }
+    // Double-click empty plot -> snap nearest flat (0 dB) band (or closest band) right to clicked point!
+    const pt = svgPoint(ev);
+    if (pt.x < pt.d.padL || pt.x > pt.d.W - pt.d.padR || pt.y < pt.d.padT || pt.y > pt.d.H - pt.d.padB) return;
+    const f = Math.max(20, Math.min(20000, freqFromX(pt.x, pt.d)));
+    const g = dbFromY(pt.y, pt.d);
+    const eqMap = state.settings.eqMap;
+    const allBands = EQ_BAND_META.slice(1);
+    const flatBands = allBands.filter((m) => Math.abs(Number(eqMap[m.gSel] || 0)) < 0.15);
+    const pool = flatBands.length ? flatBands : allBands;
+    let chosen = pool[0], best = Infinity;
+    pool.forEach((m) => {
+      const dist = Math.abs(Math.log2(f / Number(eqMap[m.fSel] || m.defF)));
+      if (dist < best) { best = dist; chosen = m; }
+    });
+    eqHighlightBandCard(chosen.id);
+    eqSyncCardSlider(chosen.fSel, f);
+    eqSyncCardSlider(chosen.gSel, g);
+    eqScheduleRedraw();
+    await eqSendSelectors([[chosen.fSel, f], [chosen.gSel, g]]);
+  });
+}
+
 function renderGlobalEq(s) {
+  wireEqPresetsBar();
+  wireEqSvgInteraction();
   drawEqSvg(s.eqMap);
 
   const grid = $("eqBandsGrid");
   grid.innerHTML = "";
-  const bands = [
-    { title: "Cuts & Master", selectors: [1, 28, 30] },
-    { title: "Banda 1 (Low)", selectors: [8, 10, 9] },
-    { title: "Banda 2 (Low-Mid)", selectors: [12, 14, 13] },
-    { title: "Banda 3 (High-Mid)", selectors: [16, 18, 17] },
-    { title: "Banda 4 (High)", selectors: [20, 22, 21] },
-  ];
 
-  bands.forEach((b) => {
+  EQ_BAND_META.forEach((b) => {
     const card = document.createElement("div");
-    card.className = "eq-band-card";
-    card.innerHTML = `<div class="eq-band-title">${b.title}</div>`;
+    card.className = "eq-band-card" + (_eqActiveBand === b.id ? " active-band" : "");
+    card.dataset.bandId = String(b.id);
+    card.style.setProperty("--eq-col", b.color);
+
+    const resetBtnHtml = b.id >= 1
+      ? `<button type="button" class="eq-band-zero" title="Volver ganancia de esta banda a 0 dB">0 dB</button>`
+      : "";
+    card.innerHTML = `
+      <div class="eq-band-head">
+        <span class="eq-band-badge">${b.badge}</span>
+        <div class="eq-band-title">${b.title}</div>
+        ${resetBtnHtml}
+      </div>
+    `;
+    if (b.id >= 1) {
+      card.querySelector(".eq-band-zero")?.addEventListener("click", async () => {
+        eqSyncCardSlider(b.gSel, 0);
+        eqScheduleRedraw();
+        await eqSendSelectors([[b.gSel, 0]]);
+      });
+    }
+    card.addEventListener("pointerenter", () => {
+      if (!_eqDragState) { eqHighlightBandCard(b.id); eqScheduleRedraw(); }
+    });
 
     b.selectors.forEach((selId) => {
       const def = s.eq.find((x) => x.selector === selId);
       if (!def) return;
       const row = document.createElement("div");
       row.className = "eq-param-row";
+      row.dataset.sel = String(selId);
       const isLog = def.unit === "Hz";
-      const step = def.unit === "Q" ? 0.1 : (def.unit === "dB" ? 0.5 : 1);
-
-      // For Hz sliders use log scale 0..1000 for smooth musical control!
-      const toSlider = (hz) => Math.round(((Math.log10(Math.max(19, hz)) - Math.log10(19)) / (Math.log10(20001) - Math.log10(19))) * 1000);
-      const fromSlider = (pos) => {
-        const hz = Math.pow(10, Math.log10(19) + (pos / 1000) * (Math.log10(20001) - Math.log10(19)));
-        return Math.max(def.min, Math.min(def.max, Math.round(hz)));
-      };
-
-      const fmtVal = (v) => {
-        if (selId === 1 && v <= 19) return "OFF (19 Hz)";
-        if (selId === 28 && v >= 20001) return "OFF (20 kHz)";
-        if (def.unit === "Hz") return v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz`;
-        if (def.unit === "dB") return `${v > 0 ? "+" : ""}${Number(v).toFixed(1)} dB`;
-        if (def.unit === "Q") return Number(v).toFixed(1);
-        return `${Math.round(v)}%`;
-      };
-
+      const step = def.unit === "Q" ? 0.05 : (def.unit === "dB" ? 0.1 : 1);
       const shortName = def.name.includes("·") ? def.name.split("·")[1].trim() : def.name;
+
       row.innerHTML = `
         <div class="eq-param-top">
           <span class="hint">${shortName}</span>
-          <strong class="eq-val">${fmtVal(def.value)}</strong>
+          <strong class="eq-val" title="Click para tipear valor exacto">${eqFmtParam(selId, def, def.value)}</strong>
         </div>
-        <input type="range" min="${isLog ? 0 : def.min}" max="${isLog ? 1000 : def.max}" step="${isLog ? 1 : step}" value="${isLog ? toSlider(def.value) : def.value}">
+        <input type="range" class="eq-studio-range" min="${isLog ? 0 : def.min}" max="${isLog ? 1000 : def.max}" step="${isLog ? 1 : step}" value="${isLog ? eqToSlider(def.value) : def.value}">
       `;
       const rng = row.querySelector("input");
       const vSpan = row.querySelector(".eq-val");
 
-      rng.addEventListener("input", () => {
-        const realVal = isLog ? fromSlider(Number(rng.value)) : Number(rng.value);
-        vSpan.textContent = fmtVal(realVal);
-        s.eqMap[selId] = realVal;
-        drawEqSvg(s.eqMap);
+      // Click numeric readout to type exact value via keyboard (Pro-Q style)
+      vSpan.addEventListener("click", () => {
+        if (vSpan.querySelector("input")) return;
+        const cur = Number(s.eqMap[selId] ?? def.value);
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "eq-val-edit";
+        inp.value = def.unit === "Hz" ? String(Math.round(cur)) : String(cur);
+        vSpan.textContent = "";
+        vSpan.appendChild(inp);
+        inp.focus();
+        inp.select();
+        const commit = async (save) => {
+          const rawStr = inp.value.trim().toLowerCase().replace(",", ".");
+          let parsed = Number(rawStr.replace(/[^\d.+-]/g, ""));
+          if (rawStr.endsWith("k") || rawStr.includes("khz")) parsed *= 1000;
+          if (save && Number.isFinite(parsed)) {
+            const clamped = Math.max(def.min, Math.min(def.max, parsed));
+            eqSyncCardSlider(selId, clamped);
+            vSpan.textContent = eqFmtParam(selId, def, clamped);
+            eqScheduleRedraw();
+            await eqSendSelectors([[selId, clamped]]);
+          } else {
+            vSpan.textContent = eqFmtParam(selId, def, Number(s.eqMap[selId] ?? def.value));
+          }
+        };
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); void commit(true); }
+          else if (e.key === "Escape") { e.preventDefault(); void commit(false); }
+        });
+        inp.addEventListener("blur", () => void commit(true));
       });
-      rng.addEventListener("change", async () => {
-        const realVal = isLog ? fromSlider(Number(rng.value)) : Number(rng.value);
-        try {
-          state.settings = await api("/api/settings/eq", {
-            method: "POST",
-            body: { selector: selId, value: realVal },
-          });
-          drawEqSvg(state.settings.eqMap);
-        } catch (err) { toast(err.message, "error"); }
+
+      rng.addEventListener("input", () => {
+        const realVal = isLog ? eqFromSlider(Number(rng.value), def) : Number(rng.value);
+        vSpan.textContent = eqFmtParam(selId, def, realVal);
+        s.eqMap[selId] = realVal;
+        eqHighlightBandCard(b.id);
+        eqScheduleRedraw();
+        eqQueueLive([[selId, realVal]], false);
+      });
+      rng.addEventListener("change", () => {
+        const realVal = isLog ? eqFromSlider(Number(rng.value), def) : Number(rng.value);
+        eqQueueLive([[selId, realVal]], true);
+      });
+      rng.addEventListener("dblclick", async () => {
+        const defVal = def.default ?? (def.unit === "dB" ? 0 : def.unit === "Q" ? 0.7 : selId === 1 ? 19 : selId === 28 ? 20001 : 100);
+        eqSyncCardSlider(selId, defVal);
+        eqScheduleRedraw();
+        await eqSendSelectors([[selId, defVal]]);
       });
       card.appendChild(row);
     });
@@ -2943,76 +4041,165 @@ function renderGlobalEq(s) {
 function drawEqSvg(eqMap) {
   const svg = $("eqSvg");
   if (!svg || !eqMap) return;
-  const W = 800, H = 220, padX = 24, padY = 18;
+  const W = Math.max(760, Math.round(svg.clientWidth || svg.parentElement?.clientWidth || 1240));
+  const H = 280, padL = 44, padR = 26, padT = 26, padB = 28;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const minLog = Math.log10(20), maxLog = Math.log10(20000);
-  const xOf = (f) => padX + ((Math.log10(Math.max(20, Math.min(20000, f))) - minLog) / (maxLog - minLog)) * (W - 2 * padX);
-  const yOf = (db) => padY + ((20 - Math.max(-20, Math.min(20, db))) / 40) * (H - 2 * padY);
+  const xOf = (f) => padL + ((Math.log10(Math.max(20, Math.min(20000, f))) - minLog) / (maxLog - minLog)) * (W - padL - padR);
+  const yOf = (db) => padT + ((20 - Math.max(-20, Math.min(20, db))) / 40) * (H - padT - padB);
+  const yZero = yOf(0);
 
-  const bands = [
-    { f: eqMap[8] || 100, g: eqMap[10] || 0, q: eqMap[9] || 0.7 },
-    { f: eqMap[12] || 500, g: eqMap[14] || 0, q: eqMap[13] || 0.7 },
-    { f: eqMap[16] || 1000, g: eqMap[18] || 0, q: eqMap[17] || 0.7 },
-    { f: eqMap[20] || 5000, g: eqMap[22] || 0, q: eqMap[21] || 0.7 },
-  ];
-  const lowCut = eqMap[1] || 19;
-  const highCut = eqMap[28] || 20001;
+  const bands = EQ_BAND_META.slice(1).map((m) => ({
+    id: m.id,
+    color: m.color,
+    f: Number(eqMap[m.fSel] || m.defF),
+    g: Number(eqMap[m.gSel] || 0),
+    q: Number(eqMap[m.qSel] || 0.7),
+  }));
+  const lowCut = Number(eqMap[1] || 19);
+  const highCut = Number(eqMap[28] || 20001);
 
-  function gainAt(freq) {
-    let db = 0;
-    for (const b of bands) {
-      if (Math.abs(b.g) < 0.01) continue;
-      const ratio = Math.log2(freq / b.f);
-      const width = 1.0 / Math.max(0.15, b.q);
-      db += b.g * Math.exp(-0.5 * Math.pow(ratio / (width * 0.65), 2));
-    }
-    if (lowCut > 20 && freq < lowCut) db -= Math.min(24, 12 * Math.log2(lowCut / freq));
-    if (highCut < 20000 && freq > highCut) db -= Math.min(24, 12 * Math.log2(freq / highCut));
+  const gainAt = (freq) => {
+    let db = eqButterworthHpfDb(freq, lowCut) + eqButterworthLpfDb(freq, highCut);
+    for (const b of bands) db += eqPeakingDb(freq, b.f, b.g, b.q);
     return Math.max(-20, Math.min(20, db));
-  }
-
-  let gridSvg = "";
-  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
-    const x = xOf(f);
-    gridSvg += `<line x1="${x}" y1="${padY}" x2="${x}" y2="${H - padY}" stroke="rgba(148,163,184,0.1)"/>`;
-    gridSvg += `<text x="${x}" y="${H - 4}" fill="#64748b" font-size="9.5" text-anchor="middle">${f >= 1000 ? f / 1000 + "k" : f}</text>`;
-  }
-  for (const db of [-12, 0, 12]) {
-    const y = yOf(db);
-    gridSvg += `<line x1="${padX}" y1="${y}" x2="${W - padX}" y2="${y}" stroke="${db === 0 ? "rgba(148,163,184,0.3)" : "rgba(148,163,184,0.1)"}"/>`;
-  }
-
-  const pts = [];
-  for (let i = 0; i <= 140; i++) {
-    const f = Math.pow(10, minLog + (i / 140) * (maxLog - minLog));
-    pts.push(`${xOf(f).toFixed(1)},${yOf(gainAt(f)).toFixed(1)}`);
-  }
-  const areaPts = `${xOf(20).toFixed(1)},${yOf(0).toFixed(1)} ${pts.join(" ")} ${xOf(20000).toFixed(1)},${yOf(0).toFixed(1)}`;
+  };
 
   const isLight = isLightTheme();
-  const isHw = pedalArtMode() === "gp200-hw";
-  const lineCol = currentAccentHex();
-  const dotBg = isHw ? "#38bdf8" : lineCol;
-  const dotInk = isLight ? "#ffffff" : "#000000";
-  const dotBorder = isLight ? "#ffffff" : "#000000";
+  const gridCol = isLight ? "rgba(28,24,18,0.13)" : "rgba(255,255,255,0.065)";
+  const zeroCol = isLight ? "rgba(28,24,18,0.38)" : "rgba(255,255,255,0.24)";
+  const txtCol = isLight ? "rgba(28,24,18,0.72)" : "rgba(255,255,255,0.44)";
+  const zoneCol = isLight ? "rgba(28,24,18,0.48)" : "rgba(255,255,255,0.26)";
+  const masterCol = isLight ? "#1c1812" : "#f8fafc";
 
-  let dotsSvg = "";
-  bands.forEach((b, idx) => {
-    const x = xOf(b.f), y = yOf(gainAt(b.f));
-    dotsSvg += `<circle cx="${x}" cy="${y}" r="8" fill="${dotBg}" stroke="${dotBorder}" stroke-width="2"/>`;
-    dotsSvg += `<text x="${x}" y="${y + 3.2}" fill="${dotInk}" font-family="Space Mono, monospace" font-size="9" font-weight="700" text-anchor="middle">${idx + 1}</text>`;
+  let gridSvg = "";
+  const zones = [
+    { f: 34, lbl: "SUB" }, { f: 90, lbl: "LOW" }, { f: 240, lbl: "WARMTH" },
+    { f: 750, lbl: "MIDS" }, { f: 2800, lbl: "PRESENCE" }, { f: 10500, lbl: "AIR" },
+  ];
+  zones.forEach((z) => {
+    gridSvg += `<text x="${xOf(z.f).toFixed(1)}" y="15" fill="${zoneCol}" font-family="Space Mono, monospace" font-size="9" font-weight="700" letter-spacing="1.2" text-anchor="middle">${z.lbl}</text>`;
+  });
+
+  for (const f of [30, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 16000]) {
+    const x = xOf(f);
+    gridSvg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${gridCol}"/>`;
+    gridSvg += `<text x="${x.toFixed(1)}" y="${H - 8}" fill="${txtCol}" font-family="Space Mono, monospace" font-size="9.5" text-anchor="middle">${f >= 1000 ? f / 1000 + "k" : f}</text>`;
+  }
+  for (const db of [-18, -12, -6, 0, 6, 12, 18]) {
+    const y = yOf(db);
+    gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${db === 0 ? zeroCol : gridCol}" ${db === 0 ? 'stroke-width="1.2"' : 'stroke-dasharray="3 4"'}/>`;
+    if (db % 6 === 0 && Math.abs(db) <= 12) {
+      gridSvg += `<text x="${padL - 7}" y="${(y + 3).toFixed(1)}" fill="${txtCol}" font-family="Space Mono, monospace" font-size="9" text-anchor="end">${db > 0 ? "+" + db : db}</text>`;
+    }
+  }
+
+  let cutsSvg = "";
+  if (lowCut > 20) {
+    const lx = xOf(lowCut);
+    cutsSvg += `<rect x="${padL}" y="${padT}" width="${Math.max(0, lx - padL).toFixed(1)}" height="${H - padT - padB}" fill="rgba(52,211,153,0.06)"/>`;
+    cutsSvg += `<line x1="${lx.toFixed(1)}" y1="${padT}" x2="${lx.toFixed(1)}" y2="${H - padB}" stroke="rgba(52,211,153,0.45)" stroke-dasharray="4 3"/>`;
+  }
+  if (highCut < 20000) {
+    const hx = xOf(highCut);
+    cutsSvg += `<rect x="${hx.toFixed(1)}" y="${padT}" width="${Math.max(0, W - padR - hx).toFixed(1)}" height="${H - padT - padB}" fill="rgba(52,211,153,0.06)"/>`;
+    cutsSvg += `<line x1="${hx.toFixed(1)}" y1="${padT}" x2="${hx.toFixed(1)}" y2="${H - padB}" stroke="rgba(52,211,153,0.45)" stroke-dasharray="4 3"/>`;
+  }
+
+  // High-resolution 320-point exact RBJ Biquad response curves
+  const samples = 320;
+  const freqs = new Float64Array(samples + 1);
+  const xs = new Float64Array(samples + 1);
+  for (let i = 0; i <= samples; i++) {
+    const f = Math.pow(10, minLog + (i / samples) * (maxLog - minLog));
+    freqs[i] = f;
+    xs[i] = xOf(f);
+  }
+
+  let bellsSvg = "";
+  bands.forEach((b) => {
+    const isAct = _eqActiveBand === b.id || _eqHoverNode === b.id;
+    if (Math.abs(b.g) < 0.05 && !isAct) return;
+    const bPts = [];
+    for (let i = 0; i <= samples; i++) {
+      bPts.push(`${xs[i].toFixed(1)},${yOf(eqPeakingDb(freqs[i], b.f, b.g, b.q)).toFixed(1)}`);
+    }
+    const bPoly = `${xs[0].toFixed(1)},${yZero.toFixed(1)} ${bPts.join(" ")} ${xs[samples].toFixed(1)},${yZero.toFixed(1)}`;
+    bellsSvg += `<polygon points="${bPoly}" fill="${b.color}" fill-opacity="${isAct ? "0.24" : "0.11"}"/>`;
+    bellsSvg += `<polyline points="${bPts.join(" ")}" fill="none" stroke="${b.color}" stroke-opacity="${isAct ? "0.95" : "0.55"}" stroke-width="${isAct ? "1.9" : "1.2"}"/>`;
+  });
+
+  const pts = [];
+  for (let i = 0; i <= samples; i++) {
+    pts.push(`${xs[i].toFixed(1)},${yOf(gainAt(freqs[i])).toFixed(1)}`);
+  }
+  const areaPts = `${xs[0].toFixed(1)},${yZero.toFixed(1)} ${pts.join(" ")} ${xs[samples].toFixed(1)},${yZero.toFixed(1)}`;
+
+  // Live precision crosshair on mouse hover/drag
+  let crossSvg = "";
+  if (_eqCursor) {
+    const cx = _eqCursor.x.toFixed(1), cy = _eqCursor.y.toFixed(1);
+    const chCol = isLight ? "rgba(28,24,18,0.22)" : "rgba(255,255,255,0.20)";
+    crossSvg = `
+      <g style="pointer-events:none;">
+        <line x1="${cx}" y1="${padT}" x2="${cx}" y2="${H - padB}" stroke="${chCol}" stroke-dasharray="2 3"/>
+        <line x1="${padL}" y1="${cy}" x2="${W - padR}" y2="${cy}" stroke="${chCol}" stroke-dasharray="2 3"/>
+      </g>
+    `;
+  }
+
+  // Draggable LC & HC diamonds positioned accurately at the -3 dB Butterworth knee when active
+  const lcX = xOf(lowCut > 20 ? lowCut : 20);
+  const lcY = yOf(lowCut > 20 ? -3 : 0);
+  const hcX = xOf(highCut < 20000 ? highCut : 20000);
+  const hcY = yOf(highCut < 20000 ? -3 : 0);
+  let handlesSvg = `
+    <g class="eq-svg-node" data-eq-node="lc" style="cursor:ew-resize;">
+      <circle cx="${lcX}" cy="${lcY}" r="22" fill="transparent"/>
+      <polygon points="${lcX},${lcY - 9} ${lcX + 9},${lcY} ${lcX},${lcY + 9} ${lcX - 9},${lcY}" fill="${lowCut > 20 ? "#34d399" : (isLight ? "#cbd5e1" : "#334155")}" stroke="${isLight ? "#fff" : "#090a0e"}" stroke-width="2"/>
+      <text x="${lcX}" y="${lcY - 14}" fill="#34d399" font-family="Space Mono, monospace" font-size="9" font-weight="800" text-anchor="middle" style="pointer-events:none;">LC</text>
+    </g>
+    <g class="eq-svg-node" data-eq-node="hc" style="cursor:ew-resize;">
+      <circle cx="${hcX}" cy="${hcY}" r="22" fill="transparent"/>
+      <polygon points="${hcX},${hcY - 9} ${hcX + 9},${hcY} ${hcX},${hcY + 9} ${hcX - 9},${hcY}" fill="${highCut < 20000 ? "#34d399" : (isLight ? "#cbd5e1" : "#334155")}" stroke="${isLight ? "#fff" : "#090a0e"}" stroke-width="2"/>
+      <text x="${hcX}" y="${hcY - 14}" fill="#34d399" font-family="Space Mono, monospace" font-size="9" font-weight="800" text-anchor="middle" style="pointer-events:none;">HC</text>
+    </g>
+  `;
+
+  // Draggable circular band nodes 1..4 with generous 22px invisible hit targets
+  bands.forEach((b) => {
+    const x = xOf(b.f), y = yOf(b.g);
+    const isAct = _eqActiveBand === b.id || _eqHoverNode === b.id;
+    const r = isAct ? 11.5 : 9.5;
+    handlesSvg += `
+      <g class="eq-svg-node" data-eq-node="${b.id}" style="cursor:grab;">
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="22" fill="transparent"/>
+        <line x1="${x.toFixed(1)}" y1="${yZero.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${b.color}" stroke-opacity="${isAct ? "0.75" : "0.32"}" stroke-width="1.3" stroke-dasharray="2 2" style="pointer-events:none;"/>
+        ${isAct ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="17.5" fill="${b.color}" fill-opacity="0.24" style="pointer-events:none;"/>` : ""}
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${b.color}" stroke="${isLight ? "#ffffff" : "#090a0e"}" stroke-width="2.2"/>
+        <text x="${x.toFixed(1)}" y="${(y + 3.4).toFixed(1)}" fill="#090a0e" font-family="Space Mono, monospace" font-size="10" font-weight="800" text-anchor="middle" style="pointer-events:none;">${b.id}</text>
+      </g>
+    `;
   });
 
   svg.innerHTML = `
     <defs>
-      <linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${lineCol}" stop-opacity="0.2"/>
-        <stop offset="100%" stop-color="${lineCol}" stop-opacity="0.01"/>
+      <linearGradient id="eqMasterFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${masterCol}" stop-opacity="${isLight ? "0.14" : "0.16"}"/>
+        <stop offset="100%" stop-color="${masterCol}" stop-opacity="0.01"/>
       </linearGradient>
+      <filter id="eqGlow" x="-10%" y="-20%" width="120%" height="140%">
+        <feGaussianBlur stdDeviation="2.0" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
     </defs>
     ${gridSvg}
-    <polygon points="${areaPts}" fill="url(#eqFill)"/>
-    <polyline points="${pts.join(" ")}" fill="none" stroke="${lineCol}" stroke-width="2.2" stroke-linejoin="round"/>
-    ${dotsSvg}
+    ${cutsSvg}
+    ${bellsSvg}
+    <polygon points="${areaPts}" fill="url(#eqMasterFill)"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${masterCol}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" filter="url(#eqGlow)"/>
+    ${crossSvg}
+    ${handlesSvg}
   `;
 }
 
@@ -3174,30 +4361,48 @@ function renderDrumGrid() {
     if (selBars) selBars.value = String(Math.min(16, bars));
   }
 
-  host.style.gridTemplateColumns = `118px repeat(${steps}, 26px)`;
+  host.style.gridTemplateColumns = steps <= 32
+    ? `118px repeat(${steps}, minmax(28px, 1fr))`
+    : `118px repeat(${steps}, 30px)`;
   const frag = document.createDocumentFragment();
   const mk = (cls, txt) => { const e = document.createElement("div"); e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const voiceClass = (name) => {
+    const n = String(name || "").toLowerCase();
+    if (/kick|bd|bass/.test(n)) return "dv-kick";
+    if (/snare|sd|rim|clap/.test(n)) return "dv-snare";
+    if (/hh|hat/.test(n)) return "dv-hat";
+    if (/crash|ride|cym|splash|china/.test(n)) return "dv-cym";
+    if (/tom/.test(n)) return "dv-tom";
+    return "dv-perc";
+  };
 
-  frag.appendChild(mk("dg-label", ""));
+  frag.appendChild(mk("dg-label dg-head-corner", "INSTRUMENTO"));
   for (let i = 0; i < steps; i++) {
     const isBeat = i % beatSteps === 0;
-    const h = mk("dg-head" + (isBeat ? " beat" : ""), isBeat ? String((Math.floor((i % barSteps) / beatSteps)) + 1) : "·");
-    if (i % barSteps === 0 && i > 0) h.style.marginLeft = "8px";
+    const isAltBeat = (Math.floor((i % barSteps) / beatSteps) % 2) === 1;
+    const barNum = Math.floor(i / barSteps) + 1;
+    const beatNum = Math.floor((i % barSteps) / beatSteps) + 1;
+    const labelTxt = isBeat ? (bars > 1 && beatNum === 1 ? `${barNum}.1` : String(beatNum)) : "·";
+    const h = mk("dg-head" + (isBeat ? " beat" : "") + (isAltBeat ? " beat-alt" : "") + (i % barSteps === 0 && i > 0 ? " bar-start" : ""), labelTxt);
     frag.appendChild(h);
   }
   const byCell = new Map();
   pat.hits.forEach((h, idx) => { if (h.tick % step === 0) { const k = `${h.voice}|${h.tick / step}`; if (!byCell.has(k)) byCell.set(k, idx); } });
 
   g.voices.forEach((voice, vi) => {
-    frag.appendChild(mk("dg-label", g.voiceNames[vi] || `Voz ${voice}`));
+    const vName = g.voiceNames[vi] || `Voz ${voice}`;
+    const vCls = voiceClass(vName);
+    frag.appendChild(mk(`dg-label ${vCls}`, vName));
     for (let i = 0; i < steps; i++) {
       const idx = byCell.get(`${voice}|${i}`);
       const hit = idx != null ? pat.hits[idx] : null;
+      const isAltBeat = (Math.floor((i % barSteps) / beatSteps) % 2) === 1;
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "dg-cell" + (i % beatSteps === 0 ? " beat" : "") + (i % barSteps === 0 && i > 0 ? " bar-start" : "") +
+      b.className = `dg-cell ${vCls}` + (i % beatSteps === 0 ? " beat" : "") + (isAltBeat ? " beat-alt" : "") +
+        (i % barSteps === 0 && i > 0 ? " bar-start" : "") +
         (hit ? " on" + (hit.value >= 110 ? " accent" : hit.value <= 70 ? " ghost" : "") : "");
-      b.title = `${g.voiceNames[vi] || voice} · paso ${i + 1}` + (hit ? ` · vel ${hit.value}` : "");
+      b.title = `${vName} · paso ${i + 1}` + (hit ? ` · vel ${hit.value}` : "");
       b.addEventListener("click", () => cycleDrumCell(voice, i));
       frag.appendChild(b);
     }
@@ -3309,6 +4514,10 @@ async function saveDrumBank() {
 
 /* ==================== NAM TAB ==================== */
 async function loadNamSlots() {
+  const prof = getFirmwareProfile();
+  if (prof === "stock" || prof === "gpsnap") {
+    return;
+  }
   try {
     $("namStatusBox").textContent = "Leyendo los 32 slots NAM desde la GP-200...";
     const res = await api("/api/nam/slots");
@@ -3360,7 +4569,7 @@ function renderNamGrid() {
     const card = document.createElement("div");
     card.className = "nam-slot" + (s.canLoad ? "" : " locked") + (String(s.index) === String(prevSel) ? " selected" : "");
     card.innerHTML = `
-      <div class="nam-slot-num"><span>${s.slotLabel}</span><span>${s.canLoad ? "libre" : s.reason}</span></div>
+      <div class="nam-slot-num"><span>${s.slotLabel}</span><span class="nam-slot-st ${s.used ? "used" : ""}">${s.used ? "● usado" : (s.canLoad ? "libre" : s.reason)}</span></div>
       <div class="nam-slot-name ${s.used ? "nam-slot-used" : ""}">${escHtml(s.name || "— vacío —")}</div>
     `;
     card.addEventListener("click", () => {
@@ -3393,12 +4602,11 @@ async function runBackupAllNams(triggerBtn) {
       $("namStatusBox").textContent = `¡Listo! ${res.count} NAMs respaldados en ${res.directory} y empaquetados en ${res.zipName}.`;
     }
     toast(`${res.count} NAMs respaldados (${res.zipName})`, "ok");
-    const a = document.createElement("a");
-    a.href = `/api/nam/backup-zip?name=${encodeURIComponent(res.zipName)}`;
-    a.download = res.zipName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    await saveUrlWithFolderPicker(
+      `/api/nam/backup-zip?name=${encodeURIComponent(res.zipName)}`,
+      res.zipName,
+      { desc: "Respaldo NAM GP-200 (.zip)", mime: "application/zip", ext: ".zip" }
+    );
   } catch (err) {
     if ($("namStatusBox")) $("namStatusBox").textContent = "Error: " + err.message;
     toast(err.message, "error");
@@ -3426,13 +4634,20 @@ function escHtml(s) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+const esc = escHtml;
+window.prettyUserPath = function prettyUserPath(p) {
+  return String(p || "")
+    .replace(/^\/home\/[^/]+(?=\/|$)/i, "~")
+    .replace(/^\/Users\/[^/]+(?=\/|$)/i, "~")
+    .replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i, "~");
+};
 
 async function loadNamLibrary() {
   const list = $("namLibList");
   const onlyCompat = $("namLibOnlyCompat")?.checked ?? true;
   try {
     const res = await api(`/api/nam/library?compatible=${onlyCompat ? 1 : 0}`);
-    if (res.dir) $("namLibDir").textContent = res.dir;
+    if ($("namLibDir")) $("namLibDir").textContent = "";
     list.innerHTML = "";
     if (!res.files || !res.files.length) {
       list.innerHTML = `<div class="hint">${onlyCompat
@@ -3498,7 +4713,7 @@ async function loadT3kStatus(autoOpenSelected = false) {
       pill.style.color = "var(--ink)";
       $("btnT3kDisconnect").classList.remove("hidden");
     } else if (st.hasKey) {
-      pill.textContent = `KEY GUARDADA (${st.keyPrefix})`;
+      pill.textContent = "KEY GUARDADA";
       pill.style.background = "";
       pill.style.color = "";
       $("btnT3kDisconnect").classList.add("hidden");
@@ -3509,7 +4724,7 @@ async function loadT3kStatus(autoOpenSelected = false) {
       $("btnT3kDisconnect").classList.add("hidden");
     }
     if (st.hasKey && !$("t3kKeyInput").value) {
-      $("t3kKeyInput").placeholder = `${st.keyPrefix} (guardada)`;
+      $("t3kKeyInput").placeholder = "Clave guardada (oculta)";
     }
     if (autoOpenSelected && st.connected && st.lastSelectedToneId && st.lastSelectedToneId !== lastOpenedT3kToneId) {
       lastOpenedT3kToneId = st.lastSelectedToneId;
@@ -3935,6 +5150,8 @@ function renderOfflineLibraryCards(query = "") {
         <button class="btn btn-primary btn-sm btn-off-open" style="flex:1;">${uiIco("edit")} Editar</button>
         <button class="btn btn-ghost btn-sm btn-off-live" title="${hwOnline ? "Probar ahora mismo en la GP-200 sin sobrescribir ningún slot" : "Conectá la GP-200 por USB para probarlo en vivo"}">▶ Probar</button>
         <button class="btn btn-ghost btn-sm btn-off-toggle-flash" title="Elegir un slot de la GP-200 y grabarlo">${uiIco("save")} Grabar ▾</button>
+        <button class="btn btn-ghost btn-sm btn-off-export" title="Exportar archivo .prst eligiendo carpeta">⬇</button>
+        <button class="btn btn-ghost btn-sm btn-del-soft btn-off-del" title="Eliminar preset de la biblioteca">${uiIco("trash")}</button>
       </div>
       <div class="offline-flash-bar hidden">
         <select class="offline-slot-sel" title="Slot destino en la GP-200"></select>
@@ -3987,6 +5204,37 @@ function renderOfflineLibraryCards(query = "") {
       } catch (err) { toast(err.message, "error"); }
     });
 
+    card.querySelector(".btn-off-export")?.addEventListener("click", async () => {
+      try {
+        await saveUrlWithFolderPicker(
+          `/api/presets/download-file?collection=offline&filename=${encodeURIComponent(p.filename)}`,
+          p.filename,
+          { desc: "Preset GP-200 (.prst)", mime: "application/octet-stream", ext: ".prst" }
+        );
+      } catch (err) { toast(err.message, "error"); }
+    });
+
+    card.querySelector(".btn-off-del")?.addEventListener("click", async () => {
+      const ok = await window.showConfirmModal({
+        title: "Eliminar preset guardado",
+        message: "Se borrará este archivo .prst de tu biblioteca local y no se puede deshacer.",
+        detail: `${p.name} · ${p.amp || "Sin ampli"} (${p.filename})`,
+        confirmLabel: "Eliminar preset",
+        cancelLabel: "Cancelar",
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        const res = await api("/api/offline/delete", { method: "POST", body: { filename: p.filename } });
+        _offlineLibCache = res.list || _offlineLibCache.filter((x) => x.filename !== p.filename);
+        if (state.device?.offlineMode && state.device?.offlineFilename === p.filename) {
+          state.device.offlineFilename = null;
+        }
+        renderOfflineLibraryCards($("offlineLibSearch")?.value || "");
+        toast(`Preset "${p.name}" eliminado`, "ok");
+      } catch (err) { toast(err.message, "error"); }
+    });
+
     list.appendChild(card);
   });
 }
@@ -3996,7 +5244,7 @@ async function loadOfflineLibrary() {
   if (!list) return;
   try {
     const res = await api("/api/offline/list");
-    if (res.dir && $("offlineLibDir")) $("offlineLibDir").textContent = res.dir;
+    if ($("offlineLibDir")) $("offlineLibDir").textContent = "";
     _offlineLibCache = res.presets || [];
     renderOfflineLibraryCards($("offlineLibSearch")?.value || "");
   } catch (err) {
@@ -4283,32 +5531,6 @@ async function pollLiveHardwareOnce() {
 /* ==================== APPEARANCE & UI CUSTOMIZER STUDIO ==================== */
 function renderAppearanceStudio() {
   const pr = state.prefs;
-  const grid = $("themeCardsGrid");
-  if (grid) {
-    grid.innerHTML = "";
-    THEME_DEFS.forEach((t) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "theme-card" + (pr.theme === t.id ? " active" : "");
-      card.innerHTML = `
-        <span class="theme-card-dot" style="background:${t.bg};box-shadow:inset 0 0 0 4px ${t.red};"></span>
-        <span class="theme-card-label">${t.name}</span>
-      `;
-      card.addEventListener("click", () => {
-        state.prefs.theme = t.id;
-        applyPrefs(true);
-        renderAppearanceStudio();
-      });
-      grid.appendChild(card);
-    });
-  }
-
-  // Swatches
-  document.querySelectorAll("#accentSwatches .swatch-btn, #accentSwatches .swatch-dot").forEach((el) => {
-    el.classList.toggle("active", (el.dataset.accent || "") === (pr.accent || ""));
-  });
-  if (pr.accent && $("customAccentPicker")) $("customAccentPicker").value = pr.accent;
-
   // Segmented controls
   document.querySelectorAll("#pcColorModeRow .seg-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.cmode === (pr.darkMode === false ? "light" : "dark"));
@@ -4323,6 +5545,15 @@ function renderAppearanceStudio() {
   if ($("prefShowGearInfo")) $("prefShowGearInfo").checked = !!pr.showGearInfo;
   if ($("prefShowScenes")) $("prefShowScenes").checked = pr.showScenes !== false;
   if ($("prefShowDsp")) $("prefShowDsp").checked = !!pr.showDsp;
+  const isDev = (() => { try { return localStorage.getItem("gp200_dev_mode_v1") === "1"; } catch (_) { return false; } })();
+  const demoBox = $("demoModeBox");
+  const demoBtn = $("btnToggleDemoMode");
+  const demoOn = !!state.device?.demoMode;
+  if (demoBox) demoBox.classList.toggle("hidden", !isDev && !demoOn);
+  if (demoBtn) {
+    demoBtn.textContent = demoOn ? "● Demo Activo · Salir" : "Activar Demo";
+    demoBtn.className = "btn btn-sm " + (demoOn ? "btn-primary" : "btn-ghost");
+  }
   if ($("prefAmbientGlow")) $("prefAmbientGlow").checked = !!pr.ambientGlow;
   const sc = Math.max(75, Math.min(130, Number(pr.uiScale) || 100));
   if ($("uiScaleSlider")) $("uiScaleSlider").value = String(sc);
@@ -4398,7 +5629,7 @@ function setAutoSync(enabled) {
   clearInterval(state.autoSyncTimer);
   state.autoSyncTimer = null;
   if (state.autoSync) {
-    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 650);
+    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 220);
   }
 }
 
@@ -4593,8 +5824,8 @@ function renderSelectedRemoteInterface() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "remote-iface-pill" + (chosen && ifc.iface === chosen.iface ? " active" : "");
-      btn.innerHTML = `<span class="rif-badge">${escHtml(ifc.badge)}</span><span>${escHtml(ifc.ip)}</span>`;
-      btn.title = `${ifc.label} (${ifc.iface})`;
+      btn.innerHTML = `<span class="rif-badge">${escHtml(ifc.badge)}</span><span>${escHtml(ifc.label)}</span>`;
+      btn.title = ifc.label;
       btn.addEventListener("click", () => {
         state.selectedRemoteIface = ifc.iface;
         renderSelectedRemoteInterface();
@@ -4602,11 +5833,15 @@ function renderSelectedRemoteInterface() {
       pills.appendChild(btn);
     });
   } else {
-    pills.innerHTML = `<span class="hint">Sin interfaz de red activa (conectá Wi-Fi o Bluetooth PAN).</span>`;
+    pills.innerHTML = `<span class="hint">Sin interfaz de red activa (conectá Wi-Fi o red local).</span>`;
   }
 
-  $("remoteIfaceLabel").textContent = chosen ? `URL · ${chosen.label.toUpperCase()} (${chosen.iface})` : "URL EN TU RED LOCAL";
-  $("remoteUrlText").textContent = chosen ? chosen.mobileUrl : (r.mobileUrl || "—");
+  $("remoteIfaceLabel").textContent = chosen ? `RED LOCAL · ${chosen.label.toUpperCase()}` : "CONEXIÓN EN TU RED LOCAL";
+  const rawUrl = chosen ? chosen.mobileUrl : (r.mobileUrl || "");
+  const urlEl = $("remoteUrlText");
+  urlEl.dataset.rawUrl = rawUrl;
+  urlEl.textContent = rawUrl ? (state.revealRemoteUrl ? rawUrl : "Dirección oculta · usá QR o Copiar") : "—";
+  if ($("btnToggleRevealRemoteUrl")) $("btnToggleRevealRemoteUrl").textContent = state.revealRemoteUrl ? "Ocultar" : "Ver";
   $("remotePinText").textContent = r.pin || "••••";
   $("remoteQrBox").innerHTML = chosen ? chosen.qrSvg : (r.qrSvg || "");
 }
@@ -4616,8 +5851,8 @@ function renderRemoteHotspot() {
   if (!hs) return;
   const active = !!hs.active;
   $("remoteHsStatusText").textContent = active
-    ? `ACTIVO · Red "${hs.ssid}" · IP ${hs.ip}`
-    : `Apagado${hs.prevWifi ? ` (al apagar vuelve a "${hs.prevWifi}")` : ""}`;
+    ? `ACTIVO · Red "${hs.ssid}"`
+    : `Apagado${hs.hasPrevWifi ? " (al apagar vuelve a tu Wi-Fi habitual)" : ""}`;
   const btn = $("btnToggleHotspot");
   btn.innerHTML = active
     ? `${uiIco("stop")} Apagar Hotspot y volver al Wi-Fi`
@@ -4632,7 +5867,7 @@ function renderRemoteHotspot() {
   if (active) {
     banner.classList.remove("hidden");
     banner.innerHTML = `
-      <span>✓ <strong>Hotspot GP-200 activo</strong> · Conectá tu celular Android a <code>${escHtml(hs.ssid)}</code> y abrí <code>${escHtml(hs.url)}</code></span>
+      <span>✓ <strong>Hotspot GP-200 activo</strong> · Conectá tu celular Android a <code>${escHtml(hs.ssid)}</code> y tocá <strong>Buscar mi PC</strong></span>
       <button type="button" class="btn btn-primary btn-sm" id="btnShowHsQr">Ver QR App</button>
     `;
     $("btnShowHsQr").addEventListener("click", () => {
@@ -4717,8 +5952,8 @@ function startStopRemoteSyncLoop(active) {
       copy: "Copiar", paste: "Pegar", gearInfo: "Ficha", tap: "TAP",
       nameLbl: "NOMBRE", scenesLbl: "ESCENAS", chainLbl: "CADENA DE SEÑAL",
       gearTitle: "FICHA TÉCNICA · EMULACIÓN", toneLbl: "SONORIDAD", usageLbl: "USO IDEAL", tipLbl: "TIP PRÁCTICO",
-      appearTitle: "Personalización", appearSub: "Elegí tema, idioma, pedales y perillas — todo se aplica en vivo.",
-      resetBtn: "↺ Restablecer", themeLbl: "TEMA VISUAL", themeBadge: "20 ESTILOS · GLASS",
+      appearTitle: "Personalización", appearSub: "Elegí modo oscuro o claro, idioma y perillas — todo se aplica en vivo.",
+      resetBtn: "↺ Restablecer", themeLbl: "MODO VISUAL", themeBadge: "",
       langLbl: "IDIOMA", pedalLbl: "ESTILO DE PEDALES", knobLbl: "ESTILO DE PERILLAS (KNOBS)",
       kLed: "Anillo LED", kHw: "Hardware", kClassic: "Clásico",
       activeBtn: "● ACTIVO", bypassBtn: "○ BYPASS",
@@ -4739,8 +5974,8 @@ function startStopRemoteSyncLoop(active) {
       copy: "Copy", paste: "Paste", gearInfo: "Info", tap: "TAP",
       nameLbl: "NAME", scenesLbl: "SCENES", chainLbl: "SIGNAL CHAIN",
       gearTitle: "TECH SHEET · EMULATION", toneLbl: "TONE CHARACTER", usageLbl: "IDEAL USE", tipLbl: "PRO TIP",
-      appearTitle: "Personalization", appearSub: "Pick theme, language, pedals & knobs — changes apply live.",
-      resetBtn: "↺ Reset", themeLbl: "VISUAL THEME", themeBadge: "20 STYLES · GLASS",
+      appearTitle: "Personalization", appearSub: "Pick dark or light mode, language & knobs — changes apply live.",
+      resetBtn: "↺ Reset", themeLbl: "DISPLAY MODE", themeBadge: "",
       langLbl: "LANGUAGE", pedalLbl: "PEDAL STYLE", knobLbl: "KNOB STYLE",
       kLed: "LED Ring", kHw: "Hardware", kClassic: "Classic",
       activeBtn: "● ACTIVE", bypassBtn: "○ BYPASS",
@@ -4761,8 +5996,8 @@ function startStopRemoteSyncLoop(active) {
       copy: "Copiar", paste: "Colar", gearInfo: "Ficha", tap: "TAP",
       nameLbl: "NOME", scenesLbl: "CENAS", chainLbl: "CADEIA DE SINAL",
       gearTitle: "FICHA TÉCNICA · EMULAÇÃO", toneLbl: "SONORIDADE", usageLbl: "USO IDEAL", tipLbl: "DICA PRÁTICA",
-      appearTitle: "Personalização", appearSub: "Escolha tema, idioma, pedais e knobs — tudo aplica ao vivo.",
-      resetBtn: "↺ Redefinir", themeLbl: "TEMA VISUAL", themeBadge: "20 ESTILOS · GLASS",
+      appearTitle: "Personalização", appearSub: "Escolha modo escuro ou claro, idioma e knobs — tudo aplica ao vivo.",
+      resetBtn: "↺ Redefinir", themeLbl: "MODO VISUAL", themeBadge: "",
       langLbl: "IDIOMA", pedalLbl: "ESTILO DOS PEDAIS", knobLbl: "ESTILO DOS KNOBS",
       kLed: "Anel LED", kHw: "Hardware", kClassic: "Clássico",
       activeBtn: "● ATIVO", bypassBtn: "○ BYPASS",
@@ -4869,7 +6104,7 @@ function startStopRemoteSyncLoop(active) {
   // Keep physical GP-200 hardware auto-sync active by default all the time
   if (!state.autoSyncTimer) {
     state.autoSync = true;
-    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 650);
+    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 220);
   }
 
   // Automatic USB plug-and-play connection watcher (runs immediately on load + every 2.5s when disconnected)
@@ -4901,6 +6136,39 @@ function startStopRemoteSyncLoop(active) {
 startStopRemoteSyncLoop(true);
 
 /* ==================== LIBRARY & FIRMWARE ==================== */
+function renderLibraryFromCacheOrLoad() {
+  const grid = $("libraryGrid");
+  if (!grid) return;
+  const start = Number($("libBankRange")?.value || 0);
+  const curIdx = state.device?.preset?.index ?? -1;
+  const names = state.presetNames || {};
+  const hasRangeNames = Object.keys(names).some((k) => Number(k) >= start && Number(k) < start + 32);
+  if (hasRangeNames) {
+    grid.innerHTML = "";
+    for (let s = start; s < start + 32; s++) {
+      const pos = slotLabel(s);
+      const nm = names[String(s)] || "—";
+      const item = document.createElement("div");
+      item.className = "lib-item" + (s === curIdx ? " current" : "");
+      item.innerHTML = `<span class="lib-pos">${pos}</span><span class="lib-name">${escHtml(nm)}</span>`;
+      item.addEventListener("click", async () => {
+        try {
+          resetToneHistory();
+          state.device = await api("/api/preset/select", { method: "POST", body: { slot: s } });
+          renderAll();
+          toast(`Cargado ${pos} · ${state.device.preset.name}`, "ok");
+          switchTab("editor");
+        } catch (err) { toast(err.message, "error"); }
+      });
+      grid.appendChild(item);
+    }
+    return;
+  }
+  if (state.device?.connected && !state.device?.offlineMode) {
+    void loadLibraryRange();
+  }
+}
+
 async function loadLibraryRange() {
   const start = Number($("libBankRange").value);
   const grid = $("libraryGrid");
@@ -4924,13 +6192,13 @@ async function loadLibraryRange() {
       });
       grid.appendChild(item);
     });
-  } catch (err) { grid.innerHTML = `<div class="hint">Error: ${err.message}</div>`; }
+  } catch (err) { grid.innerHTML = `<div class="hint">Error: ${escHtml(err.message)}</div>`; }
 }
 
 async function loadLocalFirmware() {
   try {
     const data = await api("/api/firmware/local");
-    $("fwRootPath").textContent = data.rootDir;
+    if ($("fwRootPath")) $("fwRootPath").textContent = "";
     const renderBins = (id, list, empty, category) => {
       const el = $(id);
       el.innerHTML = "";
@@ -4990,10 +6258,33 @@ function setFwFlashMode(mode) {
   document.querySelectorAll(".fw-source-card").forEach((c) => {
     c.classList.toggle("active", c.dataset.fwsrc === mode);
   });
+  const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
   $("fwAutoModOpts")?.classList.toggle("hidden", mode !== "mod");
-  $("fwDropzone")?.classList.toggle("hidden", mode !== "manual");
-  if (mode !== "manual") $("fwInspectErr")?.classList.add("hidden");
+  $("fwGpForgeOpts")?.classList.toggle("hidden", mode !== "gpforge");
+  $("fwDropzone")?.classList.toggle("hidden", mode !== "manual" && !(mode === "gpforge" && !gpfReady));
+  if (mode !== "manual" && mode !== "gpforge") $("fwInspectErr")?.classList.add("hidden");
+  renderFwGpForgeStatus();
   updateFwFlashButtonState();
+}
+
+function renderFwGpForgeStatus() {
+  const gpf = fwFlasher.catalog?.latestGpForge;
+  const badge = $("fwOnlineGpForgeVer");
+  const txt = $("fwGpForgeStatusText");
+  if (badge) {
+    badge.textContent = gpf?.localReady ? "LISTO LOCAL" : "DISCORD · .BIN";
+    badge.classList.toggle("is-gpf-ready", !!gpf?.localReady);
+  }
+  if (txt) {
+    if (gpf?.localReady) {
+      const mb = gpf.size ? ` (${(gpf.size / (1024 * 1024)).toFixed(2)} MB · FRMW verificado)` : "";
+      txt.innerHTML = `<strong>✓ Imagen lista:</strong> <code>${escHtml(gpf.filename)}</code>${mb} · Reemplaza 72 efectos de fábrica (hacé backup de presets primero).`;
+    } else {
+      txt.textContent = "GP Forge publica sus archivos .bin gratis en su Discord oficial. Descargalo y arrastralo acá una sola vez para tenerlo listo en 1 click.";
+    }
+  }
+  if ($("fwGpForgeDiscordLink") && gpf?.discordUrl) $("fwGpForgeDiscordLink").href = gpf.discordUrl;
+  if ($("fwGpForgeSiteLink") && gpf?.siteUrl) $("fwGpForgeSiteLink").href = gpf.siteUrl;
 }
 
 async function loadFwOnlineCatalog() {
@@ -5008,6 +6299,14 @@ async function loadFwOnlineCatalog() {
       } else {
         modEl.textContent = "Sin conexión";
       }
+    }
+    const gsEl = $("fwOnlineGpSnapVer");
+    if (gsEl && cat.latestGpSnap?.version) {
+      gsEl.textContent = `GP-SNAP · v${cat.latestGpSnap.version}`;
+    }
+    renderFwGpForgeStatus();
+    if (fwFlasher.mode === "gpforge") {
+      $("fwDropzone")?.classList.toggle("hidden", !!cat.latestGpForge?.localReady);
     }
     const stkEl = $("fwOnlineStockVer");
     if (stkEl) {
@@ -5031,13 +6330,26 @@ function updateFwFlashButtonState() {
   const usbNormal = !!st?.usb?.normalReady;
   const usbAny = usbBoot || usbNormal;
   const running = !!st?.running;
-  const readyForMode = fwFlasher.mode === "manual" ? !!fwFlasher.summary : true;
+  const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
+  const readyForMode =
+    fwFlasher.mode === "manual"
+      ? !!fwFlasher.summary
+      : fwFlasher.mode === "gpforge"
+        ? gpfReady
+        : true;
   btn.disabled = running || !usbAny || !readyForMode;
   if (running) {
     btn.innerHTML = `${uiIco("loader", "ui-ico-spin")} Actualizando...`;
   } else if (fwFlasher.mode === "mod") {
     const v = fwFlasher.catalog?.latestMod?.name ? fwFlasher.catalog.latestMod.name.replace(/\.html$/i, "") : "Mod";
     btn.innerHTML = `${uiIco("bolt")} Actualizar a ${escHtml(v)}`;
+  } else if (fwFlasher.mode === "gpforge") {
+    btn.innerHTML = gpfReady
+      ? `${uiIco("bolt")} Instalar GP Forge`
+      : `${uiIco("bolt")} Cargá GP200_GPForge.bin primero`;
+  } else if (fwFlasher.mode === "gpsnap") {
+    const v = fwFlasher.catalog?.latestGpSnap?.version || "1.0.0";
+    btn.innerHTML = `${uiIco("bolt")} Instalar GP-Snap v${escHtml(v)}`;
   } else if (fwFlasher.mode === "stock") {
     const v = fwFlasher.catalog?.latestStock?.version || "Stock";
     btn.innerHTML = `${uiIco("bolt")} Instalar Stock oficial (${escHtml(v)})`;
@@ -5095,6 +6407,14 @@ function renderFwFlasherStatus(st) {
       badge.textContent = usb.platformSupported === false ? "SOLO LINUX" : "DESCONECTADA";
     }
   }
+  const topPill = $("connStatusPill");
+  if (topPill && usb.bootloaderReady && !state.device?.connected) {
+    topPill.classList.remove("is-offline", "is-live", "is-gpsnap", "is-gpforge");
+    topPill.classList.add("is-boot");
+    topPill.textContent = "● MODO UPDATE";
+  } else if (topPill && !usb.bootloaderReady) {
+    topPill.classList.remove("is-boot");
+  }
   if (banner) {
     if (usb.bootloaderReady) {
       banner.textContent = `GP-200 en Modo Update (${usb.vidPid}) · Lista para escribir firmware.`;
@@ -5137,7 +6457,7 @@ function renderFwFlasherStatus(st) {
 
 async function pollFwFlasherStatus() {
   try {
-    const st = await api("/api/firmware/flasher/status");
+    const st = await api("/api/firmware/flasher/status", { allowErrorField: true });
     renderFwFlasherStatus(st);
     const delay = st.running ? 350 : 2000;
     const fwTabActive = $("tab-firmware")?.classList.contains("active");
@@ -5196,16 +6516,17 @@ async function inspectFirmwareForFlash(payload) {
 }
 
 async function checkFwUpdates() {
-  $("fwRemoteBox").textContent = "Consultando GitHub (Goaltoday/GP-200-FIRMWARE-MODS)...";
+  const box = $("fwRemoteBox");
+  if (!box) return;
+  box.textContent = "Consultando GitHub (Goaltoday/GP-200-FIRMWARE-MODS)...";
   try {
     const res = await api("/api/firmware/updates");
-    const box = $("fwRemoteBox");
     box.innerHTML = "";
     if (res.latestPatcher) {
       const top = document.createElement("div");
       top.className = "fw-item";
       top.style.marginBottom = "10px";
-      top.innerHTML = `<div><strong>Último patcher: ${res.latestPatcher.name}</strong><div class="hint">${(res.latestPatcher.size / 1024 / 1024).toFixed(2)} MB · ${res.latestPatcher.downloaded ? "Ya descargado" : "Disponible"}</div></div><button class="btn btn-accent btn-sm" id="btnDlLatest">⬇ Descargar offline</button>`;
+      top.innerHTML = `<div><strong>Último patcher: ${escHtml(res.latestPatcher.name)}</strong><div class="hint">${(res.latestPatcher.size / 1024 / 1024).toFixed(2)} MB · ${res.latestPatcher.downloaded ? "Ya descargado" : "Disponible"}</div></div><button class="btn btn-accent btn-sm" id="btnDlLatest">⬇ Descargar offline</button>`;
       box.appendChild(top);
       top.querySelector("#btnDlLatest").addEventListener("click", async () => {
         toast(`Descargando ${res.latestPatcher.name}...`);
@@ -5222,7 +6543,7 @@ async function checkFwUpdates() {
       pre.textContent = res.changelog;
       box.appendChild(pre);
     }
-  } catch (err) { $("fwRemoteBox").textContent = "Error consultando GitHub (¿sin conexión?): " + err.message; }
+  } catch (err) { box.textContent = "Error consultando GitHub (¿sin conexión?): " + err.message; }
 }
 
 async function runFullBackup(statusEl) {
@@ -5233,14 +6554,29 @@ async function runFullBackup(statusEl) {
   toast("Iniciando backup de 256 presets...");
   try {
     const res = await api("/api/backup/presets", { method: "POST", body: { start: 0, count: 256 } });
-    const msg = `Backup completo: ${res.count} presets guardados en ${res.directory}`;
+    const msg = `Backup completo: ${res.count} presets guardados en ${res.directory}${res.zipName ? ` (${res.zipName})` : ""}`;
     if (statusEl) statusEl.textContent = msg;
     toast(msg, "ok");
+    if (res.zipName) {
+      state.lastBackupZipName = res.zipName;
+      state.lastBackupZipUrl = `/api/backups/download?id=${encodeURIComponent(res.zipName)}`;
+      const dl = $("btnLibBackupDownload");
+      if (dl) {
+        $("libBackupBox")?.classList.remove("hidden");
+        if ($("libBackupLabel")) $("libBackupLabel").textContent = `Respaldo completo: ${res.count} presets`;
+        if ($("libBackupSub")) $("libBackupSub").textContent = `Guardado en ${res.directory} · Listo para exportar .zip`;
+        if ($("libBackupPct")) $("libBackupPct").textContent = "100%";
+        if ($("libBackupFill")) $("libBackupFill").style.width = "100%";
+        dl.classList.remove("hidden");
+      }
+    }
+    window.refreshLibraryHubs?.();
   } catch (err) {
     if (statusEl) statusEl.textContent = "Error: " + err.message;
     toast(err.message, "error");
   }
 }
+window.runFullBackup = runFullBackup;
 
 /* ==================== NAVIGATION & EVENTS ==================== */
 function switchTab(name) {
@@ -5257,7 +6593,11 @@ function switchTab(name) {
     loadT3kStatus();
     loadUserIrs();
   }
-  if (name === "library") loadOfflineLibrary();
+  if (name === "library") {
+    loadOfflineLibrary();
+    window.refreshLibraryHubs?.();
+    renderLibraryFromCacheOrLoad();
+  }
   if (name === "firmware") {
     loadLocalFirmware();
     loadFwOnlineCatalog();
@@ -5269,6 +6609,7 @@ function switchTab(name) {
 function switchGlobalSec(name) {
   document.querySelectorAll(".gnav-btn").forEach((b) => b.classList.toggle("active", b.dataset.gsec === name));
   document.querySelectorAll(".gsec").forEach((p) => p.classList.toggle("active", p.id === `gsec-${name}`));
+  if (name === "eq") requestAnimationFrame(() => state.settings?.eqMap && drawEqSvg(state.settings.eqMap));
 }
 
 async function connectAndSync() {
@@ -5397,21 +6738,27 @@ function wireEvents() {
       toast("Nuevo PIN generado", "ok");
     } catch (err) { toast(err.message, "error"); }
   });
+  $("btnToggleRevealRemoteUrl")?.addEventListener("click", () => {
+    state.revealRemoteUrl = !state.revealRemoteUrl;
+    renderSelectedRemoteInterface();
+  });
   $("btnCopyRemoteUrl").addEventListener("click", async () => {
-    const url = $("remoteUrlText").textContent.trim();
-    if (!url || url === "—") return;
+    const url = ($("remoteUrlText").dataset.rawUrl || "").trim();
+    if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
-      toast("URL copiada al portapapeles", "ok");
-    } catch (_) { toast(url, "ok"); }
+      toast("Dirección copiada al portapapeles", "ok");
+    } catch (_) { toast("No se pudo copiar al portapapeles", "error"); }
   });
-  $("btnCopyUfwCmd").addEventListener("click", async () => {
+  $("btnCopyUfwCmd").addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
     const cmd = $("remoteUfwCmd").textContent.trim();
     if (!cmd) return;
     try {
       await navigator.clipboard.writeText(cmd);
       toast("Comando ufw copiado. Pegalo en tu terminal.", "ok");
-    } catch (_) { toast("Copialo manualmente del recuadro", "error"); }
+    } catch (_) { toast("Abrí la sección Firewall para copiarlo", "error"); }
   });
   $("btnToggleHotspot").addEventListener("click", async () => {
     const active = !!state.remoteData?.hotspot?.active;
@@ -5577,22 +6924,19 @@ function wireEvents() {
   document.querySelectorAll(".scene-cap[data-capture]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.capture);
+      if (getFirmwareProfile() === "gpsnap" && typeof window.openGpSnapCaptureDialog === "function") {
+        window.openGpSnapCaptureDialog(idx);
+        return;
+      }
       runSceneAction({ action: "capture", scene: idx }, `Escena ${"ABCD"[idx]} capturada. Recordá pulsar "Guardar en GP-200".`);
     });
   });
 
-  /* Custom Glyph Theme Picker & Dual Chain */
-  $("themePickerBtn").addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isOpen = !$("themePickerMenu").classList.contains("hidden");
-    if (isOpen) closeThemePicker();
-    else openThemePicker();
-  });
-  $("btnTpOpenStudio").addEventListener("click", (e) => {
-    e.stopPropagation();
-    closeThemePicker();
+  /* Quick Dark / Light Mode Toggle & Dual Chain */
+  $("btnQuickColorMode")?.addEventListener("click", () => {
+    state.prefs.darkMode = state.prefs.darkMode === false;
+    applyPrefs(true);
     renderAppearanceStudio();
-    $("appearanceModal").classList.remove("hidden");
   });
   $("btnToggleDspDetail").addEventListener("click", () => {
     const panel = $("dspDetailPanel");
@@ -5928,14 +7272,21 @@ function wireEvents() {
     renderInspector(p);
   }
 
-  async function commitAlgorithm(modIdx, famId, ordinal) {
+  async function commitAlgorithm(modIdx, famId, ordinal, nativeCode = null) {
     pushUndoSnapshot();
     applyAlgorithmOptimistic(modIdx, famId, ordinal);
     const seq = ++algoReqSeq;
     try {
+      const body = { module: modIdx, family: famId, ordinal };
+      if (nativeCode && Number(nativeCode) > 0) body.nativeCode = Number(nativeCode) >>> 0;
+      else {
+        const famObj = state.catalog?.families?.find((f) => f.id === Number(famId));
+        const algObj = famObj?.algorithms?.find((a) => a.ordinal === Number(ordinal));
+        if (algObj && !algObj.isNone && algObj.nativeCode) body.nativeCode = Number(algObj.nativeCode) >>> 0;
+      }
       const updated = await api("/api/effect/algorithm", {
         method: "POST",
-        body: { module: modIdx, family: famId, ordinal },
+        body,
       });
       if (seq !== algoReqSeq) return; // Ignore stale response if user picked another quickly
       state.device = updated;
@@ -6033,6 +7384,283 @@ function wireEvents() {
   $("btnShortcuts").addEventListener("click", () => $("shortcutsModal").classList.toggle("hidden"));
   $("btnCloseShortcuts").addEventListener("click", () => $("shortcutsModal").classList.add("hidden"));
 
+  /* ==================== GP-SNAP STUDIO MODAL (GROOVE GURUS) ==================== */
+  const GS_COLORS = ["#22d3ee", "#f472b6", "#fbbf24", "#34d399"];
+  const GS_CTRL_NAMES = ["CTRL 1 · BANK−", "CTRL 2 · BANK+", "CTRL 3 · CTRL", "CTRL 4 · TAP"];
+  let _gsData = null;
+
+  function renderGpSnapStudio(data) {
+    _gsData = data;
+    if (!data) return;
+    $("gsVerBadge").textContent = `v${data.version || "1.0.0"}`;
+    $("gsPresetSub").textContent = `${data.position} · ${data.presetName} — Editá nombres en LCD, 4 CTRLs por escena y Tap Tempo en vivo.`;
+    const st = data.storage || { used: 0, total: 42 };
+    $("gsStorageBadge").textContent = `${st.used} / ${st.total} presets con escenas`;
+    const gCnt = (data.guests || []).length;
+    $("gsGuestsLbl").textContent = `Bloques invitados (Delay/Reverb): ${gCnt} ${gCnt === 1 ? "activo" : "activos"}`;
+    const slotsRow = $("gsSavedSlotsRow");
+    if (slotsRow) {
+      slotsRow.innerHTML = "";
+      (data.presetsWithScenes || []).forEach((ps) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-sm " + (ps.slot === data.slot ? "btn-primary" : "btn-ghost");
+        b.textContent = `${ps.position}${ps.name ? ` · ${ps.name.slice(0, 12)}` : ""}`;
+        b.title = "Ir a este preset con escenas GP-Snap guardadas";
+        b.addEventListener("click", async () => {
+          try {
+            state.device = await api("/api/preset/select", { method: "POST", body: { slot: ps.slot } });
+            renderAll();
+            const fresh = await api("/api/gpsnap/scenes");
+            renderGpSnapStudio(fresh);
+          } catch (err) { toast(err.message, "error"); }
+        });
+        slotsRow.appendChild(b);
+      });
+    }
+    document.querySelectorAll("#gsTapSeg .gs-seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.gstap === data.tapTempo);
+    });
+
+    // Live Base -> Scene diff preview & dropped-change warning (matching GrooveGurus Scenes.tsx)
+    const diffBox = $("gsDiffBox");
+    if (diffBox) {
+      const rows = data.diff?.rows || [];
+      const dropped = data.diff?.dropped || [];
+      if (!rows.length && !dropped.length) {
+        diffBox.classList.add("hidden");
+        diffBox.innerHTML = "";
+      } else {
+        diffBox.classList.remove("hidden");
+        const chips = rows.slice(0, 12).map((r) =>
+          `<span class="gs-diff-chip"><b>${escHtml(r.block)}</b> ${escHtml(r.param)}: <i>${escHtml(r.base)}</i> → <strong>${escHtml(r.now)}</strong></span>`
+        ).join("");
+        const more = rows.length > 12 ? `<span class="gs-diff-chip">+${rows.length - 12} más</span>` : "";
+        const warn = dropped.length
+          ? `<div class="gs-diff-warn">⚠ No se guarda en escena: ${dropped.map(escHtml).join(" · ")}</div>`
+          : "";
+        diffBox.innerHTML = `
+          <div class="gs-diff-head"><span class="eyebrow">DIFERENCIAS EN VIVO VS BASE (${rows.length})</span><span class="hint">Esto se guardará al pulsar «● Capturar»</span></div>
+          ${rows.length ? `<div class="gs-diff-chips">${chips}${more}</div>` : ""}
+          ${warn}
+        `;
+      }
+    }
+
+    const grid = $("gsScenesGrid");
+    grid.innerHTML = "";
+    const blocks = data.blocks || [];
+    const ctrl4Active = data.tapTempo === "disabled";
+
+    (data.scenes || []).forEach((sc, idx) => {
+      const col = GS_COLORS[idx] || "#38bdf8";
+      const ctrlMasks = Array.isArray(sc.ctrl) && sc.ctrl.length === 4 ? sc.ctrl.slice() : [0, 0, 0, 0];
+      const card = document.createElement("div");
+      card.className = "gs-scene-card" + (sc.exists ? " saved" : " empty") + (data.activeScene === idx ? " active-now" : "");
+      card.style.setProperty("--gs-col", col);
+
+      const ctrlRowsHtml = GS_CTRL_NAMES.map((lbl, ci) => {
+        const mask = ctrlMasks[ci] || 0;
+        const pills = blocks.map((blk) => {
+          const on = Boolean(mask & (1 << blk.slot));
+          return `<button type="button" class="gs-blk-pill ${on ? "on" : ""}" data-ci="${ci}" data-bit="${blk.slot}" title="${escHtml(blk.family)}: ${escHtml(blk.name)}">${escHtml(blk.family)}</button>`;
+        }).join("");
+        return `
+          <div class="gs-ctrl-row ${ci === 3 && !ctrl4Active ? "dimmed" : ""}">
+            <span class="gs-ctrl-lbl">${lbl}</span>
+            <div class="gs-blk-pills">${pills}</div>
+          </div>
+        `;
+      }).join("");
+
+      const metaTxt = sc.exists
+        ? `${sc.paramCount} paráms diff${sc.volume != null ? ` · Vol ${sc.volume}` : ""}${sc.bpm != null ? ` · ${sc.bpm} BPM` : ""}${sc.hasReserve ? " · Reserva" : ""}`
+        : "Sin guardar (usa Base)";
+
+      card.innerHTML = `
+        <div class="gs-sc-head">
+          <span class="gs-sc-letter">${sc.letter}</span>
+          <input type="text" class="gs-sc-name" maxlength="16" value="${escHtml(sc.name || `CENA ${sc.letter}`)}" placeholder="CENA ${sc.letter}">
+          <span class="gs-sc-meta">${metaTxt}</span>
+        </div>
+        <div class="gs-ctrls-wrap">${ctrlRowsHtml}</div>
+        <div class="gs-sc-actions">
+          <button type="button" class="btn btn-ghost btn-sm gs-btn-recall">▶ Disparar</button>
+          <button type="button" class="btn btn-ghost btn-sm gs-btn-capture">● Capturar</button>
+          <button type="button" class="btn btn-primary btn-sm gs-btn-save">Guardar</button>
+          ${sc.exists ? `<button type="button" class="btn btn-ghost btn-sm gs-btn-del" title="Borrar Escena ${sc.letter}">✕</button>` : ""}
+        </div>
+      `;
+
+      card.querySelectorAll(".gs-blk-pill").forEach((pb) => {
+        pb.addEventListener("click", () => {
+          const ci = Number(pb.dataset.ci);
+          const bit = Number(pb.dataset.bit);
+          ctrlMasks[ci] ^= (1 << bit);
+          pb.classList.toggle("on", Boolean(ctrlMasks[ci] & (1 << bit)));
+        });
+      });
+
+      card.querySelector(".gs-btn-recall")?.addEventListener("click", async () => {
+        try {
+          state.device = await api("/api/scenes/action", { method: "POST", body: { action: "recall", sceneIndex: idx } });
+          renderAll();
+          const fresh = await api("/api/gpsnap/scenes");
+          renderGpSnapStudio(fresh);
+          toast(`✓ Escena ${sc.letter} activa en GP-Snap`, "ok");
+        } catch (err) { toast(err.message, "error"); }
+      });
+
+      card.querySelector(".gs-btn-capture")?.addEventListener("click", async () => {
+        const nameVal = card.querySelector(".gs-sc-name")?.value.trim() || `CENA ${sc.letter}`;
+        try {
+          state.device = await api("/api/scenes/action", {
+            method: "POST",
+            body: { action: "capture", scene: idx, name: nameVal, ctrl: ctrlMasks },
+          });
+          renderAll();
+          const fresh = await api("/api/gpsnap/scenes");
+          renderGpSnapStudio(fresh);
+          toast(`✓ Escena ${sc.letter} («${nameVal}») capturada y guardada`, "ok");
+        } catch (err) { toast(err.message, "error"); }
+      });
+
+      const saveThisScene = async () => {
+        const nameVal = card.querySelector(".gs-sc-name")?.value.trim() || `CENA ${sc.letter}`;
+        try {
+          const fresh = await api("/api/gpsnap/scene", {
+            method: "POST",
+            body: { sceneIndex: idx, name: nameVal, ctrl: ctrlMasks },
+          });
+          renderGpSnapStudio(fresh);
+          if (state.device?.scenes) {
+            state.device.scenes.sceneNames = fresh.scenes.map((x) => (x.exists ? x.name : null));
+            state.device.scenes.savedMask = fresh.scenes.reduce((m, x, i) => (x.exists ? (m | (1 << i)) : m), 0);
+            renderScenes(state.device.scenes);
+          }
+          toast(`✓ Escena ${sc.letter} («${nameVal}») guardada en GP-Snap`, "ok");
+        } catch (err) { toast(err.message, "error"); }
+      };
+      card.querySelector(".gs-btn-save")?.addEventListener("click", saveThisScene);
+      card.querySelector(".gs-sc-name")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); void saveThisScene(); }
+      });
+
+      card.querySelector(".gs-btn-del")?.addEventListener("click", async () => {
+        if (!confirm(`¿Borrar la Escena ${sc.letter} de este preset en GP-Snap?`)) return;
+        try {
+          const fresh = await api("/api/gpsnap/scene", {
+            method: "POST",
+            body: { sceneIndex: idx, delete: true },
+          });
+          renderGpSnapStudio(fresh);
+          toast(`Escena ${sc.letter} borrada`, "ok");
+        } catch (err) { toast(err.message, "error"); }
+      });
+
+      grid.appendChild(card);
+    });
+  }
+  window.renderGpSnapStudio = renderGpSnapStudio;
+
+  async function openGpSnapStudio() {
+    $("gpSnapModal")?.classList.remove("hidden");
+    try {
+      const data = await api("/api/gpsnap/scenes");
+      renderGpSnapStudio(data);
+    } catch (err) {
+      toast(err.message || "No se pudieron leer las escenas de GP-Snap", "error");
+    }
+  }
+  $("btnOpenGpSnapStudio")?.addEventListener("click", openGpSnapStudio);
+  $("btnReloadGpSnap")?.addEventListener("click", openGpSnapStudio);
+  $("btnCloseGpSnap")?.addEventListener("click", () => $("gpSnapModal")?.classList.add("hidden"));
+  $("gpSnapModal")?.addEventListener("click", (e) => { if (e.target.id === "gpSnapModal") $("gpSnapModal").classList.add("hidden"); });
+
+  /* Quick Name-on-Capture Dialog for GP-Snap (triggered by ● in Scenes Bar) */
+  let _gsCapTargetIdx = 0;
+  async function openGpSnapCaptureDialog(idx) {
+    _gsCapTargetIdx = idx;
+    const letter = "ABCD"[idx] || "A";
+    const col = GS_COLORS[idx] || "#22d3ee";
+    const curNames = state.device?.scenes?.sceneNames || [];
+    const existingName = curNames[idx] || `CENA ${letter}`;
+    const badge = $("gsCapBadge");
+    if (badge) { badge.textContent = letter; badge.style.background = col; }
+    if ($("gsCapTitle")) $("gsCapTitle").textContent = `Capturar Escena ${letter}`;
+    const inp = $("gsCapNameInp");
+    if (inp) inp.value = existingName;
+    const diffBox = $("gsCapDiffBox");
+    if (diffBox) { diffBox.classList.add("hidden"); diffBox.innerHTML = ""; }
+    $("gsCaptureModal")?.classList.remove("hidden");
+    setTimeout(() => { inp?.focus(); inp?.select(); }, 30);
+    try {
+      const data = await api("/api/gpsnap/scenes");
+      const scObj = data.scenes?.[idx];
+      if (inp && scObj?.exists && scObj.name) {
+        inp.value = scObj.name;
+        inp.select();
+      }
+      const rows = data.diff?.rows || [];
+      const dropped = data.diff?.dropped || [];
+      if (diffBox && (rows.length || dropped.length)) {
+        diffBox.classList.remove("hidden");
+        const chips = rows.slice(0, 8).map((r) =>
+          `<span class="gs-diff-chip"><b>${escHtml(r.block)}</b> ${escHtml(r.param)}: <i>${escHtml(r.base)}</i> → <strong>${escHtml(r.now)}</strong></span>`
+        ).join("");
+        const warn = dropped.length ? `<div class="gs-diff-warn">⚠ ${dropped.map(escHtml).join(" · ")}</div>` : "";
+        diffBox.innerHTML = `
+          <div class="gs-diff-head"><span class="eyebrow">CAMBIOS VS BASE (${rows.length})</span></div>
+          ${rows.length ? `<div class="gs-diff-chips">${chips}</div>` : ""}
+          ${warn}
+        `;
+      }
+    } catch (_) {}
+  }
+  window.openGpSnapCaptureDialog = openGpSnapCaptureDialog;
+
+  async function confirmGpSnapCapture() {
+    const idx = _gsCapTargetIdx;
+    const letter = "ABCD"[idx] || "A";
+    const nameVal = $("gsCapNameInp")?.value.trim() || `CENA ${letter}`;
+    const btn = $("btnConfirmGsCap");
+    if (btn) btn.disabled = true;
+    try {
+      state.device = await api("/api/scenes/action", {
+        method: "POST",
+        body: { action: "capture", scene: idx, name: nameVal },
+      });
+      renderAll();
+      $("gsCaptureModal")?.classList.add("hidden");
+      toast(`✓ Escena ${letter} («${nameVal}») capturada y guardada en GP-Snap`, "ok");
+    } catch (err) {
+      toast(err.message || "Error guardando escena en GP-Snap", "error");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  $("btnConfirmGsCap")?.addEventListener("click", confirmGpSnapCapture);
+  $("btnCloseGsCap")?.addEventListener("click", () => $("gsCaptureModal")?.classList.add("hidden"));
+  $("btnCancelGsCap")?.addEventListener("click", () => $("gsCaptureModal")?.classList.add("hidden"));
+  $("gsCaptureModal")?.addEventListener("click", (e) => { if (e.target.id === "gsCaptureModal") $("gsCaptureModal").classList.add("hidden"); });
+  $("gsCapNameInp")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); void confirmGpSnapCapture(); }
+    else if (e.key === "Escape") $("gsCaptureModal")?.classList.add("hidden");
+  });
+  document.querySelectorAll("#gsTapSeg .gs-seg-btn").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const mode = b.dataset.gstap;
+      try {
+        await api("/api/gpsnap/settings", { method: "POST", body: { tapTempo: mode } });
+        if (_gsData) {
+          _gsData.tapTempo = mode;
+          renderGpSnapStudio(_gsData);
+        }
+        toast(`✓ Tap Tempo GP-Snap: ${b.textContent}`, "ok");
+      } catch (err) { toast(err.message, "error"); }
+    });
+  });
+
   /* Appearance Studio Modal */
   $("btnAppearance").addEventListener("click", () => {
     renderAppearanceStudio();
@@ -6076,6 +7704,49 @@ function wireEvents() {
     renderAppearanceStudio();
   }));
   document.querySelectorAll("#knobStyleRow .seg-btn").forEach((b) => b.addEventListener("click", () => { state.prefs.knobStyle = b.dataset.knob; applyPrefs(true); renderAppearanceStudio(); }));
+  $("btnToggleDemoMode")?.addEventListener("click", async () => {
+    const want = !state.device?.demoMode;
+    try {
+      const res = await api("/api/demo/toggle", { method: "POST", body: { enabled: want } });
+      state.catalog = await api("/api/catalog");
+      if (res.demoMode && res.state) {
+        state.device = res.state;
+        if (res.state.presetNames) state.presetNames = res.state.presetNames;
+        state.settings = null;
+        renderAll();
+        if (document.getElementById("tab-global")?.classList.contains("active")) void loadGlobalSettings(true);
+        toast("Modo Demostración activado · GP-200 Virtual (MX42)", "ok");
+      } else {
+        state.settings = null;
+        await connectAndSync();
+        toast("Modo Demostración desactivado", "ok");
+      }
+      renderAppearanceStudio();
+    } catch (err) { toast(err.message, "error"); }
+  });
+  // Secret 7-click Developer Mode unlock on topbar brand (mirrors Android)
+  (() => {
+    const brand = document.querySelector(".topbar .brand");
+    if (!brand) return;
+    let taps = 0, lastT = 0;
+    brand.addEventListener("click", async () => {
+      const now = Date.now();
+      taps = (now - lastT < 1600) ? taps + 1 : 1;
+      lastT = now;
+      if (taps === 5) toast("Faltan 2 toques para Modo Desarrollador...");
+      else if (taps === 6) toast("Falta 1 toque para Modo Desarrollador...");
+      else if (taps >= 7) {
+        taps = 0;
+        const next = localStorage.getItem("gp200_dev_mode_v1") === "1" ? "0" : "1";
+        try { localStorage.setItem("gp200_dev_mode_v1", next); } catch (_) {}
+        if (next !== "1" && state.device?.demoMode) {
+          try { await api("/api/demo/toggle", { method: "POST", body: { enabled: false } }); await connectAndSync(); } catch (_) {}
+        }
+        renderAppearanceStudio();
+        toast(next === "1" ? "Modo Desarrollador activado (Modo Demo disponible en Ajustes)" : "Modo Desarrollador desactivado", "ok");
+      }
+    });
+  })();
   document.querySelectorAll("#pedalStyleRow .seg-btn").forEach((b) => b.addEventListener("click", () => { state.prefs.pedalStyle = b.dataset.pedal; applyPrefs(true); renderAppearanceStudio(); }));
   document.querySelectorAll("#fontStyleRow .seg-btn").forEach((b) => b.addEventListener("click", () => { state.prefs.font = b.dataset.font; applyPrefs(false); renderAppearanceStudio(); }));
   document.querySelectorAll("#radiusStyleRow .seg-btn").forEach((b) => b.addEventListener("click", () => { state.prefs.radius = b.dataset.radius; applyPrefs(false); renderAppearanceStudio(); }));
@@ -6551,6 +8222,7 @@ function wireEvents() {
 
   /* Library & Firmware */
   $("btnLoadLibRange").addEventListener("click", loadLibraryRange);
+  $("libBankRange")?.addEventListener("change", renderLibraryFromCacheOrLoad);
   $("btnFullBackup").addEventListener("click", () => runFullBackup($("libStatusBox")));
 
   /* Native Presets + Scenes Full Backup with live progress & ZIP */
@@ -6568,25 +8240,43 @@ function wireEvents() {
       ? `Con Escenas (.gpscene) · Detectadas con escenas activas: ${st.scenesFound || 0} · No desconectes la GP-200`
       : (st.done
         ? `Guardado en ${st.directory} (${st.scenesFound || 0} presets con Escenas activas)`
-        : (st.cancelled ? `Parcial guardado en ${st.directory || "~/Documentos/GP200/backups"}` : ""));
+        : (st.cancelled ? "Respaldo parcial guardado en tu biblioteca local" : ""));
     $("btnLibBackupCancel")?.classList.toggle("hidden", !st.running);
     const dl = $("btnLibBackupDownload");
     if (dl) {
       dl.classList.toggle("hidden", !st.hasZip);
-      if (st.zipName) dl.href = `/api/backup/presets-scenes/download?name=${encodeURIComponent(st.zipName)}`;
+      if (st.zipName) {
+        state.lastBackupZipName = st.zipName;
+        state.lastBackupZipUrl = `/api/backup/presets-scenes/download?name=${encodeURIComponent(st.zipName)}`;
+      }
     }
     if ($("btnFullBackupScenes")) $("btnFullBackupScenes").disabled = !!st.running;
   }
 
+  $("btnLibBackupDownload")?.addEventListener("click", async () => {
+    const url = state.lastBackupZipUrl || "/api/backup/presets-scenes/download";
+    const name = state.lastBackupZipName || "GP200_Backup.zip";
+    try {
+      await saveUrlWithFolderPicker(url, name, {
+        desc: "Respaldo GP-200 (.zip)",
+        mime: "application/zip",
+        ext: ".zip",
+      });
+    } catch (err) {
+      toast(err.message || "No se pudo guardar el archivo .zip", "error");
+    }
+  });
+
   async function pollLibBackupStatus() {
     clearTimeout(state.libBackupTimer);
     try {
-      const st = await api("/api/backup/presets-scenes/status");
+      const st = await api("/api/backup/presets-scenes/status", { allowErrorField: true });
       renderLibBackupStatus(st);
       if (st.running) {
         state.libBackupTimer = setTimeout(pollLibBackupStatus, 450);
       } else if (st.done) {
         toast(`Respaldo completo: ${st.total} presets + ${st.scenesFound} con Escenas`, "ok");
+        window.refreshLibraryHubs?.();
       } else if (st.error) {
         toast(st.error, "error");
       }
@@ -6644,11 +8334,32 @@ function wireEvents() {
     if (!f) return;
     try {
       const b64 = await fileToBase64(f);
+      if (fwFlasher.mode === "gpforge") {
+        $("fwInspectErr")?.classList.add("hidden");
+        const res = await api("/api/firmware/gpforge/import", {
+          method: "POST",
+          body: { filename: f.name, contentBase64: b64 },
+        });
+        if (res.catalog) fwFlasher.catalog = res.catalog;
+        renderFwGpForgeStatus();
+        $("fwDropzone")?.classList.add("hidden");
+        updateFwFlashButtonState();
+        toast(`✓ ${res.saved?.name || f.name} verificado y listo para instalar`, "ok");
+        void loadFirmwareList();
+        return;
+      }
       await inspectFirmwareForFlash({ filename: f.name, contentBase64: b64 });
     } catch (err) {
+      if (fwFlasher.mode === "gpforge" && $("fwInspectErr")) {
+        $("fwInspectErr").textContent = err.message;
+        $("fwInspectErr").classList.remove("hidden");
+      }
       toast(err.message, "error");
     }
   }
+  $("btnFwGpForgePick")?.addEventListener("click", () => {
+    if (!fwFlasher.lastStatus?.running) $("fwFlashFileInput")?.click();
+  });
   const fwDz = $("fwDropzone");
   if (fwDz) {
     fwDz.addEventListener("click", (e) => {
@@ -6738,14 +8449,26 @@ function wireEvents() {
     }
 
     const isMod = fwFlasher.mode === "mod";
+    const isGpForge = fwFlasher.mode === "gpforge";
+    const isGpSnap = fwFlasher.mode === "gpsnap";
     const preserveNams = isMod && !!$("fwPreserveNamsChk")?.checked;
     const label = isMod
       ? (fwFlasher.catalog?.latestMod?.name?.replace(/\.html$/i, "") || "Mod Goaltoday (último)")
-      : `Stock Oficial Valeton (${fwFlasher.catalog?.latestStock?.version || "último"})`;
+      : isGpForge
+        ? `GP Forge (${fwFlasher.catalog?.latestGpForge?.filename || "GP200_GPForge.bin"})`
+        : isGpSnap
+          ? `GP-Snap v${fwFlasher.catalog?.latestGpSnap?.version || "1.0.0"} (Groove Gurus)`
+          : `Stock Oficial Valeton (${fwFlasher.catalog?.latestStock?.version || "último"})`;
     const msg =
-      `¿Descargar e instalar automáticamente en tu Valeton GP-200?\n\n` +
+      `¿Instalar este firmware en tu Valeton GP-200 ahora?\n\n` +
       `• Destino: ${label}\n` +
-      (isMod ? `• Conservar NAMs instalados: ${preserveNams ? "Sí" : "No"}\n` : "• Vuelve al firmware de fábrica oficial de valeton.net\n") +
+      (isMod
+        ? `• Conservar NAMs instalados: ${preserveNams ? "Sí" : "No"}\n`
+        : isGpForge
+          ? "• Imagen local verificada (FRMW + MX42 + 72 efectos GPF1)\n• Recordá tener tu backup de presets antes de grabar\n"
+          : isGpSnap
+            ? "• Parchea localmente Valeton Stock V1.8.2 con GSP1 oficial (doble verificación SHA-256)\n"
+            : "• Vuelve al firmware de fábrica oficial de valeton.net\n") +
       `• Tiempo estimado: ~2 minutos\n\n` +
       `No desconectes la fuente ni el cable USB hasta que reinicie.`;
     if (!confirm(msg)) return;
@@ -6766,7 +8489,7 @@ function wireEvents() {
   $("btnFwCancelFlash")?.addEventListener("click", async () => {
     if (!confirm("¿Detener la actualización ahora?")) return;
     try {
-      const st = await api("/api/firmware/flasher/cancel", { method: "POST", body: {} });
+      const st = await api("/api/firmware/flasher/cancel", { method: "POST", body: {}, allowErrorField: true });
       renderFwFlasherStatus(st);
     } catch (err) { toast(err.message, "error"); }
   });

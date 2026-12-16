@@ -345,6 +345,33 @@ class _WinMmMidiBackend:
         )
         self._cb_ref = self.CALLBACK_TYPE(self._on_midi_in)
 
+        # Explicit Win64 pointer-safe ctypes signatures (prevents 64-bit HMIDIIN/LPMIDIHDR truncation!)
+        w = self.winmm
+        w.midiInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD]
+        w.midiInOpen.restype = wintypes.UINT
+        w.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD]
+        w.midiOutOpen.restype = wintypes.UINT
+        w.midiInPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiInPrepareHeader.restype = wintypes.UINT
+        w.midiInAddBuffer.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiInAddBuffer.restype = wintypes.UINT
+        w.midiInUnprepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiInUnprepareHeader.restype = wintypes.UINT
+        w.midiInStart.argtypes = [ctypes.c_void_p]
+        w.midiInStop.argtypes = [ctypes.c_void_p]
+        w.midiInReset.argtypes = [ctypes.c_void_p]
+        w.midiInClose.argtypes = [ctypes.c_void_p]
+        w.midiOutPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiOutPrepareHeader.restype = wintypes.UINT
+        w.midiOutLongMsg.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiOutLongMsg.restype = wintypes.UINT
+        w.midiOutUnprepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiOutUnprepareHeader.restype = wintypes.UINT
+        w.midiOutShortMsg.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+        w.midiOutShortMsg.restype = wintypes.UINT
+        w.midiOutReset.argtypes = [ctypes.c_void_p]
+        w.midiOutClose.argtypes = [ctypes.c_void_p]
+
     def _on_midi_in(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
         # MIM_LONGDATA = 0x3C4
         if self._closed or wmsg != 0x3C4 or not dwparam1:
@@ -463,6 +490,7 @@ class RawMidiTransport:
         self.fd: int | None = None
         self.winmm: _WinMmMidiBackend | None = None
         self.dev_path: str | None = None
+        self.on_unsolicited = None
 
     @property
     def is_open(self) -> bool:
@@ -505,20 +533,74 @@ class RawMidiTransport:
             self.fd = None
             self.dev_path = None
 
+    def _dispatch_unsolicited_bytes(self, raw: bytes):
+        if not raw or self.on_unsolicited is None:
+            return
+        in_sx = False
+        buf = bytearray()
+        asm_cmd = None
+        asm_total = 0
+        asm_buf = bytearray()
+        for b in raw:
+            if b >= 0xF8:
+                continue
+            if b == 0xF0:
+                in_sx = True
+                buf = bytearray([0xF0])
+            elif in_sx:
+                buf.append(b)
+                if b == 0xF7:
+                    in_sx = False
+                    dec = decode_frame(bytes(buf))
+                    if dec is None:
+                        continue
+                    cmd, total, offset, payload = dec
+                    if offset == 0:
+                        asm_cmd, asm_total, asm_buf = cmd, total, bytearray(payload)
+                    elif asm_cmd == cmd and asm_total == total and offset == len(asm_buf):
+                        asm_buf += payload
+                    else:
+                        asm_buf, asm_total = bytearray(), 0
+                        continue
+                    if len(asm_buf) == asm_total and asm_total > 0:
+                        try:
+                            recs = parse_records(bytes(asm_buf))
+                            self.on_unsolicited(recs)
+                        except Exception:
+                            pass
+                        asm_buf, asm_total = bytearray(), 0
+                elif b >= 0x80:
+                    in_sx = False
+
     def _drain(self):
         if IS_WINDOWS:
             if self.winmm is not None:
-                self.winmm.drain()
+                if self.on_unsolicited is not None:
+                    drained = bytearray()
+                    while True:
+                        c = self.winmm.read(0.0)
+                        if not c:
+                            break
+                        drained.extend(c)
+                    if drained:
+                        self._dispatch_unsolicited_bytes(bytes(drained))
+                else:
+                    self.winmm.drain()
             return
         if self.fd is None:
             return
+        drained = bytearray()
         while True:
             try:
                 chunk = os.read(self.fd, 8192)
                 if not chunk:
                     break
+                if self.on_unsolicited is not None:
+                    drained.extend(chunk)
             except (BlockingIOError, OSError):
                 break
+        if drained and self.on_unsolicited is not None:
+            self._dispatch_unsolicited_bytes(bytes(drained))
 
     def _write_all(self, data: bytes):
         if IS_WINDOWS:
@@ -630,6 +712,11 @@ class RawMidiTransport:
                                         continue
                                     asm_buf = bytearray()
                                     asm_total = 0
+                                    if self.on_unsolicited is not None:
+                                        try:
+                                            self.on_unsolicited(recs)
+                                        except Exception:
+                                            pass
                                     if match_fn(recs):
                                         return recs
                         elif b >= 0x80:
@@ -640,7 +727,7 @@ class RawMidiTransport:
         for rtype, val in records:
             validate_write_record(rtype, val)
         frames = encode_frames(0x12, records)
-        delay = 0.004 if len(frames) > 1 else 0.001
+        delay = 0.002 if len(frames) > 1 else 0.0
         return self.exchange_frames(frames, match_fn=match_fn, timeout=timeout, frame_delay=delay)
 
     def mxe_request(

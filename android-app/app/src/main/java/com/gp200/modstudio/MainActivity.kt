@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -606,6 +607,13 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent?.action == "android.hardware.usb.action.USB_DEVICE_ATTACHED") {
+            evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         evalJs("window.__onAppResume && window.__onAppResume();")
@@ -877,9 +885,24 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun setOrientation(mode: String) {
+            runOnUiThread {
+                try {
+                    requestedOrientation = when (mode.lowercase(Locale.ROOT)) {
+                        "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+
+        @JavascriptInterface
         fun openExternalUrl(url: String) {
             try {
-                val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                val u = url.trim()
+                if (!u.startsWith("https://", ignoreCase = true) && !u.startsWith("http://", ignoreCase = true)) return
+                val i = Intent(Intent.ACTION_VIEW, Uri.parse(u))
                 startActivity(i)
             } catch (_: Exception) {}
         }
@@ -1123,6 +1146,9 @@ class MainActivity : Activity() {
         fun usbList(): String = usbMidi.listDevices().toString()
 
         @JavascriptInterface
+        fun usbDiag(): String = usbMidi.diagnostics()
+
+        @JavascriptInterface
         fun usbConnectAsync(devId: Int) {
             ioPool.execute {
                 val (ok, msg) = usbMidi.connect(devId)
@@ -1194,6 +1220,7 @@ class MainActivity : Activity() {
                     evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Descargando nueva interfaz desde tu PC...');")
                     val htmlBytes = downloadBytes("$base/mobile", pin)
                     val pedalBytes = downloadBytes("$base/pedal-art.js", pin)
+                    val gearBytes = try { downloadBytes("$base/gear-info.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val i18nBytes = try { downloadBytes("$base/i18n.js", pin) } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/songbook.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/cloud-sync.js", pin) } catch (_: Exception) { ByteArray(0) }
@@ -1203,10 +1230,7 @@ class MainActivity : Activity() {
                     val htmlFixed = String(htmlBytes, Charsets.UTF_8)
                         .replace("src=\"/icon.svg\"", "src=\"icon.svg\"")
                         .replace("href=\"/icon.svg\"", "href=\"icon.svg\"")
-                        .replace("src=\"/pedal-art.js\"", "src=\"pedal-art.js\"")
-                        .replace("src=\"/i18n.js\"", "src=\"i18n.js\"")
-                        .replace("src=\"/songbook.js\"", "src=\"songbook.js\"")
-                        .replace("src=\"/cloud-sync.js\"", "src=\"cloud-sync.js\"")
+                        .replace(Regex("src=\"/?(pedal-art|gear-info|i18n|songbook|cloud-sync)\\.js(?:\\?[^\"]*)?\""), "src=\"$1.js\"")
                         .toByteArray(Charsets.UTF_8)
 
                     val newDir = File(filesDir, "www_tmp_$newUiHash")
@@ -1216,6 +1240,7 @@ class MainActivity : Activity() {
                     }
                     if (iconBytes.isNotEmpty()) writeToDir("icon.svg", iconBytes)
                     writeToDir("pedal-art.js", pedalBytes)
+                    if (gearBytes.isNotEmpty()) writeToDir("gear-info.js", gearBytes)
                     if (i18nBytes.isNotEmpty()) writeToDir("i18n.js", i18nBytes)
                     if (songbookBytes.isNotEmpty()) writeToDir("songbook.js", songbookBytes)
                     if (cloudBytes.isNotEmpty()) writeToDir("cloud-sync.js", cloudBytes)
@@ -1342,9 +1367,13 @@ class MainActivity : Activity() {
             ioPool.execute {
                 try {
                     val base = rawBaseUrl.trim().trimEnd('/')
+                    if (!isTrustedCloudOtaUrl(base)) {
+                        throw SecurityException("Origen OTA no autorizado.")
+                    }
                     evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Descargando interfaz desde la nube (sin PC)...');")
                     val htmlBytes = downloadBytes("$base/web/mobile.html", "")
                     val pedalBytes = downloadBytes("$base/web/pedal-art.js", "")
+                    val gearBytes = try { downloadBytes("$base/web/gear-info.js", "") } catch (_: Exception) { ByteArray(0) }
                     val i18nBytes = try { downloadBytes("$base/web/i18n.js", "") } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/web/songbook.js", "") } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/web/cloud-sync.js", "") } catch (_: Exception) { ByteArray(0) }
@@ -1358,10 +1387,7 @@ class MainActivity : Activity() {
                     val htmlFixed = String(htmlBytes, Charsets.UTF_8)
                         .replace("src=\"/icon.svg\"", "src=\"icon.svg\"")
                         .replace("href=\"/icon.svg\"", "href=\"icon.svg\"")
-                        .replace("src=\"/pedal-art.js\"", "src=\"pedal-art.js\"")
-                        .replace("src=\"/i18n.js\"", "src=\"i18n.js\"")
-                        .replace("src=\"/songbook.js\"", "src=\"songbook.js\"")
-                        .replace("src=\"/cloud-sync.js\"", "src=\"cloud-sync.js\"")
+                        .replace(Regex("src=\"/?(pedal-art|gear-info|i18n|songbook|cloud-sync)\\.js(?:\\?[^\"]*)?\""), "src=\"$1.js\"")
                         .toByteArray(Charsets.UTF_8)
 
                     val newDir = File(filesDir, "www_tmp_$newUiHash")
@@ -1371,6 +1397,7 @@ class MainActivity : Activity() {
                     }
                     if (iconBytes.isNotEmpty()) writeToDir("icon.svg", iconBytes)
                     writeToDir("pedal-art.js", pedalBytes)
+                    if (gearBytes.isNotEmpty()) writeToDir("gear-info.js", gearBytes)
                     if (i18nBytes.isNotEmpty()) writeToDir("i18n.js", i18nBytes)
                     if (songbookBytes.isNotEmpty()) writeToDir("songbook.js", songbookBytes)
                     if (cloudBytes.isNotEmpty()) writeToDir("cloud-sync.js", cloudBytes)
@@ -1399,11 +1426,27 @@ class MainActivity : Activity() {
             }
         }
 
+        private fun isTrustedCloudOtaUrl(rawUrl: String): Boolean {
+            return try {
+                val u = URL(rawUrl.trim())
+                if (!u.protocol.equals("https", ignoreCase = true)) return false
+                val h = u.host.lowercase(Locale.ROOT)
+                val p = u.path.lowercase(Locale.ROOT)
+                h == "livestage-labs.github.io" ||
+                    ((h == "raw.githubusercontent.com" || h == "github.com") && p.startsWith("/livestage-labs/"))
+            } catch (_: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun otaInstallApkFromUrl(apkUrl: String, newApkHash: String) {
             ioPool.execute {
                 var conn: HttpURLConnection? = null
                 try {
+                    if (!isTrustedCloudOtaUrl(apkUrl)) {
+                        throw SecurityException("Origen OTA no autorizado.")
+                    }
                     evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Descargando APK desde la nube...');")
                     conn = (URL(apkUrl.trim()).openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"

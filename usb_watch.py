@@ -8,7 +8,7 @@ import urllib.request
 
 VENDOR_ID = "84ef"
 PRODUCT_ID = "002a"
-LAUNCH_SCRIPT = os.path.expanduser("~/Proyectos/gp200-linux-editor/launch.sh")
+LAUNCH_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "launch.sh")
 API_URL = "http://127.0.0.1:18420"
 DEBOUNCE_SEC = 5.0
 
@@ -24,13 +24,14 @@ def ensure_alsa_full_volume():
 
 def is_window_open() -> bool:
     try:
-        out = subprocess.check_output(["hyprctl", "clients", "-j"], stderr=subprocess.DEVNULL, timeout=2)
-        clients = json.loads(out.decode("utf-8", errors="ignore"))
-        for c in clients:
-            cls = (c.get("class") or "").lower()
-            title = (c.get("title") or "").lower()
-            if "gp200-mod-studio" in cls or "com.gp200.modstudio" in cls or "127.0.0.1" in cls or "gp-200 mod studio" in title:
-                return True
+        rc = subprocess.run(
+            ["pgrep", "-f", "native_linux.py"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).returncode
+        if rc == 0:
+            return True
     except Exception:
         pass
     return False

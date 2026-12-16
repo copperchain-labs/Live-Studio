@@ -1,0 +1,507 @@
+"""In-memory Valeton GP-200 (Goaltoday MX42) Demonstration Mode simulator.
+
+Allows users to explore every Live Studio screen (Editor, Scenes A-D, Dual Chain,
+NAM/IR slots, Global Settings, Pro-Q Global EQ, Footswitches & Drum Live 1/16)
+without a physical pedal connected. Never writes to hardware or user flash.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import struct
+
+from . import drum as drum_mod
+from . import settings as gset
+from .preset import PresetDocument, slot_label
+
+DEMO_IRS = {
+    0: "York Mesa 412",
+    1: "Match DC 30",
+    2: "Celestion Green 412",
+    3: "Fender Twin 212",
+    4: "Vox Blue Alnico",
+}
+DEMO_NAMS = {
+    0: "Fender 65 Deluxe",
+    1: "Marshall JCM800",
+    2: "Matchless DC30",
+    3: "Dumble ODS Clean",
+    4: "Mesa Dual Recto",
+    5: "Klon Centaur Gold",
+}
+
+_BANK_SPECS = [
+    (0, "Boutique Clean",  118, 72, [(0,0,1,True), (2,2,4,True), (3,3,4,True), (4,4,0,True), (5,5,71,True), (6,6,0,False), (7,7,1,True), (8,8,4,True), (9,9,3,True)]),
+    (1, "Match DC30 Edge", 124, 76, [(0,0,1,True), (2,2,0,True), (3,11,2,True), (4,4,0,True), (5,5,71,True), (7,7,0,True), (8,8,2,True), (9,9,4,True)]),
+    (2, "Brit Plexi Lead", 132, 80, [(0,0,0,False), (2,2,1,True), (3,3,16,True), (4,4,0,True), (5,5,12,True), (6,6,0,True), (8,8,5,True), (9,9,2,True)]),
+    (3, "Ambient Worship", 74,  70, [(0,0,1,True), (2,2,4,True), (3,3,3,True), (5,5,71,True), (7,7,1,True), (8,8,8,True), (9,9,7,True)]),
+    (4, "Modern Metal",    148, 82, [(2,2,0,True), (3,3,38,True), (4,4,0,True), (5,5,70,True), (6,6,0,True), (8,8,2,False), (9,9,1,True)]),
+    (5, "Studio Acoustic", 108, 68, [(0,0,1,True), (3,3,50,True), (6,6,0,True), (7,7,1,True), (8,8,4,True), (9,9,4,True)]),
+    (6, "Blues Tweed",     96,  74, [(0,0,1,True), (2,2,1,True), (3,3,0,True), (5,5,73,True), (8,8,3,True), (9,9,0,True)]),
+    (7, "Dual Stereo Rig", 122, 75, [(0,0,1,True), (2,2,4,True), (3,3,4,True), (5,5,71,True), (7,7,1,True), (8,8,4,True), (9,9,4,True)]),
+]
+
+
+class DemoDeviceProxy:
+    """Transparent proxy wrapping Gp200Device that switches cleanly between real USB and Demo Mode."""
+
+    def __init__(self, real_device):
+        self._real = real_device
+        self.demo_enabled = False
+        self._initialized = False
+        self._presets: dict[int, PresetDocument] = {}
+        self._names: dict[str, str] = {}
+        self._slot = 0
+        self._doc: PresetDocument | None = None
+        self._dual: dict = {}
+        self._scene_mode = False
+        self._active_scene = "BASE"
+        self._saved_scenes = [True, True, True, False]
+        self._ui_rev = 1
+        self._settings: dict = {}
+        self._drum_live: dict = {}
+        self._saved_ir_names = None
+        self._saved_nam_names = None
+
+    def _init_demo_data(self):
+        if self._initialized:
+            return
+        cat = self._real.catalog
+        self._names = {str(s): f"User Patch {s + 1:03d}" for s in range(256)}
+        self._presets = {}
+        for slot, name, bpm, vol, mods in _BANK_SPECS:
+            doc = PresetDocument.create_blank(cat, name, slot)
+            doc.patch_general_local(name=name, volume=vol, tempo=bpm)
+            for m in range(11):
+                doc.patch_bypass_local(m, False)
+            for m, fam, ord_i, en in mods:
+                alg = cat.algorithms.get((fam, ord_i))
+                code = (
+                    alg["nativeCode"]
+                    if (fam == m and alg and alg.get("nativeCode"))
+                    else ((0xEA0B0000 | (ord_i & 0xFFFF)) if fam == 11 else (0xE9000000 | ((fam & 0xF) << 16) | (ord_i & 0xFFFF)))
+                )
+                doc.patch_algorithm_local(m, code)
+                doc.patch_bypass_local(m, en)
+            self._presets[slot] = doc
+            self._names[str(slot)] = name
+
+        self._slot = 0
+        self._doc = PresetDocument(self._presets[0].to_bytes())
+        self._dual = {
+            "enabled": False,
+            "start": 3,
+            "split": 6,
+            "end": 9,
+            "blend": 50.0,
+            "align": 0,
+            "inverted": False,
+            "panA": -25,
+            "panB": 25,
+            "branchPanSupported": True,
+            "chainFx": {"enabled": False, "mode": "off", "sendGroup": 2, "sendRank": 0, "returnGroup": 2, "returnRank": 0},
+        }
+        self._scene_mode = False
+        self._active_scene = "BASE"
+        self._saved_scenes = [True, True, True, False]
+
+        g72 = bytearray(72)
+        g72[8] = 1
+        g72[58] = 1
+        g72[28] = 2
+        g72[38] = 4
+        g72[48] = 0
+        struct.pack_into("<h", g72, 6, 0)
+        struct.pack_into("<h", g72, 14, -4)
+        struct.pack_into("<h", g72, 16, 1)
+        struct.pack_into("<h", g72, 18, 1)
+        struct.pack_into("<h", g72, 20, 1)
+        struct.pack_into("<h", g72, 22, 0)
+
+        eq124 = bytearray(124)
+        for sel, _nm, _mn, _mx, dv, _u in gset.EQ_DEFS:
+            struct.pack_into("<f", eq124, sel * 4, dv if sel != 30 else 78.0)
+        struct.pack_into("<f", eq124, 1 * 4, 80.0)
+        struct.pack_into("<f", eq124, 8 * 4, 125.0)
+        struct.pack_into("<f", eq124, 10 * 4, 1.5)
+        struct.pack_into("<f", eq124, 12 * 4, 340.0)
+        struct.pack_into("<f", eq124, 14 * 4, -2.0)
+        struct.pack_into("<f", eq124, 16 * 4, 2200.0)
+        struct.pack_into("<f", eq124, 18 * 4, 2.2)
+        struct.pack_into("<f", eq124, 20 * 4, 5400.0)
+        struct.pack_into("<f", eq124, 22 * 4, 1.0)
+        struct.pack_into("<f", eq124, 28 * 4, 9200.0)
+
+        fs_tpls = [
+            bytes(20) + bytes([12, 10, 11, 9, 1, 5, 8, 7, 13, 0, 14, 0, 15, 0, 16, 0, 0, 0, 0, 21]),
+            bytes(20) + bytes([12, 0, 11, 0, 6, 0, 8, 7, 1, 7, 2, 0, 3, 0, 4, 0, 0, 0, 0, 21]),
+            bytes(20) + bytes([10, 0, 9, 0, 1, 15, 8, 7, 13, 0, 14, 0, 15, 0, 16, 0, 17, 1, 1, 4]),
+        ]
+        st = gset.parse_state_records([(0x1007, bytes(g72)), (0x1004, bytes(eq124))] + [(0x100E, t) for t in fs_tpls])
+        st["activeFootswitchMode"] = 0
+        st["scenesSupported"] = True
+        st["sceneFootswitches"] = {"actions": [10, 0, 9, 0, 1, 15, 8, 7, 27, 0, 28, 0, 29, 0, 30, 0], "revision": 1, "status": 0}
+        cc_path = os.path.join(cat.data_dir, "midi-control-list.json")
+        st["midiCcList"] = json.load(open(cc_path, encoding="utf-8")) if os.path.isfile(cc_path) else []
+        st["system"] = {
+            "devPath": "DEMO · GP-200 Virtual",
+            "fwProfile": "goaltoday",
+            "firmwareMode": "Mod Goaltoday (MX42)",
+            "gpsnap": None,
+            "gpsnapSettings": None,
+            "gpsnapGuestsCount": 0,
+            "modProfile": "",
+            "capsMask": 65535,
+            "capabilities": [
+                "CoherentActive", "UniversalSlotSix", "Chain", "SceneSnapshot", "SceneRestore",
+                "SceneBase", "NamNames", "NamUpload", "CabMap", "BranchPan", "DrumLive", "DrumBank", "DrumLength",
+            ],
+            "scenesSupported": True,
+            "dualChainSupported": True,
+            "branchPanSupported": True,
+            "namUploadSupported": True,
+            "autoCabMatch": False,
+        }
+        self._settings = st
+        self._drum_live = {
+            "slot": 0,
+            "revision": 1,
+            "stepTicks": 30,
+            "bankEditable": True,
+            "voices": list(drum_mod.VOICES),
+            "voiceNames": list(drum_mod.VOICE_NAMES),
+            "pattern": {
+                "duration": 480,
+                "meter": {"beats": 4, "unit": 4},
+                "hits": [
+                    {"tick": 0, "voice": 1, "value": 120}, {"tick": 0, "voice": 6, "value": 96},
+                    {"tick": 60, "voice": 6, "value": 72}, {"tick": 120, "voice": 5, "value": 115}, {"tick": 120, "voice": 6, "value": 96},
+                    {"tick": 180, "voice": 6, "value": 72}, {"tick": 240, "voice": 1, "value": 118}, {"tick": 240, "voice": 6, "value": 96},
+                    {"tick": 300, "voice": 1, "value": 92}, {"tick": 300, "voice": 6, "value": 72},
+                    {"tick": 360, "voice": 5, "value": 120}, {"tick": 360, "voice": 6, "value": 96}, {"tick": 420, "voice": 8, "value": 88},
+                ],
+            },
+        }
+        self._initialized = True
+
+    def set_demo_enabled(self, enabled: bool) -> dict:
+        want = bool(enabled)
+        cat = self._real.catalog
+        if want and not self.demo_enabled:
+            self._init_demo_data()
+            cat.set_user_ir_names([{"index": i, "name": DEMO_IRS.get(i, ""), "state": 0 if i in DEMO_IRS else 1} for i in range(20)])
+            cat.set_nam_names([DEMO_NAMS.get(i, "") for i in range(32)])
+            self.demo_enabled = True
+            self._ui_rev += 1
+        elif not want and self.demo_enabled:
+            self.demo_enabled = False
+            cat.set_user_ir_names([{"index": i, "name": "", "state": 1} for i in range(20)])
+            cat.set_nam_names(["" for _ in range(32)])
+        return {"ok": True, "demoMode": self.demo_enabled, "state": self._build_state() if self.demo_enabled else None}
+
+    @property
+    def connected(self) -> bool:
+        return True if self.demo_enabled else self._real.connected
+
+    def __getattr__(self, name: str):
+        return getattr(self._real, name)
+
+    def _build_state(self) -> dict:
+        cat = self._real.catalog
+        pd = self._doc.to_dict(cat)
+        dsp = 14
+        for ef in pd["effects"]:
+            if ef["enabled"]:
+                dsp += 16 if ef["family"] == 11 else (11 if ef["family"] in (3, 5) else 5)
+        dsp = min(88, dsp)
+        return {
+            "connected": True,
+            "demoMode": True,
+            "offlineMode": False,
+            "fwProfile": "goaltoday",
+            "firmwareMode": "Mod Goaltoday (MX42)",
+            "devicePath": "DEMO · GP-200 Virtual",
+            "devPath": "DEMO · GP-200 Virtual",
+            "isCustomFirmware": True,
+            "capabilitiesMask": 65535,
+            "capabilities": self._settings["system"]["capabilities"],
+            "catalogRevision": cat.catalog_revision(),
+            "namCount": len(DEMO_NAMS),
+            "irCount": len(DEMO_IRS),
+            "dsp": {
+                "estimatedPct": dsp,
+                "percent": dsp,
+                "estimated": True,
+                "admission": {"supported": True, "admitted": True},
+                "blocks": [],
+            },
+            "preset": pd,
+            "presetNames": self._names,
+            "dualChain": copy.deepcopy(self._dual),
+            "scenes": {
+                "enabled": self._scene_mode,
+                "supported": True,
+                "activeScene": self._active_scene,
+                "savedMask": sum((1 << i) for i, ok in enumerate(self._saved_scenes) if ok),
+                "saved": list(self._saved_scenes),
+                "names": ["Rhythm", "Crunch", "Lead Solo", "Ambient"],
+            },
+            "uiRevision": self._ui_rev,
+        }
+
+    def _bump(self) -> dict:
+        self._ui_rev += 1
+        return self._build_state()
+
+    # Delegated methods (use real hardware when demo_enabled is False)
+    def connect(self):
+        return self._build_state() if self.demo_enabled else self._real.connect()
+
+    def get_full_state(self):
+        return self._build_state() if self.demo_enabled else self._real.get_full_state()
+
+    def poll_live_state(self):
+        return {"changed": False} if self.demo_enabled else self._real.poll_live_state()
+
+    def get_sync_update(self, since: int = 0):
+        if not self.demo_enabled:
+            return self._real.get_sync_update(since=since)
+        chg = since < self._ui_rev
+        return {"changed": chg, "uiRevision": self._ui_rev, "state": self._build_state() if chg else None}
+
+    def get_preset_names(self, refresh: bool = False, start=None, count=None):
+        return {"names": self._names, "total": 256} if self.demo_enabled else self._real.get_preset_names(refresh=refresh, start=start, count=count)
+
+    def read_library_range(self, start: int = 0, count: int = 32):
+        if not self.demo_enabled:
+            return self._real.read_library_range(start, count)
+        return [{"slot": i, "position": slot_label(i), "name": self._names[str(i)]} for i in range(max(0, start), min(256, start + count))]
+
+    def select_preset(self, slot: int):
+        if not self.demo_enabled:
+            return self._real.select_preset(slot)
+        s = max(0, min(255, int(slot)))
+        self._slot = s
+        if s in self._presets:
+            self._doc = PresetDocument(self._presets[s].to_bytes())
+        else:
+            self._doc = PresetDocument.create_blank(self._real.catalog, self._names[str(s)], s)
+        return self._bump()
+
+    def save_preset(self, slot: int, name: str):
+        if not self.demo_enabled:
+            return self._real.save_preset(slot, name)
+        s = max(0, min(255, int(slot)))
+        nm = str(name or self._doc.name).strip()[:16]
+        self._doc.patch_general_local(name=nm)
+        self._presets[s] = PresetDocument(self._doc.to_bytes())
+        self._names[str(s)] = nm
+        return self._bump()
+
+    def set_general(self, name=None, volume=None, tempo=None):
+        if not self.demo_enabled:
+            return self._real.set_general(name=name, volume=volume, tempo=tempo)
+        self._doc.patch_general_local(
+            name=name if name is not None else None,
+            volume=int(volume) if volume is not None else None,
+            tempo=int(tempo) if tempo is not None else None,
+        )
+        return self._bump()
+
+    def set_bypass(self, module: int, enabled: bool):
+        if not self.demo_enabled:
+            return self._real.set_bypass(module, enabled)
+        self._doc.patch_bypass_local(int(module), bool(enabled))
+        return self._bump()
+
+    def set_param(self, module: int, slot: int, value: float):
+        if not self.demo_enabled:
+            return self._real.set_param(module, slot, value)
+        self._doc.patch_param_local(int(module), int(slot), float(value))
+        return self._bump()
+
+    def set_algorithm(self, module: int, family: int, ordinal: int, native_code=None):
+        if not self.demo_enabled:
+            return self._real.set_algorithm(module, family, ordinal, native_code=native_code)
+        cat = self._real.catalog
+        m, f, o = int(module), int(family), int(ordinal)
+        if native_code:
+            code = int(native_code)
+        elif f == 11:
+            code = 0xEA0B0000 | (o & 0xFFFF)
+        else:
+            alg = cat.algorithms.get((f, o))
+            code = alg["nativeCode"] if (f == m and alg and alg.get("nativeCode")) else (0xE9000000 | ((f & 0xF) << 16) | (o & 0xFFFF))
+        self._doc.patch_algorithm_local(m, code)
+        return self._bump()
+
+    def apply_block_snapshot(self, module: int, family: int, ordinal: int, enabled: bool, parameters: list):
+        if not self.demo_enabled:
+            return self._real.apply_block_snapshot(module, family, ordinal, enabled, parameters)
+        self.set_algorithm(module, family, ordinal)
+        self._doc.patch_bypass_local(int(module), bool(enabled))
+        for i, val in enumerate(parameters[:15]):
+            self._doc.patch_param_local(int(module), i, float(val))
+        return self._bump()
+
+    def set_chain_order(self, order: list[int]):
+        if not self.demo_enabled:
+            return self._real.set_chain_order(order)
+        self._doc.patch_chain_local([int(x) for x in order])
+        return self._bump()
+
+    def set_dual_chain(self, enabled: bool, start: int, split: int, end: int, blend: float, align: int, inverted: bool):
+        if not self.demo_enabled:
+            return self._real.set_dual_chain(enabled, start, split, end, blend, align, inverted)
+        self._dual.update({
+            "enabled": bool(enabled), "start": int(start), "split": int(split),
+            "end": int(end), "blend": float(blend), "align": int(align), "inverted": bool(inverted),
+        })
+        return self._bump()
+
+    def set_dual_chain_move(self, order: list[int], start: int, split: int, end: int, blend: float, align: int, inverted: bool):
+        if not self.demo_enabled:
+            return self._real.set_dual_chain_move(order, start, split, end, blend, align, inverted)
+        self._doc.patch_chain_local([int(x) for x in order])
+        self._dual.update({
+            "enabled": True, "start": int(start), "split": int(split),
+            "end": int(end), "blend": float(blend), "align": int(align), "inverted": bool(inverted),
+        })
+        return self._bump()
+
+    def set_branch_pan(self, branch: int, value: int):
+        if not self.demo_enabled:
+            return self._real.set_branch_pan(branch, value)
+        self._dual["panA" if int(branch) == 0 else "panB"] = int(value)
+        return self._bump()
+
+    def scene_action(self, action: str, scene=None, name=None, ctrl=None):
+        if not self.demo_enabled:
+            return self._real.scene_action(action, scene, name=name, ctrl=ctrl)
+        if action == "on":
+            self._scene_mode = True
+            if self._active_scene is None:
+                self._active_scene = "BASE"
+        elif action == "off":
+            self._scene_mode = False
+            self._active_scene = "BASE"
+        elif action == "base":
+            self._scene_mode = True
+            self._active_scene = "BASE"
+        elif action == "recall" and scene is not None:
+            idx = int(scene) % 4
+            self._scene_mode = True
+            self._active_scene = idx
+            # Subtle realistic demo scene switching (changes DST/MOD/DLY/RVB per scene A-D)
+            scene_fx = {
+                0: {2: False, 7: False, 8: False, 9: True},   # A: Rhythm Clean
+                1: {2: True,  7: False, 8: True,  9: True},   # B: Crunch
+                2: {2: True,  7: True,  8: True,  9: True},   # C: Lead Solo
+                3: {2: False, 7: True,  8: True,  9: True},   # D: Ambient
+            }.get(idx, {})
+            for m, en in scene_fx.items():
+                self._doc.patch_bypass_local(m, en)
+        elif action == "capture" and scene is not None:
+            self._saved_scenes[int(scene) % 4] = True
+        return self._bump()
+
+    def get_settings(self):
+        return copy.deepcopy(self._settings) if self.demo_enabled else self._real.get_settings()
+
+    def set_global_setting(self, selector: int, value: int):
+        if not self.demo_enabled:
+            return self._real.set_global_setting(selector, value)
+        sel, val = int(selector), int(value)
+        self._settings["globalsMap"][sel] = val
+        for g in self._settings["globals"]:
+            if g["selector"] == sel:
+                g["value"] = val
+        return copy.deepcopy(self._settings)
+
+    def set_auto_cab_match(self, enabled: bool):
+        return self.set_global_setting(36, 1 if enabled else 0) if self.demo_enabled else self._real.set_auto_cab_match(enabled)
+
+    def set_eq_batch(self, items: list[tuple[int, float]], fast: bool = False):
+        if not self.demo_enabled:
+            return self._real.set_eq_batch(items, fast=fast)
+        for sel, val in items:
+            s, v = int(sel), float(val)
+            self._settings["eqMap"][s] = v
+            for e in self._settings["eq"]:
+                if e["selector"] == s:
+                    e["value"] = v
+        return {"ok": True} if fast else copy.deepcopy(self._settings)
+
+    def reset_eq_flat(self):
+        if not self.demo_enabled:
+            return self._real.reset_eq_flat()
+        for sel, _nm, _mn, _mx, dv, _u in gset.EQ_DEFS:
+            if sel == 30:
+                continue
+            self._settings["eqMap"][sel] = dv
+            for e in self._settings["eq"]:
+                if e["selector"] == sel:
+                    e["value"] = dv
+        return copy.deepcopy(self._settings)
+
+    def set_footswitch_mode(self, mode: int):
+        if not self.demo_enabled:
+            return self._real.set_footswitch_mode(mode)
+        self._settings["activeFootswitchMode"] = int(mode)
+        return copy.deepcopy(self._settings)
+
+    def set_global_footswitch(self, template: int, slot: int, action: int):
+        if not self.demo_enabled:
+            return self._real.set_global_footswitch(template, slot, action)
+        self._settings["footswitchTemplates"][int(template)][int(slot)] = int(action)
+        return copy.deepcopy(self._settings)
+
+    def set_drum(self, pattern=None, volume=None, tempo=None, playing=None):
+        if not self.demo_enabled:
+            return self._real.set_drum(pattern=pattern, volume=volume, tempo=tempo, playing=playing)
+        if pattern is not None:
+            self._settings["drum"]["pattern"] = int(pattern)
+        if volume is not None:
+            self._settings["drum"]["volume"] = int(volume)
+        if tempo is not None:
+            self._settings["drum"]["tempo"] = int(tempo)
+        if playing is not None:
+            self._settings["drum"]["playing"] = bool(playing)
+        return copy.deepcopy(self._settings)
+
+    def drum_live_read(self):
+        return copy.deepcopy(self._drum_live) if self.demo_enabled else self._real.drum_live_read()
+
+    def drum_live_write(self, slot: int, revision: int, pattern: dict):
+        if not self.demo_enabled:
+            return self._real.drum_live_write(slot, revision, pattern)
+        self._drum_live["pattern"] = pattern
+        self._drum_live["revision"] += 1
+        return copy.deepcopy(self._drum_live)
+
+    def send_midi_cc(self, cc: int, value: int, channel=None):
+        return {"ok": True, "cc": int(cc), "value": int(value)} if self.demo_enabled else self._real.send_midi_cc(cc, value, channel)
+
+    def list_nam_slots(self):
+        if not self.demo_enabled:
+            return self._real.list_nam_slots()
+        return [
+            {"index": i, "slotLabel": f"NAM {i + 1:02d}", "name": DEMO_NAMS.get(i, ""), "used": i in DEMO_NAMS, "canLoad": True}
+            for i in range(32)
+        ]
+
+    def list_user_irs(self):
+        if not self.demo_enabled:
+            return self._real.list_user_irs()
+        return {
+            "slots": [
+                {"slot": i, "label": f"IR {i + 1:02d}", "name": DEMO_IRS.get(i, "User IR"), "used": i in DEMO_IRS, "state": 0 if i in DEMO_IRS else 1}
+                for i in range(20)
+            ]
+        }
+
+    def export_active_prst(self):
+        if not self.demo_enabled:
+            return self._real.export_active_prst()
+        return f"{self._doc.name.replace(' ', '_')}.prst", self._doc.to_bytes()

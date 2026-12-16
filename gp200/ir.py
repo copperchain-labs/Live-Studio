@@ -4,7 +4,7 @@ import os
 import re
 import struct
 
-IR_LIB_DIR = os.path.expanduser("~/Documentos/GP200/ir-library")
+from .paths import IR_LIB_DIR
 TARGET_RATE = 44100
 TARGET_SAMPLES = 1024
 

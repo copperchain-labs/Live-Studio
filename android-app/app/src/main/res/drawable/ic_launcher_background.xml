@@ -13,8 +13,19 @@
                 android:startY="0"
                 android:endX="128"
                 android:endY="256"
-                android:startColor="#191B23"
-                android:endColor="#090A0E" />
+                android:startColor="#1C1D22"
+                android:endColor="#0B0C0F" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h256v256h-256z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="128"
+                android:centerY="174"
+                android:gradientRadius="128"
+                android:startColor="#3DD97706"
+                android:endColor="#00000000" />
         </aapt:attr>
     </path>
 </vector>

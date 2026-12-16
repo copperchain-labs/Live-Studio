@@ -14,10 +14,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from gp200.bt_bridge import BtDiscoveryBridge
+from gp200.demo import DemoDeviceProxy
 from gp200.device import Gp200Device
 from gp200 import firmware as fw
 from gp200 import flasher as fw_flasher
 from gp200 import fw_customizer as fw_custom
+from gp200.netsec import validate_public_http_url
+from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR
 from gp200.remote import RemoteManager, is_local_client
 from gp200.tone3000 import Tone3000Manager
 
@@ -28,15 +31,16 @@ ARTWORK_DIR = os.path.join(WEB_DIR, "assets", "Editor", "Data", "OfficialImages"
 PORT = int(os.environ.get("GP200_PORT", "18420"))
 HOST = os.environ.get("GP200_HOST", "0.0.0.0")
 
-DEVICE = Gp200Device(DATA_DIR, artwork_root=ARTWORK_DIR)
-FLASHER = fw_flasher.NativeFirmwareFlasher(DEVICE)
+_REAL_DEVICE = Gp200Device(DATA_DIR, artwork_root=ARTWORK_DIR)
+DEVICE = DemoDeviceProxy(_REAL_DEVICE)
+FLASHER = fw_flasher.NativeFirmwareFlasher(_REAL_DEVICE)
 T3K = Tone3000Manager(DEVICE.catalog)
 REMOTE = RemoteManager(port=PORT)
 BT_BRIDGE = BtDiscoveryBridge(PORT, REMOTE)
 _SONGBOOK_LOCK = threading.Lock()
 _RIFFS_LOCK = threading.Lock()
 _WINDOW_STYLE_LOCK = threading.Lock()
-_WINDOW_STYLE = {"dark": True, "bg": "#0b0e14", "text": "#eef2ff", "accent": "#e11d48"}
+_WINDOW_STYLE = {"dark": True, "bg": "#0b0e14", "text": "#eef2ff", "accent": "#c2410c"}
 _WINDOW_STYLE_CALLBACKS = []
 _COMPRESSIBLE_TYPES = ("application/json", "application/javascript", "text/", "image/svg+xml")
 
@@ -59,23 +63,44 @@ def get_window_style():
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
 
     def log_message(self, fmt, *args):
         # Keep stdout clean; print only errors
         if args and str(args[1]).startswith(("4", "5")):
             super().log_message(fmt, *args)
 
+    @staticmethod
+    def _is_allowed_origin(origin: str) -> bool:
+        o = (origin or "").strip()
+        if o == "null" or o.startswith("file://"):
+            return True
+        try:
+            p = urlparse(o)
+            if p.scheme not in ("http", "https"):
+                return False
+            h = (p.hostname or "").lower()
+            if h in ("127.0.0.1", "localhost", "::1"):
+                return True
+            return bool(re.match(r"^(10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)", h))
+        except Exception:
+            return False
+
     def _send_cors_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         origin = self.headers.get("Origin")
         if origin:
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Credentials", "true")
+            if self._is_allowed_origin(origin):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Credentials", "true")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, X-GP200-Pin")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
         else:
-            self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-GP200-Pin")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-GP200-Pin")
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -130,12 +155,36 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    MAX_BODY_BYTES = 48 * 1024 * 1024
+
     def _read_json(self) -> dict:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length <= 0:
+        raw_len = (self.headers.get("Content-Length") or "0").strip()
+        try:
+            length = int(raw_len)
+        except ValueError:
+            raise ValueError("Cabecera Content-Length inválida.")
+        if length < 0:
+            raise ValueError("Cabecera Content-Length inválida.")
+        if length > self.MAX_BODY_BYTES:
+            raise OverflowError("El cuerpo de la solicitud supera el límite permitido (48 MB).")
+        if length == 0:
             return {}
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
+
+    @staticmethod
+    def _safe_join(base_dir: str, filename: str) -> str:
+        clean = os.path.basename((filename or "").replace("\\", "/").strip())
+        if not clean or clean in (".", "..") or clean.startswith("."):
+            return ""
+        base_real = os.path.realpath(base_dir)
+        cand = os.path.realpath(os.path.join(base_real, clean))
+        try:
+            if os.path.commonpath([cand, base_real]) != base_real:
+                return ""
+        except ValueError:
+            return ""
+        return cand
 
     def _client_ip(self) -> str:
         return self.client_address[0] if self.client_address else ""
@@ -161,7 +210,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self._check_remote_access(path, qs):
                 return
             if path == "/api/health":
-                return self._send_json({"ok": True, "connected": DEVICE.connected})
+                return self._send_json({"ok": True, "connected": DEVICE.connected, "demoMode": DEVICE.demo_enabled})
+            if path == "/api/demo/status":
+                return self._send_json({"enabled": DEVICE.demo_enabled})
             if path == "/manifest.webmanifest":
                 st = get_window_style()
                 bg = st.get("bg") or "#0b0e14"
@@ -210,9 +261,9 @@ class Handler(BaseHTTPRequestHandler):
                 fname, data = DEVICE.export_nam_slot(slot)
                 return self._send_bytes(data, "application/octet-stream", filename=fname)
             if path == "/api/nam/backup-zip":
-                fn = os.path.basename(qs.get("name", [""])[0])
-                nam_root = os.path.join(os.path.expanduser("~/Documentos/GP200/backups"), "NAM")
-                fp = os.path.join(nam_root, fn)
+                nam_root = os.path.join(BACKUP_ROOT, "NAM")
+                fp = self._safe_join(nam_root, qs.get("name", [""])[0])
+                fn = os.path.basename(fp) if fp else ""
                 if not fn.lower().endswith(".zip") or not os.path.isfile(fp):
                     return self._send_json({"error": "Archivo ZIP de respaldo NAM no encontrado."}, 404)
                 with open(fp, "rb") as zf:
@@ -238,6 +289,22 @@ class Handler(BaseHTTPRequestHandler):
                 fn = qs.get("name", [None])[0]
                 fname, data = DEVICE.get_presets_scenes_backup_zip(fn)
                 return self._send_bytes(data, "application/zip", filename=fname)
+            if path == "/api/backups/list":
+                return self._send_json(DEVICE.list_backups())
+            if path == "/api/backups/presets":
+                bid = qs.get("id", [""])[0]
+                return self._send_json(DEVICE.list_backup_presets(bid))
+            if path == "/api/backups/download":
+                bid = qs.get("id", qs.get("name", [""]))[0]
+                fname, data = DEVICE.get_backup_zip(bid)
+                return self._send_bytes(data, "application/zip", filename=fname)
+            if path == "/api/cloud/downloads":
+                return self._send_json(DEVICE.list_cloud_downloads())
+            if path == "/api/presets/download-file":
+                col = qs.get("collection", ["offline"])[0]
+                fn = qs.get("filename", [""])[0]
+                fname, data = DEVICE.read_collection_prst_bytes(col, fn)
+                return self._send_bytes(data, "application/octet-stream", filename=fname)
             if path == "/api/presets/names":
                 refresh = qs.get("refresh", ["0"])[0] in ("1", "true")
                 start = int(qs["start"][0]) if "start" in qs else None
@@ -248,8 +315,18 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/offline/read":
                 fn = qs.get("filename", [""])[0]
                 return self._send_json(DEVICE.read_offline_preset_dict(fn))
+            if path == "/api/cloud/presets":
+                from gp200 import preset_cloud
+
+                src = qs.get("source", ["all"])[0]
+                pg = int(qs.get("page", ["1"])[0])
+                q = qs.get("q", [""])[0]
+                srt = qs.get("sort", ["date"])[0]
+                return self._send_json(preset_cloud.list_cloud_presets(source=src, page=pg, query=q, sort=srt))
+            if path == "/api/gpsnap/scenes":
+                return self._send_json(DEVICE.get_gpsnap_scenes())
             if path == "/api/songbook":
-                sb_file = os.path.join(os.path.expanduser("~"), "Documentos", "GP200", "songbook.json")
+                sb_file = os.path.join(GP200_ROOT, "songbook.json")
                 if not os.path.isfile(sb_file):
                     return self._send_json({"songs": [], "setlists": [], "path": sb_file})
                 with _SONGBOOK_LOCK:
@@ -259,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 setlists = data.get("setlists", []) if isinstance(data, dict) else []
                 return self._send_json({"songs": songs, "setlists": setlists, "path": sb_file})
             if path == "/api/riffs":
-                riffs_dir = os.path.join(os.path.expanduser("~"), "Documentos", "GP200", "riffs")
+                riffs_dir = os.path.join(GP200_ROOT, "riffs")
                 idx_file = os.path.join(riffs_dir, "riffs.json")
                 if not os.path.isfile(idx_file):
                     return self._send_json({"riffs": [], "dir": riffs_dir})
@@ -271,11 +348,11 @@ class Handler(BaseHTTPRequestHandler):
                 items = [it for it in items if os.path.isfile(os.path.join(riffs_dir, os.path.basename(str(it.get("filename", "")))))]
                 return self._send_json({"riffs": items, "dir": riffs_dir})
             if path == "/api/riffs/file":
-                riffs_dir = os.path.join(os.path.expanduser("~"), "Documentos", "GP200", "riffs")
-                fn = os.path.basename(qs.get("name", [""])[0])
-                if not fn or fn.startswith("."):
+                riffs_dir = os.path.join(GP200_ROOT, "riffs")
+                fp = self._safe_join(riffs_dir, qs.get("name", [""])[0])
+                fn = os.path.basename(fp) if fp else ""
+                if not fn:
                     return self._send_json({"error": "Archivo inválido"}, 400)
-                fp = os.path.join(riffs_dir, fn)
                 if not os.path.isfile(fp):
                     return self._send_json({"error": "Riff no encontrado"}, 404)
                 ctype, _ = mimetypes.guess_type(fp)
@@ -297,7 +374,7 @@ class Handler(BaseHTTPRequestHandler):
                     return h.hexdigest()[:12]
 
                 ui_h = hashlib.sha256()
-                for rel_f in ("mobile.html", "pedal-art.js", "songbook.js", "cloud-sync.js", "icon.svg"):
+                for rel_f in ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "songbook.js", "cloud-sync.js", "icon.svg"):
                     fp = os.path.join(WEB_DIR, rel_f)
                     if os.path.isfile(fp):
                         with open(fp, "rb") as f:
@@ -332,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
                         "apkVersionName": apk_vn,
                     }
                 )
-            if path == "/api/mobile/catalog.js":
+            if path in ("/api/mobile/catalog.js", "/catalog.js"):
                 cat_json = json.dumps(DEVICE.catalog.export_families_summary(), ensure_ascii=False)
                 js = f"window.__EMBEDDED_CATALOG__ = {cat_json};\n"
                 return self._send_bytes(js.encode("utf-8"), "application/javascript; charset=utf-8")
@@ -357,13 +434,13 @@ class Handler(BaseHTTPRequestHandler):
                     with open(icon_path, "rb") as f:
                         icon_b64 = "data:image/svg+xml;base64," + base64.b64encode(f.read()).decode("ascii")
                 cat_json = json.dumps(DEVICE.catalog.export_families_summary(), ensure_ascii=False).replace("</", "<\\/")
-                host_hdr = self.headers.get("Host") or ""
-                if not host_hdr or host_hdr.startswith(("127.", "localhost")):
+                host_hdr = (self.headers.get("Host") or "").strip()
+                if not host_hdr or host_hdr.startswith(("127.", "localhost")) or not re.match(r"^[A-Za-z0-9.\-:\[\]]+$", host_hdr):
                     host_hdr = f"{REMOTE.status()['localIp']}:{PORT}"
                 pc_info = json.dumps(
                     {
                         "baseUrl": f"http://{host_hdr}",
-                        "pin": REMOTE.pin,
+                        "pin": REMOTE.pin if self._is_local() else "",
                         "standalone": True,
                         "iconDataUrl": icon_b64,
                     },
@@ -374,6 +451,11 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.isfile(pa_path):
                     with open(pa_path, "r", encoding="utf-8") as f:
                         pedal_art_js = f.read().replace("</", "<\\/")
+                gear_info_js = ""
+                gi_path = os.path.join(WEB_DIR, "gear-info.js")
+                if os.path.isfile(gi_path):
+                    with open(gi_path, "r", encoding="utf-8") as f:
+                        gear_info_js = f.read().replace("</", "<\\/")
                 songbook_js = ""
                 sb_path = os.path.join(WEB_DIR, "songbook.js")
                 if os.path.isfile(sb_path):
@@ -383,13 +465,11 @@ class Handler(BaseHTTPRequestHandler):
                     f"<script>window.__EMBEDDED_CATALOG__={cat_json};"
                     f"window.__PC_SERVER__={pc_info};</script>\n"
                     f"<script>{pedal_art_js}</script>\n"
+                    f"<script>{gear_info_js}</script>\n"
                     f"<script>{songbook_js}</script>\n</head>"
                 )
-                bundled = (
-                    html.replace("</head>", inject, 1)
-                    .replace('<script src="/pedal-art.js" onerror="void 0"></script>', "")
-                    .replace('<script src="/songbook.js" onerror="void 0"></script>', "")
-                )
+                bundled = html.replace("</head>", inject, 1)
+                bundled = re.sub(r'<script\s+src="/?(?:pedal-art|gear-info|songbook)\.js(?:\?[^"]*)?"[^>]*></script>', "", bundled)
                 if icon_b64:
                     bundled = bundled.replace('src="/icon.svg"', f'src="{icon_b64}"').replace('href="/icon.svg"', f'href="{icon_b64}"')
                 return self._send_bytes(
@@ -421,8 +501,8 @@ class Handler(BaseHTTPRequestHandler):
                 png = fw_custom.render_preview_png(theme=theme, tint_hex=tint, save_color=sc, block_style=bstyle, screen=screen, fs_colors=fs_list)
                 return self._send_bytes(png, "image/png", cache=False)
             if path == "/api/firmware/custom/download":
-                fn = os.path.basename(qs.get("name", [""])[0])
-                fp = os.path.join(fw.MOD_DIR, fn)
+                fp = self._safe_join(fw.MOD_DIR, qs.get("name", [""])[0])
+                fn = os.path.basename(fp) if fp else ""
                 if not fn.lower().endswith(".bin") or not os.path.isfile(fp):
                     return self._send_json({"error": "Archivo .bin no encontrado"}, 404)
                 with open(fp, "rb") as bf:
@@ -430,6 +510,21 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/nam/library":
                 only_compat = qs.get("compatible", ["0"])[0] in ("1", "true")
                 return self._send_json({"files": T3K.list_local_library(only_compatible=only_compat), "dir": T3K.status()["libraryDir"]})
+            if path == "/api/ir/library":
+                ir_dir = T3K.status().get("irLibraryDir") or os.path.join(os.path.dirname(T3K.status()["libraryDir"]), "ir-library")
+                os.makedirs(ir_dir, exist_ok=True)
+                ir_files = []
+                for fn in sorted(os.listdir(ir_dir)):
+                    if not fn.lower().endswith((".wav", ".ir")):
+                        continue
+                    fp = os.path.join(ir_dir, fn)
+                    if os.path.isfile(fp):
+                        ir_files.append({
+                            "filename": fn,
+                            "size": os.path.getsize(fp),
+                            "suggestedName": os.path.splitext(fn)[0][:16],
+                        })
+                return self._send_json({"files": ir_files, "dir": ir_dir})
             if path == "/api/tone3000/status":
                 return self._send_json(T3K.status())
             if path == "/api/tone3000/callback":
@@ -454,9 +549,8 @@ class Handler(BaseHTTPRequestHandler):
                 only_lite = qs.get("only_lite", ["1"])[0] in ("1", "true")
                 return self._send_json(T3K.get_tone_models(tone_id, only_a2_lite=only_lite))
             if path.startswith("/firmware/patcher/"):
-                fname = os.path.basename(unquote(path[len("/firmware/patcher/") :]))
-                full = os.path.join(fw.PATCHER_DIR, fname)
-                if not os.path.isfile(full):
+                full = self._safe_join(fw.PATCHER_DIR, unquote(path[len("/firmware/patcher/") :]))
+                if not full or not os.path.isfile(full):
                     return self._send_json({"error": "Patcher no encontrado."}, 404)
                 with open(full, "rb") as f:
                     return self._send_bytes(f.read(), "text/html; charset=utf-8")
@@ -485,7 +579,11 @@ class Handler(BaseHTTPRequestHandler):
             with open(full, "rb") as f:
                 return self._send_bytes(f.read(), ctype or "application/octet-stream")
         except FileNotFoundError as e:
-            return self._send_json({"error": str(e), "disconnected": True}, 503)
+            msg = str(e)
+            is_usb = ("GP-200" in msg and "USB" in msg) or "/dev/snd/midi" in msg
+            return self._send_json({"error": msg, "disconnected": is_usb}, 503 if is_usb else 404)
+        except OverflowError as e:
+            return self._send_json({"error": str(e)}, 413)
         except (KeyError, TypeError, ValueError, RuntimeError, json.JSONDecodeError) as e:
             return self._send_json({"error": str(e)}, 400)
         except Exception as e:
@@ -532,6 +630,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            if path == "/api/demo/toggle":
+                want = bool(body.get("enabled", not DEVICE.demo_enabled))
+                return self._send_json(DEVICE.set_demo_enabled(want))
             if path == "/api/connect":
                 if FLASHER.active:
                     return self._send_json({"error": "Actualización de firmware en curso; esperá a que termine."}, 409)
@@ -572,8 +673,10 @@ class Handler(BaseHTTPRequestHandler):
                     DEVICE.set_param(int(body["module"]), int(body["slot"]), float(body["value"]))
                 )
             if path == "/api/effect/algorithm":
+                nc_raw = body.get("nativeCode")
+                nc_val = int(nc_raw) if nc_raw not in (None, "", 0, "0") else None
                 return self._send_json(
-                    DEVICE.set_algorithm(int(body["module"]), int(body["family"]), int(body["ordinal"]))
+                    DEVICE.set_algorithm(int(body["module"]), int(body["family"]), int(body["ordinal"]), native_code=nc_val)
                 )
             if path == "/api/effect/paste":
                 return self._send_json(
@@ -629,8 +732,16 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 )
             if path == "/api/scenes/action":
+                sc_idx = body.get("scene")
+                if sc_idx is None:
+                    sc_idx = body.get("sceneIndex")
                 return self._send_json(
-                    DEVICE.scene_action(str(body["action"]), body.get("scene"))
+                    DEVICE.scene_action(
+                        str(body["action"]),
+                        None if sc_idx is None else int(sc_idx),
+                        name=body.get("name"),
+                        ctrl=body.get("ctrl"),
+                    )
                 )
             if path == "/api/scenes/footswitch":
                 return self._send_json(
@@ -644,7 +755,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/settings/global":
                 return self._send_json(DEVICE.set_global_setting(int(body["selector"]), int(body["value"])))
             if path == "/api/settings/eq":
-                return self._send_json(DEVICE.set_eq_setting(int(body["selector"]), float(body["value"])))
+                fast = bool(body.get("fast", False))
+                if isinstance(body.get("items"), list):
+                    pairs = [(int(x["selector"]), float(x["value"])) for x in body["items"]]
+                    return self._send_json(DEVICE.set_eq_batch(pairs, fast=fast))
+                return self._send_json(
+                    DEVICE.set_eq_batch([(int(body["selector"]), float(body["value"]))], fast=fast)
+                )
             if path == "/api/settings/eq-reset":
                 return self._send_json(DEVICE.reset_eq_flat())
             if path == "/api/midi/cc":
@@ -742,8 +859,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(res)
             if path == "/api/ir/library/upload-to-device":
                 fname = str(body["filename"])
-                raw = T3K.read_local_nam_bytes(fname)
-                res = DEVICE.upload_user_ir(int(body["slot"]), str(body["name"]), raw, fname)
+                fp_ir = self._safe_join(IR_LIB_DIR, fname)
+                if fp_ir and os.path.isfile(fp_ir):
+                    with open(fp_ir, "rb") as f:
+                        raw = f.read()
+                else:
+                    fp_nam = self._safe_join(NAM_LIB_DIR, fname)
+                    if fp_nam and os.path.isfile(fp_nam):
+                        with open(fp_nam, "rb") as f:
+                            raw = f.read()
+                    else:
+                        raise FileNotFoundError(f"Archivo IR no encontrado: {os.path.basename(fname)}")
+                res = DEVICE.upload_user_ir(int(body["slot"]), str(body["name"]), raw, os.path.basename(fname))
                 return self._send_json(res)
             if path == "/api/tone3000/key":
                 return self._send_json(T3K.set_publishable_key(str(body.get("key", ""))))
@@ -784,6 +911,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(
                     DEVICE.save_offline(filename=body.get("filename"), name=body.get("name"))
                 )
+            if path == "/api/offline/delete":
+                return self._send_json(DEVICE.delete_offline_preset(str(body.get("filename") or "")))
             if path == "/api/offline/import":
                 raw = base64.b64decode(body["contentBase64"])
                 fname = str(body.get("filename", "import.prst"))
@@ -815,6 +944,52 @@ class Handler(BaseHTTPRequestHandler):
                         open_now=bool(body.get("openNow", True)),
                     )
                 )
+            if path == "/api/cloud/import":
+                from gp200 import preset_cloud
+
+                url = str(body.get("url") or "").strip()
+                name = str(body.get("name") or "cloud_preset.prst").strip()
+                fname, raw = preset_cloud.download_preset_bytes(url, suggested_name=name)
+                meta = {
+                    "source": body.get("source") or "",
+                    "sourceLabel": body.get("sourceLabel") or "",
+                    "artist": body.get("artist") or "",
+                    "title": body.get("title") or name,
+                    "description": body.get("description") or "",
+                    "pageUrl": body.get("pageUrl") or "",
+                    "downloadUrl": url,
+                }
+                return self._send_json(
+                    DEVICE.import_cloud_prst(
+                        filename=fname,
+                        raw_bytes=raw,
+                        meta=meta,
+                        open_now=bool(body.get("openNow", True)),
+                    )
+                )
+            if path == "/api/cloud/downloads/open":
+                return self._send_json(DEVICE.open_cloud_preset(str(body.get("filename") or "")))
+            if path == "/api/cloud/downloads/push":
+                slot = body.get("saveSlot")
+                return self._send_json(
+                    DEVICE.push_cloud_to_device(
+                        filename=str(body.get("filename") or ""),
+                        save_slot=int(slot) if slot is not None and slot != "" else None,
+                    )
+                )
+            if path == "/api/cloud/downloads/delete":
+                return self._send_json(DEVICE.delete_cloud_preset(str(body.get("filename") or "")))
+            if path == "/api/backups/import-preset":
+                slot = body.get("saveSlot")
+                return self._send_json(
+                    DEVICE.import_backup_preset(
+                        backup_id=str(body.get("backupId") or ""),
+                        prst_file=str(body.get("prstFile") or ""),
+                        mode=str(body.get("mode") or "push"),
+                        save_slot=int(slot) if slot is not None and slot != "" else None,
+                        restore_scenes=bool(body.get("restoreScenes", True)),
+                    )
+                )
             if path == "/api/offline/sync-mobile":
                 presets_list = body.get("presets")
                 if not isinstance(presets_list, list):
@@ -834,7 +1009,7 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 )
             if path == "/api/songbook":
-                sb_dir = os.path.join(os.path.expanduser("~"), "Documentos", "GP200")
+                sb_dir = GP200_ROOT
                 os.makedirs(sb_dir, exist_ok=True)
                 sb_file = os.path.join(sb_dir, "songbook.json")
                 songs = body.get("songs")
@@ -851,7 +1026,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": True, "count": len(songs), "setlists": len(setlists), "path": sb_file})
             if path == "/api/riffs/save":
                 import time as _time
-                riffs_dir = os.path.join(os.path.expanduser("~"), "Documentos", "GP200", "riffs")
+                riffs_dir = os.path.join(GP200_ROOT, "riffs")
                 os.makedirs(riffs_dir, exist_ok=True)
                 idx_file = os.path.join(riffs_dir, "riffs.json")
                 b64 = str(body.get("contentBase64", "")).strip()
@@ -899,7 +1074,7 @@ class Handler(BaseHTTPRequestHandler):
                     os.replace(tmp, idx_file)
                 return self._send_json({"ok": True, "riff": item})
             if path == "/api/riffs/delete":
-                riffs_dir = os.path.join(os.path.expanduser("~"), "Documentos", "GP200", "riffs")
+                riffs_dir = os.path.join(GP200_ROOT, "riffs")
                 idx_file = os.path.join(riffs_dir, "riffs.json")
                 rid = str(body.get("id", "")).strip()
                 if not rid:
@@ -929,9 +1104,7 @@ class Handler(BaseHTTPRequestHandler):
                 import re as re_mod
                 import urllib.request
 
-                url = str(body.get("url", "")).strip()
-                if not url.startswith(("http://", "https://")):
-                    raise ValueError("Pegá una URL válida que empiece con https://")
+                url = validate_public_http_url(str(body.get("url", "")))
                 CERTIFIED_DOMAINS = (
                     "cifraclub.com", "cifraclub.com.br", "lacuerda.net", "acordes.lacuerda.net",
                     "tabs.ultimate-guitar.com", "ultimate-guitar.com", "worshiptogether.com",
@@ -1054,6 +1227,51 @@ class Handler(BaseHTTPRequestHandler):
                         preserve_nams=bool(body.get("preserveNams", True)),
                     )
                 )
+            if path == "/api/firmware/gpforge/import":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo desde la PC local."}, 403)
+                raw_b64 = body.get("contentBase64")
+                if not raw_b64:
+                    return self._send_json({"error": "Falta el contenido del archivo .bin."}, 400)
+                raw = base64.b64decode(raw_b64)
+                fname = os.path.basename(str(body.get("filename") or "GP200_GPForge.bin"))
+                if not fname.lower().endswith(".bin"):
+                    fname += ".bin"
+                img = fw_flasher.inspect_frmw_image(raw, fname)
+                if "GP Forge" not in img.detected_label:
+                    return self._send_json(
+                        {"error": f"El archivo «{fname}» es un FRMW válido ({img.detected_label}), pero no parece ser una imagen de GP Forge. Usá la tarjeta «Imagen .bin Personalizada» para otros firmwares."},
+                        400,
+                    )
+                saved = fw.save_uploaded_bin("mod", fname, raw)
+                return self._send_json({
+                    "ok": True,
+                    "saved": saved,
+                    "summary": img.summary(),
+                    "catalog": fw.get_online_catalog(),
+                })
+            if path == "/api/gpsnap/settings":
+                from gp200 import gpsnap as gpsnap_mod
+
+                tap = str(body.get("tapTempo") or "preset").strip().lower()
+                with DEVICE.midi.lock:
+                    res = gpsnap_mod.write_settings(DEVICE.midi, tap)
+                    DEVICE.gpsnap_settings = res
+                return self._send_json({"ok": True, "gpsnapSettings": res})
+            if path == "/api/gpsnap/scene":
+                return self._send_json(
+                    DEVICE.update_gpsnap_scene(
+                        scene_index=int(body.get("sceneIndex", 0)),
+                        name=body.get("name"),
+                        ctrl=body.get("ctrl"),
+                        delete=bool(body.get("delete", False)),
+                    )
+                )
+            if path == "/api/mod-profiles/apply":
+                name = str(body.get("name") or "").strip()
+                prof = body.get("profile")
+                DEVICE.catalog.apply_mod_profile(name, prof if isinstance(prof, dict) else None)
+                return self._send_json({"ok": True, "activeProfile": DEVICE.catalog.active_mod_profile, "overrides": len(DEVICE.catalog.mod_overrides)})
             if path == "/api/firmware/custom/build":
                 res = fw_custom.build_custom_firmware(
                     name=str(body.get("name") or "GP200_Custom"),
@@ -1066,7 +1284,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(res)
             return self._send_json({"error": f"Ruta desconocida: {path}"}, 404)
         except FileNotFoundError as e:
-            return self._send_json({"error": str(e), "disconnected": True}, 503)
+            msg = str(e)
+            is_usb = ("GP-200" in msg and "USB" in msg) or "/dev/snd/midi" in msg
+            return self._send_json({"error": msg, "disconnected": is_usb}, 503 if is_usb else 404)
+        except OverflowError as e:
+            return self._send_json({"error": str(e)}, 413)
         except (KeyError, TypeError, ValueError, RuntimeError, json.JSONDecodeError) as e:
             return self._send_json({"error": str(e)}, 400)
         except Exception as e:

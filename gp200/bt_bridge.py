@@ -69,7 +69,6 @@ class BtDiscoveryBridge:
             sock.bind(("0.0.0.0", DISCOVERY_UDP_PORT))
             sock.settimeout(2.0)
 
-            hostname = socket.gethostname()
             while not self._stop.is_set():
                 try:
                     data, addr = sock.recvfrom(512)
@@ -84,7 +83,7 @@ class BtDiscoveryBridge:
                     reply = json.dumps(
                         {
                             "app": "gp200-mod-studio",
-                            "name": hostname,
+                            "name": "Live Studio PC",
                             "port": self.http_port,
                             "enabled": st.get("enabled", False),
                             "ips": [x["ip"] for x in st.get("interfaces", [])],

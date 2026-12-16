@@ -417,8 +417,8 @@ input:focus, select:focus { outline: none; border-color: var(--fg); }
 .block-tile.drop-after { box-shadow: 3px 0 0 0 var(--fg); border-right-color: var(--fg); }
 
 .block-tile.off { opacity: 0.45; }
-.block-tile.off .block-art-img,
-.block-tile.off .minimal-pedal-svg { filter: grayscale(1) brightness(0.6); }
+.block-tile.off .block-art-img { filter: grayscale(1) brightness(0.6); }
+.block-tile.off .minimal-pedal-svg { filter: none; }
 
 .block-art-wrap {
   height: 82px;
@@ -2545,7 +2545,7 @@ body.light-mode {
 body.light-mode .topbar { background: rgba(241, 234, 220, 0.90); border-bottom-color: rgba(176, 159, 128, 0.42); }
 body.light-mode .block-tile { background: rgba(248, 243, 232, 0.88); }
 body.light-mode .block-tile.selected { background: #ffffff; }
-body.light-mode .block-tile.selected .minimal-pedal-svg { filter: drop-shadow(0 6px 14px rgba(58, 42, 20, 0.18)); }
+body.light-mode .block-tile.selected .minimal-pedal-svg { filter: none; }
 body.light-mode .cable-line { background: rgba(94, 72, 42, 0.22); }
 body.light-mode .cable-line-fill { background: var(--accent); }
 body.light-mode .modal-backdrop { background: rgba(241, 234, 220, 0.78); }
@@ -3213,7 +3213,7 @@ body[data-theme="neural-qc"] .led-btn.on {
   box-shadow: 0 0 9px rgba(0, 212, 255, 0.9);
 }
 
-/* BOSS TONE STUDIO */
+/* STUDIO BLUE ACCENT */
 body[data-theme="boss-bts"] {
   --bg: #131417;
   --s1: #1c1e22;
@@ -3515,60 +3515,41 @@ body[data-fit="1"] .dsp-detail-panel {
 .cable-line {
   position: relative;
   flex: 1;
-  height: 9px;
-  border-radius: 2px;
-  background: #14161a;
+  height: 5px;
+  border-radius: 999px;
+  background: #1c202a;
   overflow: hidden;
   box-shadow:
-    0 5px 10px rgba(0, 0, 0, 0.62),
-    0 1px 2px rgba(0, 0, 0, 0.75),
-    inset 0 2px 2px rgba(255, 255, 255, 0.18),
-    inset 0 -2.5px 3px rgba(0, 0, 0, 0.85);
+    0 3px 8px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.65);
 }
 .cable-line-fill {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.04) 36%, rgba(0, 0, 0, 0.25) 68%, rgba(0, 0, 0, 0.72) 100%),
-    repeating-linear-gradient(55deg, rgba(255, 255, 255, 0.11) 0px, rgba(255, 255, 255, 0.11) 2px, rgba(0, 0, 0, 0.32) 2px, rgba(0, 0, 0, 0.32) 5px),
-    linear-gradient(90deg, #272b33 0%, #3a3f4a 50%, #272b33 100%);
+  background: linear-gradient(180deg, #9aa4b4 0%, #525968 48%, #252932 100%);
   opacity: 0.96;
 }
 body[data-theme="studio-amber"] .cable-line-fill,
 body[data-theme="boutique-cream"] .cable-line-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 240, 200, 0.3) 0%, rgba(0, 0, 0, 0.15) 55%, rgba(0, 0, 0, 0.65) 100%),
-    repeating-linear-gradient(55deg, rgba(217, 155, 67, 0.38) 0px, rgba(217, 155, 67, 0.38) 2.5px, rgba(92, 58, 22, 0.65) 2.5px, rgba(92, 58, 22, 0.65) 5.5px),
-    #5c3d1e;
+  background: linear-gradient(180deg, #e3b26f 0%, #a86f2d 52%, #5c3a16 100%);
 }
 body[data-theme="line6-helix"] .cable-line-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, rgba(0, 0, 0, 0.65) 100%),
-    repeating-linear-gradient(55deg, rgba(249, 115, 22, 0.35) 0px, rgba(249, 115, 22, 0.35) 2px, rgba(24, 24, 28, 0.8) 2px, rgba(24, 24, 28, 0.8) 5px),
-    #261b16;
+  background: linear-gradient(180deg, #fb923c 0%, #c2410c 52%, #431407 100%);
 }
 body[data-theme="nux-quicktone"] .cable-line-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.65) 100%),
-    repeating-linear-gradient(55deg, rgba(16, 185, 129, 0.32) 0px, rgba(16, 185, 129, 0.32) 2px, rgba(18, 24, 32, 0.82) 2px, rgba(18, 24, 32, 0.82) 5px),
-    #142420;
+  background: linear-gradient(180deg, #34d399 0%, #059669 52%, #064e3b 100%);
 }
 body[data-theme="neural-qc"] .cable-line-fill,
 body[data-theme="cyber-neon"] .cable-line-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(0, 0, 0, 0.65) 100%),
-    repeating-linear-gradient(55deg, rgba(0, 212, 255, 0.3) 0px, rgba(0, 212, 255, 0.3) 2px, rgba(16, 20, 34, 0.84) 2px, rgba(16, 20, 34, 0.84) 5px),
-    #121d2b;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 52%, #0c4a6e 100%);
 }
 body[data-theme="gp200-hw"] .cable-line-fill,
 body[data-theme="boss-bts"] .cable-line-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.65) 100%),
-    repeating-linear-gradient(55deg, rgba(56, 189, 248, 0.25) 0px, rgba(56, 189, 248, 0.25) 2px, rgba(18, 22, 32, 0.84) 2px, rgba(18, 22, 32, 0.84) 5px),
-    #182030;
+  background: linear-gradient(180deg, #7dd3fc 0%, #2563eb 52%, #172554 100%);
 }
 body[data-theme="glyph-light"] .cable-line {
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.24), inset 0 1.5px 1px rgba(255, 255, 255, 0.25), inset 0 -2px 2px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .block-cable-stem { display: none; }
@@ -3632,8 +3613,10 @@ body[data-fit="1"] .block-art-wrap {
 .block-art-wrap .minimal-pedal-svg {
   width: 78px;
   height: 90px;
-  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.58)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
-  transition: transform 0.2s var(--glide), filter 0.2s var(--glide);
+  filter: none;
+  shape-rendering: geometricPrecision;
+  text-rendering: geometricPrecision;
+  transition: transform 0.2s var(--glide);
 }
 body[data-fit="1"] .block-art-wrap .minimal-pedal-svg {
   width: 60px;
@@ -3674,14 +3657,21 @@ body[data-fit="1"] .block-art-wrap .minimal-pedal-svg {
 
 .block-tile:hover .minimal-pedal-svg {
   transform: scale(1.05);
-  filter: drop-shadow(0 0 6px var(--mc)) drop-shadow(0 9px 12px rgba(0, 0, 0, 0.65));
+  filter: none !important;
 }
-.block-tile.selected .minimal-pedal-svg {
-  filter: drop-shadow(0 0 11px var(--mc)) drop-shadow(0 0 4px var(--mc)) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.72)) !important;
+.block-tile.selected:not(.off) .minimal-pedal-svg {
+  filter: none !important;
 }
-body[data-theme="glyph-light"] .block-tile.selected .minimal-pedal-svg,
-body[data-theme="boutique-cream"] .block-tile.selected .minimal-pedal-svg {
-  filter: drop-shadow(0 0 9px var(--mc)) drop-shadow(0 0 3px var(--mc)) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25)) !important;
+.block-tile.off.selected {
+  opacity: 0.46 !important;
+}
+.block-tile.off .minimal-pedal-svg,
+.block-tile.off.selected .minimal-pedal-svg {
+  filter: none !important;
+}
+body[data-theme="glyph-light"] .block-tile.selected:not(.off) .minimal-pedal-svg,
+body[data-theme="boutique-cream"] .block-tile.selected:not(.off) .minimal-pedal-svg {
+  filter: none !important;
 }
 .block-tile.selected .block-model-btn {
   border-color: var(--s3);
@@ -4184,7 +4174,7 @@ body[data-fit="1"] .block-top {
   border-color: var(--sc-accent);
 }
 .pedal-showcase .pedal-hero-svg .minimal-pedal-svg {
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--sc-accent) 75%, transparent)) drop-shadow(0 12px 16px rgba(0, 0, 0, 0.7));
+  filter: none;
 }
 .pedal-showcase.bypassed {
   border-color: var(--s2);
@@ -4192,7 +4182,7 @@ body[data-fit="1"] .block-top {
   box-shadow: none;
 }
 .pedal-showcase.bypassed .pedal-hero-svg .minimal-pedal-svg {
-  filter: grayscale(1) brightness(0.55);
+  filter: none;
   opacity: 0.45;
 }
 body[data-fit="1"] .pedal-showcase {
@@ -5798,26 +5788,16 @@ body[data-fit="1"][data-active-tab="library"] .container {
   color: var(--fg);
 }
 
-/* ==================== LIGHT MODE: BOUTIQUE CHAIN, BRAIDED CABLE & DUAL CHAIN ==================== */
+/* ==================== LIGHT MODE: BOUTIQUE CHAIN, SMOOTH SIGNAL BUS & DUAL CHAIN ==================== */
 body.light-mode .cable-line {
-  background: #e5d8c1;
+  background: #cbbba0;
   box-shadow:
-    0 4px 8px rgba(68, 48, 22, 0.16),
-    0 1px 2px rgba(68, 48, 22, 0.14),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.78),
-    inset 0 -2px 2.5px rgba(105, 82, 48, 0.28);
+    0 2px 6px rgba(68, 48, 22, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 1.5px rgba(85, 64, 34, 0.26);
 }
 body.light-mode .cable-line-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.12) 40%, rgba(92, 68, 36, 0.22) 76%, rgba(68, 48, 22, 0.4) 100%),
-    repeating-linear-gradient(
-      55deg,
-      color-mix(in srgb, var(--accent) 62%, #efe4cf) 0px,
-      color-mix(in srgb, var(--accent) 62%, #efe4cf) 2.5px,
-      #ccb898 2.5px,
-      #ccb898 5.5px
-    ),
-    linear-gradient(90deg, #e5d6bc 0%, #f5ebd8 50%, #e5d6bc 100%) !important;
+  background: linear-gradient(180deg, #b8a58a 0%, #8b7960 52%, #685944 100%) !important;
   opacity: 1;
 }
 body.light-mode .cable-jack {
@@ -5835,24 +5815,21 @@ body.light-mode .block-art-wrap::after {
   border: 1px solid rgba(110, 88, 58, 0.42);
   box-shadow: 0 2px 4px rgba(58, 42, 20, 0.16);
 }
-body.light-mode .block-art-wrap .minimal-pedal-svg {
-  filter: brightness(1.08) contrast(0.93) drop-shadow(0 5px 8px rgba(58, 42, 20, 0.28)) drop-shadow(0 1px 2px rgba(58, 42, 20, 0.16));
-}
-body.light-mode .block-tile:hover .minimal-pedal-svg {
-  filter: brightness(1.1) contrast(0.94) drop-shadow(0 0 6px color-mix(in srgb, var(--mc) 65%, transparent)) drop-shadow(0 7px 10px rgba(58, 42, 20, 0.3));
-}
-body.light-mode .block-tile.selected .minimal-pedal-svg {
-  filter: brightness(1.1) contrast(0.94) drop-shadow(0 0 9px color-mix(in srgb, var(--mc) 78%, transparent)) drop-shadow(0 0 3px var(--mc)) drop-shadow(0 8px 12px rgba(58, 42, 20, 0.3)) !important;
+body.light-mode .block-art-wrap .minimal-pedal-svg,
+body.light-mode .block-tile .minimal-pedal-svg,
+body.light-mode .block-tile:hover .minimal-pedal-svg,
+body.light-mode .block-tile.selected:not(.off) .minimal-pedal-svg {
+  filter: none !important;
 }
 body.light-mode .block-tile.off {
-  opacity: 0.56;
+  opacity: 0.48;
 }
 body.light-mode .block-tile.off .block-art-img,
 body.light-mode .block-tile.off .minimal-pedal-svg {
-  filter: grayscale(0.65) brightness(1.06) contrast(0.88) drop-shadow(0 3px 5px rgba(58, 42, 20, 0.16));
+  filter: none !important;
 }
 body.light-mode .block-tile.off.selected {
-  opacity: 1;
+  opacity: 0.52 !important;
 }
 body.light-mode .block-fam-btn {
   background: rgba(255, 253, 248, 0.92);
