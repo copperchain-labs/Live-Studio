@@ -1432,8 +1432,10 @@ class MainActivity : Activity() {
                 if (!u.protocol.equals("https", ignoreCase = true)) return false
                 val h = u.host.lowercase(Locale.ROOT)
                 val p = u.path.lowercase(Locale.ROOT)
-                h == "livestage-labs.github.io" ||
-                    ((h == "raw.githubusercontent.com" || h == "github.com") && p.startsWith("/livestage-labs/"))
+                h == "copperchainaudio.github.io" ||
+                    h == "livestage-labs.github.io" ||
+                    ((h == "raw.githubusercontent.com" || h == "github.com") &&
+                        (p.startsWith("/copperchainaudio/") || p.startsWith("/livestage-labs/")))
             } catch (_: Exception) {
                 false
             }

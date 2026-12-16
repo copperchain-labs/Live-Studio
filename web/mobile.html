@@ -3408,7 +3408,7 @@
             <div style="border-top:1px solid var(--border);padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:6px;">
               <span class="eyebrow">ACTUALIZACIÓN EN LA NUBE (SIN PC · GITHUB)</span>
               <div class="row" style="gap:6px;">
-                <input type="text" id="mCloudOtaRepo" placeholder="livestage-labs/Live-Studio" style="flex:1;height:34px;font-size:12px;">
+                <input type="text" id="mCloudOtaRepo" placeholder="copperchainaudio/Live-Studio" style="flex:1;height:34px;font-size:12px;">
                 <button type="button" class="btn btn-sm" id="mBtnCheckCloudOta">Buscar</button>
               </div>
               <div class="hint" id="mCloudOtaHint">Guardá tu repo de GitHub para que la app se actualice sola por 4G/Wi-Fi sin conectarte a la PC.</div>
@@ -3853,7 +3853,7 @@
 
     const DEFAULT_CLOUD_OTA_REPO = IS_LIVE_STAGE_APP
       ? "livestage-labs/live-stage"
-      : "livestage-labs/Live-Studio";
+      : "copperchainaudio/Live-Studio";
 
     // Automatic silent Cloud OTA update check (Owner uses "dev" branch, normal users stay on "main" stable)
     const OTA_CHAN_KEY = "gp200_ota_channel_v1";
@@ -3909,9 +3909,9 @@
       try {
         const branch = getOtaChannel();
         const isDev = branch === "dev";
-        const pagesSha = await resolveLatestCommitSha("livestage-labs/livestage-labs.github.io", "main");
+        const pagesSha = await resolveLatestCommitSha("copperchainaudio/copperchainaudio.github.io", "main");
         const verFile = isDev ? "downloads/dev-version.json" : "downloads/version.json";
-        const verUrl = `https://raw.githubusercontent.com/livestage-labs/livestage-labs.github.io/${pagesSha}/${verFile}?nocache=${Date.now()}`;
+        const verUrl = `https://raw.githubusercontent.com/copperchainaudio/copperchainaudio.github.io/${pagesSha}/${verFile}?nocache=${Date.now()}`;
         let rv = null;
         if (window.GP200Android.httpRequest) {
           const { status, data } = await callNative("http", { url: verUrl, method: "GET" }, 8000);
@@ -3925,14 +3925,14 @@
         const localVc = Number(lv.versionCode || 0);
         const remoteVc = Number(rv.versionCode || 0);
         let apkUrl = rv.apkUrl || (isDev
-          ? "https://livestage-labs.github.io/downloads/Live-Studio-Android-dev.apk"
-          : "https://livestage-labs.github.io/downloads/Live-Studio-Android.apk");
+          ? "https://copperchainaudio.github.io/downloads/Live-Studio-Android-dev.apk"
+          : "https://copperchainaudio.github.io/downloads/Live-Studio-Android.apk");
         if (remoteVc > localVc && apkUrl) {
-          // Resolve exact latest commit SHA on livestage-labs.github.io so Fastly/Pages NEVER serves an older cached APK!
-          const mPages = apkUrl.match(/^https:\/\/livestage-labs\.github\.io\/(.+?)(?:\?.*)?$/i);
+          // Resolve exact latest commit SHA on copperchainaudio.github.io so Fastly/Pages NEVER serves an older cached APK!
+          const mPages = apkUrl.match(/^https:\/\/copperchainaudio\.github\.io\/(.+?)(?:\?.*)?$/i);
           if (mPages) {
-            const pagesSha = await resolveLatestCommitSha("livestage-labs/livestage-labs.github.io", "main");
-            apkUrl = `https://raw.githubusercontent.com/livestage-labs/livestage-labs.github.io/${pagesSha}/${mPages[1]}?t=${Date.now()}`;
+            const pagesSha = await resolveLatestCommitSha("copperchainaudio/copperchainaudio.github.io", "main");
+            apkUrl = `https://raw.githubusercontent.com/copperchainaudio/copperchainaudio.github.io/${pagesSha}/${mPages[1]}?t=${Date.now()}`;
           } else {
             apkUrl = `${apkUrl}${apkUrl.includes("?") ? "&" : "?"}t=${Date.now()}`;
           }
