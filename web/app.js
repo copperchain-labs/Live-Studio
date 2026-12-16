@@ -6261,6 +6261,8 @@ function setFwFlashMode(mode) {
   const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
   $("fwAutoModOpts")?.classList.toggle("hidden", mode !== "mod");
   $("fwGpForgeOpts")?.classList.toggle("hidden", mode !== "gpforge");
+  $("fwGpSnapOpts")?.classList.toggle("hidden", mode !== "gpsnap");
+  $("fwStockOpts")?.classList.toggle("hidden", mode !== "stock");
   $("fwDropzone")?.classList.toggle("hidden", mode !== "manual" && !(mode === "gpforge" && !gpfReady));
   if (mode !== "manual" && mode !== "gpforge") $("fwInspectErr")?.classList.add("hidden");
   renderFwGpForgeStatus();
