@@ -5,6 +5,7 @@ import io
 import json
 import math
 import os
+import re
 import struct
 import threading
 import time
@@ -33,23 +34,36 @@ from .settings import (
     parse_state_records,
 )
 
-BACKUP_ROOT = os.path.expanduser("~/Documentos/GP200/backups")
-OFFLINE_PRESETS_DIR = os.path.expanduser("~/Documentos/GP200/offline-presets")
-SCENES_DIR = os.path.expanduser("~/Documentos/GP200/scenes")
+from .paths import BACKUP_ROOT, CLOUD_PRESETS_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR
 PRESET_NAMES_CACHE = os.path.expanduser("~/.config/gp200-mod-studio/preset-names.json")
 
 
 class Gp200Device:
     def __init__(self, data_dir: str, artwork_root: str | None = None):
+        for _d in (BACKUP_ROOT, OFFLINE_PRESETS_DIR, CLOUD_PRESETS_DIR, SCENES_DIR):
+            try:
+                os.makedirs(_d, exist_ok=True)
+            except Exception:
+                pass
         self.catalog = Mx42Catalog(data_dir)
         self.artwork_root = artwork_root
         self._art_index: dict[str, dict[str, str]] | None = None
         self.midi = RawMidiTransport()
+        self.midi.on_unsolicited = self._handle_unsolicited_records
         self.connected = False
         self.dev_path: str | None = None
         self.format_code: int = 0
         self.capabilities: int = 0
         self.cap_list: list[str] = []
+        self.gpforge_info: dict | None = None
+        self.gpsnap_info: dict | None = None
+        self.gpsnap_settings: dict | None = None
+        self.gpsnap_guests: list[dict] = []
+        self.gpsnap_guests_by_block: dict[int, list[dict]] = {}
+        self.gpsnap_scene_mode: bool = False
+        self.gpsnap_active_scene: int | None = None
+        self.gpsnap_scenes_cache: dict | None = None
+        self._gpsnap_dirty_scenes: bool = False
         self.max_chunk: int = 1024
         self.auto_cab_match: bool = False
         self.last_preset: PresetDocument | None = None
@@ -198,12 +212,27 @@ class Gp200Device:
                 return "/artwork/" + quote(fam_map[c], safe="/")
         return None
 
+    def _handle_unsolicited_records(self, recs: list[tuple[int, bytes]]):
+        """Follow physical pedal actions from GP-Snap unsolicited 0x200C OP_NOTIFY packets."""
+        from . import gpsnap as gpsnap_mod
+
+        for rtype, rdata in recs:
+            if rtype != gpsnap_mod.SERVICE_TYPE:
+                continue
+            ev = gpsnap_mod.decode_notify(rdata)
+            if not ev:
+                continue
+            self.gpsnap_scene_mode = bool(ev["sceneMode"])
+            self.gpsnap_active_scene = ev["activeScene"]
+            if ev["events"] & 0x06:  # RECORD or SETTINGS changed on pedal
+                self._gpsnap_dirty_scenes = True
+
     def supports(self, bit: int) -> bool:
         return (self.capabilities & bit) == bit
 
     def _wait_idle(self, timeout: float = 3.0):
         if not self.supports(16):  # SceneSnapshot
-            time.sleep(0.08)
+            time.sleep(0.025)
             return
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -212,7 +241,7 @@ class Gp200Device:
                 return
             if st not in (1, 3):
                 raise IOError(f"MX42 readiness rechazado (status={st}).")
-            time.sleep(0.01)
+            time.sleep(0.003)
         raise TimeoutError("MX42 no quedó listo tras la operación.")
 
     def _read_state_records(self) -> list[tuple[int, bytes]]:
@@ -447,11 +476,17 @@ class Gp200Device:
             self.midi.exchange_frames(id_frames, match_fn=lambda rs: any(t == 0x2001 for t, _ in rs), timeout=2.0)
             # 2. Global state
             self.format_code, cur_slot, self.auto_cab_match = self._read_global_state()
-            # 3. MXE1 Probe
+            # 3. MXE1 Probe (Goaltoday MX42/MX43 & GP Forge)
             self.capabilities = 0
             self.cap_list = []
+            self.gpforge_info = None
+            self.gpsnap_info = None
+            self.gpsnap_settings = None
+            self.gpsnap_guests = []
+            self.gpsnap_scene_mode = False
+            self.gpsnap_active_scene = None
             try:
-                st, _, _, _, p = self.midi.mxe_request(0, 0, timeout=1.0)
+                st, _, _, _, p = self.midi.mxe_request(0, 0, timeout=0.12)
                 if st == 0 and len(p) == 32:
                     ver, flags, nam_slots, fsw, scene_bytes, chunk, families, layout_id = struct.unpack("<8I", p)
                     if ver == 1 and layout_id == 0x3149584D:
@@ -460,6 +495,36 @@ class Gp200Device:
                         self.cap_list = [name for bit, name in CAP_FLAGS.items() if flags & bit]
             except Exception:
                 pass
+
+            # 3a. GP Forge MXE1 service 0x47 ("GPF1") probe — replies in ~3ms on GP Forge or rejects immediately on Goaltoday
+            if self.capabilities:
+                try:
+                    st_gpf, _, _, _, p_gpf = self.midi.mxe_request(0x47, 0, timeout=0.10)
+                    if st_gpf == 0 and len(p_gpf) >= 20 and struct.unpack_from("<I", p_gpf, 0)[0] == 0x31465047:
+                        gpf_ver = int(struct.unpack_from("<I", p_gpf, 4)[0])
+                        gpf_dsp = int(struct.unpack_from("<I", p_gpf, 16)[0])
+                        self.gpforge_info = {"version": gpf_ver, "dspPermille": gpf_dsp}
+                        self.catalog.load_gpforge_overlay(True)
+                    else:
+                        self.catalog.load_gpforge_overlay(False)
+                except Exception:
+                    self.catalog.load_gpforge_overlay(False)
+            else:
+                self.catalog.load_gpforge_overlay(False)
+
+            # 3b. GP-Snap (Groove Gurus 0x200C) probe — only if not Goaltoday MX42 (zero overhead on Goaltoday!)
+            if not self.capabilities:
+                try:
+                    from . import gpsnap as gpsnap_mod
+
+                    info = gpsnap_mod.probe_hello(self.midi, timeout=0.12)
+                    if info:
+                        self.gpsnap_info = info
+                        self.gpsnap_settings = gpsnap_mod.read_settings(self.midi)
+                        self.gpsnap_guests_by_block = gpsnap_mod.read_all_guests_by_block(self.midi)
+                        self.gpsnap_guests = [g for lst in self.gpsnap_guests_by_block.values() for g in lst]
+                except Exception:
+                    pass
 
             # 4. CAB map, User IR names & NAM names
             if self.supports(2048):
@@ -638,6 +703,8 @@ class Gp200Device:
         payload = {
             "connected": self.connected,
             "offlineMode": True,
+            "fwProfile": "offline",
+            "firmwareMode": "Modo Offline Studio",
             "offlineFilename": self.offline_filename,
             "devicePath": "OFFLINE STUDIO",
             "isCustomFirmware": True,
@@ -649,12 +716,37 @@ class Gp200Device:
             "scenes": {"enabled": False, "activeScene": None, "status": 0, "revision": 0},
             "dsp": dsp,
             "namCount": sum(1 for s in self.nam_slots_cache if s.get("used")),
+            "irCount": sum(1 for s in self.user_ir_cache if s.get("state") == 0 and s.get("name")),
+            "catalogRevision": self.catalog.catalog_revision(),
             "presetNames": dict(self.preset_names),
         }
         if bump_revision:
             return self._bump_revision(payload)
         payload["uiRevision"] = self.ui_revision
         return payload
+
+    def _firmware_profile(self) -> str:
+        if self.offline_mode:
+            return "offline"
+        if self.gpforge_info:
+            return "gpforge"
+        if self.capabilities:
+            return "goaltoday"
+        if self.gpsnap_info:
+            return "gpsnap"
+        return "stock"
+
+    def _firmware_mode_label(self) -> str:
+        if self.gpforge_info:
+            v = int(self.gpforge_info.get("version") or 0)
+            vtxt = f"g0.{v // 100}.{v % 100}" if v >= 100 else (f"v{v}" if v else "v4")
+            return f"GP Forge ({vtxt} · MX42)"
+        if self.capabilities:
+            return "Mod Goaltoday (MX42)"
+        if self.gpsnap_info:
+            ver = self.gpsnap_info.get("version") or "1.0.0"
+            return f"GP-Snap v{ver} (Groove Gurus)"
+        return "Stock Valeton"
 
     def _build_state_payload(
         self,
@@ -674,20 +766,59 @@ class Gp200Device:
         enriched_chain = self._enrich_chain_payload(doc, chain, pan=use_pan, is_offline=False)
         admission = self._check_admission(doc)
         dsp = self._compute_dsp_report(preset_dict, enriched_chain, admission)
+        if self.gpforge_info and isinstance(self.gpforge_info.get("dspPermille"), int):
+            hw_pct = round(max(0.0, min(100.0, self.gpforge_info["dspPermille"] / 10.0)), 1)
+            dsp["estimatedPct"] = hw_pct
+            dsp["activePct"] = hw_pct
+            dsp["headroomPct"] = round(max(0.0, 100.0 - hw_pct), 1)
+            dsp["hwRealDsp"] = True
+            dsp["badge"] = "GPF REAL"
+        eff_scene = scene
+        if self.gpsnap_info and not self.supports(16):
+            act_sc = self.gpsnap_active_scene if self.gpsnap_active_scene is not None else ("BASE" if self.gpsnap_scene_mode else None)
+            meta = self.gpsnap_scenes_cache if (self.gpsnap_scenes_cache and self.gpsnap_scenes_cache.get("slot") == doc.index) else None
+            ctrls_all = meta.get("ctrls") if meta else [[0, 0, 0, 0]] * 4
+            act_ctrls = ctrls_all[self.gpsnap_active_scene] if (isinstance(self.gpsnap_active_scene, int) and 0 <= self.gpsnap_active_scene < 4) else [0, 0, 0, 0]
+            eff_scene = {
+                "supported": True,
+                "backend": "gpsnap",
+                "enabled": bool(self.gpsnap_scene_mode),
+                "activeScene": act_sc,
+                "sceneNames": meta["names"] if meta else [None, None, None, None],
+                "savedMask": meta["savedMask"] if meta else 0,
+                "activeCtrls": act_ctrls,
+                "tapTempo": (self.gpsnap_settings or {}).get("tapTempo", "preset"),
+                "status": self.gpsnap_active_scene if self.gpsnap_active_scene is not None else (5 if self.gpsnap_scene_mode else 4),
+                "revision": self.last_scene_rev,
+            }
         payload = {
             "connected": True,
             "offlineMode": False,
             "offlineFilename": None,
             "devicePath": self.dev_path,
-            "isCustomFirmware": self.capabilities != 0,
-            "capabilities": self.cap_list,
+            "fwProfile": self._firmware_profile(),
+            "isCustomFirmware": (self.capabilities != 0) or bool(self.gpsnap_info),
+            "firmwareMode": self._firmware_mode_label(),
+            "activeModProfile": self.catalog.active_mod_profile,
+            "gpforge": self.gpforge_info,
+            "gpsnap": self.gpsnap_info,
+            "gpsnapGuestFamilies": sorted({int(g["fromBlock"]) for g in self.gpsnap_guests}),
+            "gpsnapGuestsByBlock": {
+                str(blk): [int(g["fxid"]) for g in lst]
+                for blk, lst in self.gpsnap_guests_by_block.items()
+                if lst
+            },
+            "modProfile": self.catalog.active_mod_profile,
+            "capabilities": self.cap_list + (["GpSnapScenes"] if self.gpsnap_info else []),
             "capabilitiesMask": self.capabilities,
             "autoCabMatch": self.auto_cab_match,
             "preset": preset_dict,
             "dualChain": enriched_chain,
-            "scenes": scene,
+            "scenes": eff_scene,
             "dsp": dsp,
             "namCount": sum(1 for s in self.nam_slots_cache if s.get("used")),
+            "irCount": sum(1 for s in self.user_ir_cache if s.get("state") == 0 and s.get("name")),
+            "catalogRevision": self.catalog.catalog_revision(),
             "presetNames": dict(self.preset_names),
         }
         if bump_revision:
@@ -703,6 +834,8 @@ class Gp200Device:
                 return self.connect()
             doc = self._read_active_doc()
             self.last_preset = doc
+            if self.gpsnap_info:
+                self._refresh_gpsnap_slot_cache(doc.index)
             chain = self._read_chain_usb()
             pan = (
                 self._read_branch_pan_usb(doc.index)
@@ -738,6 +871,9 @@ class Gp200Device:
             self._wait_idle()
             doc = self._read_active_doc()
             self.last_preset = doc
+            if self.gpsnap_info:
+                self.gpsnap_active_scene = None
+                self._refresh_gpsnap_slot_cache(doc.index)
             # Only read Dual Chain if extended routing mode is active on this preset (saves ~80ms on normal presets)
             pan = None
             if self.supports(8) and doc.fx_loop_mode >= 0x80:
@@ -854,12 +990,13 @@ class Gp200Device:
             val = struct.pack("<BBHIf", module, param_slot, 0, code, float(value))
             self.midi.write_records([(0, bytes(4)), (5, val)])
             doc.patch_param_local(module, param_slot, float(value))
-            self._build_state_payload(doc, self.last_chain, self.last_scene_info)
+            self.ui_revision += 1
             return {"ok": True, "module": module, "slot": param_slot, "value": float(value), "uiRevision": self.ui_revision}
 
-    def set_algorithm(self, module: int, family: int, ordinal: int) -> dict:
+    def set_algorithm(self, module: int, family: int, ordinal: int, native_code: int | None = None) -> dict:
         if not (0 <= module <= 10 and 0 <= family <= 11):
             raise ValueError("Módulo o familia fuera de rango.")
+        ordinal = self.catalog.resolve_ordinal(family, ordinal, native_code)
         if self.offline_mode and self.offline_doc is not None:
             new_code = self.catalog.wire_code(module, family, ordinal)
             new_ident = self.catalog.identity(module, new_code)
@@ -878,7 +1015,11 @@ class Gp200Device:
                 self.set_auto_cab_match(False)
 
             doc = self.last_preset or self._read_active_doc()
-            new_code = self.catalog.wire_code(module, family, ordinal)
+            if self.gpsnap_info and not self.capabilities and family != module and (family, ordinal) in self.catalog.algorithms:
+                # GP-Snap Guest effects use real Valeton nativeCode rather than Goaltoday's 0xE9 universal wire code
+                new_code = int(self.catalog.algorithms[(family, ordinal)]["nativeCode"])
+            else:
+                new_code = self.catalog.wire_code(module, family, ordinal)
             new_ident = self.catalog.identity(module, new_code)
 
             # Enforce single-NAM limit: if activating a NAM in a different slot, release old NAM slot first
@@ -1314,11 +1455,443 @@ class Gp200Device:
             self.last_branch_pan = pan
             return self._build_state_payload(final_doc, final_chain, self.last_scene_info, pan=pan)
 
-    def scene_action(self, action: str, scene_index: int | None = None) -> dict:
+    def get_gpsnap_scenes(self) -> dict:
+        """Read full GP-Snap (Groove Gurus) 0x200C scene record, names, CTRLs, tapTempo and guests."""
+        from . import gpsnap as gpsnap_mod
+
+        if not self.gpsnap_info:
+            raise RuntimeError("La pedalera conectada no tiene GP-Snap (Groove Gurus) activo.")
+        with self.midi.lock:
+            doc = self._read_active_doc()
+            self.last_preset = doc
+            owner_ref, raw = gpsnap_mod.read_scene_record_raw(self.midi, doc.index)
+            rec = gpsnap_mod.decode_scene_record(raw) if raw else {"owner": owner_ref, "scenes": [None, None, None, None], "pre2": None}
+            self._refresh_gpsnap_slot_cache(doc.index, rec)
+            hello = gpsnap_mod.probe_hello(self.midi, timeout=0.4) or self.gpsnap_info
+            self.gpsnap_info = hello
+            settings = gpsnap_mod.read_settings(self.midi) or self.gpsnap_settings or {"tapTempo": "preset"}
+            self.gpsnap_settings = settings
+            guests = gpsnap_mod.read_guests(self.midi, block=0)
+            self.gpsnap_guests = guests
+            sc_list = gpsnap_mod.read_scene_list(self.midi)
+            presets_with_scenes = []
+            for r in sc_list.get("records", []):
+                sl = r.get("slot")
+                if sl is not None and 0 <= sl <= 255:
+                    pos = f"{sl // 4 + 1:02d}-{'ABCD'[sl % 4]}"
+                    presets_with_scenes.append({
+                        "slot": sl,
+                        "position": pos,
+                        "name": self.preset_names.get(str(sl), ""),
+                        "scenesMask": r.get("scenesMask", 0),
+                    })
+            preset_dict = doc.to_dict(self.catalog, artwork_resolver=self.resolve_artwork)
+            blocks = [
+                {"slot": i, "family": ef["familyName"], "name": ef["algorithmName"], "enabled": bool(ef["enabled"])}
+                for i, ef in enumerate(preset_dict["effects"])
+            ]
+            scenes_out = []
+            for k in range(4):
+                sc = rec["scenes"][k]
+                if sc:
+                    scenes_out.append(
+                        {
+                            "index": k,
+                            "letter": "ABCD"[k],
+                            "exists": True,
+                            "name": sc.get("name") or f"CENA {'ABCD'[k]}",
+                            "mask": sc.get("mask"),
+                            "volume": sc.get("volume"),
+                            "bpm": sc.get("bpm"),
+                            "paramCount": len(sc.get("params") or []),
+                            "hasReserve": bool(sc.get("reserve")),
+                            "ctrl": list(sc.get("ctrl") or [0, 0, 0, 0]),
+                        }
+                    )
+                else:
+                    scenes_out.append(
+                        {
+                            "index": k,
+                            "letter": "ABCD"[k],
+                            "exists": False,
+                            "name": f"CENA {'ABCD'[k]}",
+                            "mask": None,
+                            "volume": None,
+                            "bpm": None,
+                            "paramCount": 0,
+                            "hasReserve": False,
+                            "ctrl": [0, 0, 0, 0],
+                        }
+                    )
+            base_doc = self._read_saved_doc(doc.index)
+            diff_preview = self._compute_gpsnap_diff(doc, base_doc)
+            return {
+                "slot": doc.index,
+                "owner": owner_ref,
+                "position": preset_dict["position"],
+                "presetName": preset_dict["name"],
+                "version": hello.get("version", "1.0.0"),
+                "maxFormat": int(hello.get("maxFormat") or 3),
+                "storage": hello.get("scenes") or {"used": 0, "free": 42, "total": 42},
+                "tapTempo": settings.get("tapTempo", "preset"),
+                "activeScene": self.gpsnap_active_scene,
+                "sceneMode": self.gpsnap_scene_mode,
+                "blocks": blocks,
+                "guests": guests,
+                "presetsWithScenes": presets_with_scenes,
+                "diff": diff_preview,
+                "scenes": scenes_out,
+            }
+
+    def update_gpsnap_scene(
+        self,
+        scene_index: int,
+        name: str | None = None,
+        ctrl: list[int] | None = None,
+        delete: bool = False,
+    ) -> dict:
+        """Update name/CTRLs or delete a single GP-Snap scene on the active preset."""
+        from . import gpsnap as gpsnap_mod
+
+        if not self.gpsnap_info:
+            raise RuntimeError("La pedalera conectada no tiene GP-Snap activo.")
+        if scene_index not in (0, 1, 2, 3):
+            raise ValueError("sceneIndex debe ser 0..3 (A..D).")
+        max_fmt = int(self.gpsnap_info.get("maxFormat") or 3)
+        with self.midi.lock:
+            doc = self._read_active_doc()
+            self.last_preset = doc
+            owner_ref, raw = gpsnap_mod.read_scene_record_raw(self.midi, doc.index)
+            rec = (
+                gpsnap_mod.decode_scene_record(raw)
+                if raw
+                else {"owner": owner_ref, "scenes": [None, None, None, None], "pre2": None}
+            )
+            if delete:
+                rec["scenes"][scene_index] = None
+                if not any(rec["scenes"]) and not rec.get("pre2"):
+                    gpsnap_mod.delete_scene_record(self.midi, doc.index)
+                else:
+                    encoded = gpsnap_mod.encode_scene_record(owner_ref, rec["scenes"], pre2=rec.get("pre2"))
+                    gpsnap_mod.write_scene_record_raw(self.midi, doc.index, encoded)
+                if self.gpsnap_active_scene == scene_index:
+                    self.gpsnap_active_scene = None
+            else:
+                sc = rec["scenes"][scene_index]
+                if not sc:
+                    mask = 0
+                    for blk in range(11):
+                        if doc.get_effect(blk)["enabled"]:
+                            mask |= 1 << blk
+                    sc = {
+                        "name": f"CENA {'ABCD'[scene_index]}",
+                        "mask": mask,
+                        "volume": None,
+                        "bpm": None,
+                        "params": [],
+                        "reserve": {},
+                        "pre2": None,
+                        "ctrl": None,
+                    }
+                if name is not None:
+                    clean_nm = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in str(name)).strip()[:16]
+                    sc["name"] = clean_nm or f"CENA {'ABCD'[scene_index]}"
+                if ctrl is not None:
+                    if not isinstance(ctrl, list) or len(ctrl) != 4:
+                        raise ValueError("ctrl debe ser una lista de 4 máscaras de 11 bits.")
+                    masks = [int(m) & 0x7FF for m in ctrl]
+                    sc["ctrl"] = masks if any(masks) else None
+                rec["scenes"][scene_index] = sc
+                encoded = gpsnap_mod.encode_scene_record(owner_ref, rec["scenes"], pre2=rec.get("pre2"))
+                try:
+                    gpsnap_mod.write_scene_record_raw(self.midi, doc.index, encoded)
+                except IOError:
+                    # Fallback to format <=3 (without CTRL masks) for older GP-Snap 0.8.x builds
+                    if sc.get("ctrl") is not None:
+                        sc["ctrl"] = None
+                        encoded = gpsnap_mod.encode_scene_record(owner_ref, rec["scenes"], pre2=rec.get("pre2"))
+                        gpsnap_mod.write_scene_record_raw(self.midi, doc.index, encoded)
+                    else:
+                        raise
+        return self.get_gpsnap_scenes()
+
+    def _refresh_gpsnap_slot_cache(self, slot: int, rec: dict | None = None):
+        from . import gpsnap as gpsnap_mod
+
+        if rec is None:
+            try:
+                owner_ref, raw = gpsnap_mod.read_scene_record_raw(self.midi, slot)
+                rec = gpsnap_mod.decode_scene_record(raw) if raw else {"owner": owner_ref, "scenes": [None, None, None, None], "pre2": None}
+            except Exception:
+                rec = {"owner": slot + 2, "scenes": [None, None, None, None], "pre2": None}
+        names = []
+        ctrls = []
+        saved_mask = 0
+        for k in range(4):
+            sc = rec["scenes"][k] if k < len(rec["scenes"]) else None
+            if sc:
+                names.append(sc.get("name") or f"CENA {'ABCD'[k]}")
+                ctrls.append(list(sc.get("ctrl") or [0, 0, 0, 0]))
+                saved_mask |= 1 << k
+            else:
+                names.append(None)
+                ctrls.append([0, 0, 0, 0])
+        self.gpsnap_scenes_cache = {"slot": slot, "names": names, "ctrls": ctrls, "savedMask": saved_mask}
+        return rec
+
+    def _compute_gpsnap_diff(self, cur_doc: PresetDocument, base_doc: PresetDocument) -> dict:
+        """Compute human-readable Base -> Live differences and unsupported changes for GP-Snap scenes."""
+        rows = []
+        dropped = []
+        if int(cur_doc.volume) != int(base_doc.volume):
+            rows.append({"block": "PRESET", "param": "Volumen", "base": str(int(base_doc.volume)), "now": str(int(cur_doc.volume))})
+        if int(cur_doc.tempo) != int(base_doc.tempo):
+            rows.append({"block": "PRESET", "param": "Tempo (BPM)", "base": str(int(base_doc.tempo)), "now": str(int(cur_doc.tempo))})
+        for blk in range(11):
+            cur_ef = cur_doc.get_effect(blk)
+            base_ef = base_doc.get_effect(blk)
+            cur_alg = self.catalog.find_algorithm(blk, cur_ef["code"])
+            base_alg = self.catalog.find_algorithm(blk, base_ef["code"])
+            fam_lbl = MODULES[blk]
+            if bool(cur_ef["enabled"]) != bool(base_ef["enabled"]):
+                rows.append({
+                    "block": fam_lbl,
+                    "param": "Estado",
+                    "base": "ON" if base_ef["enabled"] else "OFF",
+                    "now": "ON" if cur_ef["enabled"] else "OFF",
+                })
+            if int(cur_ef["code"]) != int(base_ef["code"]):
+                b_nm = base_alg["name"] if base_alg else hex(base_ef["code"])
+                c_nm = cur_alg["name"] if cur_alg else hex(cur_ef["code"])
+                if blk in (0, 3, 5) and cur_ef["enabled"]:
+                    rows.append({"block": fam_lbl, "param": "Modelo (Reserva)", "base": b_nm, "now": c_nm})
+                    continue
+                if blk not in (0, 3, 5):
+                    dropped.append(f"{fam_lbl}: cambio de modelo ({b_nm} → {c_nm}) solo se guarda en PRE, AMP o CAB")
+                else:
+                    dropped.append(f"{fam_lbl}: reserva de modelo ({c_nm}) requiere el bloque encendido")
+                continue
+            pdefs = {int(p["slot"]): p["name"] for p in (cur_alg.get("parameters") if cur_alg else [])}
+            cur_p = cur_ef["parameters"]
+            base_p = base_ef["parameters"]
+            for sl in range(15):
+                cv = float(cur_p[sl]) if cur_p[sl] is not None else 0.0
+                bv = float(base_p[sl]) if base_p[sl] is not None else 0.0
+                if abs(cv - bv) > 1e-2:
+                    rows.append({
+                        "block": fam_lbl,
+                        "param": pdefs.get(sl, f"P{sl + 1}"),
+                        "base": f"{bv:.1f}".rstrip("0").rstrip("."),
+                        "now": f"{cv:.1f}".rstrip("0").rstrip("."),
+                    })
+        return {"rows": rows[:40], "dropped": dropped}
+
+    def _gpsnap_apply_live_scene(self, cur_doc: PresetDocument, base_doc: PresetDocument, scene: dict | None):
+        """Apply BASE or BASE+scene differences directly into the live GP-200 edit buffer."""
+        target_codes = [base_doc.get_effect(b)["code"] for b in range(11)]
+        target_en = [bool(base_doc.get_effect(b)["enabled"]) for b in range(11)]
+        target_params = [
+            [float(v) if v is not None else 0.0 for v in base_doc.get_effect(b)["parameters"]]
+            for b in range(11)
+        ]
+        target_vol = int(base_doc.volume)
+        target_bpm = int(base_doc.tempo)
+
+        if scene:
+            if scene.get("mask") is not None:
+                m = int(scene["mask"])
+                for b in range(11):
+                    target_en[b] = bool((m >> b) & 1)
+            if scene.get("volume") is not None:
+                target_vol = int(scene["volume"])
+            if scene.get("bpm") is not None:
+                target_bpm = int(scene["bpm"])
+            for p in (scene.get("params") or []):
+                b, sl = int(p["block"]), int(p["slot"])
+                if 0 <= b < 11 and 0 <= sl < 15:
+                    target_params[b][sl] = struct.unpack("<f", struct.pack("<I", int(p["bits"]) & 0xFFFFFFFF))[0]
+            for b_key, r in (scene.get("reserve") or {}).items():
+                b = int(b_key)
+                if 0 <= b < 11:
+                    target_codes[b] = int(r["fxid"])
+                    rparams = r.get("params") or []
+                    for sl in range(min(15, len(rparams))):
+                        target_params[b][sl] = struct.unpack("<f", struct.pack("<I", int(rparams[sl]) & 0xFFFFFFFF))[0]
+
+        # 1. Apply any model changes first (reserves on PRE/AMP/CAB)
+        for b in range(11):
+            cur_ef = cur_doc.get_effect(b)
+            if int(cur_ef["code"]) != int(target_codes[b]):
+                sel_val = struct.pack("<BBHI", b, 0, 0, int(target_codes[b]))
+                self.midi.write_records([(0, bytes(4)), (0x16, sel_val)])
+                time.sleep(0.02)
+
+        # 2. Batch ALL bypass toggles, changed float32 parameters, volume & BPM into ONE atomic SysEx burst!
+        batch: list[tuple[int, bytes]] = [(0, bytes(4))]
+        for b in range(11):
+            cur_ef = cur_doc.get_effect(b)
+            code = int(target_codes[b])
+            if bool(cur_ef["enabled"]) != target_en[b]:
+                batch.append((0x15, bytes([b, 1 if target_en[b] else 0, 0, 0])))
+            model_changed = int(cur_ef["code"]) != code
+            cur_p = cur_ef["parameters"]
+            for sl in range(15):
+                cv = float(cur_p[sl]) if cur_p[sl] is not None else 0.0
+                tv = float(target_params[b][sl])
+                if model_changed or abs(cv - tv) > 1e-3:
+                    batch.append((5, struct.pack("<BBHIf", b, sl, 0, code, tv)))
+
+        if int(cur_doc.volume) != target_vol:
+            batch.append((6, struct.pack("<HH", 0, max(0, min(100, target_vol)))))
+        if int(cur_doc.tempo) != target_bpm:
+            batch.append((6, struct.pack("<HH", 1, max(40, min(250, target_bpm)))))
+
+        if len(batch) > 1:
+            self.midi.write_records(batch)
+
+    def _gpsnap_scene_action(
+        self,
+        action: str,
+        scene_index: int | None = None,
+        name: str | None = None,
+        ctrl: list[int] | None = None,
+    ) -> dict:
+        """Execute scene recall/base/toggle/capture on a GP-Snap (Groove Gurus) pedal via live SysEx + 0x200C."""
+        from . import gpsnap as gpsnap_mod
+
+        with self.midi.lock:
+            doc = self._read_active_doc()
+            self.last_preset = doc
+            base_doc = self._read_saved_doc(doc.index)
+            owner_ref, raw_existing = gpsnap_mod.read_scene_record_raw(self.midi, doc.index)
+            rec = (
+                gpsnap_mod.decode_scene_record(raw_existing)
+                if raw_existing
+                else {"owner": owner_ref, "scenes": [None, None, None, None], "pre2": None}
+            )
+
+            if action == "on":
+                if not self.gpsnap_scene_mode:
+                    try:
+                        self.send_midi_cc(gpsnap_mod.CC_SCENE_MODE, 127)
+                    except Exception:
+                        pass
+                self.gpsnap_scene_mode = True
+                if self.gpsnap_active_scene is None:
+                    self._gpsnap_apply_live_scene(doc, base_doc, None)
+            elif action == "off":
+                if self.gpsnap_scene_mode:
+                    try:
+                        self.send_midi_cc(gpsnap_mod.CC_SCENE_MODE, 127)
+                    except Exception:
+                        pass
+                self.gpsnap_scene_mode = False
+                self.gpsnap_active_scene = None
+                self._gpsnap_apply_live_scene(doc, base_doc, None)
+            elif action == "recall":
+                if scene_index not in (0, 1, 2, 3):
+                    raise ValueError("Escena debe ser 0..3 (A..D).")
+                try:
+                    if not self.gpsnap_scene_mode:
+                        self.send_midi_cc(gpsnap_mod.CC_SCENE_MODE, 127)
+                        time.sleep(0.03)
+                    self.send_midi_cc(gpsnap_mod.CC_SCENE_A + scene_index, 127)
+                except Exception:
+                    pass
+                self.gpsnap_scene_mode = True
+                self.gpsnap_active_scene = scene_index
+                sc = rec["scenes"][scene_index]
+                self._gpsnap_apply_live_scene(doc, base_doc, sc)
+            elif action == "base":
+                try:
+                    if self.gpsnap_active_scene in (0, 1, 2, 3):
+                        self.send_midi_cc(gpsnap_mod.CC_SCENE_A + self.gpsnap_active_scene, 127)
+                except Exception:
+                    pass
+                self.gpsnap_scene_mode = True
+                self.gpsnap_active_scene = None
+                self._gpsnap_apply_live_scene(doc, base_doc, None)
+            elif action == "capture":
+                if scene_index not in (0, 1, 2, 3):
+                    raise ValueError("Escena debe ser 0..3 (A..D).")
+                mask = 0
+                params_diff = []
+                reserves: dict[int, dict] = {}
+                for blk in range(11):
+                    cur_ef = doc.get_effect(blk)
+                    base_ef = base_doc.get_effect(blk)
+                    if cur_ef["enabled"]:
+                        mask |= 1 << blk
+                    if int(cur_ef["code"]) != int(base_ef["code"]) and blk in (0, 3, 5) and cur_ef["enabled"]:
+                        reserves[blk] = {
+                            "fxid": int(cur_ef["code"]),
+                            "params": [
+                                struct.unpack("<I", struct.pack("<f", float(x) if x is not None else 0.0))[0]
+                                for x in cur_ef["parameters"][:15]
+                            ],
+                        }
+                        continue
+                    cur_p = cur_ef["parameters"]
+                    base_p = base_ef["parameters"]
+                    for sl in range(15):
+                        cv = float(cur_p[sl]) if cur_p[sl] is not None else 0.0
+                        bv = float(base_p[sl]) if base_p[sl] is not None else 0.0
+                        if abs(cv - bv) > 1e-4:
+                            bits = struct.unpack("<I", struct.pack("<f", cv))[0]
+                            params_diff.append({"block": blk, "slot": sl, "bits": bits})
+                prev_sc = rec["scenes"][scene_index] or {}
+                if name is not None:
+                    clean_nm = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in str(name)).strip()[:16]
+                    final_nm = clean_nm or prev_sc.get("name") or f"CENA {'ABCD'[scene_index]}"
+                else:
+                    final_nm = prev_sc.get("name") or f"CENA {'ABCD'[scene_index]}"
+                if isinstance(ctrl, list) and len(ctrl) == 4:
+                    masks = [int(m) & 0x7FF for m in ctrl]
+                    final_ctrl = masks if any(masks) else None
+                else:
+                    final_ctrl = prev_sc.get("ctrl")
+                rec["scenes"][scene_index] = {
+                    "name": final_nm,
+                    "mask": mask,
+                    "volume": int(doc.volume) if int(doc.volume) != int(base_doc.volume) else None,
+                    "bpm": int(doc.tempo) if int(doc.tempo) != int(base_doc.tempo) else None,
+                    "params": params_diff[:255],
+                    "reserve": reserves,
+                    "pre2": prev_sc.get("pre2"),
+                    "ctrl": final_ctrl,
+                }
+                encoded = gpsnap_mod.encode_scene_record(owner_ref, rec["scenes"], pre2=rec.get("pre2"))
+                try:
+                    gpsnap_mod.write_scene_record_raw(self.midi, doc.index, encoded)
+                except IOError:
+                    if rec["scenes"][scene_index].get("ctrl") is not None:
+                        rec["scenes"][scene_index]["ctrl"] = None
+                        encoded = gpsnap_mod.encode_scene_record(owner_ref, rec["scenes"], pre2=rec.get("pre2"))
+                        gpsnap_mod.write_scene_record_raw(self.midi, doc.index, encoded)
+                    else:
+                        raise
+                self.gpsnap_scene_mode = True
+                self.gpsnap_active_scene = scene_index
+
+            self._refresh_gpsnap_slot_cache(doc.index, rec)
+            time.sleep(0.06)
+            doc = self._read_active_doc()
+            self.last_preset = doc
+            return self._build_state_payload(doc, self.last_chain, None)
+
+    def scene_action(
+        self,
+        action: str,
+        scene_index: int | None = None,
+        name: str | None = None,
+        ctrl: list[int] | None = None,
+    ) -> dict:
         if self.offline_mode:
             raise RuntimeError("Las Escenas solo están disponibles con la GP-200 conectada en vivo.")
         if not self.dev_path:
             self.connect()
+        if self.gpsnap_info and not self.supports(16):
+            return self._gpsnap_scene_action(action, scene_index, name=name, ctrl=ctrl)
         if not self.supports(16):
             raise RuntimeError("El firmware no soporta Escenas por USB.")
         with self.midi.lock:
@@ -1785,6 +2358,7 @@ class Gp200Device:
                     f.write(doc.to_bytes())
                 saved.append({"slot": s, "position": slot_label(s), "name": doc.name, "file": fname})
             manifest = {
+                "schema": "gp200-mod-studio-presets-backup/v1",
                 "createdAt": ts,
                 "count": len(saved),
                 "capabilities": self.cap_list,
@@ -1792,7 +2366,20 @@ class Gp200Device:
             }
             with open(os.path.join(bdir, "manifest.json"), "w", encoding="utf-8") as f:
                 json.dump(manifest, f, indent=2, ensure_ascii=False)
-            return {"ok": True, "directory": bdir, "count": len(saved)}
+            zip_name = f"GP200_Presets_{ts}.zip"
+            zip_path = os.path.join(BACKUP_ROOT, zip_name)
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fn in sorted(os.listdir(bdir)):
+                    fp = os.path.join(bdir, fn)
+                    if os.path.isfile(fp):
+                        zf.write(fp, arcname=fn)
+            return {
+                "ok": True,
+                "directory": bdir,
+                "count": len(saved),
+                "zipName": zip_name,
+                "hasZip": True,
+            }
 
     # --- Native Presets + Scenes Full Backup (Background Job with Progress + ZIP) ---
     def is_backup_running(self) -> bool:
@@ -1812,16 +2399,315 @@ class Gp200Device:
 
     def get_presets_scenes_backup_zip(self, name: str | None = None) -> tuple[str, bytes]:
         if name:
-            safe = os.path.basename(name)
-            fp = os.path.join(BACKUP_ROOT, safe)
+            return self.get_backup_zip(name)
+        with self._backup_lock:
+            fp = str(self._backup_state.get("zipPath") or "")
+            safe = os.path.basename(fp)
+        if safe and fp and os.path.isfile(fp):
+            with open(fp, "rb") as f:
+                return safe, f.read()
+        # Fallback to newest .zip in BACKUP_ROOT if backup state was cleared after restart
+        bks = self.list_backups().get("backups", [])
+        for bk in bks:
+            if bk.get("zipName"):
+                return self.get_backup_zip(bk["zipName"])
+        raise FileNotFoundError("Archivo ZIP de respaldo no encontrado.")
+
+    @staticmethod
+    def _format_backup_ts(ts_str: str, fallback_mtime: float) -> str:
+        m = re.search(r"(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})", ts_str or "")
+        if m:
+            y, mo, d, hh, mm, _ss = m.groups()
+            return f"{d}/{mo}/{y} {hh}:{mm}"
+        dt = datetime.datetime.fromtimestamp(fallback_mtime)
+        return dt.strftime("%d/%m/%Y %H:%M")
+
+    def list_backups(self) -> dict:
+        """List all saved GP-200 backups inside BACKUP_ROOT (~/Documentos/GP200/backups)."""
+        os.makedirs(BACKUP_ROOT, exist_ok=True)
+        items: list[dict] = []
+        used_zips: set[str] = set()
+        skip_dirs = {"auto-save", "flash-logs", "chain-fx-loop", "footswitch-reset", "NAM"}
+
+        for entry in sorted(os.listdir(BACKUP_ROOT)):
+            full = os.path.join(BACKUP_ROOT, entry)
+            if os.path.isdir(full):
+                if entry in skip_dirs:
+                    continue
+                if not (entry.startswith("presets-scenes-") or entry.startswith("full-backup-")):
+                    continue
+                is_scenes = entry.startswith("presets-scenes-")
+                ts_part = entry.replace("presets-scenes-", "").replace("full-backup-", "")
+                manifest_path = os.path.join(full, "manifest.json")
+                preset_count = 0
+                scenes_count = 0
+                created_at = ts_part
+                if os.path.isfile(manifest_path):
+                    try:
+                        with open(manifest_path, "r", encoding="utf-8") as mf:
+                            man = json.load(mf)
+                        preset_count = int(man.get("count") or len(man.get("presets") or []))
+                        scenes_count = int(man.get("presetsWithScenes") or 0)
+                        created_at = str(man.get("createdAt") or ts_part)
+                    except Exception:
+                        pass
+                if preset_count == 0:
+                    try:
+                        preset_count = sum(1 for fn in os.listdir(full) if fn.lower().endswith(".prst"))
+                    except Exception:
+                        pass
+                cand_zips = [
+                    f"GP200_Presets_Escenas_{ts_part}.zip" if is_scenes else f"GP200_Presets_{ts_part}.zip",
+                    f"{entry}.zip",
+                ]
+                zip_name = ""
+                zip_size = 0
+                for cz in cand_zips:
+                    zp = os.path.join(BACKUP_ROOT, cz)
+                    if os.path.isfile(zp):
+                        zip_name = cz
+                        zip_size = os.path.getsize(zp)
+                        used_zips.add(cz)
+                        break
+                mtime = os.path.getmtime(full)
+                items.append({
+                    "id": entry,
+                    "kind": "presets-scenes" if is_scenes else "presets",
+                    "kindLabel": "Presets + Escenas" if is_scenes else "Solo Presets",
+                    "dateLabel": self._format_backup_ts(created_at, mtime),
+                    "createdAt": created_at,
+                    "mtime": int(mtime),
+                    "presetCount": preset_count,
+                    "scenesCount": scenes_count,
+                    "zipName": zip_name or (f"GP200_Presets_Escenas_{ts_part}.zip" if is_scenes else f"GP200_Presets_{ts_part}.zip"),
+                    "hasZip": bool(zip_name),
+                    "zipSize": zip_size,
+                    "directory": full,
+                })
+
+        # Standalone .zip files in BACKUP_ROOT (e.g. manually copied backups)
+        for entry in sorted(os.listdir(BACKUP_ROOT)):
+            if not entry.lower().endswith(".zip") or entry in used_zips:
+                continue
+            full = os.path.join(BACKUP_ROOT, entry)
+            if not os.path.isfile(full):
+                continue
+            mtime = os.path.getmtime(full)
+            preset_count = 0
+            scenes_count = 0
+            try:
+                with zipfile.ZipFile(full, "r") as zf:
+                    names = zf.namelist()
+                    preset_count = sum(1 for n in names if n.lower().endswith(".prst"))
+                    scenes_count = sum(1 for n in names if n.lower().endswith(".gpscene"))
+            except Exception:
+                pass
+            items.append({
+                "id": entry,
+                "kind": "zip",
+                "kindLabel": "Archivo ZIP",
+                "dateLabel": self._format_backup_ts(entry, mtime),
+                "createdAt": entry,
+                "mtime": int(mtime),
+                "presetCount": preset_count,
+                "scenesCount": scenes_count,
+                "zipName": entry,
+                "hasZip": True,
+                "zipSize": os.path.getsize(full),
+                "directory": BACKUP_ROOT,
+            })
+
+        items.sort(key=lambda x: x["mtime"], reverse=True)
+        return {"dir": BACKUP_ROOT, "backups": items}
+
+    def _resolve_backup_source(self, backup_id: str) -> tuple[str, str]:
+        safe = os.path.basename((backup_id or "").strip())
+        if not safe:
+            raise ValueError("ID de backup inválido.")
+        full = os.path.join(BACKUP_ROOT, safe)
+        if os.path.isdir(full):
+            return "dir", full
+        if safe.lower().endswith(".zip") and os.path.isfile(full):
+            return "zip", full
+        raise FileNotFoundError(f"Backup no encontrado: {safe}")
+
+    def get_backup_zip(self, backup_id_or_name: str) -> tuple[str, bytes]:
+        """Return (zip_filename, bytes) for any backup zip or directory (auto-zipping legacy folders on the fly)."""
+        os.makedirs(BACKUP_ROOT, exist_ok=True)
+        safe = os.path.basename((backup_id_or_name or "").strip())
+        if not safe:
+            raise ValueError("Nombre de backup inválido.")
+        direct = os.path.join(BACKUP_ROOT, safe)
+        if safe.lower().endswith(".zip") and os.path.isfile(direct):
+            with open(direct, "rb") as f:
+                return safe, f.read()
+
+        # If safe is a backup directory, find or create its ZIP inside BACKUP_ROOT
+        if os.path.isdir(direct):
+            is_scenes = safe.startswith("presets-scenes-")
+            ts_part = safe.replace("presets-scenes-", "").replace("full-backup-", "")
+            zip_name = (
+                f"GP200_Presets_Escenas_{ts_part}.zip"
+                if is_scenes
+                else f"GP200_Presets_{ts_part}.zip"
+                if safe.startswith("full-backup-")
+                else f"{safe}.zip"
+            )
+            zip_path = os.path.join(BACKUP_ROOT, zip_name)
+            if not os.path.isfile(zip_path):
+                with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                    for fn in sorted(os.listdir(direct)):
+                        fp = os.path.join(direct, fn)
+                        if os.path.isfile(fp):
+                            zf.write(fp, arcname=fn)
+            with open(zip_path, "rb") as f:
+                return zip_name, f.read()
+
+        # If caller passed expected zipName (e.g. GP200_Presets_20261125-024211.zip) before zip was materialized
+        m = re.match(r"^GP200_Presets(?:_Escenas)?_(\d{8}-\d{6})\.zip$", safe)
+        if m:
+            ts_part = m.group(1)
+            for prefix in ("presets-scenes-", "full-backup-"):
+                cand_dir = os.path.join(BACKUP_ROOT, f"{prefix}{ts_part}")
+                if os.path.isdir(cand_dir):
+                    return self.get_backup_zip(f"{prefix}{ts_part}")
+
+        raise FileNotFoundError(f"Archivo ZIP de respaldo no encontrado: {safe}")
+
+    def list_backup_presets(self, backup_id: str) -> dict:
+        """List all presets (and scene files) stored inside a backup folder or .zip."""
+        kind, path = self._resolve_backup_source(backup_id)
+        entries: list[dict] = []
+        if kind == "dir":
+            man_path = os.path.join(path, "manifest.json")
+            if os.path.isfile(man_path):
+                try:
+                    with open(man_path, "r", encoding="utf-8") as mf:
+                        man = json.load(mf)
+                    for p in man.get("presets") or []:
+                        pf = p.get("prstFile") or p.get("file") or ""
+                        if not pf:
+                            continue
+                        entries.append({
+                            "slot": int(p.get("slot", 0)),
+                            "position": str(p.get("position") or slot_label(int(p.get("slot", 0)))),
+                            "name": str(p.get("name") or pf),
+                            "prstFile": pf,
+                            "sceneFile": p.get("sceneFile"),
+                            "hasScenes": bool(p.get("hasScenes")),
+                        })
+                except Exception:
+                    entries = []
+            if not entries:
+                files = set(os.listdir(path))
+                for idx, fn in enumerate(sorted(f for f in files if f.lower().endswith(".prst"))):
+                    base = fn[:-5]
+                    sc = f"{base}.gpscene" if f"{base}.gpscene" in files else None
+                    pos = fn[:4] if re.match(r"^\d{2}-[ABCD]$", fn[:4]) else f"{idx + 1:03d}"
+                    entries.append({
+                        "slot": idx,
+                        "position": pos,
+                        "name": base[5:] if len(base) > 5 and base[4] == "_" else base,
+                        "prstFile": fn,
+                        "sceneFile": sc,
+                        "hasScenes": bool(sc),
+                    })
         else:
-            with self._backup_lock:
-                fp = str(self._backup_state.get("zipPath") or "")
-                safe = os.path.basename(fp)
-        if not safe.lower().endswith(".zip") or not fp or not os.path.isfile(fp):
-            raise FileNotFoundError("Archivo ZIP de respaldo Presets + Escenas no encontrado.")
-        with open(fp, "rb") as f:
-            return safe, f.read()
+            with zipfile.ZipFile(path, "r") as zf:
+                names = set(zf.namelist())
+                if "manifest.json" in names:
+                    try:
+                        man = json.loads(zf.read("manifest.json").decode("utf-8"))
+                        for p in man.get("presets") or []:
+                            pf = p.get("prstFile") or p.get("file") or ""
+                            if pf and pf in names:
+                                entries.append({
+                                    "slot": int(p.get("slot", 0)),
+                                    "position": str(p.get("position") or slot_label(int(p.get("slot", 0)))),
+                                    "name": str(p.get("name") or pf),
+                                    "prstFile": pf,
+                                    "sceneFile": p.get("sceneFile") if p.get("sceneFile") in names else None,
+                                    "hasScenes": bool(p.get("hasScenes")),
+                                })
+                    except Exception:
+                        entries = []
+                if not entries:
+                    for idx, fn in enumerate(sorted(f for f in names if f.lower().endswith(".prst"))):
+                        base = os.path.basename(fn)[:-5]
+                        sc = f"{fn[:-5]}.gpscene" if f"{fn[:-5]}.gpscene" in names else None
+                        entries.append({
+                            "slot": idx,
+                            "position": base[:4] if re.match(r"^\d{2}-[ABCD]$", base[:4]) else f"{idx + 1:03d}",
+                            "name": base[5:] if len(base) > 5 and base[4] == "_" else base,
+                            "prstFile": fn,
+                            "sceneFile": sc,
+                            "hasScenes": bool(sc),
+                        })
+        return {"id": os.path.basename(path), "count": len(entries), "presets": entries}
+
+    def import_backup_preset(
+        self,
+        backup_id: str,
+        prst_file: str,
+        mode: str = "push",
+        save_slot: int | None = None,
+        restore_scenes: bool = True,
+    ) -> dict:
+        """Load a preset (and optional .gpscene) from a saved backup into Editor, Offline library, or live GP-200."""
+        kind, path = self._resolve_backup_source(backup_id)
+        safe_prst = os.path.basename((prst_file or "").strip())
+        if not safe_prst or not safe_prst.lower().endswith(".prst"):
+            raise ValueError("Archivo .prst inválido.")
+        scene_bytes: bytes | None = None
+        if kind == "dir":
+            prst_path = os.path.join(path, safe_prst)
+            if not os.path.isfile(prst_path):
+                raise FileNotFoundError(f"Preset no encontrado en el backup: {safe_prst}")
+            with open(prst_path, "rb") as f:
+                prst_bytes = f.read()
+            sc_path = os.path.join(path, safe_prst[:-5] + ".gpscene")
+            if restore_scenes and os.path.isfile(sc_path):
+                with open(sc_path, "rb") as sf:
+                    scene_bytes = sf.read()
+        else:
+            with zipfile.ZipFile(path, "r") as zf:
+                target_member = next((n for n in zf.namelist() if os.path.basename(n) == safe_prst), None)
+                if not target_member:
+                    raise FileNotFoundError(f"Preset no encontrado en el ZIP: {safe_prst}")
+                prst_bytes = zf.read(target_member)
+                sc_member = target_member[:-5] + ".gpscene"
+                if restore_scenes and sc_member in zf.namelist():
+                    scene_bytes = zf.read(sc_member)
+
+        doc = PresetDocument(prst_bytes)
+        mode = (mode or "push").strip().lower()
+        if mode == "editor":
+            self.offline_doc = doc
+            self.offline_chain = doc.extract_dual_chain_local()
+            self.offline_filename = safe_prst
+            self.offline_mode = True
+            return {"ok": True, "mode": "editor", "name": doc.name, "state": self._build_offline_payload()}
+        if mode == "offline":
+            return self.import_offline_prst(safe_prst, prst_bytes, open_now=False)
+
+        # mode == "push": send live (and optionally save to target slot + restore scenes if present)
+        state = self._push_doc_to_device(doc, doc.extract_dual_chain_local(), save_slot=save_slot)
+        scenes_restored = False
+        if scene_bytes and self.supports(32):
+            try:
+                bundle = json.loads(scene_bytes.decode("utf-8"))
+                if bundle.get("hasScenes") and bundle.get("sceneSnapshotBase64"):
+                    state = self.import_scene_bundle(scene_bytes)
+                    scenes_restored = True
+            except Exception:
+                pass
+        return {
+            "ok": True,
+            "mode": "push",
+            "name": doc.name,
+            "scenesRestored": scenes_restored,
+            "state": state,
+        }
 
     def start_presets_scenes_backup(
         self,
@@ -2174,14 +3060,20 @@ class Gp200Device:
             active_tpl = 3 if scene_status in (0, 1, 2, 3, 5) else stock_tpl
             parsed["activeFootswitchMode"] = active_tpl
             parsed["sceneFootswitches"] = scene_fs
-            parsed["scenesSupported"] = self.supports(16)
+            parsed["scenesSupported"] = self.supports(16) or bool(self.gpsnap_info)
             self._usb_midi_in_ch = int(parsed["globalsMap"].get(16, 0))
             parsed["system"] = {
                 "devPath": self.dev_path or "",
-                "firmwareMode": "Mod Goaltoday (MX42)" if self.capabilities else "Stock Valeton",
+                "fwProfile": self._firmware_profile(),
+                "firmwareMode": self._firmware_mode_label(),
+                "gpsnap": self.gpsnap_info,
+                "gpsnapSettings": self.gpsnap_settings,
+                "gpsnapGuestsCount": len(self.gpsnap_guests),
+                "modProfile": self.catalog.active_mod_profile,
                 "capsMask": self.capabilities,
-                "capabilities": [name for bit, name in sorted(CAP_FLAGS.items()) if self.capabilities & bit],
-                "scenesSupported": self.supports(16),
+                "capabilities": [name for bit, name in sorted(CAP_FLAGS.items()) if self.capabilities & bit]
+                + (["GpSnapScenes", "GpSnapCtrl", "GpSnapGuests"] if self.gpsnap_info else []),
+                "scenesSupported": self.supports(16) or bool(self.gpsnap_info),
                 "dualChainSupported": self.supports(8),
                 "branchPanSupported": self.supports(4096),
                 "namUploadSupported": self.supports(512),
@@ -2203,6 +3095,8 @@ class Gp200Device:
         if not (mn <= value <= mx):
             raise ValueError(f"{name} fuera de rango ({mn}..{mx}).")
         with self.midi.lock:
+            if not self.connected:
+                self.connect()
             payload = struct.pack("<Hh", selector, int(value))
             self.midi.write_records([(0x1008, payload)])
             time.sleep(0.06)
@@ -2212,15 +3106,32 @@ class Gp200Device:
             return res
 
     def set_eq_setting(self, selector: int, value: float) -> dict:
-        if selector not in EQ_BY_SELECTOR:
-            raise ValueError(f"Selector EQ no soportado: {selector}")
-        _, name, mn, mx, _, _ = EQ_BY_SELECTOR[selector]
-        if not math.isfinite(value) or not (mn <= value <= mx):
-            raise ValueError(f"EQ {name} fuera de rango ({mn}..{mx}).")
+        return self.set_eq_batch([(selector, value)], fast=False)
+
+    def set_eq_batch(self, items: list[tuple[int, float]], fast: bool = False) -> dict:
+        """Write one or more Global EQ float32 parameters in a single atomic SysEx burst.
+        When fast=True (live dragging), skips the full get_settings() dump for ~5ms response.
+        """
+        records = []
+        for selector, value in items:
+            sel = int(selector)
+            val = float(value)
+            if sel not in EQ_BY_SELECTOR:
+                raise ValueError(f"Selector EQ no soportado: {sel}")
+            _, name, mn, mx, _, _ = EQ_BY_SELECTOR[sel]
+            if not math.isfinite(val):
+                raise ValueError(f"EQ {name} valor inválido.")
+            val = max(mn, min(mx, val))
+            records.append((0x1005, struct.pack("<HHf", sel, 0, val)))
+        if not records:
+            return {"ok": True} if fast else self.get_settings()
         with self.midi.lock:
-            payload = struct.pack("<HHf", selector, 0, float(value))
-            self.midi.write_records([(0x1005, payload)])
-            time.sleep(0.05)
+            if not self.connected:
+                self.connect()
+            self.midi.write_records(records)
+            if fast:
+                return {"ok": True}
+            time.sleep(0.04)
             return self.get_settings()
 
     def reset_eq_flat(self) -> dict:
@@ -2282,6 +3193,8 @@ class Gp200Device:
         if mode not in (0, 1, 2, 3):
             raise ValueError("Modo footswitch inválido (0..3).")
         with self.midi.lock:
+            if not self.connected:
+                self.connect()
             if self.supports(16):
                 doc = self._read_active_doc()
                 vol_code = doc.get_effect(10)["code"]
@@ -2297,6 +3210,8 @@ class Gp200Device:
         if not (0 <= template <= 2 and 0 <= slot <= 19 and 0 <= action <= 26):
             raise ValueError("Parámetros de footswitch global fuera de rango.")
         with self.midi.lock:
+            if not self.connected:
+                self.connect()
             payload = struct.pack("<HBB", template, slot, action)
             self.midi.write_records([(0x100F, payload)])
             time.sleep(0.06)
@@ -2306,6 +3221,8 @@ class Gp200Device:
         if template not in (0, 1, 2):
             raise ValueError("Solo se pueden resetear las plantillas 0, 1 o 2.")
         with self.midi.lock:
+            if not self.connected:
+                self.connect()
             # Backup current settings before reset
             ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
             bdir = os.path.join(BACKUP_ROOT, "footswitch-reset")
@@ -2325,6 +3242,8 @@ class Gp200Device:
         playing: bool | None = None,
     ) -> dict:
         with self.midi.lock:
+            if not self.connected:
+                self.connect()
             if pattern is not None:
                 p = max(0, min(99, int(pattern)))
                 self.midi.write_records([(0x1001, struct.pack("<HH", 0, p))])
@@ -2379,6 +3298,40 @@ class Gp200Device:
             self._wait_idle()
             return self.get_full_state()
 
+    def _summarize_prst_file(self, full: str, fn: str) -> dict:
+        try:
+            with open(full, "rb") as f:
+                doc = PresetDocument(f.read())
+            d = doc.to_dict(self.catalog)
+            amp_ef = next((e for e in d["effects"] if e["familyName"] in ("NAM", "AMP") and not e["isNone"]), None)
+            return {
+                "filename": fn,
+                "name": d["name"],
+                "tempo": d["tempo"],
+                "volume": d["volume"],
+                "amp": amp_ef["algorithmName"] if amp_ef else "—",
+                "activeFamilies": [
+                    e["familyName"] for e in d["effects"] if e.get("enabled") and not e.get("isNone")
+                ],
+                "hasNam": any(e["familyName"] == "NAM" and not e["isNone"] for e in d["effects"]),
+                "dualChain": doc.fx_loop_mode >= 0x80,
+                "mtime": int(os.path.getmtime(full)),
+                "size": os.path.getsize(full),
+            }
+        except Exception as e:
+            return {
+                "filename": fn,
+                "name": fn,
+                "tempo": 120,
+                "volume": 50,
+                "amp": f"Error: {str(e)[:40]}",
+                "activeFamilies": [],
+                "hasNam": False,
+                "dualChain": False,
+                "mtime": int(os.path.getmtime(full)),
+                "size": os.path.getsize(full),
+            }
+
     # --- OFFLINE PRESET STUDIO (Create/Edit .prst without GP-200 + Push/Import later) ---
     def list_offline_presets(self) -> dict:
         os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
@@ -2387,41 +3340,162 @@ class Gp200Device:
             if not fn.lower().endswith(".prst"):
                 continue
             full = os.path.join(OFFLINE_PRESETS_DIR, fn)
-            if not os.path.isfile(full):
-                continue
-            try:
-                with open(full, "rb") as f:
-                    doc = PresetDocument(f.read())
-                d = doc.to_dict(self.catalog)
-                amp_ef = next((e for e in d["effects"] if e["familyName"] in ("NAM", "AMP") and not e["isNone"]), None)
-                items.append({
-                    "filename": fn,
-                    "name": d["name"],
-                    "tempo": d["tempo"],
-                    "volume": d["volume"],
-                    "amp": amp_ef["algorithmName"] if amp_ef else "—",
-                    "activeFamilies": [
-                        e["familyName"] for e in d["effects"] if e.get("enabled") and not e.get("isNone")
-                    ],
-                    "hasNam": any(e["familyName"] == "NAM" and not e["isNone"] for e in d["effects"]),
-                    "dualChain": doc.fx_loop_mode >= 0x80,
-                    "mtime": int(os.path.getmtime(full)),
-                    "size": os.path.getsize(full),
-                })
-            except Exception as e:
-                items.append({
-                    "filename": fn,
-                    "name": fn,
-                    "tempo": 120,
-                    "volume": 50,
-                    "amp": f"Error: {str(e)[:40]}",
-                    "hasNam": False,
-                    "dualChain": False,
-                    "mtime": int(os.path.getmtime(full)),
-                    "size": os.path.getsize(full),
-                })
+            if os.path.isfile(full):
+                items.append(self._summarize_prst_file(full, fn))
         items.sort(key=lambda x: x["mtime"], reverse=True)
         return {"dir": OFFLINE_PRESETS_DIR, "presets": items}
+
+    # --- DEDICATED CLOUD DOWNLOADS LIBRARY (~/Documentos/GP200/cloud-presets) ---
+    def list_cloud_downloads(self) -> dict:
+        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
+        items = []
+        for fn in sorted(os.listdir(CLOUD_PRESETS_DIR)):
+            if not fn.lower().endswith(".prst"):
+                continue
+            full = os.path.join(CLOUD_PRESETS_DIR, fn)
+            if not os.path.isfile(full):
+                continue
+            entry = self._summarize_prst_file(full, fn)
+            meta_path = full[:-5] + ".meta.json"
+            if os.path.isfile(meta_path):
+                try:
+                    with open(meta_path, "r", encoding="utf-8") as mf:
+                        meta = json.load(mf)
+                    entry["source"] = str(meta.get("source") or "")
+                    entry["sourceLabel"] = str(meta.get("sourceLabel") or "")
+                    entry["artist"] = str(meta.get("artist") or "")
+                    entry["title"] = str(meta.get("title") or "")
+                    entry["description"] = str(meta.get("description") or "")
+                    entry["pageUrl"] = str(meta.get("pageUrl") or "")
+                    entry["importedAt"] = str(meta.get("importedAt") or "")
+                except Exception:
+                    pass
+            items.append(entry)
+        items.sort(key=lambda x: x["mtime"], reverse=True)
+        return {"dir": CLOUD_PRESETS_DIR, "presets": items}
+
+    def import_cloud_prst(
+        self,
+        filename: str,
+        raw_bytes: bytes,
+        meta: dict | None = None,
+        open_now: bool = True,
+    ) -> dict:
+        """Save a cloud-downloaded .prst into the dedicated CLOUD_PRESETS_DIR with sidecar metadata."""
+        doc = PresetDocument(raw_bytes)  # validates TSRP/2-PG + checksum
+        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
+        clean = os.path.basename((filename or "").strip()) or f"{doc.name}.prst"
+        clean = "".join(c if c.isalnum() or c in "._- " else "_" for c in clean).strip()
+        if not clean.lower().endswith(".prst"):
+            clean += ".prst"
+        full = os.path.join(CLOUD_PRESETS_DIR, clean)
+        with open(full, "wb") as f:
+            f.write(doc.to_bytes())
+        if isinstance(meta, dict):
+            sidecar = {
+                "source": str(meta.get("source") or ""),
+                "sourceLabel": str(meta.get("sourceLabel") or ""),
+                "artist": str(meta.get("artist") or ""),
+                "title": str(meta.get("title") or doc.name),
+                "description": str(meta.get("description") or ""),
+                "pageUrl": str(meta.get("pageUrl") or ""),
+                "downloadUrl": str(meta.get("downloadUrl") or ""),
+                "importedAt": datetime.datetime.now().isoformat(timespec="seconds"),
+            }
+            try:
+                with open(full[:-5] + ".meta.json", "w", encoding="utf-8") as mf:
+                    json.dump(sidecar, mf, indent=2, ensure_ascii=False)
+            except Exception:
+                pass
+        state_payload = None
+        if open_now:
+            self.offline_doc = doc
+            self.offline_chain = doc.extract_dual_chain_local()
+            self.offline_filename = clean
+            self.offline_mode = True
+            state_payload = self._build_offline_payload()
+        return {
+            "ok": True,
+            "filename": clean,
+            "dir": CLOUD_PRESETS_DIR,
+            "name": doc.name,
+            "state": state_payload,
+            "list": self.list_cloud_downloads()["presets"],
+        }
+
+    def open_cloud_preset(self, filename: str) -> dict:
+        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
+        clean = os.path.basename((filename or "").strip())
+        full = os.path.join(CLOUD_PRESETS_DIR, clean)
+        if not clean or not os.path.isfile(full):
+            raise FileNotFoundError(f"Preset descargado de la nube no encontrado: {clean}")
+        with open(full, "rb") as f:
+            self.offline_doc = PresetDocument(f.read())
+        self.offline_chain = self.offline_doc.extract_dual_chain_local()
+        self.offline_filename = clean
+        self.offline_mode = True
+        return self._build_offline_payload()
+
+    def push_cloud_to_device(self, filename: str, save_slot: int | None = None) -> dict:
+        clean = os.path.basename((filename or "").strip())
+        full = os.path.join(CLOUD_PRESETS_DIR, clean)
+        if not clean or not os.path.isfile(full):
+            raise FileNotFoundError(f"Preset de la nube no encontrado: {clean}")
+        with open(full, "rb") as f:
+            src = PresetDocument(f.read())
+        return self._push_doc_to_device(src, src.extract_dual_chain_local(), save_slot=save_slot)
+
+    def delete_cloud_preset(self, filename: str) -> dict:
+        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
+        clean = os.path.basename((filename or "").replace("\\", "/").strip())
+        base_real = os.path.realpath(CLOUD_PRESETS_DIR)
+        full = os.path.realpath(os.path.join(base_real, clean)) if clean else ""
+        if (
+            not clean
+            or not clean.lower().endswith(".prst")
+            or not full
+            or os.path.commonpath([full, base_real]) != base_real
+            or not os.path.isfile(full)
+        ):
+            raise FileNotFoundError(f"Preset descargado de la nube no encontrado: {clean}")
+        os.remove(full)
+        meta_path = full[:-5] + ".meta.json"
+        if os.path.isfile(meta_path) and os.path.commonpath([os.path.realpath(meta_path), base_real]) == base_real:
+            try:
+                os.remove(meta_path)
+            except OSError:
+                pass
+        if self.offline_filename == clean:
+            self.offline_filename = None
+        return {"ok": True, "deleted": clean, "list": self.list_cloud_downloads()["presets"]}
+
+    def delete_offline_preset(self, filename: str) -> dict:
+        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
+        clean = os.path.basename((filename or "").replace("\\", "/").strip())
+        base_real = os.path.realpath(OFFLINE_PRESETS_DIR)
+        full = os.path.realpath(os.path.join(base_real, clean)) if clean else ""
+        if (
+            not clean
+            or not clean.lower().endswith(".prst")
+            or not full
+            or os.path.commonpath([full, base_real]) != base_real
+            or not os.path.isfile(full)
+        ):
+            raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
+        os.remove(full)
+        if self.offline_filename == clean:
+            self.offline_filename = None
+        return {"ok": True, "deleted": clean, "list": self.list_offline_presets()["presets"]}
+
+    def read_collection_prst_bytes(self, collection: str, filename: str) -> tuple[str, bytes]:
+        col = (collection or "offline").strip().lower()
+        base_dir = CLOUD_PRESETS_DIR if col == "cloud" else OFFLINE_PRESETS_DIR
+        clean = os.path.basename((filename or "").strip())
+        full = os.path.join(base_dir, clean)
+        if not clean or not clean.lower().endswith(".prst") or not os.path.isfile(full):
+            raise FileNotFoundError(f"Archivo .prst no encontrado: {clean}")
+        with open(full, "rb") as f:
+            return clean, f.read()
 
     def enter_offline(self, mode: str = "new", filename: str | None = None, name: str | None = None) -> dict:
         os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
@@ -2583,7 +3657,12 @@ class Gp200Device:
             clean = os.path.basename(filename)
             full = os.path.join(OFFLINE_PRESETS_DIR, clean)
             if not os.path.isfile(full):
-                raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
+                # Fallback to CLOUD_PRESETS_DIR if editing a cloud-downloaded preset
+                alt = os.path.join(CLOUD_PRESETS_DIR, clean)
+                if os.path.isfile(alt):
+                    full = alt
+                else:
+                    raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
             with open(full, "rb") as f:
                 src = PresetDocument(f.read())
             src_chain = src.extract_dual_chain_local()
@@ -2592,7 +3671,9 @@ class Gp200Device:
             src_chain = dict(self.offline_chain)
         else:
             raise RuntimeError("No hay ningún preset offline seleccionado.")
+        return self._push_doc_to_device(src, src_chain, save_slot=save_slot)
 
+    def _push_doc_to_device(self, src: PresetDocument, src_chain: dict, save_slot: int | None = None) -> dict:
         # Exit offline mode and ensure fresh hardware connection (handles USB replug cleanly)
         self.offline_mode = False
         if not self.connected or not self.midi.is_open:
@@ -2829,6 +3910,28 @@ class Gp200Device:
         try:
             doc = self._read_active_doc()
             self.last_preset = doc
+            if self.gpforge_info:
+                try:
+                    st_gpf, _, _, _, p_gpf = self.midi.mxe_request(0x47, 0, timeout=0.08)
+                    if st_gpf == 0 and len(p_gpf) >= 20 and struct.unpack_from("<I", p_gpf, 0)[0] == 0x31465047:
+                        self.gpforge_info["dspPermille"] = int(struct.unpack_from("<I", p_gpf, 16)[0])
+                except Exception:
+                    pass
+            if self.gpsnap_info and (
+                self._gpsnap_dirty_scenes
+                or not self.gpsnap_scenes_cache
+                or self.gpsnap_scenes_cache.get("slot") != doc.index
+            ):
+                if not self.gpsnap_scenes_cache or self.gpsnap_scenes_cache.get("slot") != doc.index:
+                    self.gpsnap_active_scene = None
+                self._gpsnap_dirty_scenes = False
+                self._refresh_gpsnap_slot_cache(doc.index)
+                try:
+                    from . import gpsnap as gpsnap_mod
+
+                    self.gpsnap_settings = gpsnap_mod.read_settings(self.midi) or self.gpsnap_settings
+                except Exception:
+                    pass
             pan = None
             if self.supports(8) and doc.fx_loop_mode >= 0x80:
                 chain = self._read_chain_usb()
@@ -2871,7 +3974,8 @@ class Gp200Device:
                     "fxSend": pr.get("fxLoopSend"),
                     "fxRet": pr.get("fxLoopReturn"),
                     "rw1": doc.routing_word(1),
-                    "scene": scene.get("status") if scene else -1,
+                    "scene": (payload.get("scenes") or {}).get("status", -1),
+                    "sceneSaved": (payload.get("scenes") or {}).get("savedMask", 0),
                     "dc": {
                         "en": bool(chain and chain.get("enabled")),
                         "st": chain.get("start") if chain else None,

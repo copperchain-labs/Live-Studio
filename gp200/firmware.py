@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-FW_ROOT = os.path.expanduser("~/Documentos/GP200/firmware")
+from .paths import FW_ROOT
 STOCK_DIR = os.path.join(FW_ROOT, "stock")
 MOD_DIR = os.path.join(FW_ROOT, "mod")
 PATCHER_DIR = os.path.join(FW_ROOT, "patchers")
@@ -52,19 +52,27 @@ def inspect_bin(path: str) -> dict:
     digest = sha256_file(path)
     size = os.path.getsize(path)
     known = KNOWN_HASHES.get(digest)
-    # Heuristic detection for Goaltoday MX42/MX43 strings in .bin
+    # Heuristic detection for Goaltoday MX42/MX43 or GP-Snap (Groove Gurus) strings in .bin
     detected_mod = False
+    mod_label = ""
     if not known and size < 32 * 1024 * 1024:
         with open(path, "rb") as f:
             blob = f.read()
         if b"MXE1" in blob or b"NAM1" in blob or b"A2L1" in blob or b"MX42" in blob:
             detected_mod = True
+            if b"GP-PETRUCCI" in blob or b"GP GOJIRA" in blob or b"EQ - FORTIN" in blob:
+                mod_label = "GP Forge Custom Mod (MX42 + 72 efectos GPF1)"
+            else:
+                mod_label = "Firmware Mod Goaltoday (MX42/NAM detectado)"
+        elif b"GP-Snap" in blob or b"GPAJ" in blob:
+            detected_mod = True
+            mod_label = "GP-Snap · Groove Gurus Mod (Escenas/CTRL detectado)"
     return {
         "name": os.path.basename(path),
         "path": path,
         "size": size,
         "sha256": digest,
-        "detected": known["label"] if known else ("Firmware Mod Goaltoday (MX42/NAM detectado)" if detected_mod else "Imagen .bin (revisar origen/SHA-256)"),
+        "detected": known["label"] if known else (mod_label if detected_mod else "Imagen .bin (revisar origen/SHA-256)"),
         "isVerifiedStock": bool(known and known["kind"] == "stock"),
         "isDetectedMod": detected_mod,
     }
@@ -261,6 +269,44 @@ def check_valeton_stock_updates() -> dict:
     }
 
 
+GPFORGE_DISCORD_URL = "https://discord.gg/7J4j6fFyd"
+GPFORGE_SITE_URL = "https://fabulous-custard-156fb3.netlify.app"
+
+
+def find_local_gpforge_bin() -> dict | None:
+    """Return metadata for the newest verified local GP Forge .bin in MOD_DIR, if present."""
+    ensure_dirs()
+    candidates = []
+    for name in sorted(os.listdir(MOD_DIR)):
+        if not name.lower().endswith(".bin"):
+            continue
+        p = os.path.join(MOD_DIR, name)
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, "rb") as f:
+                blob = f.read()
+            if not blob.startswith(b"FRMW"):
+                continue
+            has_mxe = any(sig in blob for sig in (b"MXE1", b"NAM1", b"MX42"))
+            has_gpf = any(sig in blob for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
+            if has_mxe and has_gpf:
+                st = os.stat(p)
+                candidates.append({
+                    "name": name,
+                    "path": p,
+                    "size": st.st_size,
+                    "mtime": st.st_mtime,
+                    "sha256": hashlib.sha256(blob).hexdigest(),
+                })
+        except Exception:
+            continue
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x["mtime"], reverse=True)
+    return candidates[0]
+
+
 def get_online_catalog() -> dict:
     """Combined latest Mod (Goaltoday GitHub) + latest Stock (valeton.net) + local cache fallback."""
     ensure_dirs()
@@ -280,9 +326,27 @@ def get_online_catalog() -> dict:
 
     latest_stock = stock_info.get("latestStock")
     cached_stock = [s for s in local.get("stock", []) if s.get("isVerifiedStock") or s["name"].lower().endswith(".bin")]
+    try:
+        from . import gpsnap as gpsnap_mod
+
+        latest_gpsnap = gpsnap_mod.fetch_gpsnap_catalog()
+    except Exception:
+        latest_gpsnap = None
+
+    local_gpforge = find_local_gpforge_bin()
+    latest_gpforge = {
+        "localReady": bool(local_gpforge),
+        "filename": local_gpforge["name"] if local_gpforge else None,
+        "size": local_gpforge["size"] if local_gpforge else 0,
+        "sha256": local_gpforge["sha256"] if local_gpforge else None,
+        "discordUrl": GPFORGE_DISCORD_URL,
+        "siteUrl": GPFORGE_SITE_URL,
+    }
 
     return {
         "latestMod": latest_mod,
+        "latestGpSnap": latest_gpsnap,
+        "latestGpForge": latest_gpforge,
         "latestStock": latest_stock,
         "cachedStock": cached_stock[0] if cached_stock else None,
         "modChangelog": mod_info.get("changelog") or "",

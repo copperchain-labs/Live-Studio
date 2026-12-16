@@ -6,13 +6,15 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import time
 import urllib.parse
 import urllib.request
 
+from .paths import NAM_LIB_DIR
+
 CONFIG_DIR = os.path.expanduser("~/.config/gp200-mod-studio")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "tone3000.json")
-NAM_LIB_DIR = os.path.expanduser("~/Documentos/GP200/nam-library")
 T3K_BASE = "https://www.tone3000.com"
 CALLBACK_URI = "http://127.0.0.1:18420/api/tone3000/callback"
 
@@ -40,7 +42,8 @@ def _http_request(method: str, url: str, headers: dict | None = None, body: byte
         if body is not None:
             cmd += ["--data-binary", "@-"]
         cmd.append(url)
-        p = subprocess.run(cmd, input=body, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+        p = subprocess.run(cmd, input=body, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=cflags)
         raw = p.stdout
         if b"\n" in raw:
             content, code_b = raw.rsplit(b"\n", 1)
@@ -229,13 +232,23 @@ class Tone3000Manager:
 
     def browse_tones(self, mode: str = "trending", query: str = "", gear: str = "all", page: int = 1, only_lite: bool = False) -> dict:
         params = {}
-        if only_lite:
+        g = (gear or "all").strip().lower()
+        if g == "ir":
+            params["gear"] = "ir"
+            params["gears"] = "ir"
+        elif g == "nam":
             params["format"] = "nam"
-            params["architecture"] = "2"
-            params["sizes"] = "lite"
-        if gear and gear != "all":
-            params["gear"] = gear
-            params["gears"] = gear
+            if only_lite:
+                params["architecture"] = "2"
+                params["sizes"] = "lite"
+        else:
+            if only_lite:
+                params["format"] = "nam"
+                params["architecture"] = "2"
+                params["sizes"] = "lite"
+            if g and g != "all":
+                params["gear"] = g
+                params["gears"] = g
         if mode == "search" and query.strip():
             params["query"] = query.strip()
             params["page"] = str(max(1, page))
@@ -253,6 +266,12 @@ class Tone3000Manager:
         items = raw.get("data", raw if isinstance(raw, list) else [])
         tones = []
         for t in items:
+            tg = str(t.get("gear") or "").strip().lower()
+            is_ir_item = tg in ("ir", "cab", "cabinet")
+            if g == "ir" and not is_ir_item:
+                continue
+            if g == "nam" and is_ir_item:
+                continue
             tones.append({
                 "id": t.get("id"),
                 "title": t.get("title") or t.get("name") or f"Tone #{t.get('id')}",
@@ -305,12 +324,45 @@ class Tone3000Manager:
         }
 
     def download_model_to_library(self, model_url: str, filename_hint: str, tone_title: str = "") -> dict:
-        if not model_url:
-            raise ValueError("URL de modelo vacía.")
-        tok = self._ensure_token()
-        st, raw = _http_request("GET", model_url, headers={"Authorization": f"Bearer {tok}"}, timeout=40)
+        from .netsec import validate_public_http_url
+        from .paths import IR_LIB_DIR
+
+        u = validate_public_http_url(model_url, require_https=True)
+        host = (urllib.parse.urlparse(u).hostname or "").lower()
+        hdrs = {}
+        if host == "tone3000.com" or host.endswith(".tone3000.com"):
+            tok = self._ensure_token()
+            hdrs["Authorization"] = f"Bearer {tok}"
+        st, raw = _http_request("GET", u, headers=hdrs, timeout=40)
         if st >= 400:
             raise RuntimeError(f"No se pudo descargar el modelo ({st}).")
+        if len(raw) > 25 * 1024 * 1024:
+            raise ValueError("El archivo descargado supera el límite de 25 MB.")
+
+        is_ir = (
+            filename_hint.lower().endswith((".wav", ".ir"))
+            or u.lower().split("?", 1)[0].endswith((".wav", ".ir"))
+            or (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WAVE")
+        )
+        ensure_dirs()
+        os.makedirs(IR_LIB_DIR, exist_ok=True)
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{tone_title}_{filename_hint}".strip("_"))[:60] or f"tone_{int(time.time())}"
+        if is_ir:
+            if not stem.lower().endswith((".wav", ".ir")):
+                stem += ".wav"
+            dest = os.path.join(IR_LIB_DIR, stem)
+            with open(dest, "wb") as f:
+                f.write(raw)
+            return {
+                "ok": True,
+                "isIr": True,
+                "filename": stem,
+                "path": dest,
+                "size": len(raw),
+                "compatible": True,
+                "message": "Impulse Response (.wav) listo para cargar en slots User IR (01–20)",
+            }
+
         # Validate whether it is a genuine GP-200 A2 Lite 48kHz NAM
         compatible = False
         compat_msg = ""
@@ -321,8 +373,6 @@ class Tone3000Manager:
         except Exception as e:
             compat_msg = str(e)
 
-        ensure_dirs()
-        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{tone_title}_{filename_hint}".strip("_"))[:60] or f"tone_{int(time.time())}"
         if not stem.lower().endswith(".nam"):
             stem += ".nam"
         dest = os.path.join(NAM_LIB_DIR, stem)
@@ -330,6 +380,7 @@ class Tone3000Manager:
             f.write(raw)
         return {
             "ok": True,
+            "isIr": False,
             "filename": stem,
             "path": dest,
             "size": len(raw),

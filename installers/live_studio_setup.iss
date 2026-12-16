@@ -1,6 +1,6 @@
 ; Live Studio - Instalador oficial para Windows 10/11 (Inno Setup 6)
 #ifndef AppVersion
-  #define AppVersion "1.7.1"
+  #define AppVersion "1.9.0"
 #endif
 
 [Setup]

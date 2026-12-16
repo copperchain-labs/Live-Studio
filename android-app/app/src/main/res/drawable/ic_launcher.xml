@@ -4,56 +4,50 @@
     android:height="108dp"
     android:viewportWidth="256"
     android:viewportHeight="256">
-    <!-- Fallback vector icon matching the Boutique Stompbox Glyph identity -->
+    <!-- Fallback vector icon: Dual Chain Titanium & Amber -->
     <path
-        android:fillColor="#0E1015"
+        android:fillColor="#111216"
         android:pathData="M0,0h256v256h-256z" />
     <group
         android:pivotX="128"
         android:pivotY="128"
-        android:scaleX="0.72"
-        android:scaleY="0.72">
+        android:scaleX="0.76"
+        android:scaleY="0.76">
         <path
-            android:fillColor="#C9CEDB"
-            android:pathData="M48,109 L57,109 L57,139 L48,139 Q44,139 44,135 L44,113 Q44,109 48,109 Z" />
-        <path
-            android:fillColor="#C9CEDB"
-            android:pathData="M199,109 L208,109 Q212,109 212,113 L212,135 Q212,139 208,139 L199,139 Z" />
-        <path
-            android:fillColor="#161820"
-            android:strokeColor="#F4F5F7"
-            android:strokeWidth="10"
-            android:pathData="M82,34 L174,34 Q198,34 198,58 L198,198 Q198,222 174,222 L82,222 Q58,222 58,198 L58,58 Q58,34 82,34 Z" />
-        <path
-            android:strokeColor="#2C303D"
-            android:strokeWidth="3.2"
-            android:pathData="M64,126 L192,126" />
-        <path
-            android:fillColor="#D71921"
-            android:pathData="M128,50.5 A8.5,8.5 0 1,0 128,67.5 A8.5,8.5 0 1,0 128,50.5 Z" />
-        <path
-            android:fillColor="#F4F5F7"
-            android:pathData="M94,76.5 A17.5,17.5 0 1,0 94,111.5 A17.5,17.5 0 1,0 94,76.5 Z" />
-        <path
-            android:strokeColor="#111319"
-            android:strokeWidth="5.4"
+            android:strokeColor="#CBD5E1"
+            android:strokeWidth="8.8"
             android:strokeLineCap="round"
-            android:pathData="M94,94 L83.5,83.5" />
+            android:strokeLineJoin="round"
+            android:pathData="M28,128 L54,128 C68,128 70,84 88,84 L168,84 C186,84 188,128 202,128 L228,128" />
         <path
-            android:fillColor="#F4F5F7"
-            android:pathData="M162,76.5 A17.5,17.5 0 1,0 162,111.5 A17.5,17.5 0 1,0 162,76.5 Z" />
-        <path
-            android:strokeColor="#111319"
-            android:strokeWidth="5.4"
+            android:strokeColor="#D99748"
+            android:strokeWidth="8.8"
             android:strokeLineCap="round"
-            android:pathData="M162,94 L172.5,83.5" />
+            android:strokeLineJoin="round"
+            android:pathData="M54,128 C68,128 70,172 88,172 L168,172 C186,172 188,128 202,128" />
         <path
-            android:fillColor="#0D0E13"
-            android:strokeColor="#F4F5F7"
-            android:strokeWidth="8"
-            android:pathData="M128,145 A28,28 0 1,0 128,201 A28,28 0 1,0 128,145 Z" />
+            android:fillColor="#F8FAFC"
+            android:pathData="M54,119.5 A8.5,8.5 0 1,0 54,136.5 A8.5,8.5 0 1,0 54,119.5 Z" />
         <path
-            android:fillColor="#F4F5F7"
-            android:pathData="M128,159.5 A13.5,13.5 0 1,0 128,186.5 A13.5,13.5 0 1,0 128,159.5 Z" />
+            android:fillColor="#F8FAFC"
+            android:pathData="M202,119.5 A8.5,8.5 0 1,0 202,136.5 A8.5,8.5 0 1,0 202,119.5 Z" />
+        <path
+            android:fillColor="#D8DCE4"
+            android:pathData="M108,56 L148,56 Q164,56 164,72 L164,96 Q164,112 148,112 L108,112 Q92,112 92,96 L92,72 Q92,56 108,56 Z" />
+        <path
+            android:fillColor="#18191E"
+            android:pathData="M114,77.2 A6.8,6.8 0 1,0 114,90.8 A6.8,6.8 0 1,0 114,77.2 Z" />
+        <path
+            android:fillColor="#18191E"
+            android:pathData="M142,77.2 A6.8,6.8 0 1,0 142,90.8 A6.8,6.8 0 1,0 142,77.2 Z" />
+        <path
+            android:fillColor="#CF8A3E"
+            android:pathData="M108,144 L148,144 Q164,144 164,160 L164,184 Q164,200 148,200 L108,200 Q92,200 92,184 L92,160 Q92,144 108,144 Z" />
+        <path
+            android:fillColor="#1C140C"
+            android:pathData="M114,165.2 A6.8,6.8 0 1,0 114,178.8 A6.8,6.8 0 1,0 114,165.2 Z" />
+        <path
+            android:fillColor="#1C140C"
+            android:pathData="M142,165.2 A6.8,6.8 0 1,0 142,178.8 A6.8,6.8 0 1,0 142,165.2 Z" />
     </group>
 </vector>

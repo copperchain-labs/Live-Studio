@@ -7,7 +7,8 @@
   <title>Live Studio — Valeton GP-200</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <link rel="stylesheet" href="/styles.css?v=183">
+  <link rel="stylesheet" href="/styles.css?v=189">
+  <link rel="stylesheet" href="/studio-pro.css?v=269">
 </head>
 <body>
   <div class="ambient-glow" id="ambientGlow"></div>
@@ -21,57 +22,44 @@
       <div>
         <div class="brand-row">
           <h1>Live Studio</h1>
-          <span class="pill-offline" title="Funciona 100% local por USB sin necesidad de internet">USB · OFFLINE</span>
+          <span class="pill-offline" id="connStatusPill" title="Estado de conexión USB con la Valeton GP-200">USB · OFFLINE</span>
         </div>
-        <div class="subtitle" id="connSubtitle">Conectando a /dev/snd/midi...</div>
+        <div class="subtitle" id="connSubtitle">Conectando a la GP-200...</div>
       </div>
     </div>
 
     <nav class="tabs">
       <button class="tab active" data-tab="editor" title="Editor &amp; Escenas">
-        <svg class="tab-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2"/></svg>
+        <svg class="tab-ico" viewBox="0 0 24 24"><rect x="4.5" y="2.5" width="15" height="19" rx="3.5"/><circle cx="9.2" cy="8" r="1.35"/><circle cx="14.8" cy="8" r="1.35"/><line x1="7.5" y1="12.2" x2="16.5" y2="12.2"/><circle cx="12" cy="16.8" r="2.1"/></svg>
         <span>Editor</span>
       </button>
       <button class="tab hidden" data-tab="music" title="Canciones, Acordes, Quintas, Afinador y Riffs" style="display:none !important;">
         <svg class="tab-ico" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         <span>Música</span>
       </button>
-      <button class="tab" data-tab="global" title="Global &amp; Footswitches">
-        <svg class="tab-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        <span>Global</span>
+      <button class="tab" data-tab="library" title="Librería &amp; Backups">
+        <svg class="tab-ico" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="5.5" rx="1.8"/><rect x="3.5" y="11" width="17" height="5.5" rx="1.8"/><line x1="6" y1="20" x2="18" y2="20"/><circle cx="7.2" cy="6.25" r="0.9" fill="currentColor" stroke="none"/><circle cx="7.2" cy="13.75" r="0.9" fill="currentColor" stroke="none"/></svg>
+        <span>Librería</span>
       </button>
       <button class="tab" data-tab="nam" title="NAM &amp; IRs">
-        <svg class="tab-ico" viewBox="0 0 24 24"><path d="M2 12h3l2.5-6 3.5 12 3.5-9 2.5 3H22"/></svg>
+        <svg class="tab-ico" viewBox="0 0 24 24"><rect x="3.5" y="3" width="17" height="18" rx="3"/><line x1="3.5" y1="8.5" x2="20.5" y2="8.5"/><circle cx="7.2" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><line x1="11" y1="5.8" x2="17" y2="5.8"/><circle cx="12" cy="14.8" r="3.5"/><circle cx="12" cy="14.8" r="1.1" fill="currentColor" stroke="none"/></svg>
         <span>NAM</span>
         <span class="badge tab-badge" id="namBadge">0/32</span>
       </button>
-      <button class="tab" data-tab="library" title="Librería &amp; Backups">
-        <svg class="tab-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        <span>Librería</span>
+      <button class="tab" data-tab="global" title="Global &amp; Footswitches">
+        <svg class="tab-ico" viewBox="0 0 24 24"><path d="M5.6 18.4a9 9 0 1 1 12.8 0"/><circle cx="12" cy="12" r="4.4"/><line x1="12" y1="12" x2="15" y2="9"/></svg>
+        <span>Global</span>
       </button>
       <button class="tab" data-tab="firmware" title="Firmware &amp; Actualizador">
-        <svg class="tab-ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><line x1="9" y1="2" x2="9" y2="6"/><line x1="15" y1="2" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="22"/><line x1="15" y1="18" x2="15" y2="22"/><line x1="2" y1="9" x2="6" y2="9"/><line x1="2" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="22" y2="9"/><line x1="18" y1="15" x2="22" y2="15"/></svg>
+        <svg class="tab-ico" viewBox="0 0 24 24"><path d="M12 2.8 4.5 7v10L12 21.2l7.5-4.2V7L12 2.8Z"/><line x1="12" y1="15.5" x2="12" y2="8.5"/><polyline points="9 11.4 12 8.4 15 11.4"/></svg>
         <span>FW</span>
       </button>
     </nav>
 
     <div class="top-actions">
-      <div class="theme-picker" id="themePicker">
-        <button type="button" class="theme-picker-btn" id="themePickerBtn" title="Cambiar tema visual del editor">
-          <span class="tp-swatch" id="tpSwatch"></span>
-          <span class="tp-label" id="tpLabel">Consola Esmeralda</span>
-          <span class="pp-caret">▾</span>
-        </button>
-        <div class="theme-picker-menu hidden" id="themePickerMenu">
-          <div class="tp-head">
-            <span class="eyebrow">ESTILOS &amp; INTERFACES (12)</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnTpOpenStudio"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="15" cy="14" r="1"/></svg> Estudio</button>
-          </div>
-          <div class="tp-list" id="tpList"></div>
-        </div>
-      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnQuickColorMode" title="Cambiar entre Modo Oscuro y Modo Claro" aria-label="Cambiar Modo Oscuro / Claro"></button>
       <button class="btn btn-ghost btn-sm hidden" id="btnRemoteModal" style="display:none !important;" aria-hidden="true"></button>
-      <button class="btn btn-ghost btn-sm" id="btnAppearance" title="Personalizar modo oscuro, estilo Glass, colores, perillas e íconos"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="15" cy="14" r="1"/></svg></button>
+      <button class="btn btn-ghost btn-sm" id="btnAppearance" title="Personalizar apariencia, idioma, perillas y zoom"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="6" y1="4" x2="6" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="18" y1="4" x2="18" y2="20"/><rect x="4" y="7" width="4" height="3.2" rx="1"/><rect x="10" y="13.5" width="4" height="3.2" rx="1"/><rect x="16" y="9" width="4" height="3.2" rx="1"/></svg></button>
       <button class="btn btn-ghost btn-sm hidden" id="btnAutoSync" style="display:none !important;" aria-hidden="true"></button>
       <button class="btn btn-ghost btn-sm" id="btnRefresh" title="Releer estado desde la pedalera">↻</button>
       <button class="btn btn-ghost btn-sm" id="btnShortcuts" title="Atajos de teclado (?)">?</button>
@@ -186,10 +174,12 @@
         </div>
 
         <div class="scenes-right">
+          <button type="button" class="btn btn-primary btn-sm hidden" id="btnOpenGpSnapStudio" title="Editar nombres de escenas, 4 CTRLs por escena y Tap Tempo de GP-Snap">GP-Snap · Escenas y CTRL</button>
           <a class="btn btn-ghost btn-sm" id="btnExportScene" href="/api/scenes/export" download title="Exportar las 4 escenas (.gpscene)">⬇ .gpscene</a>
           <button class="btn btn-ghost btn-sm" id="btnImportScene" title="Restaurar .gpscene">⬆ .gpscene</button>
           <input type="file" id="sceneImportFile" accept=".gpscene,.json" class="hidden">
         </div>
+        <div class="gs-live-ctrls hidden" id="gsLiveCtrlsBar" aria-label="CTRLs de la escena GP-Snap"></div>
       </div>
 
       <!-- SIGNAL CHAIN -->
@@ -572,8 +562,22 @@
                 </div>
               </div>
 
-              <div class="eq-graph-box">
-                <svg id="eqSvg" viewBox="0 0 800 220" preserveAspectRatio="none"></svg>
+              <div class="eq-toolbar-row">
+                <div class="eq-presets-bar" id="eqPresetsBar">
+                  <span class="eq-presets-lbl">CURVAS RÁPIDAS</span>
+                  <button type="button" class="eq-preset-pill" data-eqpre="flat">Plano</button>
+                  <button type="button" class="eq-preset-pill" data-eqpre="foh" title="Limpia graves sub-95Hz, suaviza 280Hz y corta fizz >7.5kHz para consola en vivo">En Vivo FOH</button>
+                  <button type="button" class="eq-preset-pill" data-eqpre="frfr" title="Calidez extra en graves y agudos domados para monitores FRFR">FRFR Calidez</button>
+                  <button type="button" class="eq-preset-pill" data-eqpre="cut" title="Empuje en medios 1.6 kHz y presencia 3.5 kHz para destacar en banda">Cortar Mezcla</button>
+                  <button type="button" class="eq-preset-pill" data-eqpre="clean" title="Limpio cristalino con aire en 6.5 kHz y menos barro en 240 Hz">Clean / Acústica</button>
+                </div>
+                <span class="eq-gesture-hint">Arrastrar = Freq/Gain · <kbd>Shift</kbd> Fino · <kbd>Ctrl</kbd> Solo Freq · <kbd>Alt</kbd> Solo Gain · Rueda = Q</span>
+              </div>
+
+              <div class="eq-graph-box" id="eqGraphBox">
+                <div class="eq-hud-tip hidden" id="eqHudTip"></div>
+                <div class="eq-cursor-badge hidden" id="eqCursorBadge"></div>
+                <svg id="eqSvg" viewBox="0 0 1240 280" preserveAspectRatio="xMidYMid meet"></svg>
               </div>
 
               <div class="eq-bands-grid" id="eqBandsGrid"></div>
@@ -797,7 +801,15 @@
                 <button type="button" class="btn btn-ghost btn-sm" id="btnDrumLengthApply">Aplicar duración</button>
               </div>
               <div class="drum-grid-scroll"><div id="drumGrid" class="drum-grid"></div></div>
-              <div class="hint" style="margin-top:8px;">Click: normal → acento → suave → quitar (máx. 4 golpes por paso). Los cambios viven en RAM hasta que uses «Guardar en Flash».</div>
+              <div class="drum-grid-footer">
+                <div class="drum-legend">
+                  <span><i class="dl-dot on"></i> Normal</span>
+                  <span><i class="dl-dot accent"></i> Acento</span>
+                  <span><i class="dl-dot ghost"></i> Suave</span>
+                  <span>Máx. 4 golpes/paso</span>
+                </div>
+                <span class="hint">Click cicla: normal → acento → suave → quitar · Los cambios viven en RAM hasta «Guardar en Flash».</span>
+              </div>
             </div>
           </div>
 
@@ -845,17 +857,16 @@
     </section>
 
     <!-- ==================== TAB 3: NAM, CAPTURAS E IRs ==================== -->
-    <section id="tab-nam" class="tab-panel">
+    <section id="tab-nam" class="tab-panel" data-tones-view="nam">
       <div class="nam-topbar">
         <div class="mode-pills nam-subtabs">
-          <button type="button" class="mode-pill active" data-namsec="nam-slots"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Mis NAMs (GP-200 &amp; PC)</button>
-          <button type="button" class="mode-pill" data-namsec="ir-main"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Cabinas IR (.wav · 01–20)</button>
-          <button type="button" class="mode-pill" data-namsec="nam-main"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg> Explorar TONE3000</button>
+          <button type="button" class="mode-pill active" data-tones-tab="nam"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M2 12h3l2.5-6 3.5 12 3.5-9 2.5 3H22"/></svg> NAM (Capturas TONE3000 &amp; 32 Slots)</button>
+          <button type="button" class="mode-pill" data-tones-tab="ir"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> IRs (Cabinas TONE3000 &amp; 20 User IRs)</button>
         </div>
       </div>
 
       <!-- APARTADO 1: SLOTS NAM EN GP-200 + BIBLIOTECA LOCAL .NAM -->
-      <div class="nam-subsec active" id="namsec-nam-slots">
+      <div class="nam-subsec" id="namsec-nam-slots">
         <div class="glass-card nam-section-card">
           <div class="card-head" style="margin-bottom:0;flex-wrap:wrap;gap:10px;">
             <div>
@@ -909,7 +920,7 @@
           <input type="text" id="namNameInput" maxlength="16">
           <button id="btnUploadNam"></button>
           <button id="btnSaveNamToLib"></button>
-          <span id="namLibDir"></span>
+          <span id="namLibDir" class="hidden"></span>
           <input type="checkbox" id="namLibOnlyCompat">
         </div>
       </div><!-- /namsec-nam-slots -->
@@ -974,7 +985,7 @@
       </div><!-- /namsec-ir-main -->
 
       <!-- APARTADO 3: EXPLORAR TONE3000 -->
-      <div class="nam-subsec" id="namsec-nam-main">
+      <div class="nam-subsec active" id="namsec-nam-main">
         <div class="glass-card t3k-card-wrap">
           <div class="card-head" style="margin-bottom:8px;flex-wrap:wrap;gap:10px;">
             <div>
@@ -998,10 +1009,12 @@
           <div class="t3k-search-bar">
             <input type="text" id="t3kQuery" class="t3k-search-input" placeholder="Buscar ampli, pedal o cabina en TONE3000...">
             <select id="t3kGear">
+              <option value="nam">Solo NAM</option>
+              <option value="amp">Amplis NAM</option>
+              <option value="amp-cab">Amp + Cab NAM</option>
+              <option value="pedal">Pedales NAM</option>
+              <option value="ir">Solo Cabinas IR</option>
               <option value="all">Todo</option>
-              <option value="amp">Amplis</option>
-              <option value="amp-cab">Amp + Cab</option>
-              <option value="pedal">Pedales</option>
             </select>
             <label class="inline-check">
               <input type="checkbox" id="t3kOnlyLite">
@@ -1028,7 +1041,7 @@
         <div class="card-head">
           <div>
             <h2>Mis Presets Offline <span class="badge" id="offlineLibCount">0</span></h2>
-            <div class="subtitle">Armá sonidos sin la pedalera o traelos desde tu celular. Guardados en <code id="offlineLibDir">~/Documentos/GP200/offline-presets</code>.</div>
+            <div class="subtitle">Armá sonidos sin la pedalera o traelos desde tu celular.</div>
           </div>
           <div class="row-gap">
             <input type="text" id="offlineLibSearch" class="pp-search" placeholder="Buscar preset offline..." style="width:200px;">
@@ -1037,8 +1050,8 @@
         </div>
         <div class="offline-quick-actions">
           <button class="btn btn-primary" id="btnLibNewOffline">＋ Crear desde cero</button>
-          <button class="btn btn-ghost" id="btnLibCloneOffline"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar sonido actual</button>
-          <button class="btn btn-ghost" id="btnLibImportPrst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Importar .prst / .json</button>
+          <button class="btn btn-ghost" id="btnLibCloneOffline" title="Clonar sonido actual"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+          <button class="btn btn-ghost" id="btnLibImportPrst" title="Importar archivo .prst o .json"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Importar</button>
         </div>
         <div class="offline-cards-grid" id="offlineLibList"></div>
       </div>
@@ -1074,7 +1087,7 @@
             <div class="row-gap">
               <span class="lib-backup-pct" id="libBackupPct">0%</span>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLibBackupCancel">Cancelar</button>
-              <a class="btn btn-accent btn-sm hidden" id="btnLibBackupDownload" href="/api/backup/presets-scenes/download" download>⬇ Descargar .zip</a>
+              <button type="button" class="btn btn-accent btn-sm hidden" id="btnLibBackupDownload">⬇ Guardar .zip...</button>
             </div>
           </div>
           <div class="fw-progress-track" style="height:8px;">
@@ -1088,151 +1101,165 @@
 
     <!-- ==================== TAB 5: FIRMWARE ==================== -->
     <section id="tab-firmware" class="tab-panel">
-      <!-- NATIVE LINUX FIRMWARE UPDATER (CLEAN 1-CLICK HERO) -->
-      <div class="glass-card fw-hero-card" id="fwLinuxFlasherCard" style="margin-bottom:16px;">
-        <div class="fw-hero-head">
-          <div class="fw-hero-title">
-            <div class="fw-hero-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
-            </div>
-            <div>
-              <h2 style="margin:0;font-size:18px;">Actualizar Firmware GP-200</h2>
-              <div class="hint" id="fwUsbStatusText" style="margin-top:2px;">Buscando Valeton GP-200 por USB...</div>
-            </div>
+      <div class="fw-clean-wrap">
+        <div class="fw-clean-top">
+          <div>
+            <div class="eyebrow">LIVE STUDIO · ACTUALIZADOR NATIVO GP-200</div>
+            <h1 class="fw-clean-h1">Instalar Firmware</h1>
+            <div class="hint" id="fwUsbStatusText" style="margin-top:4px;">Buscando Valeton GP-200 por USB...</div>
           </div>
           <div class="row-gap">
-            <span class="fw-usb-pill off" id="fwUsbBadge">USB: BUSCANDO</span>
+            <span class="fw-usb-pill off" id="fwUsbBadge">GP-200 SIN DETECTAR</span>
             <button type="button" class="btn btn-ghost btn-sm" id="btnFwRefreshUsb" title="Volver a detectar GP-200">↻</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnFwBackupQuick">Respaldar Presets</button>
           </div>
         </div>
 
-        <!-- SOURCE SELECTOR: AUTO MOD (DEFAULT) | AUTO STOCK | MANUAL .BIN -->
-        <div class="fw-source-grid" id="fwSourceGrid">
-          <button type="button" class="fw-source-card active" data-fwsrc="mod">
-            <div class="fw-source-top">
-              <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg></span>
-              <span class="badge" id="fwOnlineModVer">Buscando...</span>
-            </div>
-            <strong>Firmware Mod Goaltoday</strong>
-            <span>Descarga automática de la última versión (Dual Chain, Escenas, NAM)</span>
-          </button>
-          <button type="button" class="fw-source-card" data-fwsrc="stock">
-            <div class="fw-source-top">
-              <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
-              <span class="badge" id="fwOnlineStockVer">Buscando...</span>
-            </div>
-            <strong>Firmware Stock Valeton</strong>
-            <span>Descarga oficial directa desde valeton.net para volver a fábrica</span>
-          </button>
-          <button type="button" class="fw-source-card" data-fwsrc="manual">
-            <div class="fw-source-top">
-              <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
-              <span class="badge">Manual</span>
-            </div>
-            <strong>Archivo .bin propio</strong>
-            <span>Elegí o arrastrá cualquier .bin guardado en tu PC</span>
-          </button>
-        </div>
-
-        <!-- AUTO-MOD OPTION: PRESERVE INSTALLED NAMS -->
-        <div class="fw-auto-opts" id="fwAutoModOpts">
-          <label class="inline-check">
-            <input type="checkbox" id="fwPreserveNamsChk" checked>
-            <span><strong>Conservar mis NAMs instalados</strong> (lee tus capturas actuales de la GP-200 antes de actualizar y las inyecta en el nuevo firmware)</span>
-          </label>
-        </div>
-
-        <!-- DROPZONE / SELECTED FILE CARD (SHOWN IN MANUAL MODE) -->
-        <input type="file" id="fwFlashFileInput" accept=".bin" class="hidden">
-        <div class="fw-dropzone hidden" id="fwDropzone" role="button" tabindex="0">
-          <div class="fw-drop-empty" id="fwDropEmpty">
-            <div class="fw-drop-circle">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            </div>
-            <div class="fw-drop-main">Arrastrá tu archivo <code>.bin</code> acá o tocá para elegirlo</div>
-            <div class="fw-drop-sub">Compatible con Stock oficial V1.8.2 y Mods Goaltoday (Custom 0.8 y 0.8.1) · Verificación FRMW automática</div>
-          </div>
-          <div class="fw-drop-loaded hidden" id="fwDropLoaded">
-            <div class="fw-file-badge" id="fwFileStatusIcon">✓</div>
-            <div class="fw-file-info">
-              <div class="fw-file-name-row">
-                <strong id="fwFileName">—</strong>
-                <span class="badge" id="fwFileVerBadge">GP-200</span>
+        <div class="fw-hero-card" id="fwLinuxFlasherCard">
+          <!-- SOURCE SELECTOR: 5 PROFESSIONAL MULTI-MOD CARDS -->
+          <div class="fw-source-grid fw-source-grid-5" id="fwSourceGrid">
+            <button type="button" class="fw-source-card active" data-fwsrc="mod">
+              <div class="fw-source-top">
+                <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg></span>
+                <span class="badge" id="fwOnlineModVer">MOD · v0.8.1</span>
               </div>
-              <div class="fw-file-desc" id="fwFileDesc">—</div>
-              <div class="fw-file-meta" id="fwFileMeta">—</div>
+              <strong>Goaltoday Custom Mod</strong>
+              <span>32 NAMs A2 Lite, Dual Chain con Pan A/B, Escenas y Drum Live 1/16 conservando tus NAMs.</span>
+            </button>
+            <button type="button" class="fw-source-card" data-fwsrc="gpforge">
+              <div class="fw-source-top">
+                <span class="fw-source-ico fw-ico-gpf" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2L4 7v10l8 5 8-5V7l-8-5z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                <span class="badge" id="fwOnlineGpForgeVer">DISCORD · .BIN</span>
+              </div>
+              <strong>GP Forge (Neural-style)</strong>
+              <span>72 amps/pedales inspirados en Neural DSP (Fortin, Petrucci, Gojira, Asato, Parallax, Darkglass) + DSP real.</span>
+            </button>
+            <button type="button" class="fw-source-card" data-fwsrc="gpsnap">
+              <div class="fw-source-top">
+                <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+                <span class="badge" id="fwOnlineGpSnapVer">GP-SNAP · v1.0.0</span>
+              </div>
+              <strong>GP-Snap (Groove Gurus)</strong>
+              <span>4 Escenas A–D con 4 CTRLs por escena, VU estéreo, bloques invitados y parche GSP1 verificado.</span>
+            </button>
+            <button type="button" class="fw-source-card" data-fwsrc="stock">
+              <div class="fw-source-top">
+                <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg></span>
+                <span class="badge" id="fwOnlineStockVer">STOCK · V1.8.2</span>
+              </div>
+              <strong>Firmware Oficial Valeton</strong>
+              <span>Descarga e instala el firmware original V1.8.2 de fábrica en tu GP-200.</span>
+            </button>
+            <button type="button" class="fw-source-card" data-fwsrc="manual">
+              <div class="fw-source-top">
+                <span class="fw-source-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+                <span class="badge">ARCHIVO LOCAL</span>
+              </div>
+              <strong>Imagen .bin Personalizada</strong>
+              <span>Elegí cualquier .bin local (tntexplosivesltd, dkzT u otros mods), verificá FRMW/SHA-256 e instalalo.</span>
+            </button>
+          </div>
+
+          <!-- SINGLE CLEAN ACTION CARD BELOW -->
+          <div class="glass-card fw-action-card">
+            <div class="fw-action-row">
+              <div class="fw-action-copy">
+                <div class="fw-auto-opts" id="fwAutoModOpts">
+                  <label class="inline-check">
+                    <input type="checkbox" id="fwPreserveNamsChk" checked>
+                    <span>Conservar mis capturas NAM actuales de la GP-200</span>
+                  </label>
+                </div>
+                <div class="fw-gpforge-opts hidden" id="fwGpForgeOpts">
+                  <div class="fw-gpf-status" id="fwGpForgeStatusText">GP Forge publica sus .bin gratis en su Discord oficial. Cargalo una vez acá y queda listo para instalar en 1 click.</div>
+                  <div class="fw-gpf-links">
+                    <a class="btn btn-ghost btn-sm" id="fwGpForgeDiscordLink" href="https://discord.gg/7J4j6fFyd" target="_blank" rel="noopener noreferrer">Discord oficial (descargar .bin)</a>
+                    <a class="btn btn-ghost btn-sm" id="fwGpForgeSiteLink" href="https://fabulous-custard-156fb3.netlify.app" target="_blank" rel="noopener noreferrer">Sitio GP Forge</a>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btnFwGpForgePick">Cargar / Cambiar .bin</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fw-hero-actions">
+                <button type="button" class="btn btn-primary fw-cta-btn" id="btnFwStartFlash" disabled>
+                  <svg class="ui-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> Instalar en GP-200
+                </button>
+                <button type="button" class="btn btn-ghost hidden" id="btnFwCancelFlash">Cancelar</button>
+                <button type="button" class="btn btn-accent hidden" id="btnFwReconnectEditor">↻ Reconectar Editor</button>
+              </div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnFwChangeFile">Cambiar</button>
-          </div>
-        </div>
-        <div class="fw-inspect-err hidden" id="fwInspectErr"></div>
 
-        <!-- LIVE PROGRESS VIEW (VISIBLE WHILE UPDATING OR DONE) -->
-        <div class="fw-progress-hero hidden" id="fwProgressWrap">
-          <div class="fw-progress-hero-top">
-            <div>
-              <div class="fw-progress-phase" id="fwProgressSection">Preparando actualización...</div>
-              <div class="hint" id="fwFlashStatusBox" style="margin-top:2px;">No desconectes la GP-200.</div>
+            <!-- DROPZONE / SELECTED FILE CARD (SHOWN IN MANUAL MODE) -->
+            <input type="file" id="fwFlashFileInput" accept=".bin" class="hidden">
+            <div class="fw-dropzone hidden" id="fwDropzone" role="button" tabindex="0">
+              <div class="fw-drop-empty" id="fwDropEmpty">
+                <div class="fw-drop-circle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <div class="fw-drop-main">Arrastrá tu archivo <code>.bin</code> acá o hacé click para seleccionarlo</div>
+                <div class="fw-drop-sub">Verificación automática FRMW + SHA-256 antes de grabar</div>
+              </div>
+              <div class="fw-drop-loaded hidden" id="fwDropLoaded">
+                <div class="fw-file-badge" id="fwFileStatusIcon">✓</div>
+                <div class="fw-file-info">
+                  <div class="fw-file-name-row">
+                    <strong id="fwFileName">—</strong>
+                    <span class="badge" id="fwFileVerBadge">GP-200</span>
+                  </div>
+                  <div class="fw-file-desc" id="fwFileDesc">—</div>
+                  <div class="fw-file-meta" id="fwFileMeta">—</div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnFwChangeFile">Cambiar</button>
+              </div>
             </div>
-            <div class="fw-progress-bigpct" id="fwProgressPct">0%</div>
-          </div>
-          <div class="fw-progress-track">
-            <div class="fw-progress-fill" id="fwProgressFill" style="width:0%"></div>
-          </div>
-          <div class="fw-progress-meta">
-            <span id="fwProgressBlocks">0 / 0 bloques</span>
-            <span id="fwProgressEta">ETA: --</span>
-          </div>
-        </div>
+            <div class="fw-inspect-err hidden" id="fwInspectErr"></div>
 
-        <!-- PRIMARY 1-CLICK ACTION BAR -->
-        <div class="fw-hero-actions">
-          <button type="button" class="btn btn-primary fw-cta-btn" id="btnFwStartFlash" disabled>
-            <svg class="ui-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> Actualizar Firmware
-          </button>
-          <button type="button" class="btn btn-ghost hidden" id="btnFwCancelFlash">Cancelar</button>
-          <button type="button" class="btn btn-accent hidden" id="btnFwReconnectEditor">↻ Reconectar Editor</button>
-        </div>
-
-        <!-- COLLAPSIBLE ADVANCED TOOLS (CLEAN, OUT OF THE WAY) -->
-        <details class="fw-adv-details">
-          <summary>Opciones avanzadas, prueba de bootloader y respaldo previo</summary>
-          <div class="fw-adv-body">
-            <div class="row-gap" style="flex-wrap:wrap;">
-              <button type="button" class="btn btn-ghost btn-sm" id="btnFwBackupQuick"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Respaldar 256 presets</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnFwProbeBoot"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Probar Bootloader (solo lectura)</button>
+            <!-- LIVE PROGRESS VIEW -->
+            <div class="fw-progress-hero hidden" id="fwProgressWrap">
+              <div class="fw-progress-hero-top">
+                <div>
+                  <div class="fw-progress-phase" id="fwProgressSection">Preparando actualización...</div>
+                  <div class="hint" id="fwFlashStatusBox" style="margin-top:2px;">No desconectes la GP-200.</div>
+                </div>
+                <div class="fw-progress-bigpct" id="fwProgressPct">0%</div>
+              </div>
+              <div class="fw-progress-track">
+                <div class="fw-progress-fill" id="fwProgressFill" style="width:0%"></div>
+              </div>
+              <div class="fw-progress-meta">
+                <span id="fwProgressBlocks">0 / 0 bloques</span>
+                <span id="fwProgressEta">ETA: --</span>
+              </div>
             </div>
-            <div class="hint" id="fwProbeResult">Al tocar «Actualizar Firmware», Live Studio intentará pasar la GP-200 a Modo Update automáticamente. Si alguna vez necesitás forzarlo a mano, encendela manteniendo los <strong>2 footswitches centrales superiores + perilla PARA</strong>.</div>
           </div>
-        </details>
-      </div>
 
-      <!-- LOCAL .BIN LIBRARY (COMPACT COMPANION FOR MANUAL FLASHING) -->
-      <div class="glass-card fw-lib-card">
-        <div class="card-head" style="flex-wrap:wrap;gap:10px;">
-          <div>
-            <h2 style="margin:0;font-size:16px;">Biblioteca local de archivos .bin</h2>
-            <div class="hint" style="margin-top:2px;">Carpeta: <code id="fwRootPath">~/Documentos/GP200/firmware</code> · Tocá <strong>Cargar en flasher</strong> en cualquier archivo para flashearlo.</div>
-          </div>
-          <div class="fw-upload-row" style="margin:0;">
-            <select id="fwUploadCat">
-              <option value="mod">Guardar en Mod</option>
-              <option value="stock">Guardar en Stock</option>
-            </select>
-            <input type="file" id="fwFileInput" accept=".bin,.zip">
-            <button type="button" class="btn btn-ghost btn-sm" id="btnUploadBin">Guardar .bin</button>
-          </div>
-        </div>
-
-        <div class="grid-2" style="margin-top:12px;">
-          <div>
-            <h3 style="margin-top:0;">Firmware Mod (Goaltoday)</h3>
-            <div id="fwModList" class="fw-list"></div>
-          </div>
-          <div>
-            <h3 style="margin-top:0;">Stock Original (Valeton)</h3>
-            <div id="fwStockList" class="fw-list"></div>
-          </div>
+          <!-- COLLAPSIBLE ADVANCED + LOCAL .BIN LIBRARY -->
+          <details class="fw-adv-details">
+            <summary>Biblioteca local de archivos .bin y opciones avanzadas</summary>
+            <div class="fw-adv-body">
+              <div class="row-gap" style="flex-wrap:wrap;margin-bottom:10px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnFwProbeBoot"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Probar Bootloader (solo lectura)</button>
+                <span class="hint" id="fwProbeResult">Biblioteca local de imágenes <code>.bin</code></span>
+              </div>
+              <div class="fw-upload-row" style="margin:0 0 12px;">
+                <select id="fwUploadCat">
+                  <option value="mod">Guardar en Mod</option>
+                  <option value="stock">Guardar en Stock</option>
+                </select>
+                <input type="file" id="fwFileInput" accept=".bin,.zip">
+                <button type="button" class="btn btn-ghost btn-sm" id="btnUploadBin">Guardar .bin</button>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <h3 style="margin-top:0;">Firmware Mod (Goaltoday)</h3>
+                  <div id="fwModList" class="fw-list"></div>
+                </div>
+                <div>
+                  <h3 style="margin-top:0;">Stock Original (Valeton)</h3>
+                  <div id="fwStockList" class="fw-list"></div>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -1493,13 +1520,12 @@
 
       <div class="appear-section">
         <div class="appear-sec-head">
-          <span class="eyebrow">COLOR Y AMBIENTE (20 ESTILOS · GLASS)</span>
-          <div class="seg-row" id="pcColorModeRow" style="max-width:210px;">
+          <span class="eyebrow">MODO VISUAL</span>
+          <div class="seg-row" id="pcColorModeRow" style="max-width:220px;">
             <button type="button" class="seg-btn active" data-cmode="dark">Oscuro</button>
             <button type="button" class="seg-btn" data-cmode="light">Claro</button>
           </div>
         </div>
-        <div class="theme-cards-grid" id="themeCardsGrid"></div>
       </div>
 
       <div class="appear-grid-2">
@@ -1510,38 +1536,26 @@
             <button type="button" class="seg-btn" data-lang="en">English</button>
             <button type="button" class="seg-btn" data-lang="pt">Português</button>
           </div>
-
-          <span class="eyebrow" style="margin-top:6px;">ESTILO DE PEDALES</span>
-          <div class="seg-row" id="pedalStyleRow">
-            <button type="button" class="seg-btn" data-pedal="realistic">Stompbox 3D</button>
-            <button type="button" class="seg-btn" data-pedal="gp200-hw">GP-200 Stock</button>
-          </div>
         </div>
 
         <div class="appear-section">
           <span class="eyebrow">ESTILO DE PERILLAS (KNOBS)</span>
-          <div class="appear-knob-grid" id="knobStyleRow">
-            <button type="button" class="appear-knob-opt seg-btn" data-knob="glyph">
-              <svg viewBox="0 0 36 36" aria-hidden="true">
-                <circle cx="9" cy="25" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/><circle cx="10" cy="11" r="2" fill="currentColor"/><circle cx="18" cy="8" r="2" fill="currentColor"/><circle cx="26" cy="11" r="2" fill="currentColor"/><circle cx="29" cy="18" r="1.7" fill="currentColor" opacity="0.3"/><circle cx="27" cy="25" r="1.7" fill="currentColor" opacity="0.3"/>
-                <text x="18" y="22" text-anchor="middle" font-size="8.5" font-weight="800" fill="currentColor">64</text>
-              </svg>
-              <span>Anillo LED</span>
-            </button>
+          <div class="appear-knob-grid" id="knobStyleRow" style="grid-template-columns:repeat(2,1fr);">
             <button type="button" class="appear-knob-opt seg-btn" data-knob="hw">
               <svg viewBox="0 0 36 36" aria-hidden="true">
                 <path d="M9 26 A12 12 0 1 1 27 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.28"/>
                 <path d="M9 26 A12 12 0 1 1 26 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-                <circle cx="18" cy="18" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
-                <line x1="18" y1="18" x2="22.5" y2="13.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="18" cy="18" r="8" fill="#232834" stroke="#64748b" stroke-width="1.4"/>
+                <line x1="18" y1="18" x2="22.5" y2="13.5" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/>
               </svg>
               <span>Hardware</span>
             </button>
             <button type="button" class="appear-knob-opt seg-btn" data-knob="classic">
               <svg viewBox="0 0 36 36" aria-hidden="true">
-                <circle cx="18" cy="18" r="10.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
-                <circle cx="18" cy="18" r="7" fill="none" stroke="currentColor" stroke-width="1" opacity="0.4"/>
-                <line x1="18" y1="14" x2="18" y2="8.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" transform="rotate(35 18 18)"/>
+                <path d="M9 26 A12 12 0 1 1 27 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.28"/>
+                <path d="M9 26 A12 12 0 1 1 24 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="18" cy="18" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <line x1="18" y1="18" x2="22" y2="12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
               </svg>
               <span>Clásico</span>
             </button>
@@ -1561,6 +1575,16 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btnUiScaleReset" title="Tamaño normal (Ctrl 0)">100%</button>
         </div>
       </div>
+
+      <div class="appear-section hidden" id="demoModeBox" style="margin-top:6px;padding-top:10px;border-top:1px solid var(--s2);">
+        <div class="appear-sec-head">
+          <div>
+            <span class="eyebrow">MODO DEMOSTRACIÓN (GP-200 VIRTUAL)</span>
+            <div class="hint" style="margin-top:2px;">Simula una Valeton GP-200 conectada (Goaltoday MX42) para probar todas las funciones sin pedalera.</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnToggleDemoMode" style="flex-shrink:0;">Activar Demo</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1568,19 +1592,88 @@
   <div class="modal-backdrop hidden" id="shortcutsModal">
     <div class="modal glass-card" style="max-width:540px;">
       <div class="card-head">
-        <h2>Atajos de Teclado · GP-200 Mod Studio</h2>
+        <h2>Atajos de Teclado · Live Studio</h2>
         <button class="btn btn-ghost btn-sm" id="btnCloseShortcuts">✕</button>
       </div>
       <div class="shortcuts-grid">
-        <div class="sc-row"><kbd>Espacio</kbd><span>Activar / Bypass del bloque seleccionado</span></div>
-        <div class="sc-row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>Cambiar a Escena A, B, C o D</span></div>
-        <div class="sc-row"><kbd>0</kbd><span>Volver a Escena BASE</span></div>
-        <div class="sc-row"><kbd>←</kbd> / <kbd>→</kbd><span>Preset anterior / siguiente</span></div>
-        <div class="sc-row"><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd><span>Bloque anterior / siguiente en la cadena</span></div>
-        <div class="sc-row"><kbd>T</kbd><span>Tap Tempo (ajusta BPM en vivo)</span></div>
-        <div class="sc-row"><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd><span>Deshacer / Rehacer cambio de tono</span></div>
-        <div class="sc-row"><kbd>Ctrl</kbd> + <kbd>S</kbd><span>Guardar preset (GP-200 o archivo Offline)</span></div>
-        <div class="sc-row"><kbd>?</kbd><span>Abrir / cerrar esta ayuda</span></div>
+        <div class="sc-row"><span><kbd>Espacio</kbd></span><span>Activar / Bypass del bloque seleccionado</span></div>
+        <div class="sc-row"><span><kbd>M</kbd> / <kbd>G</kbd></span><span>Abrir selector visual de modelos en grilla</span></div>
+        <div class="sc-row"><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></span><span>Cambiar a Escena A, B, C o D</span></div>
+        <div class="sc-row"><span><kbd>0</kbd></span><span>Volver a Escena BASE</span></div>
+        <div class="sc-row"><span><kbd>←</kbd> / <kbd>→</kbd></span><span>Preset anterior / siguiente</span></div>
+        <div class="sc-row"><span><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></span><span>Bloque anterior / siguiente en la cadena</span></div>
+        <div class="sc-row"><span><kbd>T</kbd></span><span>Tap Tempo (ajusta BPM en vivo)</span></div>
+        <div class="sc-row"><span><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></span><span>Deshacer / Rehacer cambio de tono</span></div>
+        <div class="sc-row"><span><kbd>Ctrl</kbd> + <kbd>S</kbd></span><span>Guardar preset (GP-200 o archivo Offline)</span></div>
+        <div class="sc-row"><span><kbd>?</kbd></span><span>Abrir / cerrar esta ayuda</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GP-SNAP STUDIO (GROOVE GURUS SCENES, NAMES, 4 CTRLS & TAP TEMPO) -->
+  <div class="modal-backdrop hidden" id="gpSnapModal">
+    <div class="modal glass-card gpsnap-modal">
+      <div class="appear-head">
+        <div class="appear-head-left">
+          <div class="appear-head-ico" aria-hidden="true">
+            <svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </div>
+          <div>
+            <h2>GP-Snap · Escenas y CTRLs <span class="badge" id="gsVerBadge">v1.0.0</span></h2>
+            <div class="subtitle" id="gsPresetSub">Configurá nombres en el LCD, 4 CTRLs por escena y Tap Tempo en vivo vía 0x200C.</div>
+          </div>
+        </div>
+        <div class="row-gap">
+          <span class="badge" id="gsStorageBadge">0 / 42 presets</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnReloadGpSnap" title="Releer desde GP-200">↻</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCloseGpSnap" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+
+      <div class="gs-top-bar">
+        <div class="gs-tap-group">
+          <span class="eyebrow">TAP TEMPO DE GP-SNAP</span>
+          <div class="gs-seg" id="gsTapSeg">
+            <button type="button" class="gs-seg-btn active" data-gstap="preset">Por Preset</button>
+            <button type="button" class="gs-seg-btn" data-gstap="global">Global</button>
+            <button type="button" class="gs-seg-btn" data-gstap="disabled">TAP = CTRL 4</button>
+          </div>
+        </div>
+        <div class="hint" id="gsGuestsLbl">Bloques invitados (Delay/Reverb): 0 activos</div>
+      </div>
+
+      <div class="gs-info-strip" id="gsInfoStrip">
+        <span class="hint">Tip GP-Snap 1.0.0: al tocar una escena desde la PC suena al instante en tu GP-200; para encender los LEDs/LCD de Modo Escena en el pedal hacé doble toque físico en <strong>CTRL</strong>.</span>
+        <div class="row-gap" id="gsSavedSlotsRow"></div>
+      </div>
+
+      <div class="gs-diff-box hidden" id="gsDiffBox"></div>
+
+      <div class="gs-scenes-grid" id="gsScenesGrid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK CAPTURE & NAME SCENE (GP-SNAP) -->
+  <div class="modal-backdrop hidden" id="gsCaptureModal">
+    <div class="modal glass-card" style="max-width:480px;padding:20px 22px;display:flex;flex-direction:column;gap:14px;">
+      <div class="appear-head">
+        <div class="appear-head-left">
+          <span class="gs-sc-letter" id="gsCapBadge" style="width:32px;height:32px;font-size:14px;">A</span>
+          <div>
+            <h2 id="gsCapTitle">Capturar Escena A</h2>
+            <div class="subtitle">Elegí el nombre visible en el LCD de tu GP-200 (1–16 caracteres).</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseGsCap" aria-label="Cerrar">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <span class="eyebrow">NOMBRE EN EL LCD DE LA PEDALERA</span>
+        <input type="text" id="gsCapNameInp" maxlength="16" placeholder="Ej: CLEAN, CRUNCH, SOLO..." autocomplete="off">
+      </div>
+      <div class="gs-diff-box hidden" id="gsCapDiffBox"></div>
+      <div class="row-gap" style="justify-content:flex-end;margin-top:2px;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCancelGsCap">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnConfirmGsCap">● Guardar Escena en GP-Snap</button>
       </div>
     </div>
   </div>
@@ -1634,17 +1727,18 @@
           <div class="remote-qr-box" id="remoteQrBox"></div>
           <div class="remote-info-col">
             <div>
-              <span class="eyebrow" id="remoteIfaceLabel">URL EN TU RED LOCAL</span>
+              <span class="eyebrow" id="remoteIfaceLabel">CONEXIÓN EN TU RED LOCAL</span>
               <div class="remote-url-row">
-                <div class="remote-code" id="remoteUrlText">—</div>
-                <button type="button" class="btn btn-ghost btn-sm" id="btnCopyRemoteUrl" title="Copiar URL">Copiar</button>
+                <div class="remote-code" id="remoteUrlText">Dirección oculta · usá QR o Copiar</div>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnToggleRevealRemoteUrl" title="Mostrar u ocultar dirección local">Ver</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnCopyRemoteUrl" title="Copiar dirección">Copiar</button>
               </div>
             </div>
             <div>
               <span class="eyebrow">PIN DE ACCESO (4 DÍGITOS)</span>
               <div class="remote-pin" id="remotePinText">••••</div>
             </div>
-            <p class="hint" style="margin:0;">Abrí <strong>GP-200 Mod Studio</strong> en Android → <strong>Buscar PC</strong>, o escaneá el QR. También podés bajar el APK nativo:</p>
+            <p class="hint" style="margin:0;">Abrí <strong>Live Studio</strong> en Android → <strong>Buscar mi PC</strong>, o escaneá el QR. También podés bajar el APK nativo:</p>
             <div class="row-gap">
               <a class="btn btn-primary btn-sm" href="/api/mobile/apk" download><svg class="ui-ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg> Descargar APK Android</a>
               <a class="btn btn-ghost btn-sm" href="/api/mobile/offline-app" download><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg> App Offline (.html)</a>
@@ -1684,22 +1778,22 @@
           <div class="remote-bt-steps">
             <span class="eyebrow">CÓMO USARLO EN VIVO SIN WI-FI NI INTERNET</span>
             <ol>
-              <li>Tocá <strong>Activar Hotspot GP-200</strong> acá arriba (tu PC emite su propia red Wi-Fi privada en <code>10.42.0.1</code>).</li>
+              <li>Tocá <strong>Activar Hotspot GP-200</strong> acá arriba (tu PC emite su propia red Wi-Fi privada local).</li>
               <li>Unite con tu celular escaneando el QR Wi-Fi (si tu teléfono pregunta, tocá <strong>Mantener conexión sin internet</strong>).</li>
-              <li>Abrí <strong>Live Studio</strong> en tu celular Android → tocá <strong>Usar Hotspot PC (10.42.0.1)</strong> o <strong>Buscar PC</strong>.</li>
+              <li>Abrí <strong>Live Studio</strong> en tu celular Android → tocá <strong>Hotspot PC</strong> o <strong>Buscar mi PC</strong>.</li>
             </ol>
           </div>
         </div>
       </div>
 
-      <div class="status-box remote-fw-box" style="margin-top:12px;">
-        <div class="remote-fw-head">
+      <details class="status-box remote-fw-box" style="margin-top:12px;">
+        <summary class="remote-fw-head" style="cursor:pointer;list-style:none;">
           <strong id="remoteFwTitle">Firewall (ufw en Linux):</strong>
           <button type="button" class="btn btn-ghost btn-sm" id="btnCopyUfwCmd"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="8" y="2.5" width="8" height="3.5" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> Copiar comando</button>
-        </div>
-        <div class="hint" style="margin:4px 0 6px;">Corré esto una sola vez en terminal para habilitar tanto tu Wi-Fi de casa como el Hotspot GP-200 (10.42.0.1) y el autodescubrimiento:</div>
-        <code id="remoteUfwCmd" style="user-select:all;font-size:11px;display:block;word-break:break-all;">sudo ufw allow from 192.168.0.0/16 to any port 18420 proto tcp</code>
-      </div>
+        </summary>
+        <div class="hint" style="margin:6px 0;">Corré este comando una sola vez en terminal para habilitar tu red local, el Hotspot GP-200 y el autodescubrimiento:</div>
+        <code id="remoteUfwCmd" style="user-select:all;font-size:11px;display:block;word-break:break-all;"></code>
+      </details>
     </div>
   </div>
 
@@ -1768,13 +1862,49 @@
     </div>
   </div>
 
+  <!-- LIQUID GLASS CONFIRMATION MODAL -->
+  <div class="modal-backdrop hidden" id="lsConfirmModal" role="dialog" aria-modal="true" aria-labelledby="lsConfirmTitle" style="z-index:9900;">
+    <div class="modal-card ls-confirm-card">
+      <div class="ls-confirm-head">
+        <div class="ls-confirm-ico" id="lsConfirmIco" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+        <div>
+          <h3 id="lsConfirmTitle">Eliminar preset</h3>
+          <p class="ls-confirm-msg" id="lsConfirmMsg">Esta acción eliminará el preset guardado en tu biblioteca y no se puede deshacer.</p>
+        </div>
+      </div>
+      <div class="ls-confirm-detail hidden" id="lsConfirmDetail"></div>
+      <div class="ls-confirm-actions">
+        <button type="button" class="btn btn-ghost" id="lsConfirmCancel">Cancelar</button>
+        <button type="button" class="btn ls-confirm-ok" id="lsConfirmOk">Eliminar preset</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/pedal-art.js?v=183"></script>
+  <!-- STUDIO STATUSBAR -->
+  <footer class="studio-statusbar" aria-label="Barra de estado">
+    <div class="sb-left">
+      <span class="sb-live-dot"></span>
+      <span>En vivo: cada cambio suena al instante en tu GP-200 · nada se sobrescribe hasta Guardar</span>
+    </div>
+    <div class="sb-right">
+      <span><kbd>Ctrl</kbd>+<kbd>K</kbd> buscar</span>
+      <span><kbd>M</kbd> modelos</span>
+      <span><kbd>0</kbd>–<kbd>4</kbd> escenas</span>
+      <span><kbd>Espacio</kbd> tap tempo</span>
+      <span><kbd>Ctrl</kbd>+<kbd>S</kbd> guardar</span>
+    </div>
+  </footer>
+
+  <script src="/pedal-art.js?v=205"></script>
   <script src="/i18n.js?v=177"></script>
-  <script src="/gear-info.js"></script>
-  <script src="/app.js?v=183"></script>
+  <script src="/gear-info.js?v=203"></script>
+  <script src="/app.js?v=246"></script>
   <script src="/pc-studio.js?v=177"></script>
+  <script src="/studio-pro.js?v=238"></script>
 </body>
 </html>

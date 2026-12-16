@@ -104,7 +104,12 @@
     // Personalization Modal
     "Personalización": ["Personalization", "Personalização"],
     "PERSONALIZACIÓN UNIFICADA": ["UNIFIED PERSONALIZATION", "PERSONALIZAÇÃO UNIFICADA"],
-    "Temas, Pedales y Perillas": ["Themes, Pedals & Knobs", "Temas, Pedais e Knobs"],
+    "Apariencia, Pedales y Perillas": ["Appearance, Pedals & Knobs", "Aparência, Pedais e Knobs"],
+    "MODO VISUAL": ["DISPLAY MODE", "MODO VISUAL"],
+    "1. MODO VISUAL": ["1. DISPLAY MODE", "1. MODO VISUAL"],
+    "Eliminar preset guardado": ["Delete saved preset", "Excluir preset salvo"],
+    "Eliminar preset descargado": ["Delete downloaded preset", "Excluir preset baixado"],
+    "Eliminar preset": ["Delete preset", "Excluir preset"],
     "Elegí tema, idioma, pedales y perillas — todo se aplica en vivo.": [
       "Choose theme, language, pedals & knobs — changes apply live.",
       "Escolha tema, idioma, pedais e knobs — tudo aplica ao vivo.",
@@ -548,9 +553,9 @@
     "y abrí": ["and open", "e abra"],
     "Copiar comando": ["Copy command", "Copiar comando"],
     "Copiar URL": ["Copy URL", "Copiar URL"],
-    "Corré esto una sola vez en terminal para habilitar tanto tu Wi-Fi de casa como el Hotspot GP-200 (10.42.0.1) y el autodescubrimiento:": [
-      "Run this once in terminal to allow home Wi-Fi, GP-200 Hotspot (10.42.0.1), and auto-discovery:",
-      "Execute isso uma única vez no terminal para liberar o Wi-Fi de casa, o Hotspot GP-200 (10.42.0.1) e a autodescoberta:",
+    "Corré este comando una sola vez en terminal para habilitar tu red local, el Hotspot GP-200 y el autodescubrimiento:": [
+      "Run this command once in terminal to allow your local network, GP-200 Hotspot, and auto-discovery:",
+      "Execute este comando uma única vez no terminal para liberar sua rede local, o Hotspot GP-200 e a autodescoberta:",
     ],
 
     // Controls / EXP / Quick Knobs instructions

@@ -71,7 +71,7 @@ ANNOUNCEMENT_GAP_SEC = 0.035  # >= 30ms required after 0x0B announcement
 ACTION_TIMEOUT_SEC = 10.0
 MAX_FRMW_BYTES = 64 * 1024 * 1024
 STOCK_182_SHA256 = "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af"
-FLASH_LOGS_DIR = os.path.expanduser("~/Documentos/GP200/backups/flash-logs")
+from .paths import FLASH_LOGS_DIR
 
 
 # ---------------------------------------------------------------------------
@@ -277,11 +277,18 @@ def inspect_frmw_image(raw: bytes, filename: str = "firmware.bin") -> FrmwImage:
 
     digest = hashlib.sha256(raw).hexdigest()
     is_stock_182 = digest == STOCK_182_SHA256
-    has_mod_sig = any(sig in raw for sig in (b"MXE1", b"NAM1", b"A2L1", b"MX42"))
+    has_goaltoday_sig = any(sig in raw for sig in (b"MXE1", b"NAM1", b"A2L1", b"MX42"))
+    has_gpforge_sig = has_goaltoday_sig and any(sig in raw for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
+    has_gpsnap_sig = (b"GP-Snap" in raw) or (b"GPAJ" in raw and b"GG" in raw)
+    has_mod_sig = has_goaltoday_sig or has_gpsnap_sig
     if is_stock_182:
         label = "Valeton GP-200 Stock oficial V1.8.2 (SHA-256 verificado)"
-    elif has_mod_sig:
+    elif has_gpforge_sig:
+        label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + 72 efectos GPF1)"
+    elif has_goaltoday_sig:
         label = f"Goaltoday Custom Firmware Mod (base {version_pretty} · MXE1/NAM detectado)"
+    elif has_gpsnap_sig:
+        label = f"GP-Snap · Groove Gurus Mod (base {version_pretty} · Escenas/CTRL detectado)"
     else:
         label = f"Imagen FRMW GP-200 ({version_pretty})"
 
@@ -728,6 +735,31 @@ class WinMmBootloaderIo(BootloaderIo):
             None, ctypes.c_void_p, wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_size_t
         )
         self._cb_ref = CALLBACK_TYPE(self._on_midi_in)
+
+        # Explicit Win64 pointer-safe ctypes signatures (prevents 64-bit HMIDIIN/LPMIDIHDR truncation!)
+        w = self._winmm
+        w.midiInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD]
+        w.midiInOpen.restype = wintypes.UINT
+        w.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD]
+        w.midiOutOpen.restype = wintypes.UINT
+        w.midiInPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiInPrepareHeader.restype = wintypes.UINT
+        w.midiInAddBuffer.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiInAddBuffer.restype = wintypes.UINT
+        w.midiInUnprepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiInUnprepareHeader.restype = wintypes.UINT
+        w.midiInStart.argtypes = [ctypes.c_void_p]
+        w.midiInStop.argtypes = [ctypes.c_void_p]
+        w.midiInReset.argtypes = [ctypes.c_void_p]
+        w.midiInClose.argtypes = [ctypes.c_void_p]
+        w.midiOutPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiOutPrepareHeader.restype = wintypes.UINT
+        w.midiOutLongMsg.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiOutLongMsg.restype = wintypes.UINT
+        w.midiOutUnprepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+        w.midiOutUnprepareHeader.restype = wintypes.UINT
+        w.midiOutReset.argtypes = [ctypes.c_void_p]
+        w.midiOutClose.argtypes = [ctypes.c_void_p]
         self._closed = False
         self._rx_buf.clear()
         self._in_sysex = False
@@ -1107,10 +1139,10 @@ class NativeFirmwareFlasher:
         return self.get_status()
 
     def start_auto_update(self, target: str = "mod", preserve_nams: bool = True) -> dict:
-        """1-click online auto-update: fetches latest Mod (Goaltoday) or Stock (Valeton), preserves NAMs, and flashes."""
+        """1-click auto-update: Goaltoday Mod, GP-Snap (Groove Gurus), GP Forge (local verified .bin), or Stock (Valeton)."""
         target = (target or "mod").strip().lower()
-        if target not in ("mod", "stock"):
-            raise ValueError("Destino inválido: elegí 'mod' o 'stock'.")
+        if target not in ("mod", "gpsnap", "gpforge", "stock"):
+            raise ValueError("Destino inválido: elegí 'mod', 'gpsnap', 'gpforge' o 'stock'.")
         usb = detect_usb_mode()
         if not usb["platformSupported"]:
             raise RuntimeError(usb["message"])
@@ -1131,6 +1163,10 @@ class NativeFirmwareFlasher:
                     "message": (
                         "Buscando última versión del Mod Goaltoday..."
                         if target == "mod"
+                        else "Descargando GP-Snap (Groove Gurus) + Valeton Stock V1.8.2..."
+                        if target == "gpsnap"
+                        else "Verificando imagen local GP Forge (FRMW + SHA-256)..."
+                        if target == "gpforge"
                         else "Buscando última versión Stock oficial en valeton.net..."
                     ),
                     "startedAt": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -1171,6 +1207,20 @@ class NativeFirmwareFlasher:
                     preserve_nams=preserve_nams,
                     progress_cb=on_msg,
                 )
+            elif target == "gpsnap":
+                from . import gpsnap as gpsnap_mod
+
+                raw, fname, _ = gpsnap_mod.build_latest_gpsnap_bin(progress_cb=on_msg)
+            elif target == "gpforge":
+                local_gpf = fw_mod.find_local_gpforge_bin()
+                if not local_gpf or not os.path.isfile(local_gpf["path"]):
+                    raise RuntimeError(
+                        "No se encontró un archivo GP200_GPForge.bin local. Descargalo desde el Discord oficial de GP Forge y cargalo en esta tarjeta."
+                    )
+                on_msg(f"Cargando imagen local verificada {local_gpf['name']}...")
+                with open(local_gpf["path"], "rb") as gf:
+                    raw = gf.read()
+                fname = local_gpf["name"]
             else:
                 raw, fname, _ = fw_mod.fetch_latest_stock_bin(progress_cb=on_msg)
 

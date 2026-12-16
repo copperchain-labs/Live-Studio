@@ -268,7 +268,7 @@ class RemoteManager:
         if prev and prev != HOTSPOT_CON_NAME:
             rc, _, _ = _run_cmd(["nmcli", "connection", "up", prev], timeout=15.0)
             if rc == 0:
-                reconnected = f" Volviste a tu Wi-Fi '{prev}'."
+                reconnected = " Volviste a tu red Wi-Fi habitual."
         time.sleep(0.6)
         return {
             "ok": True,
@@ -330,7 +330,7 @@ class RemoteManager:
                 "ip": hs_ip,
                 "url": f"http://{hs_ip}:{self.port}/mobile",
                 "wifiQrSvg": make_qr_svg(wifi_qr_payload, size_px=172),
-                "prevWifi": self.cfg.get("prevWifiConn") or "",
+                "hasPrevWifi": bool(self.cfg.get("prevWifiConn")),
             },
             "ufwActive": is_ufw_active(),
             "ufwCmd": ufw_cmd,

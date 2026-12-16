@@ -48,6 +48,15 @@ window.PedalArt = (() => {
     return `#${[r, g, bl].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("")}`;
   }
 
+  // Pure-vector hardware desaturation for bypassed blocks (avoids WebKit2GTK 1x CSS filter rasterization!)
+  function desatHex(h, dim = 0.74) {
+    const c = hexRgb(h);
+    if (!c) return h;
+    const g = Math.round((0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) * dim);
+    const v = Math.max(12, Math.min(220, g)).toString(16).padStart(2, "0");
+    return `#${v}${v}${v}`;
+  }
+
   // Keep vibrant colors rich & punchy in Light Mode; only lift pitch-black/charcoal into warm studio cream/titanium
   function lightModeFinish(topHex, botHex, fallbackTop = "#ece3d2", fallbackBot = "#cfc2aa") {
     const isDarkNeutral = hexSat(topHex) < 0.24 && hexLuma(topHex) < 82;
@@ -678,18 +687,21 @@ window.PedalArt = (() => {
     `;
   }
 
+  let _uidSeq = 0;
+
   function renderRealistic(ef, light = false) {
     const P = themePalette(light ? "mono-light" : "color-dark");
-    const uid = `r_${light ? "l_" : ""}${ef.familyName || "X"}_${ef.module ?? 0}_${ef.family ?? 0}_${ef.ordinal ?? 0}`;
+    const uid = `r_${light ? "l_" : ""}${ef.familyName || "X"}_${++_uidSeq}`;
     const k0 = normParam(ef, 0, 0.5), k1 = normParam(ef, 1, 0.5), k2 = normParam(ef, 2, 0.5);
     const col = FAMILY_HEX[ef.familyName] || "#f97316";
     const plate = esc(ef.algorithmName.slice(0, 11).toUpperCase());
 
     const stripPrefix = (s) => String(s || "").replace(/^(?:IR|NAM|SnapTone)\s*\d+\s*[·:\-_]?\s*/i, "").trim();
     const isEmptySlot = (s) => !s || /^(vac[ií]o|empty|none|---|\d+)$/i.test(s);
+    const normModelText = (raw) => String(raw || "").replace(/[_\-./]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 
     const matchAmpByName = (raw) => {
-      const n = String(raw || "").toLowerCase();
+      const n = normModelText(raw);
       if (!n) return null;
       const base = {
         badge: _shortPlate(stripPrefix(raw) || raw, 9), tolexTop: "#2b2f3a", tolexBot: "#0c0e14",
@@ -697,73 +709,179 @@ window.PedalArt = (() => {
         accent: "#f87171", jewel: "#ef4444", knobCol: "#111318", ptrCol: "#ffffff",
         pattern: "mesh", eq5: false, leds4: false, glow: "#f59e0b",
       };
-      if (/tweedy|tweed|bellman|bassman|champ|5e3|59/.test(n))
-        return { ...base, badge: /bell|bassman/.test(n) ? "BASSMAN" : "TWEED", tolexTop: "#c8964b", tolexBot: "#7c5620", grille: "#6b4722", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#fde047", knobCol: "#18181b", pattern: "tweed", glow: "#c8964b" };
+      // ==================== GP FORGE (NEURAL-STYLE REAL HARDWARE AMP SKINS) ====================
+      if (/gp\s*-\s*fortin|fortin\s*nameless|nameless/.test(n))
+        return { ...base, badge: "NAMELESS", realModel: "Fortin Nameless Suite X", tolexTop: "#16171d", tolexBot: "#07080a", grille: "#180a0d", panelTop: "#22242c", panelBot: "#0d0e12", accent: "#ef4444", jewel: "#ef4444", knobCol: "#111318", ptrCol: "#ef4444", pattern: "bars", glow: "#ef4444" };
+      if (/gp\s*nts\s*clean|nts\s*cl/.test(n))
+        return { ...base, badge: "NTS CLN", realModel: "Fortin NTS (Clean)", tolexTop: "#262a33", tolexBot: "#0d0f14", grille: "#171a21", panelTop: "#d4dce6", panelBot: "#7e8a9c", accent: "#7dd3fc", jewel: "#38bdf8", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "mesh", glow: "#38bdf8" };
+      if (/gp\s*nts\b|fortin\s*nts/.test(n))
+        return { ...base, badge: "FORT NTS", realModel: "Fortin NTS (High-Gain)", tolexTop: "#17181d", tolexBot: "#070709", grille: "#282b33", panelTop: "#25272e", panelBot: "#0f1014", accent: "#f87171", jewel: "#ef4444", knobCol: "#d4d4d8", ptrCol: "#111", pattern: "treadplate", glow: "#ef4444" };
+      if (/gp\s*petrucci|jp-?2c/.test(n))
+        return { ...base, badge: "JP-2C", realModel: "Mesa/Boogie JP-2C (Petrucci)", tolexTop: "#1b1e27", tolexBot: "#090b10", grille: "#13161f", panelTop: "#272b36", panelBot: "#101218", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#111318", ptrCol: "#38bdf8", eq5: true, pattern: "mesh", glow: "#38bdf8" };
+      if (/gp\s*gojira\s*rust|gojira\s*rust/.test(n))
+        return { ...base, badge: "5150 RST", realModel: "EVH 5150 III 'Rust' (Gojira)", tolexTop: "#6b3320", tolexBot: "#2c1209", grille: "#241510", panelTop: "#7c4328", panelBot: "#3a1d10", accent: "#fb923c", jewel: "#f97316", knobCol: "#f5efe6", ptrCol: "#1c120d", pattern: "stripes", glow: "#f97316" };
+      if (/gp\s*gojira|gojira\s*hot/.test(n))
+        return { ...base, badge: "5150 HOT", realModel: "EVH 5150 III 'Hot' (Gojira)", tolexTop: "#1e171b", tolexBot: "#090709", grille: "#1f0c10", panelTop: "#4a141b", panelBot: "#1c070a", accent: "#f87171", jewel: "#ef4444", knobCol: "#f8fafc", ptrCol: "#111", pattern: "stripes", glow: "#ef4444" };
+      if (/gp\s*asato\s*3/.test(n))
+        return { ...base, badge: "ASATO 3", realModel: "Bogner/Soldano (Asato Amp 3)", tolexTop: "#1f2a44", tolexBot: "#0b1120", grille: "#151d30", panelTop: "#d4dce6", panelBot: "#7a869a", accent: "#60a5fa", jewel: "#38bdf8", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "mesh", glow: "#38bdf8" };
+      if (/gp\s*asato\s*2/.test(n))
+        return { ...base, badge: "ASATO 2", realModel: "Boutique Crunch (Asato Amp 2)", tolexTop: "#541e29", tolexBot: "#240a10", grille: "#9c8258", panelTop: "#cfa95a", panelBot: "#876929", accent: "#fde047", jewel: "#f59e0b", knobCol: "#faf5eb", ptrCol: "#18181b", pattern: "tweed", glow: "#f59e0b" };
+      if (/gp\s*asato\b/.test(n))
+        return { ...base, badge: "ASATO CL", realModel: "Morgan Clean (Asato Amp 1)", tolexTop: "#dfd1b7", tolexBot: "#9e8b6a", grille: "#574128", panelTop: "#422e1b", panelBot: "#1f140b", accent: "#fbbf24", jewel: "#fbbf24", knobCol: "#faf5eb", ptrCol: "#1c140c", pattern: "tweed", glow: "#d9a05b" };
+      if (/gp\s*henson\s*pink/.test(n))
+        return { ...base, badge: "PINK AMP", realModel: "Tim Henson 'Pink' (Mod JCM800)", tolexTop: "#ec8aad", tolexBot: "#9d3962", grille: "#c9a57e", panelTop: "#e6c675", panelBot: "#a88332", accent: "#fbcfe8", jewel: "#f472b6", knobCol: "#fffdf8", ptrCol: "#3b1224", pattern: "diamond", glow: "#f472b6" };
+      if (/gp\s*henson\s*cherub/.test(n))
+        return { ...base, badge: "CHERUBS", realModel: "Tim Henson 'Cherubs' Crunch", tolexTop: "#efe6d6", tolexBot: "#b2a186", grille: "#614c33", panelTop: "#d8b468", panelBot: "#91702d", accent: "#fde68a", jewel: "#fbbf24", knobCol: "#261e16", ptrCol: "#fffdf7", pattern: "diamond", glow: "#eab308" };
+      if (/gp\s*henson\s*rose/.test(n))
+        return { ...base, badge: "ROSES", realModel: "Tim Henson 'Roses' Acoustic/Clean", tolexTop: "#641a32", tolexBot: "#2a0915", grille: "#3d1423", panelTop: "#d69ca5", panelBot: "#8a4854", accent: "#fda4af", jewel: "#fb7185", knobCol: "#fffaf5", ptrCol: "#3b0d1b", pattern: "diamond", glow: "#fb7185" };
+      if (/gp\s*plini/.test(n))
+        return { ...base, badge: "PLINI CL", realModel: "Roland JC / Friedman (Plini)", tolexTop: "#242934", tolexBot: "#0d1016", grille: "#2e3545", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "silver", glow: "#38bdf8" };
+      if (/gp\s*ac20|morgan\s*ac20/.test(n))
+        return { ...base, badge: "AC20 DLX", realModel: "Morgan AC20 Deluxe", tolexTop: "#243a40", tolexBot: "#0f1b1f", grille: "#7e735f", panelTop: "#dce2ea", panelBot: "#8c96a6", accent: "#fbbf24", jewel: "#f59e0b", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "diamond", glow: "#2dd4bf" };
+      if (/gp\s*nolly/.test(n))
+        return { ...base, badge: "NOLLY 51", realModel: "Peavey 5150 Block Letter (Nolly)", tolexTop: "#1b1f27", tolexBot: "#090b0f", grille: "#141821", panelTop: "#363c48", panelBot: "#181b22", accent: "#22d3ee", jewel: "#22d3ee", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#22d3ee" };
+      if (/gp\s*soldano/.test(n))
+        return { ...base, badge: "SLO-100", realModel: "Soldano SLO-100 X", tolexTop: "#6d28d9", tolexBot: "#2e1065", grille: "#1b102c", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#d8b4fe", jewel: "#c084fc", knobCol: "#ffffff", ptrCol: "#111", pattern: "mesh", glow: "#a855f7" };
+      if (/gp\s*abasi\s*clean/.test(n))
+        return { ...base, badge: "ABASI CL", realModel: "Archetype: Abasi (Clean)", tolexTop: "#342d23", tolexBot: "#14110d", grille: "#54452d", panelTop: "#d4c096", panelBot: "#8b7750", accent: "#34d399", jewel: "#34d399", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "tweed", glow: "#34d399" };
+      if (/gp\s*abasi\s*rhythm/.test(n))
+        return { ...base, badge: "ABASI RH", realModel: "Archetype: Abasi (Rhythm)", tolexTop: "#27211d", tolexBot: "#0d0b09", grille: "#241914", panelTop: "#4b3326", panelBot: "#1f140e", accent: "#fb923c", jewel: "#f97316", knobCol: "#f8fafc", ptrCol: "#111", pattern: "bars", glow: "#f97316" };
+      if (/gp\s*abasi\s*lead/.test(n))
+        return { ...base, badge: "ABASI LD", realModel: "Archetype: Abasi (Lead)", tolexTop: "#231c30", tolexBot: "#0b0812", grille: "#171222", panelTop: "#383152", panelBot: "#181426", accent: "#facc15", jewel: "#facc15", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#a78bfa" };
+      if (/gp\s*misha\s*clean/.test(n))
+        return { ...base, badge: "MISHA CL", realModel: "Peavey Invective Clean (Misha)", tolexTop: "#1f2e45", tolexBot: "#0b1220", grille: "#27374f", panelTop: "#d4dde8", panelBot: "#7d8da3", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "silver", glow: "#38bdf8" };
+      if (/gp\s*misha\s*rhythm/.test(n))
+        return { ...base, badge: "INVECTV", realModel: "Peavey Invective Rhythm (Misha)", tolexTop: "#191c24", tolexBot: "#08090d", grille: "#121722", panelTop: "#293040", panelBot: "#11151f", accent: "#60a5fa", jewel: "#3b82f6", knobCol: "#f8fafc", ptrCol: "#111", pattern: "stripes", glow: "#3b82f6" };
+      if (/gp\s*misha\s*lead/.test(n))
+        return { ...base, badge: "MISHA LD", realModel: "Peavey Invective Lead (Misha)", tolexTop: "#28151d", tolexBot: "#0c0609", grille: "#291018", panelTop: "#4f1a27", panelBot: "#1e090f", accent: "#fb7185", jewel: "#f43f5e", knobCol: "#f8fafc", ptrCol: "#111", pattern: "bars", glow: "#f43f5e" };
+      if (/gp\s*mgf/.test(n))
+        return { ...base, badge: "FORT CALI", realModel: "Fortin Cali High-Gain (GPF)", tolexTop: "#242922", tolexBot: "#0c0e0b", grille: "#181c16", panelTop: "#3d4539", panelBot: "#1a1e18", accent: "#fbbf24", jewel: "#fbbf24", knobCol: "#111318", ptrCol: "#fbbf24", pattern: "mesh", glow: "#eab308" };
+      if (/octopus|parallax/.test(n))
+        return { ...base, badge: "PARALLAX", realModel: "Neural DSP Parallax X (Bass)", tolexTop: "#25193d", tolexBot: "#0c0816", grille: "#181029", panelTop: "#42246b", panelBot: "#1b0e2e", accent: "#22d3ee", jewel: "#22d3ee", knobCol: "#14101f", ptrCol: "#22d3ee", eq5: true, pattern: "mesh", glow: "#a855f7" };
+
+      // ==================== VALETON GP-200 OFFICIAL MANUAL AMP MODELS + NAM REAL-WORLD AMP RECOGNITION ====================
+      if (/bellman|bassman|5f6|\b59\b/.test(n))
+        return { ...base, badge: "59 BASSMN", realModel: /59b/.test(n) ? "Fender '59 Bassman (Bright)" : "Fender '59 Bassman (Normal)", tolexTop: "#c8964b", tolexBot: "#7c5620", grille: "#6b4722", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#fde047", knobCol: "#18181b", pattern: "tweed", glow: "#c8964b" };
+      if (/tweedy|tweed|champ|5e3|5f1/.test(n))
+        return { ...base, badge: /champ|5f1/.test(n) ? "CHAMP" : "TWD DLX", realModel: /champ|5f1/.test(n) ? "Fender Tweed Champ" : "Fender Tweed Deluxe", tolexTop: "#c8964b", tolexBot: "#7c5620", grille: "#6b4722", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#fde047", knobCol: "#18181b", pattern: "tweed", glow: "#c8964b" };
       if (/silver\s?twin|silverface/.test(n))
-        return { ...base, badge: "SILVER", tolexTop: "#252932", tolexBot: "#0e1015", grille: "#334155", panelTop: "#e2e8f0", panelBot: "#cbd5e1", accent: "#38bdf8", jewel: "#38bdf8", pattern: "silver", glow: "#38bdf8" };
-      if (/dark\s?twin|dark\s?dlx|dark\s?vib|fender|twin\s?rev|deluxe|princeton|blackface|vibro/.test(n))
-        return { ...base, badge: /dlx|deluxe/.test(n) ? "DELUXE" : (/princ/.test(n) ? "PRINCETN" : (/vib/.test(n) ? "VIBRO" : "TWIN")), tolexTop: "#22252e", tolexBot: "#0b0d12", grille: "#2c3340", panelTop: "#18181b", panelBot: "#09090b", accent: "#38bdf8", pattern: "silver", glow: "#38bdf8" };
-      if (/supdual|supro/.test(n))
-        return { ...base, badge: "SUPRO", tolexTop: "#1e3a5f", tolexBot: "#0f1e36", grille: "#d6ccb8", panelTop: "#1e293b", panelBot: "#0f172a", accent: "#fbbf24", pattern: "tweed", glow: "#fbbf24" };
-      if (/foxy|vox|ac\s?30|ac\s?15|top\s?boost/.test(n))
-        return { ...base, badge: /15/.test(n) ? "AC15" : (/bass/.test(n) ? "VOX B" : "AC30"), tolexTop: "#3b2328", tolexBot: "#180d10", grille: "#4a232a", panelTop: "#7f1d1d", panelBot: "#450a0a", accent: "#fca5a5", knobCol: "#fef3c7", ptrCol: "#18181b", pattern: "diamond", glow: "#b91c1c" };
-      if (/j-?120|jc-?120|roland|jazz\s?chorus/.test(n))
-        return { ...base, badge: "JC-120", tolexTop: "#1f242d", tolexBot: "#0b0d12", grille: "#141820", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#38bdf8", jewel: "#38bdf8", pattern: "silver", glow: "#38bdf8" };
-      if (/match|dc\s?30|ch\s?30|clubman/.test(n))
-        return { ...base, badge: "DC-30", tolexTop: "#2e2b33", tolexBot: "#121016", grille: "#38322c", panelTop: "#d6c7a9", panelBot: "#9e8d6d", accent: "#f59e0b", jewel: "#f59e0b", knobCol: "#18181b", pattern: "diamond", glow: "#f59e0b" };
-      if (/l-?star|lone\s?star/.test(n))
-        return { ...base, badge: "L-STAR", tolexTop: "#1d3557", tolexBot: "#0d1b2a", grille: "#bfa67a", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#60a5fa", jewel: "#3b82f6", pattern: "tweed", glow: "#38bdf8" };
+        return { ...base, badge: "SF TWIN", realModel: "Fender Silverface Twin Reverb", tolexTop: "#252932", tolexBot: "#0e1015", grille: "#334155", panelTop: "#e2e8f0", panelBot: "#cbd5e1", accent: "#38bdf8", jewel: "#38bdf8", pattern: "silver", glow: "#38bdf8" };
+      if (/dark\s?twin|dark\s?dlx|dark\s?vib|fender|twin\s?rev|\btwin\b|deluxe|drri|princeton|blackface|vibro|super\s?rev|hot\s?rod|blues\s?jr|blues\s?junior|pro\s?junior|showman|bandmaster|ab763|6g16/.test(n)) {
+        const isDlx = /dlx|deluxe|drri/.test(n);
+        const isPrinc = /princ/.test(n);
+        const isVib = /vib|6g16/.test(n);
+        const isSuper = /super\s?rev/.test(n);
+        const isHr = /hot\s?rod|blues\s?j/.test(n);
+        return {
+          ...base,
+          badge: isDlx ? "DLX REV" : (isPrinc ? "PRINCETN" : (isVib ? "63 VIBRO" : (isSuper ? "SUP REV" : (isHr ? "HOT ROD" : "65 TWIN")))),
+          realModel: isDlx ? "Fender Deluxe Reverb" : (isPrinc ? "Fender Princeton Reverb" : (isVib ? "Fender '63 Vibroverb" : (isSuper ? "Fender Super Reverb" : (isHr ? "Fender Hot Rod / Blues Jr" : "Fender '65 Twin Reverb")))),
+          tolexTop: "#22252e", tolexBot: "#0b0d12", grille: "#2c3340", panelTop: "#18181b", panelBot: "#09090b", accent: "#38bdf8", pattern: "silver", glow: "#38bdf8",
+        };
+      }
+      if (/supdual|supro|black\s?mag/.test(n))
+        return { ...base, badge: /od/.test(n) ? "SUPRO OD" : (/cl/.test(n) ? "SUPRO CL" : "SUPRO"), realModel: /od/.test(n) ? "Supro Dual-Tone 1624T (Drive)" : (/cl/.test(n) ? "Supro Dual-Tone 1624T (Clean)" : "Supro Dual-Tone 1624T"), tolexTop: "#1e3a5f", tolexBot: "#0f1e36", grille: "#d6ccb8", panelTop: "#1e293b", panelBot: "#0f172a", accent: "#fbbf24", pattern: "tweed", glow: "#fbbf24" };
+      if (/foxy\s?bass|ac\s?100/.test(n))
+        return { ...base, badge: "AC-100 B", realModel: "Vox AC-100 Bass Amp", tolexTop: "#331e24", tolexBot: "#140b0e", grille: "#4a232a", panelTop: "#7f1d1d", panelBot: "#450a0a", accent: "#fca5a5", knobCol: "#fef3c7", ptrCol: "#18181b", pattern: "diamond", glow: "#b91c1c" };
+      if (/foxy|\bvox\b|ac\s?30|ac\s?15|ac\s?10|ac\s?4|top\s?boost|tb30/.test(n)) {
+        const is15 = /15/.test(n);
+        const isN = /30n/.test(n);
+        return {
+          ...base,
+          badge: is15 ? "VOX AC15" : (isN ? "VOX AC30" : "AC30 TB"),
+          realModel: is15 ? "Vox AC15 Top Boost" : (isN ? "Vox AC30HW (Normal)" : "Vox AC30HW (Top Boost)"),
+          tolexTop: "#3b2328", tolexBot: "#180d10", grille: "#4a232a", panelTop: "#7f1d1d", panelBot: "#450a0a", accent: "#fca5a5", knobCol: "#fef3c7", ptrCol: "#18181b", pattern: "diamond", glow: "#b91c1c",
+        };
+      }
+      if (/j\s?120|jc\s?120|jc\s?40|roland|jazz\s?chorus/.test(n))
+        return { ...base, badge: "JC-120", realModel: "Roland JC-120 Jazz Chorus", tolexTop: "#1f242d", tolexBot: "#0b0d12", grille: "#141820", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#38bdf8", jewel: "#38bdf8", pattern: "silver", glow: "#38bdf8" };
+      if (/matchless|\bmatch\b|dc\s?30|ch\s?30|hc\s?30|\bc30\b|clubman|chieftain|spitfire/.test(n))
+        return { ...base, badge: /dc\s?30|\bc30\b/.test(n) ? "DC-30" : "CHIEFTN", realModel: /dc\s?30|\bc30\b/.test(n) ? "Matchless DC-30" : (/od/.test(n) ? "Matchless Chieftain 212 (Drive)" : "Matchless Chieftain 212 (Clean)"), tolexTop: "#2e2b33", tolexBot: "#121016", grille: "#38322c", panelTop: "#d6c7a9", panelBot: "#9e8d6d", accent: "#f59e0b", jewel: "#f59e0b", knobCol: "#18181b", pattern: "diamond", glow: "#f59e0b" };
+      if (/l\s?star|lone\s?star/.test(n))
+        return { ...base, badge: "LONE STR", realModel: /od/.test(n) ? "Mesa/Boogie Lone Star (Ch 2)" : "Mesa/Boogie Lone Star (Ch 1)", tolexTop: "#1d3557", tolexBot: "#0d1b2a", grille: "#bfa67a", panelTop: "#e2e8f0", panelBot: "#94a3b8", accent: "#60a5fa", jewel: "#3b82f6", pattern: "tweed", glow: "#38bdf8" };
       if (/bogsv|shiva/.test(n))
-        return { ...base, badge: "SHIVA", tolexTop: "#262421", tolexBot: "#0f0e0d", grille: "#c2b296", panelTop: "#1f1d1b", panelBot: "#0c0b0a", accent: "#fbbf24", knobCol: "#f8fafc", ptrCol: "#111", pattern: "tweed", glow: "#fbbf24" };
+        return { ...base, badge: "SHIVA", realModel: /od/.test(n) ? "Bogner Shiva 20th Anniv. (Ch 2)" : "Bogner Shiva 20th Anniv. (Ch 1)", tolexTop: "#262421", tolexBot: "#0f0e0d", grille: "#c2b296", panelTop: "#1f1d1b", panelBot: "#0c0b0a", accent: "#fbbf24", knobCol: "#f8fafc", ptrCol: "#111", pattern: "tweed", glow: "#fbbf24" };
       if (/bog\s?blue|ecstasy\s?blue|xtc\s?bl/.test(n))
-        return { ...base, badge: "XTC BL", tolexTop: "#232733", tolexBot: "#0c0e14", grille: "#181c26", panelTop: "#1e3a8a", panelBot: "#0f172a", accent: "#60a5fa", jewel: "#3b82f6", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#38bdf8" };
-      if (/bog\s?red|ecstasy|xtc|bogner|uberschall/.test(n))
-        return { ...base, badge: "BOGNER", tolexTop: "#2d1b20", tolexBot: "#0f090b", grille: "#1f1215", panelTop: "#7f1d1d", panelBot: "#3b0a0a", accent: "#f87171", jewel: "#ef4444", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#ef4444" };
-      if (/z38|dr\.?\s?z|maz/.test(n))
-        return { ...base, badge: "MAZ 38", tolexTop: "#6b1d2f", tolexBot: "#300a13", grille: "#a8987e", panelTop: "#18181b", panelBot: "#09090b", accent: "#fda4af", knobCol: "#f8fafc", ptrCol: "#111", pattern: "tweed", glow: "#ef4444" };
-      if (/knights|hiwatt|morgan|dr103/.test(n))
-        return { ...base, badge: "HIWATT", tolexTop: "#1e222b", tolexBot: "#090b0f", grille: "#202530", panelTop: "#1e3a5f", panelBot: "#0f1e36", accent: "#93c5fd", pattern: "mesh", glow: "#60a5fa" };
-      if (/bad-?kt|bad\s?cat|hot\s?cat/.test(n))
-        return { ...base, badge: "BADCAT", tolexTop: "#1c1c21", tolexBot: "#09090b", grille: "#15151a", panelTop: "#18181b", panelBot: "#09090b", accent: "#facc15", jewel: "#facc15", pattern: "mesh", glow: "#facc15" };
-      if (/solo\s?100|soldano|slo/.test(n))
-        return { ...base, badge: "SLO100", tolexTop: "#581c87", tolexBot: "#2e1065", grille: "#1a1026", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#d8b4fe", jewel: "#a855f7", knobCol: "#ffffff", ptrCol: "#111", pattern: "mesh", glow: "#a855f7" };
-      if (/^uk |marshall|jcm|plexi|jtm|jubilee|dsl|jvm|1959|1987/.test(n))
-        return { ...base, badge: /800/.test(n) ? "JCM800" : (/900/.test(n) ? "JCM900" : (/plexi|slp|1959/.test(n) ? "PLEXI" : (/jtm|45/.test(n) ? "JTM45" : "MARSH"))), tolexTop: "#1f2229", tolexBot: "#0a0c10", grille: "#14161c", panelTop: "#e6be53", panelBot: "#9e7a22", accent: "#facc15", knobCol: "#18181b", ptrCol: "#facc15", pattern: "mesh", glow: "#facc15" };
-      if (/flagman|friedman|be-?100|be-?50|dirty\s?shirley/.test(n))
-        return { ...base, badge: "BE-100", tolexTop: "#1a1c22", tolexBot: "#090a0d", grille: "#121318", panelTop: "#27272a", panelBot: "#18181b", accent: "#f59e0b", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#f59e0b" };
-      if (/mess2c|mess4|mark\s?(ii|iv|v|2|4|5)|jp2c/.test(n))
-        return { ...base, badge: /2c|ii/.test(n) ? "MK IIC+" : "MARK IV", tolexTop: "#1c1e24", tolexBot: "#090a0d", grille: "#14161b", panelTop: "#27272a", panelBot: "#09090b", accent: "#38bdf8", eq5: true, pattern: "mesh", glow: "#38bdf8" };
-      if (/mess\s?dual|mess\s?bass|mesa|recto|rectifier|boogie/.test(n))
-        return { ...base, badge: /bass/.test(n) ? "M-BASS" : "RECTO", tolexTop: "#22242b", tolexBot: "#0b0c10", grille: "#3f4450", panelTop: "#71717a", panelBot: "#27272a", accent: "#ef4444", knobCol: "#d4d4d8", ptrCol: "#111", pattern: "treadplate", glow: "#ef4444" };
-      if (/juice|orange|rockerverb|ad30|terror|or120/.test(n))
-        return { ...base, badge: "ORANGE", tolexTop: "#f97316", tolexBot: "#9a3412", grille: "#7c4d21", panelTop: "#f8fafc", panelBot: "#cbd5e1", accent: "#fb923c", knobCol: "#18181b", pattern: "tweed", glow: "#f97316" };
-      if (/ev\s?51|evh|5150|6505|peavey/.test(n))
-        return { ...base, badge: /6505/.test(n) ? "6505" : "5150", tolexTop: "#f1f5f9", tolexBot: "#94a3b8", grille: "#0f172a", panelTop: "#18181b", panelBot: "#09090b", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#ffffff", ptrCol: "#111", pattern: "stripes", glow: "#38bdf8" };
-      if (/eagle|power\s?ld|engl|savage|powerball|fireball/.test(n))
-        return { ...base, badge: /power/.test(n) ? "PWRBL" : "ENGL", tolexTop: "#181a20", tolexBot: "#07080b", grille: "#2a0d10", panelTop: "#27272a", panelBot: "#09090b", accent: "#ef4444", jewel: "#ef4444", pattern: "bars", glow: "#ef4444" };
-      if (/dizz|diezel|vh4|herbert/.test(n))
-        return { ...base, badge: "VH4", tolexTop: "#181a20", tolexBot: "#07080b", grille: "#14161c", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#38bdf8", jewel: "#38bdf8", leds4: true, pattern: "mesh", glow: "#38bdf8" };
-      if (/dumble|ods|two-?rock/.test(n))
-        return { ...base, badge: "DUMBLE", tolexTop: "#9a7b56", tolexBot: "#57422a", grille: "#3d2f20", panelTop: "#18181b", panelBot: "#09090b", accent: "#fde68a", knobCol: "#f8fafc", ptrCol: "#111", pattern: "tweed", glow: "#d9a05b" };
-      if (/classic\s?bass|ampeg|svt/.test(n))
-        return { ...base, badge: "SVT", tolexTop: "#1c2029", tolexBot: "#090b10", grille: "#2b3648", panelTop: "#1e293b", panelBot: "#0f172a", accent: "#60a5fa", jewel: "#38bdf8", pattern: "diamond", glow: "#38bdf8" };
-      if (/mini\s?bass|markbass/.test(n))
-        return { ...base, badge: "MK-BASS", tolexTop: "#18181b", tolexBot: "#09090b", grille: "#111", panelTop: "#eab308", panelBot: "#a16207", accent: "#facc15", jewel: "#facc15", pattern: "mesh", glow: "#facc15" };
-      if (/bass\s?pre|darkglass|b7k/.test(n))
-        return { ...base, badge: "B7K", tolexTop: "#27272a", tolexBot: "#09090b", grille: "#18181b", panelTop: "#3f3f46", panelBot: "#18181b", accent: "#38bdf8", jewel: "#38bdf8", pattern: "mesh", glow: "#38bdf8" };
-      if (/ac\s?pre|acoustic|fishman|baggs/.test(n))
-        return { ...base, badge: "AC-PRE", tolexTop: "#7c4a21", tolexBot: "#3b1f0b", grille: "#4a2c14", panelTop: "#d4af37", panelBot: "#856218", accent: "#fde047", pattern: "tweed", glow: "#d9a05b" };
+        return { ...base, badge: "XTC BLUE", realModel: /bluem/.test(n) ? "Bogner Ecstasy Blue (Modern)" : "Bogner Ecstasy Blue (Vintage)", tolexTop: "#232733", tolexBot: "#0c0e14", grille: "#181c26", panelTop: "#1e3a8a", panelBot: "#0f172a", accent: "#60a5fa", jewel: "#3b82f6", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#38bdf8" };
+      if (/bog\s?red|ecstasy|xtc|bogner|uberschall|\buber\b|helios|atma/.test(n))
+        return { ...base, badge: /uber/.test(n) ? "UBERSCHL" : "XTC RED", realModel: /uber/.test(n) ? "Bogner Überschall" : (/redm/.test(n) ? "Bogner Ecstasy Red (Modern)" : "Bogner Ecstasy Red (Vintage)"), tolexTop: "#2d1b20", tolexBot: "#0f090b", grille: "#1f1215", panelTop: "#7f1d1d", panelBot: "#3b0a0a", accent: "#f87171", jewel: "#ef4444", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#ef4444" };
+      if (/z38|dr\s?z|\bmaz\b|z\s?wreck|carmen\s?ghia/.test(n))
+        return { ...base, badge: "MAZ 38", realModel: /od/.test(n) ? "Dr. Z Maz 38 Sr. (Drive)" : "Dr. Z Maz 38 Sr. (Clean)", tolexTop: "#6b1d2f", tolexBot: "#300a13", grille: "#a8987e", panelTop: "#18181b", panelBot: "#09090b", accent: "#fda4af", knobCol: "#f8fafc", ptrCol: "#111", pattern: "tweed", glow: "#ef4444" };
+      if (/knights|pendragon|grindrod/.test(n))
+        return { ...base, badge: "PENDRGN", realModel: /od/.test(n) ? "Grindrod Pendragon PG20C (Drive)" : (/\+/.test(n) ? "Grindrod Pendragon PG20C (Bright)" : "Grindrod Pendragon PG20C (Clean)"), tolexTop: "#1e222b", tolexBot: "#090b0f", grille: "#202530", panelTop: "#1e3a5f", panelBot: "#0f1e36", accent: "#93c5fd", pattern: "mesh", glow: "#60a5fa" };
+      if (/hiwatt|dr103|dr504|custom\s?100/.test(n))
+        return { ...base, badge: "HIWATT", realModel: "Hiwatt DR103 Custom 100", tolexTop: "#1e222b", tolexBot: "#090b0f", grille: "#202530", panelTop: "#1e3a5f", panelBot: "#0f1e36", accent: "#93c5fd", pattern: "mesh", glow: "#60a5fa" };
+      if (/bad\s?kt|bad\s?cat|hot\s?cat/.test(n))
+        return { ...base, badge: "HOT CAT", realModel: /od/.test(n) ? "Bad Cat Hot Cat 30 (Drive)" : "Bad Cat Hot Cat 30 (Clean)", tolexTop: "#1c1c21", tolexBot: "#09090b", grille: "#15151a", panelTop: "#18181b", panelBot: "#09090b", accent: "#facc15", jewel: "#facc15", pattern: "mesh", glow: "#facc15" };
+      if (/solo\s?100|soldano|\bslo\b|slo\s?100|slo\s?30|avenger/.test(n))
+        return { ...base, badge: /30/.test(n) ? "SLO-30" : "SLO-100", realModel: /cl/.test(n) ? "Soldano SLO-100 (Clean)" : (/od/.test(n) ? "Soldano SLO-100 (Crunch)" : "Soldano SLO-100 (Lead)"), tolexTop: "#581c87", tolexBot: "#2e1065", grille: "#1a1026", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#d8b4fe", jewel: "#a855f7", knobCol: "#ffffff", ptrCol: "#111", pattern: "mesh", glow: "#a855f7" };
+      if (/mess\s?2c|mess\s?4|mark\s?(ii|iii|iv|v|2|3|4|5)\b|iic|jp\s?2c/.test(n))
+        return { ...base, badge: /2c|ii\b|iic/.test(n) ? "MK IIC+" : (/mark\s?(v|5)\b/.test(n) ? "MARK V" : "MARK IV"), realModel: /2c|ii\b|iic/.test(n) ? "Mesa/Boogie Mark IIC+" : (/mark\s?(v|5)\b/.test(n) ? "Mesa/Boogie Mark V" : "Mesa/Boogie Mark IV (Lead)"), tolexTop: "#1c1e24", tolexBot: "#090a0d", grille: "#14161b", panelTop: "#27272a", panelBot: "#09090b", accent: "#38bdf8", eq5: true, pattern: "mesh", glow: "#38bdf8" };
+      if (/^uk |marshall|jcm|plexi|jtm|jmp|jubilee|dsl|jvm|1959|1987|2203|2204|2555|\bafd\b|super\s?lead/.test(n)) {
+        const b = /800|2203|2204/.test(n) ? "JCM800" : (/900/.test(n) ? "JCM900" : (/jvm/.test(n) ? "JVM410" : (/dsl/.test(n) ? "DSL100" : (/jubilee|2555/.test(n) ? "JUBILEE" : (/50|jmp/.test(n) ? "JMP 50" : (/plexi|slp|1959|super\s?lead/.test(n) ? "1959HW" : (/jtm|45/.test(n) ? "JTM45" : "MARSH")))))));
+        const rm = /800|2203|2204/.test(n) ? "Marshall JCM800 2203" : (/900/.test(n) ? "Marshall JCM900 Hi-Gain" : (/jvm/.test(n) ? "Marshall JVM410H" : (/dsl/.test(n) ? "Marshall DSL100" : (/jubilee|2555/.test(n) ? "Marshall Silver Jubilee" : (/50|jmp/.test(n) ? "Marshall JMP 50" : (/plexi|slp|1959|super\s?lead/.test(n) ? "Marshall 1959HW Plexi" : (/jtm|45/.test(n) ? "Marshall JTM45" : "Marshall Classic Head")))))));
+        return { ...base, badge: b, realModel: rm, tolexTop: "#1f2229", tolexBot: "#0a0c10", grille: "#14161c", panelTop: "#e6be53", panelBot: "#9e7a22", accent: "#facc15", knobCol: "#18181b", ptrCol: "#facc15", pattern: "mesh", glow: "#facc15" };
+      }
+      if (/snaptone/.test(n))
+        return { ...base, badge: "SNAPTONE", realModel: "Valeton SnapTone Neural", tolexTop: "#251c3d", tolexBot: "#0d0a1a", grille: "#18122b", panelTop: "#362a5c", panelBot: "#1a1430", accent: "#c084fc", jewel: "#a855f7", knobCol: "#111318", ptrCol: "#e9d5ff", pattern: "mesh", glow: "#a855f7" };
+      if (/flagman|friedman|be\s?100|be\s?50|\bhbe\b|dirty\s?shirley|smallbox|twin\s?sister|pink\s?taco|butterslax|\brunt\b|jj\s?100/.test(n))
+        return { ...base, badge: /\+|hbe/.test(n) ? "HBE-100" : (/shirley/.test(n) ? "SHIRLEY" : "BE-100"), realModel: /\+|hbe/.test(n) ? "Friedman BE-100 (HBE)" : (/shirley/.test(n) ? "Friedman Dirty Shirley" : "Friedman BE-100 (BE)"), tolexTop: "#1a1c22", tolexBot: "#090a0d", grille: "#121318", panelTop: "#27272a", panelBot: "#18181b", accent: "#f59e0b", knobCol: "#f8fafc", ptrCol: "#111", pattern: "mesh", glow: "#f59e0b" };
+      if (/mess\s?bass|bass\s?400/.test(n))
+        return { ...base, badge: "BASS 400", realModel: "Mesa/Boogie Bass 400", tolexTop: "#22242b", tolexBot: "#0b0c10", grille: "#3f4450", panelTop: "#71717a", panelBot: "#27272a", accent: "#ef4444", knobCol: "#d4d4d8", ptrCol: "#111", pattern: "treadplate", glow: "#ef4444" };
+      if (/mess\s?dual|dual\s?rec|triple\s?rec|mesa|recto|rectifier|boogie|badlander|roadster|stiletto|tremoverb/.test(n))
+        return { ...base, badge: /triple/.test(n) ? "TRPL REC" : (/badlander/.test(n) ? "BADLNDR" : "DUAL REC"), realModel: /dualv/.test(n) ? "Mesa Dual Rectifier (Vintage)" : (/triple/.test(n) ? "Mesa Triple Rectifier" : "Mesa Dual Rectifier (Modern)"), tolexTop: "#22242b", tolexBot: "#0b0c10", grille: "#3f4450", panelTop: "#71717a", panelBot: "#27272a", accent: "#ef4444", knobCol: "#d4d4d8", ptrCol: "#111", pattern: "treadplate", glow: "#ef4444" };
+      if (/juice|orange|rockerverb|\bad\s?30\b|terror|\bor\s?(120|100|50|15)\b|\bth\s?30\b|thunderverb|dual\s?dark/.test(n))
+        return { ...base, badge: /30/.test(n) ? "AD30" : (/terror/.test(n) ? "TERROR" : "ROCKRVB"), realModel: /30/.test(n) ? "Orange AD30 (Dirty)" : (/terror/.test(n) ? "Orange Terror" : "Orange Rockerverb 100"), tolexTop: "#f97316", tolexBot: "#9a3412", grille: "#7c4d21", panelTop: "#f8fafc", panelBot: "#cbd5e1", accent: "#fb923c", knobCol: "#18181b", pattern: "tweed", glow: "#f97316" };
+      if (/ev\s?51|evh|5150|5153|6505|6534|peavey|invective|\bxxx\b|\bjsx\b/.test(n))
+        return { ...base, badge: /6505|6534/.test(n) ? "6505" : (/5153|iii/.test(n) ? "5150 III" : (/invective/.test(n) ? "INVECTV" : "5150")), realModel: /6505|6534/.test(n) ? "Peavey 6505 (Lead)" : (/5153|iii/.test(n) ? "EVH 5150 III" : "Peavey 5150 (Lead)"), tolexTop: "#f1f5f9", tolexBot: "#94a3b8", grille: "#0f172a", panelTop: "#18181b", panelBot: "#09090b", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#ffffff", ptrCol: "#111", pattern: "stripes", glow: "#38bdf8" };
+      if (/eagle|power\s?ld|engl|savage|powerball|fireball|invader|blackmore|ironball|e530/.test(n))
+        return { ...base, badge: /power/.test(n) ? "PWRBALL" : (/fire/.test(n) ? "FIREBAL" : "SAVAGE"), realModel: /power/.test(n) ? "ENGL Powerball II (Ch 4)" : (/fire/.test(n) ? "ENGL Fireball" : "ENGL Savage 120"), tolexTop: "#181a20", tolexBot: "#07080b", grille: "#2a0d10", panelTop: "#27272a", panelBot: "#09090b", accent: "#ef4444", jewel: "#ef4444", pattern: "bars", glow: "#ef4444" };
+      if (/dizz|diezel|vh4|vh2|herbert|hagen|einstein|d\s?moll/.test(n))
+        return { ...base, badge: /herb/.test(n) ? "HERBERT" : (/hagen/.test(n) ? "HAGEN" : "VH4"), realModel: /herb/.test(n) ? "Diezel Herbert" : (/hagen/.test(n) ? "Diezel Hagen" : "Diezel VH4"), tolexTop: "#181a20", tolexBot: "#07080b", grille: "#14161c", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#38bdf8", jewel: "#38bdf8", leds4: true, pattern: "mesh", glow: "#38bdf8" };
+      if (/revv|generator|g120|g100|g20|d20/.test(n))
+        return { ...base, badge: /g20/.test(n) ? "REVV G20" : (/d20/.test(n) ? "REVV D20" : "REVV 120"), realModel: /g20/.test(n) ? "Revv G20" : (/d20/.test(n) ? "Revv D20" : "Revv Generator 120"), tolexTop: "#191724", tolexBot: "#08070d", grille: "#23122d", panelTop: "#272238", panelBot: "#0f0d18", accent: "#c084fc", jewel: "#ef4444", knobCol: "#e2e8f0", ptrCol: "#111", leds4: true, pattern: "bars", glow: "#a855f7" };
+      if (/victory|kraken|\bvx\b|countess|sheriff|duchess/.test(n))
+        return { ...base, badge: /kraken/.test(n) ? "KRAKEN" : (/sheriff/.test(n) ? "SHERIFF" : "VICTORY"), realModel: /kraken/.test(n) ? "Victory VX Kraken" : "Victory Boutique Head", tolexTop: "#1c2028", tolexBot: "#090b10", grille: "#131720", panelTop: "#272d38", panelBot: "#101319", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#e2e8f0", ptrCol: "#111", pattern: "mesh", glow: "#38bdf8" };
+      if (/\bprs\b|archon|mt\s?15|hdrx|sonzera/.test(n))
+        return { ...base, badge: /mt\s?15/.test(n) ? "PRS MT15" : "ARCHON", realModel: /mt\s?15/.test(n) ? "PRS MT 15" : "PRS Archon", tolexTop: "#1a202e", tolexBot: "#080b12", grille: "#111622", panelTop: "#272e3f", panelBot: "#0f131d", accent: "#60a5fa", jewel: "#3b82f6", knobCol: "#f8fafc", ptrCol: "#111", pattern: "bars", glow: "#3b82f6" };
+      if (/laney|ironheart|\birt\b|gh100|vh100|\baor\b|supergroup|lionheart/.test(n))
+        return { ...base, badge: /iron|irt/.test(n) ? "IRONHRT" : "LANEY", realModel: /iron|irt/.test(n) ? "Laney Ironheart" : "Laney Classic Head", tolexTop: "#1b1c22", tolexBot: "#09090c", grille: "#260f12", panelTop: "#27272a", panelBot: "#111114", accent: "#ef4444", jewel: "#ef4444", knobCol: "#18181b", ptrCol: "#ef4444", pattern: "bars", glow: "#ef4444" };
+      if (/tone\s?king|toneking|imperial|gremlin|sky\s?king/.test(n))
+        return { ...base, badge: /imp/.test(n) ? "IMPERIAL" : "TONEKING", realModel: /imp/.test(n) ? "Tone King Imperial" : "Tone King Boutique", tolexTop: "#2dd4bf", tolexBot: "#0f766e", grille: "#efe6d6", panelTop: "#f3ead8", panelBot: "#c7b89c", accent: "#5eead4", jewel: "#f59e0b", knobCol: "#1e1a16", ptrCol: "#fffdf7", pattern: "tweed", glow: "#2dd4bf" };
+      if (/hughes|kettner|triamp|tubemeister|grandmeister/.test(n))
+        return { ...base, badge: "H&K AMP", realModel: "Hughes & Kettner", tolexTop: "#161b28", tolexBot: "#07090f", grille: "#0f2140", panelTop: "#1e3a8a", panelBot: "#0b1530", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#cbd5e1", ptrCol: "#0f172a", pattern: "silver", glow: "#38bdf8" };
+      if (/randall|satan|\bksr\b|orthos|fryette|pitbull|deliverance|wizard|fortin|cali|natas|sigil/.test(n))
+        return { ...base, badge: /fryette/.test(n) ? "FRYETTE" : (/ksr/.test(n) ? "KSR AMP" : (/randall|satan/.test(n) ? "RANDALL" : "HI-GAIN")), realModel: /fryette/.test(n) ? "Fryette Pitbull / Deliverance" : (/ksr/.test(n) ? "KSR High-Gain" : (/randall|satan/.test(n) ? "Randall Satan" : "Boutique High-Gain")), tolexTop: "#1a1b22", tolexBot: "#07080b", grille: "#1c1215", panelTop: "#2a2c36", panelBot: "#101116", accent: "#f87171", jewel: "#ef4444", knobCol: "#d4d4d8", ptrCol: "#111", pattern: "bars", glow: "#ef4444" };
+      if (/two\s?rock|tworock|classic\s?reverb|bloomfield/.test(n))
+        return { ...base, badge: "TWO-ROCK", realModel: "Two-Rock Boutique", tolexTop: "#1e293b", tolexBot: "#090f1d", grille: "#334155", panelTop: "#d4dce6", panelBot: "#8593a6", accent: "#93c5fd", jewel: "#38bdf8", knobCol: "#18181b", ptrCol: "#ffffff", pattern: "silver", glow: "#38bdf8" };
+      if (/dumble|\bods\b|steel\s?string/.test(n))
+        return { ...base, badge: "DUMBLE", realModel: "Dumble Overdrive Special", tolexTop: "#9a7b56", tolexBot: "#57422a", grille: "#3d2f20", panelTop: "#18181b", panelBot: "#09090b", accent: "#fde68a", knobCol: "#f8fafc", ptrCol: "#111", pattern: "tweed", glow: "#d9a05b" };
+      if (/markbass|little\s?mark|\blm3\b/.test(n))
+        return { ...base, badge: "MARKBASS", realModel: "Markbass Little Mark", tolexTop: "#18181b", tolexBot: "#09090b", grille: "#111114", panelTop: "#eab308", panelBot: "#a16207", accent: "#facc15", jewel: "#facc15", pattern: "mesh", glow: "#facc15" };
+      if (/mini\s?bass|b\s?15|flip\s?top|portaflex/.test(n))
+        return { ...base, badge: "B-15 FT", realModel: "Ampeg B-15 Flip-Top", tolexTop: "#1e3a5f", tolexBot: "#0c192c", grille: "#334155", panelTop: "#d4dce6", panelBot: "#8593a6", accent: "#60a5fa", jewel: "#38bdf8", pattern: "diamond", glow: "#38bdf8" };
+      if (/classic\s?bass|ampeg|svt|v4b/.test(n))
+        return { ...base, badge: "SVT", realModel: "Ampeg SVT Classic", tolexTop: "#1c2029", tolexBot: "#090b10", grille: "#2b3648", panelTop: "#1e293b", panelBot: "#0f172a", accent: "#60a5fa", jewel: "#38bdf8", pattern: "diamond", glow: "#38bdf8" };
+      if (/bass\s?pre|alembic|f\s?2b/.test(n))
+        return { ...base, badge: "F-2B PRE", realModel: "Alembic F-2B Bass Preamp", tolexTop: "#27272a", tolexBot: "#09090b", grille: "#1c1e24", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#38bdf8", jewel: "#38bdf8", pattern: "silver", glow: "#38bdf8" };
+      if (/aguilar|ag700|db751|gallien|\bgk\b|800rb|700rb/.test(n))
+        return { ...base, badge: /aguilar|ag700|db751/.test(n) ? "AGUILAR" : "GK BASS", realModel: /aguilar|ag700|db751/.test(n) ? "Aguilar Bass Head" : "Gallien-Krueger Bass", tolexTop: "#23262e", tolexBot: "#0a0c10", grille: "#181a20", panelTop: "#334155", panelBot: "#141821", accent: "#facc15", jewel: "#38bdf8", pattern: "mesh", glow: "#facc15" };
+      if (/ac\s?pre|acoustic|\baer\b|fishman|baggs/.test(n))
+        return { ...base, badge: "AER COL2", realModel: "AER Colourizer 2 Acoustic", tolexTop: "#7c4a21", tolexBot: "#3b1f0b", grille: "#4a2c14", panelTop: "#d4af37", panelBot: "#856218", accent: "#fde047", pattern: "tweed", glow: "#d9a05b" };
       return null;
     };
 
     const renderRealisticAmpHead = (a, cornerTag = "") => {
+      const on = !!ef.enabled;
+      const fx = (h) => (on ? h : desatHex(h, 0.72));
       const ampFin = light ? lightModeFinish(a.tolexTop, a.tolexBot, "#f2e6cf", "#d2be9c") : { top: a.tolexTop, bot: a.tolexBot, isLightBody: false };
-      const lTolexTop = ampFin.top;
-      const lTolexBot = ampFin.bot;
-      const lGrille = light ? (hexLuma(a.grille) < 80 ? "#d9cab0" : mixHex(a.grille, "#e6dac4", 0.25)) : a.grille;
+      const lTolexTop = fx(ampFin.top);
+      const lTolexBot = fx(ampFin.bot);
+      const lGrille = fx(light ? (hexLuma(a.grille) < 80 ? "#d9cab0" : mixHex(a.grille, "#e6dac4", 0.25)) : a.grille);
       const panelDark = light && hexLuma(a.panelTop) < 85;
-      const lPanelTop = light ? (panelDark ? "#e6cfa0" : mixHex(a.panelTop, "#ffffff", 0.1)) : a.panelTop;
-      const lPanelBot = light ? (panelDark ? "#bfa16a" : mixHex(a.panelBot, a.panelTop, 0.45)) : a.panelBot;
+      const lPanelTop = fx(light ? (panelDark ? "#e6cfa0" : mixHex(a.panelTop, "#ffffff", 0.1)) : a.panelTop);
+      const lPanelBot = fx(light ? (panelDark ? "#bfa16a" : mixHex(a.panelBot, a.panelTop, 0.45)) : a.panelBot);
+      const lAcc = fx(a.accent);
       const lStroke = light ? "rgba(92,70,42,0.45)" : "rgba(255,255,255,0.22)";
       const lPatCol = light ? "rgba(74,54,30,0.22)" : "rgba(255,255,255,0.13)";
       const patSvg = a.pattern === "diamond"
@@ -805,8 +923,8 @@ window.PedalArt = (() => {
           <rect x="6" y="20" width="108" height="96" rx="10" fill="url(#${uid}c)" stroke="${lStroke}" stroke-width="1.6"/>
           <rect x="12" y="26" width="96" height="44" rx="5" fill="${lGrille}" stroke="${light ? "#9b8563" : "#000"}" stroke-width="1.4"/>
           ${patSvg}
-          <rect x="24" y="40" width="72" height="17" rx="3" fill="${light ? "#2a2118" : "#0d0f14"}" stroke="${a.accent}" stroke-width="1.2"/>
-          <text x="60" y="51.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="7.2" font-weight="800" fill="${light ? "#fffaf0" : a.accent}">${a.badge}</text>
+          <rect x="24" y="40" width="72" height="17" rx="3" fill="${light ? "#2a2118" : "#0d0f14"}" stroke="${lAcc}" stroke-width="1.2"/>
+          <text x="60" y="51.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="7.2" font-weight="800" fill="${light ? "#fffaf0" : lAcc}">${a.badge}</text>
           ${tagBadge}
           <rect x="12" y="75" width="96" height="34" rx="4" fill="url(#${uid}p)" stroke="${light ? "#8c7554" : "#000"}" stroke-width="1.2"/>
           <circle cx="21" cy="92" r="4.5" fill="${ef.enabled ? a.jewel : (light ? "#c9b89c" : "#3a1a1a")}" stroke="${light ? "#6e5a3e" : "#cbd5e1"}" stroke-width="1.1"/>
@@ -821,6 +939,20 @@ window.PedalArt = (() => {
       `;
     };
 
+    if (ef.__specOnly && ef.familyName === "NAM") {
+      const cleanNam = stripPrefix(ef.algorithmName || "");
+      if (!isEmptySlot(cleanNam)) {
+        const matchedAmp = matchAmpByName(cleanNam);
+        if (matchedAmp) return { kind: "amp", cornerTag: "NAM", ...matchedAmp, realModel: cleanNam };
+        const matchedPedal = resolveCatalogStompSpec({ ...ef, familyName: "DST", algorithmName: cleanNam }, true);
+        if (matchedPedal) return { kind: matchedPedal.faders ? "eq" : "stomp", cornerTag: "NAM", ...matchedPedal, realModel: cleanNam };
+      }
+      return {
+        kind: "stomp", top: "#272b38", bot: "#0d0f16", accent: "#a78bfa", ledCol: "#a78bfa",
+        badge: !isEmptySlot(cleanNam) ? _shortPlate(cleanNam, 9) : "NAM A2",
+        realModel: !isEmptySlot(cleanNam) ? cleanNam : "Neural Amp Modeler A2",
+      };
+    }
     if (ef.familyName === "NAM") {
       const cleanNam = stripPrefix(ef.algorithmName || "");
       if (!isEmptySlot(cleanNam)) {
@@ -829,76 +961,61 @@ window.PedalArt = (() => {
         const matchedPedal = resolveCatalogStompSpec({ ...ef, familyName: "DST", algorithmName: cleanNam }, true);
         if (matchedPedal) return renderRealisticStompSvg(ef, uid, { ...matchedPedal, cornerTag: "NAM" }, light);
       }
-      const k3 = normParam(ef, 3, 0.5);
-      const rawNam = esc((cleanNam || "NAM").slice(0, 12).toUpperCase());
-      if (light) {
+      // Clean, modern anodized obsidian-titanium Neural boutique pedal (matches the rest of the hardware chain)
+      const on = !!ef.enabled;
+      const dispTxt = esc((!isEmptySlot(cleanNam) ? cleanNam : "NAM A2").slice(0, 10).toUpperCase());
+      const drawNamKnob = (cx, cy, r, val) => {
+        const deg = -135 + val * 270;
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const x2 = cx + (r - 1.6) * Math.cos(rad);
+        const y2 = cy + (r - 1.6) * Math.sin(rad);
         return `
-          <svg viewBox="0 0 120 140" class="minimal-pedal-svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="${uid}nb" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#fffdf9"/><stop offset="45%" stop-color="#f6f0fa"/><stop offset="100%" stop-color="#e9dff2"/>
-              </linearGradient>
-              <linearGradient id="${uid}nh" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#9333ea"/>
-              </linearGradient>
-            </defs>
-            <rect x="8" y="14" width="104" height="110" rx="12" fill="url(#${uid}nb)" stroke="${ef.enabled ? "#8b5cf6" : "#c7b9a2"}" stroke-width="1.7"/>
-            <rect x="12" y="18" width="96" height="102" rx="9" fill="none" stroke="rgba(124,58,237,0.14)" stroke-width="1"/>
-            <rect x="15" y="21" width="90" height="23" rx="6" fill="url(#${uid}nh)" opacity="${ef.enabled ? 0.94 : 0.42}"/>
-            <path d="M21 32.5 Q25 24 29 32.5 T37 32.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-            <text x="64" y="36" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="900" fill="#ffffff" letter-spacing="1.6">NAM</text>
-            <circle cx="96" cy="32.5" r="3.4" fill="${ef.enabled ? "#4ade80" : "#e2d9ee"}" stroke="#5b21b6" stroke-width="1"/>
-            <rect x="15" y="49" width="90" height="19" rx="5" fill="#f3ecff" stroke="#cbb8f5" stroke-width="1.2"/>
-            <text x="60" y="61" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.6" font-weight="700" fill="${ef.enabled ? "#4c1d95" : "#7a6d85"}">${rawNam}</text>
-            <g opacity="${ef.enabled ? 1 : 0.48}">
-              ${namArcKnob(27, 90, 7.2, k0, "#7c3aed", "#fbf6ec", true)}
-              ${namArcKnob(49, 90, 7.2, k1, "#9333ea", "#fbf6ec", true)}
-              ${namArcKnob(71, 90, 7.2, k2, "#7c3aed", "#fbf6ec", true)}
-              ${namArcKnob(93, 90, 7.2, k3, "#9333ea", "#fbf6ec", true)}
-            </g>
-            <text x="27" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" font-weight="700" fill="#5e4f6e">IN</text>
-            <text x="49" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" font-weight="700" fill="#5e4f6e">GATE</text>
-            <text x="71" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" font-weight="700" fill="#5e4f6e">EQ</text>
-            <text x="93" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" font-weight="700" fill="#5e4f6e">OUT</text>
-            <rect x="20" y="114" width="80" height="4" rx="2" fill="#e2d6ee"/>
-            <rect x="20" y="114" width="${ef.enabled ? 52 : 12}" height="4" rx="2" fill="#8b5cf6"/>
-          </svg>
+          <circle cx="${cx}" cy="${cy + 1.2}" r="${r + 1.1}" fill="rgba(0,0,0,0.48)"/>
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="#12141c" stroke="rgba(255,255,255,0.34)" stroke-width="1.15"/>
+          <line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#e9d5ff" stroke-width="1.7" stroke-linecap="round"/>
         `;
-      }
+      };
       return `
         <svg viewBox="0 0 120 140" class="minimal-pedal-svg" aria-hidden="true">
           <defs>
             <linearGradient id="${uid}nb" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#272638"/><stop offset="22%" stop-color="#14131f"/><stop offset="100%" stop-color="#09090f"/>
+              <stop offset="0%" stop-color="#2c3140"/>
+              <stop offset="52%" stop-color="#181b25"/>
+              <stop offset="100%" stop-color="#0b0d13"/>
             </linearGradient>
-            <linearGradient id="${uid}nh" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#5b3df5"/><stop offset="100%" stop-color="#8b5cf6"/>
-            </linearGradient>
+            <radialGradient id="${uid}nsw" cx="40%" cy="35%" r="60%">
+              <stop offset="0%" stop-color="#ffffff"/><stop offset="60%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#334155"/>
+            </radialGradient>
           </defs>
-          <rect x="8" y="14" width="104" height="110" rx="12" fill="url(#${uid}nb)" stroke="${ef.enabled ? "#7c5cff" : "#3f3f4e"}" stroke-width="1.7"/>
-          <rect x="12" y="18" width="96" height="102" rx="9" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <rect x="15" y="21" width="90" height="23" rx="6" fill="url(#${uid}nh)" opacity="${ef.enabled ? 0.94 : 0.35}"/>
-          <path d="M21 32.5 Q25 24 29 32.5 T37 32.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-          <text x="64" y="36" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="900" fill="#ffffff" letter-spacing="1.6">NAM</text>
-          <circle cx="96" cy="32.5" r="3.4" fill="${ef.enabled ? "#4ade80" : "#334155"}" stroke="#0f172a" stroke-width="1"/>
-          <rect x="15" y="49" width="90" height="19" rx="5" fill="#07080d" stroke="#312e4f" stroke-width="1.2"/>
-          <text x="60" y="61" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.6" font-weight="700" fill="${ef.enabled ? "#c4b5fd" : "#64748b"}">${rawNam}</text>
-          <g opacity="${ef.enabled ? 1 : 0.4}">
-            ${namArcKnob(27, 90, 7.2, k0, "#7c5cff")}
-            ${namArcKnob(49, 90, 7.2, k1, "#a78bfa")}
-            ${namArcKnob(71, 90, 7.2, k2, "#7c5cff")}
-            ${namArcKnob(93, 90, 7.2, k3, "#a78bfa")}
-          </g>
-          <text x="27" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" fill="#94a3b8">IN</text>
-          <text x="49" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" fill="#94a3b8">GATE</text>
-          <text x="71" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" fill="#94a3b8">EQ</text>
-          <text x="93" y="109" text-anchor="middle" font-family="Space Mono, monospace" font-size="4.8" fill="#94a3b8">OUT</text>
-          <rect x="20" y="114" width="80" height="4" rx="2" fill="#181926"/>
-          <rect x="20" y="114" width="${ef.enabled ? 52 : 12}" height="4" rx="2" fill="#8b5cf6"/>
+          <!-- Side 1/4" input/output jacks -->
+          <rect x="11" y="48" width="7" height="18" rx="2" fill="#64748b"/>
+          <rect x="102" y="48" width="7" height="18" rx="2" fill="#64748b"/>
+          <!-- Matte anodized titanium enclosure -->
+          <rect x="17" y="10" width="86" height="118" rx="14" fill="url(#${uid}nb)" stroke="${on ? "rgba(167,139,250,0.58)" : "rgba(255,255,255,0.20)"}" stroke-width="1.6"/>
+          <rect x="21" y="14" width="78" height="110" rx="11" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="1.2"/>
+          <!-- 4 corner screws -->
+          <circle cx="26" cy="20" r="1.8" fill="#cbd5e1" opacity="0.65"/><circle cx="94" cy="20" r="1.8" fill="#cbd5e1" opacity="0.65"/>
+          <circle cx="26" cy="118" r="1.8" fill="#cbd5e1" opacity="0.65"/><circle cx="94" cy="118" r="1.8" fill="#cbd5e1" opacity="0.65"/>
+          <!-- Centered top LED jewel -->
+          <circle cx="60" cy="20" r="3.8" fill="${on ? "#a78bfa" : "#1f2937"}" stroke="#e2e8f0" stroke-width="1.1"/>
+          ${on ? `<circle cx="60" cy="20" r="7.8" fill="#a78bfa" opacity="0.34"/>` : ""}
+          <!-- 3 clean hardware rotary knobs -->
+          ${drawNamKnob(35, 42, 7.4, k0)}
+          ${drawNamKnob(60, 42, 7.4, k1)}
+          ${drawNamKnob(85, 42, 7.4, k2)}
+          <!-- Recessed dark-glass neural micro-OLED -->
+          <rect x="24" y="61" width="72" height="22" rx="5" fill="#07090f" stroke="${on ? "rgba(167,139,250,0.65)" : "rgba(255,255,255,0.16)"}" stroke-width="1.1"/>
+          <path d="M29 72 Q33 65 37 72 T45 72" fill="none" stroke="${on ? "#c4b5fd" : "#64748b"}" stroke-width="1.5" stroke-linecap="round"/>
+          <text x="70" y="74.6" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.4" font-weight="800" fill="${on ? "#f8fafc" : "#94a3b8"}" letter-spacing="0.4">${dispTxt}</text>
+          <!-- Modern chrome stomp footswitch -->
+          <circle cx="60" cy="105" r="11.5" fill="#475569" stroke="#cbd5e1" stroke-width="1.4"/>
+          <circle cx="60" cy="105" r="8.2" fill="url(#${uid}nsw)"/>
+          <circle cx="60" cy="105" r="3.8" fill="#e2e8f0"/>
         </svg>
       `;
     }
 
+    if (ef.__specOnly && ef.familyName === "AMP") return matchAmpByName(stripPrefix(ef.algorithmName) || ef.algorithmName);
     if (ef.familyName === "AMP") {
       const a = matchAmpByName(ef.algorithmName) || {
         badge: plate.slice(0, 9), tolexTop: "#2b2f3a", tolexBot: "#0c0e14",
@@ -916,8 +1033,26 @@ window.PedalArt = (() => {
       const n = cleanName.toLowerCase();
       const shortLbl = _shortPlate(cleanName || rawName, 9);
 
-      // Recognize Acoustic guitar IRs / cabs
-      if (!isEmptySlot(cleanName) && /^(ac$|ac dream|om$|jumbo|bird|ga$|classic ac|mandolin)|acoustic|taylor|martin|gibson\s?ac|dreadnought/.test(n)) {
+      // Recognize Acoustic guitar & acoustic bass body IRs / cabs
+      if (!isEmptySlot(cleanName) && /^(ac$|ac dream|om$|jumbo|bird|ga$|classic ac|mandolin|fretless bass|double bass)|acoustic|taylor|martin|gibson\s?ac|dreadnought/.test(n)) {
+        const acMap = [
+          [/^ac dream/, "DREAD 2", "Dreadnought Acoustic V2"],
+          [/^ac$/, "DREAD 1", "Dreadnought Acoustic V1"],
+          [/^om$/, "OM BODY", "OM Acoustic Guitar"],
+          [/^jumbo/, "JUMBO", "Jumbo Acoustic Guitar"],
+          [/^bird/, "H-BIRD", "Gibson Hummingbird Acoustic"],
+          [/^ga$/, "GA BODY", "Grand Auditorium Acoustic"],
+          [/classic ac/, "NYLON AC", "Classical Nylon Guitar"],
+          [/mandolin/, "MANDOLIN", "Mandolin Acoustic Body"],
+          [/fretless/, "FRETLESS", "Fretless Acoustic Bass"],
+          [/double bass/, "UPRIGHT", "Upright Double Bass"],
+        ];
+        const hit = acMap.find(([re]) => re.test(n));
+        const acBadge = hit ? hit[1] : shortLbl;
+        const acReal = hit ? hit[2] : (cleanName || "Acoustic Body IR");
+        if (ef.__specOnly) {
+          return { cones: 1, cfgTxt: "ACOUSTIC", tolexTop: "#d9a05b", tolexBot: "#8c5319", cloth: "#1c1108", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: acBadge, realModel: acReal, pattern: "tweed" };
+        }
         return `
           <svg viewBox="0 0 120 140" class="minimal-pedal-svg" aria-hidden="true">
             <defs>
@@ -929,57 +1064,172 @@ window.PedalArt = (() => {
             ${[48, 53, 58, 63, 68, 73].map((x) => `<line x1="${x}" y1="16" x2="${x}" y2="124" stroke="#fef3c7" stroke-opacity="0.45" stroke-width="0.8"/>`).join("")}
             ${isIrSlot ? `<rect x="82" y="19" width="21" height="11" rx="3" fill="#0284c7" stroke="#bae6fd" stroke-width="0.8"/><text x="92.5" y="26.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="6" font-weight="900" fill="#fff">IR</text>` : ""}
             <rect x="28" y="102" width="64" height="14" rx="4" fill="#1c1108" stroke="#f59e0b" stroke-width="1"/>
-            <text x="60" y="111.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.8" font-weight="800" fill="#fef3c7">${shortLbl}</text>
+            <text x="60" y="111.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.8" font-weight="800" fill="#fef3c7">${acBadge}</text>
           </svg>
         `;
       }
 
-      // Match real cab/amp brand even inside custom IR filenames (e.g. "IR 02 · Match DC 30", "IR 04 · Vox AC30")
+      // Match real cab/amp brand even inside custom IR filenames (official Valeton GP-200 manual + GP Forge)
       let c = null;
-      const explicitCones = /4x12|4x10|8x10/.test(n) ? 4 : (/2x12|2x10/.test(n) ? 2 : (/1x12|1x10|1x8/.test(n) ? 1 : 0));
+      const explicitCones = /4x12|4x10|8x10/.test(n) ? 4 : (/2x12|2x10/.test(n) ? 2 : (/1x15|1x12|1x10|1x8|1x6/.test(n) ? 1 : 0));
+      const explicitCfg = (n.match(/(8x10|4x12|4x10|2x12|2x10|1x15|1x12|1x10|1x8|1x6)/i)?.[1] || "").replace(/x/i, "×");
       if (!isEmptySlot(cleanName)) {
-        if (/juice|orange|ppc/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#f97316", tolexBot: "#9a3412", cloth: "#8c5b2b", piping: "#18181b", badgeCol: "#18181b", badgeTxt: "ORANGE", pattern: "tweed" };
-        else if (/twd|tweed|bellman|bassman|matt twd|champ|5e3/.test(n))
-          c = { cones: explicitCones || (/bell|bassman/.test(n) ? 4 : (/sup/.test(n) ? 2 : 1)), tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: /bell|bassman/.test(n) ? "4×10" : "TWEED", pattern: "tweed" };
-        else if (/foxy|vox|ac\s?30|ac\s?15|alnico|blue/.test(n))
-          c = { cones: explicitCones || (/2|30/.test(n) ? 2 : 1), tolexTop: "#3b2328", tolexBot: "#180d10", cloth: "#4a232a", piping: "#d4af37", badgeCol: "#d4af37", badgeTxt: "VOX", pattern: "diamond" };
+        if (/fortin|nameless|nts\b/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#181a20", tolexBot: "#08090c", cloth: "#170b0d", piping: "#ef4444", badgeCol: "#ef4444", badgeTxt: "FORTIN", realModel: "Fortin 4×12 Cab", pattern: "bars" };
+        else if (/petrucci|jp-?2c/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1b1e27", tolexBot: "#090b10", cloth: "#131720", piping: "#38bdf8", badgeCol: "#38bdf8", badgeTxt: "JP 4×12", realModel: "Mesa Petrucci 4×12", pattern: "mesh" };
+        else if (/gojira/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#4a2419", tolexBot: "#1c0c08", cloth: "#161110", piping: "#fb923c", badgeCol: "#fb923c", badgeTxt: "GOJIRA", realModel: "EVH Gojira 4×12", pattern: "bars" };
+        else if (/henson|cherub|pink\s*amp/.test(n))
+          c = { cones: explicitCones || 2, cfgTxt: explicitCfg || "2×12", tolexTop: "#df89a8", tolexBot: "#8a3154", cloth: "#bfa17c", piping: "#fde68a", badgeCol: "#fbcfe8", badgeTxt: "HENSON", realModel: "Tim Henson 2×12", pattern: "diamond" };
+        else if (/asato|morgan|ac20/.test(n))
+          c = { cones: explicitCones || 2, cfgTxt: explicitCfg || "2×12", tolexTop: "#d9cab0", tolexBot: "#8e7b5c", cloth: "#54402a", piping: "#fbbf24", badgeCol: "#fde68a", badgeTxt: /morgan|ac20/.test(n) ? "MORGAN" : "ASATO", realModel: /morgan|ac20/.test(n) ? "Morgan AC20 2×12" : "Archetype: Asato 2×12", pattern: "tweed" };
+        else if (/plini/.test(n))
+          c = { cones: explicitCones || 2, cfgTxt: explicitCfg || "2×12", tolexTop: "#242a36", tolexBot: "#0e1118", cloth: "#262d3c", piping: "#e2e8f0", badgeCol: "#38bdf8", badgeTxt: "PLINI", realModel: "Archetype: Plini 2×12", pattern: "silver" };
+        else if (/nolly|zilla/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1b2029", tolexBot: "#090b10", cloth: "#131720", piping: "#22d3ee", badgeCol: "#22d3ee", badgeTxt: /zilla/.test(n) ? "ZILLA" : "NOLLY", realModel: /zilla/.test(n) ? "Zilla 4×12 Cab" : "Nolly Custom 4×12", pattern: "mesh" };
+        else if (/abasi/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#2c241e", tolexBot: "#100d0a", cloth: "#221a14", piping: "#fb923c", badgeCol: "#fb923c", badgeTxt: "ABASI", realModel: "Archetype: Abasi 4×12", pattern: "mesh" };
+        else if (/misha|horizon|invective/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1c2436", tolexBot: "#090d16", cloth: "#121826", piping: "#60a5fa", badgeCol: "#60a5fa", badgeTxt: "MISHA", realModel: "Invective 4×12 (Misha)", pattern: "bars" };
+        else if (/darkglass|parallax|octopus|b7k/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×10", tolexTop: "#22242c", tolexBot: "#0b0c10", cloth: "#1a1728", piping: "#38bdf8", badgeCol: "#38bdf8", badgeTxt: /parallax|octopus/.test(n) ? "PARALLAX" : "DARKGLS", realModel: /parallax|octopus/.test(n) ? "Parallax Bass Cab" : "Darkglass Bass Cab", pattern: "mesh", silverCap: true };
+        // ==================== OFFICIAL VALETON GP-200 70 CABINETS ====================
+        else if (/sup\s*zep/.test(n))
+          c = { cones: 1, cfgTxt: "1×6", tolexTop: "#1e3a5f", tolexBot: "#0f1e36", cloth: "#bfb5a2", piping: "#fbbf24", badgeCol: "#fbbf24", badgeTxt: "SUPRO 1×6", realModel: "Supro Oval 1×6", pattern: "tweed" };
+        else if (/sup\s*star/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#1d3557", tolexBot: "#090a0d", cloth: "#8c7654", piping: "#94a3b8", badgeCol: "#e2e8f0", badgeTxt: "L-STAR 2", realModel: "Mesa/Boogie Lone Star 2×12", pattern: "tweed" };
+        else if (/d\s*star|lone\s?star/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#1d3557", tolexBot: "#090a0d", cloth: "#8c7654", piping: "#94a3b8", badgeCol: "#e2e8f0", badgeTxt: "L-STAR 1", realModel: "Mesa/Boogie Lone Star 1×12", pattern: "tweed" };
+        else if (/^sup$|supro/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#1e3a5f", tolexBot: "#0f1e36", cloth: "#bfb5a2", piping: "#fbbf24", badgeCol: "#fbbf24", badgeTxt: "SUP 1624", realModel: "Supro 1624T 2×12", pattern: "tweed" };
+        else if (/twd\s*cp|champ/.test(n))
+          c = { cones: 1, cfgTxt: "1×8", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "CHAMP", realModel: "Vintage Fender Champ 1×8", pattern: "tweed" };
+        else if (/twd\s*prc|princeton/.test(n))
+          c = { cones: 1, cfgTxt: "1×10", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "PRINCETN", realModel: "Vintage Fender Princeton 1×10", pattern: "tweed" };
+        else if (/twd\s*sup/.test(n))
+          c = { cones: 2, cfgTxt: "2×10", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "TWD 2×10", realModel: "Custom Fender Tweed 2×10", pattern: "tweed" };
+        else if (/twd\s*lux/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "TWD DLX", realModel: "Fender Tweed Deluxe 1×12", pattern: "tweed" };
+        else if (/matt\s*twd/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "MATCH TW", realModel: "Matchless Tweed 2×12", pattern: "tweed" };
+        else if (/^matt$/.test(n) || /markbass/.test(n))
+          c = { cones: 2, cfgTxt: "2×10", tolexTop: "#18181b", tolexBot: "#09090b", cloth: "#141418", piping: "#facc15", badgeCol: "#facc15", badgeTxt: "MARKBASS", realModel: "Markbass 2×10 Bass", pattern: "mesh" };
+        else if (/bellman\s*1/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "BASSM 2×12", realModel: "Fender Piggyback Bassman 2×12", pattern: "tweed" };
+        else if (/bellman\s*2|bassman/.test(n))
+          c = { cones: 4, cfgTxt: "4×10", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "59 BASSMN", realModel: "Fender '59 Bassman 4×10", pattern: "tweed" };
+        else if (/dark\s*lux/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#22262e", tolexBot: "#0b0d12", cloth: "#374151", piping: "#e2e8f0", badgeCol: "#e2e8f0", badgeTxt: "DLX 1×12", realModel: "Vintage Fender Deluxe 1×12", pattern: "silver" };
+        else if (/dark\s*vit/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#22262e", tolexBot: "#0b0d12", cloth: "#374151", piping: "#e2e8f0", badgeCol: "#e2e8f0", badgeTxt: "VIBROLUX", realModel: "Vintage Fender Vibrolux 1×12", pattern: "silver" };
+        else if (/dark\s*twin|twin/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#22262e", tolexBot: "#0b0d12", cloth: "#374151", piping: "#e2e8f0", badgeCol: "#e2e8f0", badgeTxt: "65 TWIN", realModel: "Fender '65 Twin Reverb 2×12", pattern: "silver" };
+        else if (/dark\s*cs/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#22262e", tolexBot: "#0b0d12", cloth: "#374151", piping: "#e2e8f0", badgeCol: "#e2e8f0", badgeTxt: "FEND CS", realModel: "Fender Custom Mod 2×12", pattern: "silver" };
+        else if (/^rout$/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#27221d", tolexBot: "#0e0c0a", cloth: "#8a7658", piping: "#fde68a", badgeCol: "#fbbf24", badgeTxt: "RAMBLER", realModel: "Carr Rambler 1×12", pattern: "tweed" };
+        else if (/tom\s*open/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#6b3e26", tolexBot: "#2c170c", cloth: "#c4ad86", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "SWART", realModel: "Swart Atomic Space 1×12", pattern: "tweed" };
+        else if (/^ace$/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#243a40", tolexBot: "#0f1b1f", cloth: "#7e735f", piping: "#fbbf24", badgeCol: "#fde68a", badgeTxt: "AC-20", realModel: "Morgan AC-20 Deluxe 1×12", pattern: "diamond" };
+        else if (/us\s*sto/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#1c1e24", tolexBot: "#090a0d", cloth: "#14161c", piping: "#94a3b8", badgeCol: "#e2e8f0", badgeTxt: "MESA 80s", realModel: "1980s Mesa/Boogie 1×12", pattern: "mesh" };
+        else if (/^bouti$/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#2b2530", tolexBot: "#100d14", cloth: "#3b3242", piping: "#f59e0b", badgeCol: "#fbbf24", badgeTxt: "BOUTIQUE", realModel: "Custom Boutique 2×12", pattern: "diamond" };
+        else if (/blue\s*sk/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#1e3a5f", tolexBot: "#0c192c", cloth: "#384b68", piping: "#93c5fd", badgeCol: "#60a5fa", badgeTxt: "ALNICO 2", realModel: "Custom Celestion Alnico Blue 2×12", pattern: "diamond" };
+        else if (/^freed$|fryette/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#1d1f26", tolexBot: "#0a0b0f", cloth: "#17181d", piping: "#eab308", badgeCol: "#facc15", badgeTxt: "FRYETTE", realModel: "Fryette Deliverance 2×12", pattern: "mesh" };
+        else if (/db\s?rock|two-?rock/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#1e293b", tolexBot: "#0b1120", cloth: "#334155", piping: "#e2e8f0", badgeCol: "#f8fafc", badgeTxt: "TWO-ROCK", realModel: "Two-Rock 2×12", pattern: "silver" };
+        else if (/^way$/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#272420", tolexBot: "#0e0c0a", cloth: "#5c4d3a", piping: "#fde68a", badgeCol: "#fde68a", badgeTxt: "WEM 4×12", realModel: "Vintage WEM 4×12", pattern: "tweed" };
+        else if (/^trp$/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#1b2234", tolexBot: "#090c14", cloth: "#141a29", piping: "#38bdf8", badgeCol: "#38bdf8", badgeTxt: "TRIAMPS", realModel: "Hughes & Kettner TriAmp 4×12", pattern: "mesh" };
+        else if (/^king$|road\s?king/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#1c1e24", tolexBot: "#090a0d", cloth: "#14161c", piping: "#ef4444", badgeCol: "#f87171", badgeTxt: "ROADKING", realModel: "Mesa/Boogie Road King 4×12", pattern: "mesh" };
+        else if (/adm\s*1/.test(n))
+          c = { cones: 1, cfgTxt: "1×15", tolexTop: "#1c2029", tolexBot: "#090b10", cloth: "#283347", piping: "#facc15", badgeCol: "#facc15", badgeTxt: "EDEN 115", realModel: "David Eden 1×15 Bass", pattern: "mesh", silverCap: true };
+        else if (/adm\s*2/.test(n))
+          c = { cones: 4, cfgTxt: "4×10", tolexTop: "#1c2029", tolexBot: "#090b10", cloth: "#283347", piping: "#facc15", badgeCol: "#facc15", badgeTxt: "EDEN 410", realModel: "David Eden 4×10 Bass", pattern: "mesh", silverCap: true };
+        else if (/workman\s*1/.test(n))
+          c = { cones: 1, cfgTxt: "1×15", tolexTop: "#242730", tolexBot: "#0b0d12", cloth: "#1d2028", piping: "#cbd5e1", badgeCol: "#e2e8f0", badgeTxt: "SWR 115", realModel: "SWR 1×15 Bass", pattern: "bars", silverCap: true };
+        else if (/workman\s*2/.test(n))
+          c = { cones: 4, cfgTxt: "4×10", tolexTop: "#242730", tolexBot: "#0b0d12", cloth: "#1d2028", piping: "#cbd5e1", badgeCol: "#e2e8f0", badgeTxt: "SWR 410", realModel: "SWR Workingman's 4×10", pattern: "bars", silverCap: true };
+        else if (/us\s*bass/.test(n))
+          c = { cones: 2, cfgTxt: "2×10", tolexTop: "#1c1e24", tolexBot: "#090a0d", cloth: "#171920", piping: "#94a3b8", badgeCol: "#f8fafc", badgeTxt: "MESA 210", realModel: "Mesa/Boogie 2×10 Bass", pattern: "mesh" };
+        else if (/f-?top/.test(n))
+          c = { cones: 1, cfgTxt: "1×15", tolexTop: "#1c2029", tolexBot: "#090b10", cloth: "#283347", piping: "#60a5fa", badgeCol: "#60a5fa", badgeTxt: "PF-115HE", realModel: "Ampeg PF-115HE 1×15", pattern: "diamond" };
+        else if (/ampg\s*1/.test(n))
+          c = { cones: 4, cfgTxt: "4×10", tolexTop: "#1c2029", tolexBot: "#090b10", cloth: "#283347", piping: "#60a5fa", badgeCol: "#60a5fa", badgeTxt: "SVT-410", realModel: "Ampeg SVT-410HE 4×10", pattern: "diamond" };
+        else if (/ampg\s*2|ampeg|svt/.test(n))
+          c = { cones: 4, cfgTxt: "8×10", tolexTop: "#1c2029", tolexBot: "#090b10", cloth: "#283347", piping: "#60a5fa", badgeCol: "#60a5fa", badgeTxt: "SVT-810", realModel: "Ampeg SVT-810E 8×10", pattern: "diamond" };
+        else if (/hack|hartke/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#1c2028", tolexBot: "#090b10", cloth: "#1f2430", piping: "#cbd5e1", badgeCol: "#e2e8f0", badgeTxt: "HARTKE", realModel: "Hartke 4×12 Bass", pattern: "mesh", silverCap: true };
+        else if (/juice|orange|ppc/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#f97316", tolexBot: "#9a3412", cloth: "#8c5b2b", piping: "#18181b", badgeCol: "#18181b", badgeTxt: "PPC412", realModel: "Orange PPC412 4×12", pattern: "tweed" };
+        else if (/uban|uberkab|uberschall/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#221e1b", tolexBot: "#0a0908", cloth: "#6d5f4a", piping: "#f59e0b", badgeCol: "#fbbf24", badgeTxt: "UBERKAB", realModel: "Bogner Uberkab 4×12", pattern: "tweed" };
+        else if (/foxy\s*1|ac\s?15/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#3b2328", tolexBot: "#180d10", cloth: "#4a232a", piping: "#d4af37", badgeCol: "#d4af37", badgeTxt: "VOX AC15", realModel: "Vintage Vox AC15 1×12", pattern: "diamond" };
+        else if (/foxy|vox|ac\s?30/.test(n))
+          c = { cones: explicitCones || 2, cfgTxt: explicitCfg || "2×12", tolexTop: "#3b2328", tolexBot: "#180d10", cloth: "#4a232a", piping: "#d4af37", badgeCol: "#d4af37", badgeTxt: "VOX AC30", realModel: "Vintage Vox AC30 2×12", pattern: "diamond" };
         else if (/j-?120|jc-?120|roland/.test(n))
-          c = { cones: explicitCones || 2, tolexTop: "#22262f", tolexBot: "#0c0e13", cloth: "#181c24", piping: "#cbd5e1", badgeCol: "#38bdf8", badgeTxt: "JC-120", pattern: "mesh", silverCap: true };
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#22262f", tolexBot: "#0c0e13", cloth: "#181c24", piping: "#cbd5e1", badgeCol: "#38bdf8", badgeTxt: "JC-120", realModel: "Roland JC-120 2×12", pattern: "mesh", silverCap: true };
         else if (/^ev$|ev |evh|5150|6505|peavey/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#f1f5f9", tolexBot: "#94a3b8", cloth: "#111318", piping: "#0f172a", badgeCol: "#38bdf8", badgeTxt: "5150", pattern: "stripes" };
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#f1f5f9", tolexBot: "#94a3b8", cloth: "#111318", piping: "#0f172a", badgeCol: "#38bdf8", badgeTxt: "6505", realModel: "Peavey 6505 4×12", pattern: "stripes" };
         else if (/eagle|engl/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#1a1c22", tolexBot: "#07080b", cloth: "#1e0c0f", piping: "#94a3b8", badgeCol: "#ef4444", badgeTxt: "ENGL", pattern: "bars" };
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1a1c22", tolexBot: "#07080b", cloth: "#1e0c0f", piping: "#94a3b8", badgeCol: "#ef4444", badgeTxt: "ENGL", realModel: "ENGL 4×12", pattern: "bars" };
         else if (/solo|soldano|slo/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#581c87", tolexBot: "#2e1065", cloth: "#14101c", piping: "#d8b4fe", badgeCol: "#e9d5ff", badgeTxt: "SOLDANO", pattern: "mesh" };
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#581c87", tolexBot: "#2e1065", cloth: "#14101c", piping: "#d8b4fe", badgeCol: "#e9d5ff", badgeTxt: "SOLDANO", realModel: "Soldano 4×12", pattern: "mesh" };
         else if (/dizz|diezel|vh4/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#1a1d24", tolexBot: "#08090c", cloth: "#14171f", piping: "#cbd5e1", badgeCol: "#38bdf8", badgeTxt: "DIEZEL", pattern: "mesh" };
-        else if (/freed|friedman|be-?100/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#1d1f26", tolexBot: "#0a0b0f", cloth: "#17181d", piping: "#eab308", badgeCol: "#facc15", badgeTxt: "FRIEDMN", pattern: "mesh" };
-        else if (/bog|bogner|uberkab|shiva/.test(n))
-          c = { cones: explicitCones || (/sv|shiva/.test(n) ? 2 : 4), tolexTop: "#272420", tolexBot: "#0e0d0b", cloth: "#8a7a60", piping: "#f8fafc", badgeCol: "#fbbf24", badgeTxt: "BOGNER", pattern: "tweed" };
-        else if (/match|matt|dc\s?30/.test(n))
-          c = { cones: explicitCones || 2, tolexTop: "#33313b", tolexBot: "#15141a", cloth: "#2c2824", piping: "#f59e0b", badgeCol: "#f59e0b", badgeTxt: "MATCH", pattern: "diamond" };
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1a1d24", tolexBot: "#08090c", cloth: "#14171f", piping: "#cbd5e1", badgeCol: "#38bdf8", badgeTxt: "DIEZEL", realModel: "Diezel 4×12", pattern: "mesh" };
+        else if (/friedman|be-?100/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1d1f26", tolexBot: "#0a0b0f", cloth: "#17181d", piping: "#eab308", badgeCol: "#facc15", badgeTxt: "FRIEDMN", realModel: "Friedman 4×12", pattern: "mesh" };
+        else if (/bogsv|shiva/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#272420", tolexBot: "#0e0d0b", cloth: "#8a7a60", piping: "#f8fafc", badgeCol: "#fbbf24", badgeTxt: "SHIVA", realModel: "Bogner Shiva 1×12", pattern: "tweed" };
+        else if (/bog|bogner/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#272420", tolexBot: "#0e0d0b", cloth: "#8a7a60", piping: "#f8fafc", badgeCol: "#fbbf24", badgeTxt: "BOGNER", realModel: "Bogner 4×12", pattern: "tweed" };
+        else if (/match|dc\s?30/.test(n))
+          c = { cones: explicitCones || 2, cfgTxt: explicitCfg || "2×12", tolexTop: "#33313b", tolexBot: "#15141a", cloth: "#2c2824", piping: "#f59e0b", badgeCol: "#f59e0b", badgeTxt: "CHIEFTN", realModel: "Matchless Chieftain 2×12", pattern: "diamond" };
         else if (/bad-?kt|bad\s?cat/.test(n))
-          c = { cones: explicitCones || 2, tolexTop: "#1c1c21", tolexBot: "#09090b", cloth: "#16161b", piping: "#facc15", badgeCol: "#facc15", badgeTxt: "BADCAT", pattern: "mesh" };
-        else if (/mess|mesa|recto|boogie|v30|d star|lone\s?star/.test(n))
-          c = { cones: explicitCones || (/star/.test(n) ? 2 : 4), tolexTop: /star/.test(n) ? "#1d3557" : "#1c1e24", tolexBot: "#090a0d", cloth: /star/.test(n) ? "#8c7654" : "#111318", piping: "#94a3b8", badgeCol: "#e2e8f0", badgeTxt: /star/.test(n) ? "L-STAR" : "MESA", pattern: "mesh" };
-        else if (/dark |fender|twin|deluxe|princeton|jensen/.test(n))
-          c = { cones: explicitCones || (/lux|deluxe|princ/.test(n) ? 1 : (/cs/.test(n) ? 4 : 2)), tolexTop: "#22262e", tolexBot: "#0b0d12", cloth: "#374151", piping: "#e2e8f0", badgeCol: "#e2e8f0", badgeTxt: "FENDER", pattern: "silver" };
-        else if (/ampg|ampeg|svt|us bass|workman|f-top/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#1c2029", tolexBot: "#090b10", cloth: "#283347", piping: "#60a5fa", badgeCol: "#60a5fa", badgeTxt: "AMPEG", pattern: "diamond" };
-        else if (/dumb|dumble|two-?rock/.test(n))
-          c = { cones: explicitCones || 2, tolexTop: "#9a7b56", tolexBot: "#57422a", cloth: "#3d2f20", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "DUMBLE", pattern: "tweed" };
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#1c1c21", tolexBot: "#09090b", cloth: "#16161b", piping: "#facc15", badgeCol: "#facc15", badgeTxt: "HOT CAT", realModel: "Bad Cat Hot Cat 1×12", pattern: "mesh" };
+        else if (/mess|mesa|recto|boogie|v30/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#1c1e24", tolexBot: "#090a0d", cloth: "#111318", piping: "#94a3b8", badgeCol: "#e2e8f0", badgeTxt: "RECTO", realModel: "Mesa/Boogie Rectifier 4×12", pattern: "mesh" };
+        else if (/fender|deluxe|jensen/.test(n))
+          c = { cones: explicitCones || 2, cfgTxt: explicitCfg || "2×12", tolexTop: "#22262e", tolexBot: "#0b0d12", cloth: "#374151", piping: "#e2e8f0", badgeCol: "#e2e8f0", badgeTxt: "FENDER", realModel: "Fender Vintage Cab", pattern: "silver" };
+        else if (/dumb|dumble/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#9a7b56", tolexBot: "#57422a", cloth: "#3d2f20", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "DUMBLE", realModel: "Dumble 4×12", pattern: "tweed" };
         else if (/h-way|hiwatt/.test(n))
-          c = { cones: explicitCones || 4, tolexTop: "#1f232c", tolexBot: "#0a0c10", cloth: "#1d2433", piping: "#f8fafc", badgeCol: "#93c5fd", badgeTxt: "HIWATT", pattern: "mesh" };
-        else if (/sup|supro/.test(n))
-          c = { cones: explicitCones || 1, tolexTop: "#1e3a5f", tolexBot: "#0f1e36", cloth: "#bfb5a2", piping: "#fbbf24", badgeCol: "#fbbf24", badgeTxt: "SUPRO", pattern: "tweed" };
-        else if (/^uk |marshall|1960|greenback|g12|celestion|jcm|plexi/.test(n))
-          c = { cones: explicitCones || (/g12|td/.test(n) ? 2 : 4), tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "MARSH", pattern: "mesh" };
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#1f232c", tolexBot: "#0a0c10", cloth: "#1d2433", piping: "#f8fafc", badgeCol: "#93c5fd", badgeTxt: "HIWATT", realModel: "Hiwatt SE4123 4×12", pattern: "mesh" };
+        else if (/uk\s*g12/.test(n))
+          c = { cones: 1, cfgTxt: "1×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "MAR G12", realModel: "Marshall G12 1×12", pattern: "mesh" };
+        else if (/uk\s*grn\s*1/.test(n))
+          c = { cones: 2, cfgTxt: "2×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "MAR 2550", realModel: "Marshall 2550 2×12", pattern: "mesh" };
+        else if (/uk\s*ld/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "1960AV", realModel: "Marshall 1960AV 4×12", pattern: "mesh" };
+        else if (/uk\s*td/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#5c4d3a", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "68 BSKT", realModel: "1968 Marshall Basketweave 4×12", pattern: "tweed" };
+        else if (/uk\s*md/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "MAR MOD", realModel: "Custom Modified Marshall 4×12", pattern: "mesh" };
+        else if (/uk\s*grn\s*2|greenback/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "GRNBACK", realModel: "Marshall Greenback 4×12", pattern: "mesh" };
+        else if (/uk\s*75/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "G12T-75", realModel: "Marshall G12T-75 4×12", pattern: "mesh" };
+        else if (/uk\s*dark/.test(n))
+          c = { cones: 4, cfgTxt: "4×12", tolexTop: "#1a1c22", tolexBot: "#08090c", cloth: "#12141a", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "MAR 1968", realModel: "1968 Marshall 4×12", pattern: "mesh" };
+        else if (/^uk |marshall|1960|g12|celestion|jcm|plexi/.test(n))
+          c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#22252e", tolexBot: "#0c0e13", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: "MARSHALL", realModel: "Marshall 4×12", pattern: "mesh" };
+        else if (/twd|tweed/.test(n))
+          c = { cones: explicitCones || 1, cfgTxt: explicitCfg || "1×12", tolexTop: "#c59548", tolexBot: "#7c5823", cloth: "#6b4722", piping: "#fde68a", badgeCol: "#fef3c7", badgeTxt: "TWEED", realModel: "Fender Tweed Cab", pattern: "tweed" };
       }
 
       // If custom IR slot is empty or didn't match any known amp/cab brand, draw the Custom IR Waveform Monitor
-      if (isIrSlot && !c) {
+      if ((isIrSlot || /^user\s*ir/i.test(rawName)) && !c) {
+        if (ef.__specOnly) {
+          return { cones: 1, cfgTxt: "USER IR", tolexTop: "#0d131f", tolexBot: "#050810", cloth: "#050810", piping: "#0284c7", badgeCol: "#38bdf8", badgeTxt: !isEmptySlot(cleanName) ? shortLbl : "USER IR", realModel: !isEmptySlot(cleanName) && !/^user\s*ir$/i.test(cleanName) ? cleanName : "Custom Impulse Response", pattern: "mesh" };
+        }
         return `
           <svg viewBox="0 0 120 140" class="minimal-pedal-svg" aria-hidden="true">
             <rect x="12" y="16" width="96" height="108" rx="11" fill="${light ? "#fdfaf2" : "#0d131f"}" stroke="${ef.enabled ? "#0284c7" : (light ? "#c7b9a2" : "#334155")}" stroke-width="1.8"/>
@@ -991,14 +1241,23 @@ window.PedalArt = (() => {
         `;
       }
       if (!c) {
-        c = { cones: explicitCones || 4, tolexTop: "#2b2f3a", tolexBot: "#111319", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: shortLbl.slice(0, 7), pattern: "mesh", silverCap: false };
+        c = { cones: explicitCones || 4, cfgTxt: explicitCfg || "4×12", tolexTop: "#2b2f3a", tolexBot: "#111319", cloth: "#16181f", piping: "#f8fafc", badgeCol: "#facc15", badgeTxt: shortLbl.slice(0, 7), realModel: cleanName || rawName, pattern: "mesh", silverCap: false };
       }
+      // For loaded User IR slots (e.g. "IR 02 · Match DC 30"), keep the matched brand hardware skin
+      // while ALWAYS preserving the user's actual loaded IR name & USER IR tag!
+      if (isIrSlot && !isEmptySlot(cleanName)) {
+        c = { ...c, cfgTxt: "USER IR", realModel: cleanName, badgeTxt: _shortPlate(cleanName, 9) || c.badgeTxt };
+      }
+      if (ef.__specOnly) return c;
 
+      const onCab = !!ef.enabled;
+      const cfx = (h) => (onCab ? h : desatHex(h, 0.72));
       const cabFin = light ? lightModeFinish(c.tolexTop, c.tolexBot, "#efe2ca", "#cbb795") : { top: c.tolexTop, bot: c.tolexBot, isLightBody: false };
-      const lCabTop = cabFin.top;
-      const lCabBot = cabFin.bot;
-      const lCloth = light ? (hexLuma(c.cloth) < 75 ? "#d8c7aa" : mixHex(c.cloth, "#e6d8be", 0.22)) : c.cloth;
-      const lPiping = light ? mixHex(c.piping, "#9b8563", 0.35) : c.piping;
+      const lCabTop = cfx(cabFin.top);
+      const lCabBot = cfx(cabFin.bot);
+      const lCloth = cfx(light ? (hexLuma(c.cloth) < 75 ? "#d8c7aa" : mixHex(c.cloth, "#e6d8be", 0.22)) : c.cloth);
+      const lPiping = cfx(light ? mixHex(c.piping, "#9b8563", 0.35) : c.piping);
+      const lBadgeCol = cfx(c.badgeCol);
 
       const drawCone = (cx, cy, r) => `
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="${light ? "#b8a382" : "#090a0e"}" opacity="${light ? "0.7" : "0.72"}"/>
@@ -1038,10 +1297,10 @@ window.PedalArt = (() => {
           <rect x="19" y="26" width="82" height="84" rx="5" fill="${lCloth}" stroke="${lPiping}" stroke-width="1.4" stroke-opacity="0.82"/>
           ${weaveSvg}
           ${conesSvg}
-          <rect x="35" y="29" width="50" height="11" rx="2.5" fill="${light ? "#2a2118" : "#0b0d12"}" stroke="${c.badgeCol}" stroke-width="0.9"/>
-          <text x="60" y="36.8" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="6.4" font-weight="900" fill="${light ? "#fffaf0" : c.badgeCol}" letter-spacing="1">${c.badgeTxt}</text>
+          <rect x="35" y="29" width="50" height="11" rx="2.5" fill="${light ? "#2a2118" : "#0b0d12"}" stroke="${lBadgeCol}" stroke-width="0.9"/>
+          <text x="60" y="36.8" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="6.4" font-weight="900" fill="${light ? "#fffaf0" : lBadgeCol}" letter-spacing="1">${c.badgeTxt}</text>
           ${isIrSlot ? `<rect x="85" y="20" width="20" height="10" rx="3" fill="#0284c7" stroke="#bae6fd" stroke-width="0.8"/><text x="95" y="27.2" text-anchor="middle" font-family="Space Mono, monospace" font-size="5.8" font-weight="900" fill="#ffffff">IR</text>` : ""}
-          <text x="60" y="119.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.4" font-weight="800" fill="${light ? (cabFin.isLightBody ? "#2b2118" : "#fffaf0") : "#cbd5e1"}" opacity="0.95">${c.cones}×12 · ${shortLbl.slice(0, 7)}</text>
+          <text x="60" y="119.5" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.4" font-weight="800" fill="${light ? (cabFin.isLightBody ? "#2b2118" : "#fffaf0") : "#cbd5e1"}" opacity="0.95">${c.cfgTxt || `${c.cones}×12`} · ${shortLbl.slice(0, 7)}</text>
           <rect x="20" y="124" width="12" height="4" rx="1.5" fill="${light ? "#8c785c" : "#090a0d"}"/>
           <rect x="88" y="124" width="12" height="4" rx="1.5" fill="${light ? "#8c785c" : "#090a0d"}"/>
         </svg>
@@ -1055,6 +1314,8 @@ window.PedalArt = (() => {
       const toeLift = (2.5 + pos * 3.5).toFixed(1);
 
       if (isWah) {
+        const wahSpec = resolveCatalogStompSpec(ef, false);
+        const wahLbl = esc((wahSpec?.badge || plate).slice(0, 9));
         // Iconic CryBaby-inspired cast-iron rocker with sculpted waist, beveled metallic rim & ribbed rubber tread
         const grooves = [36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96, 102]
           .map((y) => `
@@ -1099,7 +1360,7 @@ window.PedalArt = (() => {
             ${grooves}
             <rect x="42" y="15" width="36" height="10" rx="5" fill="${light ? "#fdfaf2" : "#0d0b14"}" stroke="#a855f7" stroke-opacity="0.7" stroke-width="1"/>
             <text x="60" y="22.4" text-anchor="middle" font-family="Space Mono, monospace" font-size="6.4" font-weight="700" fill="${light ? "#6d28d9" : "#e9d5ff"}" letter-spacing="0.8">WAH</text>
-            <text x="60" y="118.2" text-anchor="middle" font-family="Space Mono, monospace" font-size="5.5" font-weight="700" fill="${light ? "#5b21b6" : "#a855f7"}" opacity="0.9" letter-spacing="0.5">${plate.slice(0, 9)}</text>
+            <text x="60" y="118.2" text-anchor="middle" font-family="Space Mono, monospace" font-size="5.5" font-weight="700" fill="${light ? "#5b21b6" : "#a855f7"}" opacity="0.9" letter-spacing="0.5">${wahLbl}</text>
             <circle cx="83" cy="20" r="2.9" fill="${ef.enabled ? "#a855f7" : (light ? "#d8cbb4" : "#1f1b2b")}" stroke="${light ? "#9b876a" : "#e2e8f0"}" stroke-width="0.9"/>
             ${ef.enabled ? `<circle cx="83" cy="20" r="6" fill="#a855f7" opacity="0.34"/>` : ""}
           </svg>
@@ -1160,11 +1421,12 @@ window.PedalArt = (() => {
 
   function renderRealisticStompSvg(ef, uid, sp, light = false) {
     const on = !!ef.enabled;
+    const sfx = (h) => (on ? h : desatHex(h, 0.72));
     const fin = light ? lightModeFinish(sp.top, sp.bot, "#ebe3d4", "#cec2ad") : { top: sp.top, bot: sp.bot, isLightBody: false };
-    const bodyTop = fin.top;
-    const bodyBot = fin.bot;
+    const bodyTop = sfx(fin.top);
+    const bodyBot = sfx(fin.bot);
     const isLightCh = light && fin.isLightBody;
-    const bodyStroke = light ? (isLightCh ? mixHex(sp.accent, "#a89578", 0.42) : "rgba(255,255,255,0.45)") : "rgba(255,255,255,0.28)";
+    const bodyStroke = light ? (isLightCh ? mixHex(sfx(sp.accent), "#a89578", 0.42) : "rgba(255,255,255,0.45)") : "rgba(255,255,255,0.28)";
     const draw3dKnob = (k) => {
       const val = normParam(ef, k.p, 0.5);
       const deg = -135 + val * 270;
@@ -1258,7 +1520,7 @@ window.PedalArt = (() => {
 
   function resolveCatalogStompSpec(ef, strictOnly = false) {
     const fam = ef.familyName || "DST";
-    const n = `${ef.algorithmName || ""}`.toLowerCase();
+    const n = `${ef.algorithmName || ""}`.replace(/[_\-./]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
     const plate = _shortPlate(ef.algorithmName || fam, 9);
     const k1 = [{ x: 60, y: 45, r: 10.5, p: 0 }];
     const k2 = [{ x: 40, y: 44, r: 8.2, p: 0 }, { x: 80, y: 44, r: 8.2, p: 1 }];
@@ -1268,71 +1530,227 @@ window.PedalArt = (() => {
     const k5 = [{ x: 32, y: 40, r: 5.5, p: 0 }, { x: 60, y: 40, r: 5.5, p: 1 }, { x: 88, y: 40, r: 5.5, p: 2 }, { x: 43, y: 57, r: 5.5, p: 3 }, { x: 77, y: 57, r: 5.5, p: 4 }];
 
     if (fam === "EQ") {
-      if (/eq 2|mess|mxr/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#ef4444", badge: plate, faders: 6, foot: "stomp" };
-      if (/hyper|para/.test(n)) return { top: "#b59449", bot: "#5c4418", accent: "#fde047", badge: "PARA EQ", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
-      return strictOnly ? null : { top: "#e2e8f0", bot: "#94a3b8", accent: "#38bdf8", badge: plate, faders: 6, foot: "boss" };
+      if (/dg\s*eq|darkglass.*eq/.test(n)) return { top: "#272a32", bot: "#0d0f14", accent: "#38bdf8", badge: "DG EQ9", realModel: "Darkglass 9-Band Bass EQ", faders: 7, foot: "stomp" };
+      if (/gpf\s*eq6/.test(n)) return { top: "#291a42", bot: "#0f091a", accent: "#c084fc", badge: "EQ6 PLX", realModel: "Parallax 6-Band Bass EQ", faders: 6, foot: "stomp" };
+      if (/gpf\s*eq9/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#facc15", badge: "GPF EQ9", realModel: "GP Forge 9-Band Graphic EQ", faders: 7, foot: "stomp" };
+      if (/mess\s*eq/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#ef4444", badge: "MESA 5EQ", realModel: "Mesa/Boogie 5-Band EQ", faders: 5, foot: "stomp" };
+      if (/guitar\s*eq\s*2|bass\s*eq\s*2|mxr/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#ef4444", badge: /bass/.test(n) ? "MXR BASS" : "MXR 10EQ", realModel: /bass/.test(n) ? "MXR M108S Bass EQ" : "MXR M108S 10-Band EQ", faders: 6, foot: "stomp" };
+      if (/guitar\s*eq\s*1|bass\s*eq\s*1/.test(n)) return { top: "#e2e8f0", bot: "#94a3b8", accent: "#38bdf8", badge: /bass/.test(n) ? "GEB-7" : "GE-7", realModel: /bass/.test(n) ? "Boss GEB-7 Bass EQ" : "Boss GE-7 Graphic EQ", faders: 6, foot: "boss" };
+      if (/hyper|para/.test(n)) return { top: "#b59449", bot: "#5c4418", accent: "#fde047", badge: "HYPER EQ", realModel: "Studio 10-Band Graphic EQ", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      return strictOnly ? null : { top: "#e2e8f0", bot: "#94a3b8", accent: "#38bdf8", badge: "GE-7", realModel: "Boss GE-7 Graphic EQ", faders: 6, foot: "boss" };
     }
     if (fam === "NR") {
-      if (/gate 2|decim/.test(n)) return { top: "#94a3b8", bot: "#334155", accent: "#38bdf8", badge: "DECIMAT", knobs: k1, toggles: [{ x: 82, y: 34 }], foot: "stomp" };
-      if (/gate 3|ns-?2/.test(n)) return { top: "#cbd5e1", bot: "#475569", accent: "#22c55e", badge: "NS-2", knobs: k3, foot: "boss" };
-      if (/swell/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "SWELL", knobs: k2, foot: "stomp" };
-      return strictOnly ? null : { top: "#1e3a5f", bot: "#0c192c", accent: "#38bdf8", badge: "GATE 1", knobs: k2, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/gpf\s*gate|gate\s*sc|zuul/.test(n)) return { top: "#1c1d24", bot: "#090a0d", accent: "#22d3ee", ledCol: "#22d3ee", badge: "ZUUL SC", realModel: "Fortin Zuul Sidechain Gate", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/gate\s*1|decim/.test(n)) return { top: "#1e3a5f", bot: "#0c192c", accent: "#38bdf8", badge: "DECIMAT", realModel: "ISP Decimator", knobs: k1, toggles: [{ x: 82, y: 34 }], foot: "stomp" };
+      if (/gate\s*2/.test(n)) return { top: "#94a3b8", bot: "#334155", accent: "#38bdf8", badge: "ISP G2", realModel: "ISP Decimator G-String II", knobs: k2, toggles: [{ x: 82, y: 34 }], foot: "stomp" };
+      if (/gate\s*3|ns-?2/.test(n)) return { top: "#cbd5e1", bot: "#475569", accent: "#22c55e", badge: "BOSS NS2", realModel: "Boss NS-2 Noise Suppressor", knobs: k3, foot: "boss" };
+      if (/swell/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "SG-1 SWL", realModel: "Boss SG-1 Slow Gear", knobs: k2, foot: "stomp" };
+      return strictOnly ? null : { top: "#1e3a5f", bot: "#0c192c", accent: "#38bdf8", badge: "DECIMAT", realModel: "ISP Decimator", knobs: k2, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
     }
     if (fam === "DST" || fam === "PRE") {
-      if (/green\s?od|od\s?9|scream|ts-?9|ts-?808|tube\s?scream|maxon/.test(n)) return { top: "#22c55e", bot: "#14532d", accent: "#4ade80", badge: /9/.test(n) ? "TS-9" : "TS-808", knobs: kTri, foot: "ts" };
-      if (/penesas|klon|centaur|archer|tumnus/.test(n)) return { top: "#d4af37", bot: "#7c5c1f", accent: "#fde047", knobCol: "#5c1620", badge: "KLON", knobs: k3, foot: "stomp" };
-      if (/yellow|super\s?od|sd-?1|od-?1|bass\s?od|odb/.test(n)) return { top: "#facc15", bot: "#a16207", accent: "#fef08a", badge: /bass|odb/.test(n) ? "ODB-3" : "SD-1", knobs: kTri, foot: "boss" };
-      if (/blues\s?od|blues\s?driver|bd-?2|morning\s?glory|bluesbreaker/.test(n)) return { top: "#2563eb", bot: "#1e3a8a", accent: "#93c5fd", badge: /glory|break/.test(n) ? "BB DRV" : "BD-2", knobs: kTri, foot: "boss" };
-      if (/force|ocd|obsess|fulltone/.test(n)) return { top: "#f1f5f9", bot: "#94a3b8", accent: "#0f172a", badge: "OCD", knobs: kTri, toggles: [{ x: 60, y: 34 }], foot: "stomp" };
-      if (/taichi|zen\s?drive|dumble/.test(n)) return { top: "#1f2937", bot: "#090a0f", accent: "#fde68a", knobCol: "#f8fafc", ptrCol: "#111", badge: "ZEN DRV", knobs: k4, foot: "stomp" };
-      if (/timmy/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: "TIMMY", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
-      if (/precise|precision|horizon/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#38bdf8", badge: "PRECISE", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
-      if (/lazaro|muff|big\s?muff/.test(n)) return { top: "#71717a", bot: "#27272a", accent: "#ef4444", badge: "BIG MUFF", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/red\s?haze|fuzz\s?face/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", badge: "FUZZ FC", knobs: k2, foot: "stomp" };
-      if (/sora|bender|fuzz/.test(n)) return { top: "#a16207", bot: "#422006", accent: "#fde047", badge: "BENDER", knobs: k2, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/plustortion|dist\+|mxr\s?dist/.test(n)) return { top: "#eab308", bot: "#854d0e", accent: "#fef08a", badge: "DIST+", knobs: k2, foot: "stomp" };
-      if (/sm\s?dist|ds-?1|flex\s?od|bb\s?pre/.test(n)) return { top: "#f97316", bot: "#9a3412", accent: "#fdba74", badge: /flex|bb/.test(n) ? "BB PRE" : "DS-1", knobs: kTri, foot: /flex|bb/.test(n) ? "stomp" : "boss" };
-      if (/darktale|\brat\b|proco/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#f8fafc", badge: "RAT", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/revolt|revv/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#d8b4fe", badge: "REVV G3", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
-      if (/flagman|be-?od|friedman/.test(n)) return { top: "#1c1917", bot: "#09090b", accent: "#facc15", knobCol: "#d4af37", ptrCol: "#111", badge: "BE-OD", knobs: k4, foot: "stomp" };
-      if (/la\s?charger|crunch\s?box|angry\s?charlie/.test(n)) return { top: "#b91c1c", bot: "#450a0a", accent: "#fca5a5", badge: "CRUNCH", knobs: k3, foot: "stomp" };
-      if (/black\s?bass|bass\s?hammer|sansamp|darkglass|b7k/.test(n)) return { top: "#1f2937", bot: "#09090b", accent: "#eab308", badge: /hammer|sansamp/.test(n) ? "SANSAMP" : "DARKGLS", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
-      if (/metal\s?zone|mt-?2|hm-?2|chief/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#f97316", badge: /hm|chief/.test(n) ? "HM-2" : "MT-2", knobs: k4, foot: "boss" };
-      if (/boost|fat\s?bb|ep\s?boost|micro\s?amp/.test(n)) return { top: "#e2e8f0", bot: "#64748b", accent: "#f59e0b", badge: plate, knobs: k1, toggles: [{ x: 82, y: 34 }], foot: "stomp" };
-      if (/comp4|keeley/.test(n)) return { top: "#94a3b8", bot: "#334155", accent: "#38bdf8", badge: "KEELEY", knobs: k4, foot: "stomp" };
-      if (/comp|dyna\s?comp|ross/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", badge: "DYNA CMP", knobs: k2, foot: "stomp" };
-      if (/octa|pitch|p-bend|hammy|whammy|pog|harmony/.test(n)) return { top: "#be123c", bot: "#4c0519", accent: "#fda4af", badge: plate, knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/ac\s?sim|ac\s?ref/.test(n)) return { top: "#b45309", bot: "#451a03", accent: "#fde68a", badge: "AC SIM", knobs: k3, foot: "boss" };
-      if (/wah|step/.test(n)) return { top: "#7c3aed", bot: "#3b0764", accent: "#d8b4fe", badge: plate, knobs: k3, foot: "stomp" };
+      // ==================== GP FORGE REAL HARDWARE STOMPBOX SKINS ====================
+      if (/eq\s*-\s*fortin|fortin.*eq/.test(n)) return { top: "#1b1c22", bot: "#09090c", accent: "#ef4444", ledCol: "#ef4444", badge: "FRTN EQ9", realModel: "Fortin 9-Band Graphic EQ", faders: 7, foot: "stomp" };
+      if (/gp\s*grind/.test(n)) return { top: "#1a1b20", bot: "#09090b", accent: "#ef4444", ledCol: "#ef4444", knobCol: "#27272a", ptrCol: "#ef4444", badge: "GRIND", realModel: "Fortin Grind Boost", knobs: k1, foot: "stomp" };
+      if (/gp\s*hexdrive|hexdrive/.test(n)) return { top: "#166534", bot: "#062111", accent: "#4ade80", ledCol: "#4ade80", knobCol: "#111318", ptrCol: "#4ade80", badge: "HEXDRIVE", realModel: "Fortin Hexdrive OD", knobs: kTri, foot: "stomp" };
+      if (/gp-?petrucci\s*drive|jp\s*drive/.test(n)) return { top: "#1e2638", bot: "#0a0e18", accent: "#60a5fa", ledCol: "#38bdf8", knobCol: "#d4af37", ptrCol: "#111", badge: "JP DRIVE", realModel: "Archetype: Petrucci Overdrive", knobs: kTri, foot: "stomp" };
+      if (/gp\s*gojira\s*drt/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#f4f4f5", ledCol: "#ef4444", badge: "DRT RAT", realModel: "ProCo RAT 'DRT' (Gojira)", knobs: k3, foot: "stomp" };
+      if (/gp\s*gojira\s*od/.test(n)) return { top: "#15803d", bot: "#062e16", accent: "#86efac", ledCol: "#4ade80", badge: "GOJ OD", realModel: "Tube Screamer OD (Gojira)", knobs: kTri, foot: "ts" };
+      if (/gp\s*gojira\s*wow/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", ledCol: "#ef4444", badge: "GOJ WOW", realModel: "DigiTech Whammy 'WOW' (Gojira)", knobs: k3, oled: true, foot: "stomp" };
+      if (/gp\s*gojira\s*oct/.test(n)) return { top: "#475569", bot: "#1e293b", accent: "#fbbf24", ledCol: "#fbbf24", badge: "GOJ OCT", realModel: "Gojira Sub-Octaver", knobs: k3, foot: "stomp" };
+      if (/gp\s*asato\s*drive\s*1/.test(n)) return { top: "#d4af37", bot: "#7a5b18", accent: "#fef08a", ledCol: "#fbbf24", knobCol: "#5c1620", badge: "ASAT OD1", realModel: "Asato Drive 1 (Klon-Style)", knobs: k4, foot: "stomp" };
+      if (/gp\s*asato\s*drive\s*2/.test(n)) return { top: "#0f766e", bot: "#083344", accent: "#fde68a", ledCol: "#fbbf24", knobCol: "#faf5eb", ptrCol: "#111", badge: "ASAT OD2", realModel: "Asato Drive 2 (Bluesbreaker)", knobs: k3, foot: "stomp" };
+      if (/gp\s*asato\s*comp/.test(n)) return { top: "#e2d5be", bot: "#9e8d70", accent: "#f59e0b", ledCol: "#f59e0b", knobCol: "#1e1a16", badge: "ASAT CMP", realModel: "Asato Studio Compressor", knobs: k4, foot: "stomp" };
+      if (/gp\s*henson\s*od/.test(n)) return { top: "#e08eab", bot: "#833455", accent: "#fbcfe8", ledCol: "#f472b6", knobCol: "#fffdf8", ptrCol: "#3b1224", badge: "HNSN OD", realModel: "Tim Henson Boost / Overdrive", knobs: kTri, foot: "stomp" };
+      if (/gp\s*plini\s*od/.test(n)) return { top: "#e2e8f0", bot: "#94a3b8", accent: "#0284c7", ledCol: "#38bdf8", knobCol: "#18181b", badge: "PLINI OD", realModel: "Archetype: Plini Overdrive", knobs: kTri, foot: "stomp" };
+      if (/gp\s*misha\s*drive/.test(n)) return { top: "#181b22", bot: "#090a0d", accent: "#38bdf8", ledCol: "#38bdf8", knobCol: "#111318", ptrCol: "#38bdf8", badge: "PREC DRV", realModel: "Horizon Precision Drive (Misha)", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/gp\s*misha\s*comp/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#7dd3fc", ledCol: "#38bdf8", knobCol: "#cbd5e1", ptrCol: "#0f172a", badge: "MSH CMP", realModel: "Misha Precision Compressor", knobs: k5, foot: "stomp" };
+      if (/gp\s*misha\s*laser/.test(n)) return { top: "#9d174d", bot: "#3b0724", accent: "#f472b6", ledCol: "#f472b6", badge: "LASER", realModel: "Misha Laser Synth Filter", knobs: k5, oled: true, foot: "stomp" };
+      if (/gp\s*misha\s*oct/.test(n)) return { top: "#6d28d9", bot: "#2e1065", accent: "#67e8f9", ledCol: "#a78bfa", badge: "MSH OCT", realModel: "Misha Poly Octaver", knobs: k3, foot: "stomp" };
+      if (/gp\s*pathos/.test(n)) return { top: "#94a3b8", bot: "#334155", accent: "#f87171", ledCol: "#ef4444", knobCol: "#18181b", badge: "PATHOS", realModel: "Abasi Concepts Pathos", knobs: k5, toggles: [{ x: 60, y: 32 }], foot: "stomp" };
+      if (/gp\s*abasi\s*logos/.test(n)) return { top: "#a16236", bot: "#4a2510", accent: "#fde047", ledCol: "#fbbf24", knobCol: "#faf5eb", ptrCol: "#1c120a", badge: "LOGOS", realModel: "Abasi Concepts Logos Comp", knobs: k3, foot: "stomp" };
+      if (/gp\s*rabea\s*synth/.test(n)) return { top: "#221e2b", bot: "#0a0810", accent: "#c084fc", ledCol: "#c084fc", badge: "OVERLORD", realModel: "Overlord Analog Mono Synth", knobs: k5, oled: true, foot: "dual" };
+      if (/gpf\s*mono\s*synth/.test(n)) return { top: "#1e1b4b", bot: "#070614", accent: "#22d3ee", ledCol: "#22d3ee", badge: "MONO SYN", realModel: "Moog-Style Analog Mono Synth", knobs: k5, oled: true, foot: "dual" };
+      if (/gpf\s*pitch\s*fix/.test(n)) return { top: "#334155", bot: "#0f172a", accent: "#34d399", ledCol: "#34d399", badge: "PTCH FIX", realModel: "Polyphonic Pitch Shifter", knobs: k4, oled: true, foot: "stomp" };
+      if (/gpf\s*transpose/.test(n)) return { top: "#991b1b", bot: "#2b0808", accent: "#f87171", ledCol: "#ef4444", knobCol: "#18181b", ptrCol: "#f87171", badge: "TRANSPS", realModel: "DigiTech Drop / Transpose", knobs: k1, foot: "stomp" };
+      if (/dg\s*b7k/.test(n)) return { top: "#272a30", bot: "#0d0f12", accent: "#38bdf8", ledCol: "#38bdf8", knobCol: "#cbd5e1", ptrCol: "#0f172a", badge: "B7K ULTR", realModel: "Darkglass Microtubes B7K Ultra", knobs: k5, toggles: [{ x: 46, y: 29 }, { x: 74, y: 29 }], foot: "dual" };
+      if (/dg\s*vdu/.test(n)) return { top: "#cbd5e1", bot: "#64748b", accent: "#fbbf24", ledCol: "#fbbf24", knobCol: "#1e293b", ptrCol: "#ffffff", badge: "DG VINT", realModel: "Darkglass Vintage Ultra (VMT)", knobs: k5, toggles: [{ x: 46, y: 29 }, { x: 74, y: 29 }], foot: "dual" };
+      if (/dg\s*fuzz/.test(n)) return { top: "#334155", bot: "#0f172a", accent: "#fb923c", ledCol: "#fb923c", knobCol: "#e2e8f0", ptrCol: "#0f172a", badge: "DUALITY", realModel: "Darkglass Duality Bass Fuzz", knobs: k4, foot: "stomp" };
+      if (/dg\s*comp/.test(n)) return { top: "#cbd5e1", bot: "#64748b", accent: "#38bdf8", ledCol: "#38bdf8", knobCol: "#18181b", badge: "HYPER LM", realModel: "Darkglass Hyper Luminal Comp", knobs: k3, foot: "stomp" };
+      if (/dg\s*auto\s*wah/.test(n)) return { top: "#475569", bot: "#1e293b", accent: "#22d3ee", ledCol: "#22d3ee", knobCol: "#f1f5f9", ptrCol: "#0f172a", badge: "DG WAH", realModel: "Darkglass Envelope Filter", knobs: k4, foot: "stomp" };
+      if (/dg\s*octaver/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#a78bfa", ledCol: "#a78bfa", knobCol: "#cbd5e1", ptrCol: "#0f172a", badge: "DG OCT", realModel: "Darkglass Harmonic Octaver", knobs: k3, foot: "stomp" };
+
+      // ==================== OFFICIAL VALETON GP-200 DST & PRE MODELS + BOUTIQUE NAM PEDALS ====================
+      if (/snaptone/.test(n)) return { top: "#362a5c", bot: "#130e24", accent: "#c084fc", ledCol: "#a855f7", badge: "SNAPTONE", realModel: "Valeton SnapTone Neural", knobs: k3, oled: true, foot: "stomp" };
+      if (/nobels|odr\s?1/.test(n)) return { top: "#15803d", bot: "#052e16", accent: "#86efac", badge: "ODR-1", realModel: "Nobels ODR-1 Natural OD", knobs: k3, foot: "stomp" };
+      if (/vemuram|jan\s?ray/.test(n)) return { top: "#b45309", bot: "#451a03", accent: "#fde68a", knobCol: "#18181b", badge: "JAN RAY", realModel: "Vemuram Jan Ray", knobs: k4, foot: "stomp" };
+      if (/browne|protein/.test(n)) return { top: "#166534", bot: "#062e16", accent: "#bbf7d0", knobCol: "#f8fafc", ptrCol: "#111", badge: "PROTEIN", realModel: "Browne Protein Dual OD", knobs: k5, foot: "dual" };
+      if (/1981|\bdrv\b/.test(n)) return { top: "#e2e8f0", bot: "#94a3b8", accent: "#0f172a", knobCol: "#18181b", badge: "1981 DRV", realModel: "1981 Inventions DRV", knobs: k3, foot: "stomp" };
+      if (/plumes/.test(n)) return { top: "#65a30d", bot: "#365314", accent: "#d9f99d", badge: "PLUMES", realModel: "EQD Plumes Overdrive", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/king\s?of\s?tone|\bkot\b/.test(n)) return { top: "#6d28d9", bot: "#2e1065", accent: "#fde047", badge: "K.O.T.", realModel: "Analog.Man King of Tone", knobs: k4, foot: "dual" };
+      if (/fortin\s?33/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#ef4444", badge: "FORTIN 33", realModel: "Fortin 33 Boost", knobs: k1, foot: "stomp" };
+      if (/alpha\s?omega/.test(n)) return { top: "#272a30", bot: "#0d0f12", accent: "#ef4444", ledCol: "#ef4444", knobCol: "#cbd5e1", ptrCol: "#0f172a", badge: "ALPHA OMG", realModel: "Darkglass Alpha Omega", knobs: k5, foot: "dual" };
+      if (/strymon|sunset|riverside|iridium/.test(n)) return { top: "#b91c1c", bot: "#450a0a", accent: "#fde68a", badge: /irid/.test(n) ? "IRIDIUM" : (/river/.test(n) ? "RIVERSIDE" : "SUNSET"), realModel: /irid/.test(n) ? "Strymon Iridium" : (/river/.test(n) ? "Strymon Riverside" : "Strymon Sunset"), knobs: k5, foot: "dual" };
+      if (/green\s?od|od\s?9|od\s?808|scream|ts\s?9|ts\s?808|ts\s?10|tube\s?scream|maxon/.test(n)) {
+        const is9 = /9/.test(n);
+        const isScream = /scream/.test(n);
+        return { top: "#22c55e", bot: "#14532d", accent: "#4ade80", badge: is9 ? "TS-9" : (/ts\s?10/.test(n) ? "TS-10" : "TS-808"), realModel: is9 ? "Ibanez TS9 Tube Screamer" : (isScream ? "Tube Screamer Hot-Mod" : "Ibanez TS-808 Tube Screamer"), knobs: kTri, foot: "ts" };
+      }
+      if (/^tube$|tube\s?driver/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#f59e0b", badge: "TUBE DRV", realModel: "B.K. Butler Tube Driver", knobs: k4, foot: "stomp" };
+      if (/penesas|klon|centaur|archer|tumnus|\bktr\b/.test(n)) return { top: /\bktr\b/.test(n) ? "#b91c1c" : "#d4af37", bot: /\bktr\b/.test(n) ? "#450a0a" : "#7c5c1f", accent: "#fde047", knobCol: "#5c1620", badge: /\bktr\b/.test(n) ? "KLON KTR" : "KLON", realModel: /\bktr\b/.test(n) ? "Klon KTR" : "Klon Centaur", knobs: k3, foot: "stomp" };
+      if (/swarm/.test(n)) return { top: "#1e293b", bot: "#0f172a", accent: "#38bdf8", badge: "SOV-2 OD", realModel: "Providence SOV-2 Stampede OD", knobs: k3, foot: "stomp" };
+      if (/empire\s?od|prince\s?of\s?tone|\bpot\b/.test(n)) return { top: "#6d28d9", bot: "#2e1065", accent: "#e9d5ff", badge: "PRINCE", realModel: "Analog.Man Prince of Tone", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/blues\s?master|bluesbreaker|morning\s?glory/.test(n)) return { top: "#1e293b", bot: "#090d16", accent: "#93c5fd", badge: "BLUESBRK", realModel: "Marshall Bluesbreaker", knobs: k3, foot: "stomp" };
+      if (/yellow\s?od|\bod\s?1\b/.test(n)) return { top: "#facc15", bot: "#a16207", accent: "#fef08a", badge: "BOSS OD1", realModel: "Boss OD-1 OverDrive", knobs: kTri, foot: "boss" };
+      if (/bass\s?od|odb\s?3?/.test(n)) return { top: "#facc15", bot: "#a16207", accent: "#fef08a", badge: "ODB-3", realModel: "Boss ODB-3 Bass OverDrive", knobs: kTri, foot: "boss" };
+      if (/super\s?od|\bsd\s?1\b/.test(n)) return { top: "#facc15", bot: "#a16207", accent: "#fef08a", badge: "BOSS SD1", realModel: "Boss SD-1 Super OverDrive", knobs: kTri, foot: "boss" };
+      if (/blues\s?od|blues\s?driver|\bbd\s?2\b/.test(n)) return { top: "#2563eb", bot: "#1e3a8a", accent: "#93c5fd", badge: "BOSS BD2", realModel: "Boss BD-2 Blues Driver", knobs: kTri, foot: "boss" };
+      if (/force|\bocd\b|obsess|fulltone/.test(n)) return { top: "#f1f5f9", bot: "#94a3b8", accent: "#0f172a", badge: "OCD", realModel: "Fulltone OCD", knobs: kTri, toggles: [{ x: 60, y: 34 }], foot: "stomp" };
+      if (/taichi|zen\s?drive|dumble/.test(n)) return { top: "#1f2937", bot: "#090a0f", accent: "#fde68a", knobCol: "#f8fafc", ptrCol: "#111", badge: "ZENDRIVE", realModel: "Hermida Audio Zendrive", knobs: k4, foot: "stomp" };
+      if (/timmy/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: "TIMMY", realModel: "Paul Cochrane Timmy OD", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/precise|precision|horizon/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#38bdf8", badge: "PREC DRV", realModel: "Horizon Precision Drive", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/lazaro|muff|big\s?muff/.test(n)) return { top: "#71717a", bot: "#27272a", accent: "#ef4444", badge: "BIG MUFF", realModel: "EHX Big Muff Pi", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/red\s?haze|fuzz\s?face/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", badge: "FUZZ FC", realModel: "Dallas-Arbiter Fuzz Face", knobs: k2, foot: "stomp" };
+      if (/sora|bender|fuzz/.test(n)) return { top: "#a16207", bot: "#422006", accent: "#fde047", badge: "TONE BND", realModel: "Sola Sound Tone Bender", knobs: k2, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/plustortion|dist\+|mxr\s?dist/.test(n)) return { top: "#eab308", bot: "#854d0e", accent: "#fef08a", badge: "MXR D+", realModel: "MXR M104 Distortion+", knobs: k2, foot: "stomp" };
+      if (/master\s?dist|shredmaster/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#facc15", badge: "SHREDMST", realModel: "Marshall ShredMaster", knobs: k4, foot: "stomp" };
+      if (/master\s?od|drivemaster/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#facc15", badge: "DRVMAST", realModel: "Marshall DriveMaster", knobs: k4, foot: "stomp" };
+      if (/chief|guv\s?nor/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#facc15", badge: "GUV'NOR", realModel: "Marshall Guv'nor", knobs: k4, foot: "stomp" };
+      if (/sm\s?dist|\bds\s?1\b|\bds\s?2\b/.test(n)) return { top: "#f97316", bot: "#9a3412", accent: "#fdba74", badge: /ds\s?2/.test(n) ? "BOSS DS2" : "BOSS DS1", realModel: /ds\s?2/.test(n) ? "Boss DS-2 Turbo Distortion" : "Boss DS-1 Distortion", knobs: kTri, foot: "boss" };
+      if (/flex\s?od|bb\s?pre/.test(n)) return { top: "#f97316", bot: "#9a3412", accent: "#fdba74", badge: "XOTIC BB", realModel: "Xotic BB Preamp", knobs: kTri, foot: "stomp" };
+      if (/darktale|\brat\b|proco/.test(n)) return { top: "#27272a", bot: "#09090b", accent: "#f8fafc", badge: "PROCO RAT", realModel: "ProCo RAT", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/revolt|riot/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#d8b4fe", badge: "SUHR RIOT", realModel: "Suhr Riot Distortion", knobs: k3, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/revv/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#d8b4fe", badge: /g4/.test(n) ? "REVV G4" : "REVV G3", realModel: /g4/.test(n) ? "Revv G4 Distortion" : "Revv G3 Distortion", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/flagman|be\s?od|friedman/.test(n)) return { top: "#1c1917", bot: "#09090b", accent: "#facc15", knobCol: "#d4af37", ptrCol: "#111", badge: "BE-OD", realModel: "Friedman BE-OD", knobs: k4, foot: "stomp" };
+      if (/la\s?charger|crunch\s?box|angry\s?charlie/.test(n)) return { top: "#b91c1c", bot: "#450a0a", accent: "#fca5a5", badge: "CRUNCH BX", realModel: "MI Audio Crunch Box", knobs: k3, foot: "stomp" };
+      if (/bass\s?hammer|tone\s?hammer/.test(n)) return { top: "#1f2937", bot: "#09090b", accent: "#eab308", badge: "TONE HMR", realModel: "Aguilar Tone Hammer", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/black\s?bass|sansamp|tech\s?21|vt\s?bass|darkglass|b7k|b3k|microtubes/.test(n)) return { top: "#1f2937", bot: "#09090b", accent: /sansamp|tech\s?21|vt\s?bass/.test(n) ? "#f59e0b" : "#38bdf8", badge: /sansamp|tech\s?21|vt\s?bass/.test(n) ? "SANSAMP" : "B7K BASS", realModel: /sansamp|tech\s?21|vt\s?bass/.test(n) ? "Tech 21 SansAmp Bass" : "Darkglass Microtubes B7K", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/metal\s?zone|\bmt\s?2\b|\bhm\s?2\b/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#f97316", badge: /hm/.test(n) ? "HM-2" : "MT-2", realModel: /hm/.test(n) ? "Boss HM-2 Heavy Metal" : "Boss MT-2 Metal Zone", knobs: k4, foot: "boss" };
+      if (/14\s?boost|grind/.test(n)) return { top: "#18181b", bot: "#09090b", accent: "#ef4444", badge: "GRIND", realModel: "Fortin Grind Boost", knobs: k1, foot: "stomp" };
+      if (/micro\s?boost|micro\s?amp/.test(n)) return { top: "#e2e8f0", bot: "#64748b", accent: "#f59e0b", badge: "MICRO AMP", realModel: "MXR M133 Micro Amp", knobs: k1, foot: "stomp" };
+      if (/ac\s?boost/.test(n)) return { top: "#eab308", bot: "#854d0e", accent: "#fef08a", badge: "XOTIC AC", realModel: "Xotic AC Booster", knobs: k4, foot: "stomp" };
+      if (/b-?boost/.test(n)) return { top: "#f97316", bot: "#9a3412", accent: "#fed7aa", badge: "XOTIC BB", realModel: "Xotic BB Preamp", knobs: k4, foot: "stomp" };
+      if (/p-?boost/.test(n)) return { top: "#e2e8f0", bot: "#94a3b8", accent: "#38bdf8", badge: "RC BOOST", realModel: "Xotic RC Booster", knobs: k4, foot: "stomp" };
+      if (/fat\s?bb/.test(n)) return { top: "#334155", bot: "#0f172a", accent: "#fbbf24", badge: "FAT BOOST", realModel: "Fulltone Fat-Boost", knobs: k3, foot: "stomp" };
+      if (/boost|ep\s?boost/.test(n)) return { top: "#1f2937", bot: "#09090b", accent: "#f59e0b", badge: "EP BOOST", realModel: "Xotic EP Booster", knobs: k1, toggles: [{ x: 82, y: 34 }], foot: "stomp" };
+      if (/comp4|keeley/.test(n)) return { top: "#94a3b8", bot: "#334155", accent: "#38bdf8", badge: "KEELEY C4", realModel: "Keeley 4-Knob Compressor", knobs: k4, foot: "stomp" };
+      if (/s-?comp/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", badge: "DYNA CMP", realModel: "MXR Dyna Comp", knobs: k2, foot: "stomp" };
+      if (/comp|ross/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", badge: "ROSS CMP", realModel: "Ross Compressor", knobs: k2, foot: "stomp" };
+      if (/hammy|whammy/.test(n)) return { top: "#dc2626", bot: "#7f1d1d", accent: "#fca5a5", badge: "WHAMMY", realModel: "DigiTech Whammy", knobs: k3, oled: true, foot: "stomp" };
+      if (/p-?bend/.test(n)) return { top: "#be123c", bot: "#4c0519", accent: "#fda4af", badge: "P-BEND", realModel: "Pitch Bend / Whammy", knobs: k3, foot: "stomp" };
+      if (/octa|pitch|pog|harmony/.test(n)) {
+        const b = /oct/.test(n) ? "POG OCT" : (/harm/.test(n) ? "HARMONY" : "PITCH");
+        const rm = /oct/.test(n) ? "EHX POG Octaver" : (/harm/.test(n) ? "Boss PS-6 Harmonist" : "Polyphonic Pitch Shifter");
+        return { top: "#be123c", bot: "#4c0519", accent: "#fda4af", badge: b, realModel: rm, knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      }
+      if (/ac\s?ref/.test(n)) return { top: "#b45309", bot: "#451a03", accent: "#fde68a", badge: "AC REFIN", realModel: "Acoustic Guitar Refiner", knobs: k3, foot: "boss" };
+      if (/ac\s?sim/.test(n)) return { top: "#b45309", bot: "#451a03", accent: "#fde68a", badge: "BOSS AC3", realModel: "Boss AC-3 Acoustic Simulator", knobs: k3, foot: "boss" };
+      if (/ring\s?mod/.test(n)) return { top: "#db2777", bot: "#500724", accent: "#f9a8d4", badge: "RING MOD", realModel: "Moogerfooger MF-102 Ring Mod", knobs: k3, foot: "stomp" };
+      if (/saturate/.test(n)) return { top: "#9a3412", bot: "#431407", accent: "#fdba74", badge: "TAPE SAT", realModel: "Strymon Deco Tape Saturation", knobs: k3, foot: "stomp" };
+      if (/swell/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "SG-1 SWL", realModel: "Boss SG-1 Slow Gear", knobs: k2, foot: "stomp" };
+      if (/hold|freeze/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: /hold/.test(n) ? "HOLD" : "FREEZE", realModel: "EHX Freeze Sound Retainer", knobs: k2, foot: "stomp" };
+      if (/wah|step/.test(n)) {
+        const b = /step/.test(n) ? "STEP FLT" : (/t-?wah/.test(n) ? "TOUCH WAH" : "AUTO WAH");
+        const rm = /step/.test(n) ? "ZVex Seek Wah / Step Filter" : (/t-?wah/.test(n) ? "Boss TW-1 Touch Wah" : "Envelope Auto-Wah");
+        return { top: "#7c3aed", bot: "#3b0764", accent: "#d8b4fe", badge: b, realModel: rm, knobs: k3, foot: "stomp" };
+      }
       if (strictOnly) return null;
       return fam === "PRE"
-        ? { top: "#2563eb", bot: "#172554", accent: "#93c5fd", badge: plate, knobs: k2, foot: "stomp" }
-        : { top: "#c2410c", bot: "#431407", accent: "#fb923c", badge: plate, knobs: kTri, foot: "stomp" };
+        ? { top: "#2563eb", bot: "#172554", accent: "#93c5fd", badge: plate, realModel: ef.algorithmName || "Pre Effect", knobs: k2, foot: "stomp" }
+        : { top: "#c2410c", bot: "#431407", accent: "#fb923c", badge: plate, realModel: ef.algorithmName || "Drive Pedal", knobs: kTri, foot: "stomp" };
     }
     if (fam === "MOD") {
-      if (/phase/.test(n)) return { top: "#ea580c", bot: "#7c2d12", accent: "#fed7aa", badge: "PHASE90", knobs: k1, toggles: [{ x: 84, y: 34 }], foot: "stomp" };
-      if (/chorus/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: plate, knobs: k2, toggles: [{ x: 60, y: 56 }], foot: "boss" };
-      if (/jet/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#e9d5ff", badge: "FLANGER", knobs: k4, foot: "stomp" };
-      if (/roto/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "ROTARY", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "dual" };
-      if (/vibe/.test(n)) return { top: "#1e1b4b", bot: "#09081a", accent: "#818cf8", badge: "UNIVIBE", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/trem/.test(n)) return { top: "#059669", bot: "#064e3b", accent: "#6ee7b7", badge: "TREMOLO", knobs: k3, foot: "boss" };
-      if (/bit|ring/.test(n)) return { top: "#db2777", bot: "#500724", accent: "#f9a8d4", badge: "BITCRSH", knobs: k3, foot: "stomp" };
-      return { top: "#0891b2", bot: "#164e63", accent: "#67e8f9", badge: plate, knobs: k3, foot: "stomp" };
+      if (/dg\s*chorus/.test(n)) return { top: "#1e3a5f", bot: "#0b192c", accent: "#67e8f9", ledCol: "#38bdf8", knobCol: "#cbd5e1", ptrCol: "#0f172a", badge: "DG CHOR", realModel: "Darkglass Bass Chorus", knobs: k4, foot: "stomp" };
+      if (/gp\s*asato\s*mod/.test(n)) return { top: "#0d9488", bot: "#115e59", accent: "#fde68a", ledCol: "#fbbf24", knobCol: "#faf5eb", ptrCol: "#111", badge: "ASAT MOD", realModel: "Asato Chorus / Vibrato", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/gp\s*gojira\s*chorus/.test(n)) return { top: "#2563eb", bot: "#172554", accent: "#93c5fd", ledCol: "#60a5fa", knobCol: "#e2e8f0", ptrCol: "#0f172a", badge: "GOJ CHOR", realModel: "Gojira Stereo Chorus", knobs: k4, foot: "stomp" };
+      if (/gp\s*gojira\s*phaser/.test(n)) return { top: "#ea580c", bot: "#7c2d12", accent: "#fed7aa", ledCol: "#fb923c", badge: "GOJ PHAS", realModel: "Gojira Vintage Phaser", knobs: k1, foot: "stomp" };
+      if (/gp\s*misha\s*mod/.test(n)) return { top: "#1e3a8a", bot: "#0f172a", accent: "#2dd4bf", ledCol: "#2dd4bf", badge: "MSH MOD", realModel: "Misha Stereo Modulator", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "stomp" };
+      if (/gp\s*petrucci\s*flanger/.test(n)) return { top: "#6b21a8", bot: "#2e1065", accent: "#e9d5ff", ledCol: "#c084fc", knobCol: "#cbd5e1", ptrCol: "#111", badge: "JP FLANG", realModel: "Archetype: Petrucci Flanger", knobs: k4, foot: "stomp" };
+      if (/s-?phase/.test(n)) return { top: "#ea580c", bot: "#7c2d12", accent: "#fed7aa", badge: "SM STONE", realModel: "EHX Small Stone Phaser", knobs: k1, toggles: [{ x: 84, y: 34 }], foot: "stomp" };
+      if (/g-?phase/.test(n)) return { top: "#ea580c", bot: "#7c2d12", accent: "#fed7aa", badge: "PHASE100", realModel: "MXR Phase 100", knobs: k2, toggles: [{ x: 84, y: 34 }], foot: "stomp" };
+      if (/pan\s?phase/.test(n)) return { top: "#ea580c", bot: "#7c2d12", accent: "#fed7aa", badge: "PAN PHAS", realModel: "Stereo Panning Phaser", knobs: k3, foot: "stomp" };
+      if (/phase/.test(n)) return { top: "#ea580c", bot: "#7c2d12", accent: "#fed7aa", badge: "PHASE 90", realModel: "MXR M101 Phase 90", knobs: k1, toggles: [{ x: 84, y: 34 }], foot: "stomp" };
+      if (/a-?chorus/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: "BOSS CE1", realModel: "Boss CE-1 Chorus Ensemble", knobs: k2, toggles: [{ x: 60, y: 56 }], foot: "boss" };
+      if (/g-?chorus/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: "BOSS CE2", realModel: "Boss CE-2 Chorus", knobs: k2, toggles: [{ x: 60, y: 56 }], foot: "boss" };
+      if (/c-?chorus/.test(n)) return { top: "#0369a1", bot: "#082f49", accent: "#7dd3fc", badge: "SM CLONE", realModel: "EHX Small Clone Chorus", knobs: k2, toggles: [{ x: 60, y: 56 }], foot: "stomp" };
+      if (/b-?chorus/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: "CEB-3", realModel: "Boss CEB-3 Bass Chorus", knobs: k3, foot: "boss" };
+      if (/m-?chorus|chorus/.test(n)) return { top: "#0284c7", bot: "#0c4a6e", accent: "#7dd3fc", badge: "TRI-CHOR", realModel: "Dytronics Tri-Stereo Chorus", knobs: k3, foot: "boss" };
+      if (/trem\s*jet/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#e9d5ff", badge: "TRM FLG", realModel: "Tremolo Jet Flanger", knobs: k4, foot: "stomp" };
+      if (/b-?jet/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#e9d5ff", badge: "BASS FLG", realModel: "Bass Jet Flanger", knobs: k4, foot: "stomp" };
+      if (/n-?jet/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#e9d5ff", badge: "TZ FLANG", realModel: "Through-Zero Jet Flanger", knobs: k4, foot: "stomp" };
+      if (/jet|flang/.test(n)) return { top: "#7e22ce", bot: "#3b0764", accent: "#e9d5ff", badge: "MISTRESS", realModel: "EHX Electric Mistress Flanger", knobs: k4, foot: "stomp" };
+      if (/v-?roto/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "LESLIE", realModel: "Leslie 122 Rotary Speaker", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "dual" };
+      if (/g-?roto|roto/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "VIBRATON", realModel: "Fender Vibratone Rotary", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "dual" };
+      if (/vibrato/.test(n)) return { top: "#1d4ed8", bot: "#1e1b4b", accent: "#93c5fd", badge: "BOSS VB2", realModel: /t$/.test(n) ? "Boss VB-2 Vibrato (Tap)" : "Boss VB-2 Vibrato", knobs: k3, foot: "boss" };
+      if (/m-?vibe/.test(n)) return { top: "#1e1b4b", bot: "#09081a", accent: "#818cf8", badge: "M-VIBE", realModel: "Voodoo Lab Micro-Vibe", knobs: k2, foot: "stomp" };
+      if (/vibe/.test(n)) return { top: "#1e1b4b", bot: "#09081a", accent: "#818cf8", badge: "UNI-VIBE", realModel: "Shin-ei Uni-Vibe", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/o-?trem/.test(n)) return { top: "#059669", bot: "#064e3b", accent: "#6ee7b7", badge: "TRM-1", realModel: "Demeter TRM-1 Tremulator", knobs: k2, foot: "stomp" };
+      if (/bias\s?trem/.test(n)) return { top: "#059669", bot: "#064e3b", accent: "#6ee7b7", badge: "BIAS TRM", realModel: "Fender Tube Bias Tremolo", knobs: k3, foot: "boss" };
+      if (/triangle\s?trem/.test(n)) return { top: "#059669", bot: "#064e3b", accent: "#6ee7b7", badge: "TRI TREM", realModel: "Triangle Wave Tremolo", knobs: k3, foot: "boss" };
+      if (/trem/.test(n)) return { top: "#059669", bot: "#064e3b", accent: "#6ee7b7", badge: "SINE TRM", realModel: "Optical Sine Tremolo", knobs: k3, foot: "boss" };
+      if (/detune/.test(n)) return { top: "#0891b2", bot: "#164e63", accent: "#67e8f9", badge: "MICROPCH", realModel: "Eventide H3000 MicroPitch", knobs: k3, foot: "stomp" };
+      if (/bit|ring/.test(n)) return { top: "#db2777", bot: "#500724", accent: "#f9a8d4", badge: "BITCRSH", realModel: "Lo-Fi Bitcrusher", knobs: k3, foot: "stomp" };
+      if (/swell/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "SG-1 SWL", realModel: "Boss SG-1 Slow Gear", knobs: k2, foot: "stomp" };
+      if (/hold|freeze/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: /hold/.test(n) ? "HOLD" : "FREEZE", realModel: "EHX Freeze Sound Retainer", knobs: k2, foot: "stomp" };
+      return { top: "#0891b2", bot: "#164e63", accent: "#67e8f9", badge: plate, realModel: ef.algorithmName || "Modulation", knobs: k3, foot: "stomp" };
     }
     if (fam === "DLY") {
-      if (/tape|m-echo/.test(n)) return { top: "#15803d", bot: "#052e16", accent: "#86efac", badge: "RE-201", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "dual" };
-      if (/analog|bbd|sweet/.test(n)) return { top: "#164e63", bot: "#083344", accent: "#67e8f9", badge: "CARBON", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/digital|dual|ping|ice|ambience|999/.test(n)) return { top: "#1e3a8a", bot: "#0f172a", accent: "#60a5fa", badge: plate, knobs: k5, oled: true, foot: "dual" };
-      if (/vintage|lofi|broken|rev/.test(n)) return { top: "#4c1d95", bot: "#1e1b4b", accent: "#c4b5fd", badge: plate, knobs: k4, oled: true, foot: "dual" };
-      return { top: "#e2e8f0", bot: "#64748b", accent: "#38bdf8", badge: "DD-3", knobs: k4, foot: "boss" };
+      if (/dg\s*delay/.test(n)) return { top: "#1e293b", bot: "#090d14", accent: "#38bdf8", ledCol: "#38bdf8", knobCol: "#cbd5e1", ptrCol: "#0f172a", badge: "DG DLY", realModel: "Darkglass Studio Delay", knobs: k5, oled: true, foot: "dual" };
+      if (/gp\s*asato\s*echo/.test(n)) return { top: "#14532d", bot: "#052e16", accent: "#fde68a", ledCol: "#fbbf24", knobCol: "#faf5eb", ptrCol: "#111", badge: "ASAT ECH", realModel: "Asato 3-Head Tape Echo", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "dual" };
+      if (/gp\s*gojira\s*delay/.test(n)) return { top: "#3f3a34", bot: "#171412", accent: "#fbbf24", ledCol: "#fbbf24", badge: "GOJ DLY", realModel: "Gojira Digital Delay", knobs: k5, oled: true, foot: "dual" };
+      if (/gp\s*misha\s*glitch/.test(n)) return { top: "#be185d", bot: "#4c0519", accent: "#fde047", ledCol: "#f472b6", badge: "GLITCH", realModel: "Misha Granular Glitch Delay", knobs: k5, oled: true, foot: "dual" };
+      if (/gp\s*misha\s*echo/.test(n)) return { top: "#115e59", bot: "#042f2e", accent: "#5eead4", ledCol: "#2dd4bf", badge: "MSH ECHO", realModel: "Misha Tape Echo", knobs: k5, oled: true, foot: "dual" };
+      if (/gp\s*misha\s*delay/.test(n)) return { top: "#1e3a8a", bot: "#0b1224", accent: "#38bdf8", ledCol: "#38bdf8", badge: "MSH DLY", realModel: "Misha Stereo Delay", knobs: k5, oled: true, foot: "dual" };
+      if (/999/.test(n)) return { top: "#1e3a8a", bot: "#0f172a", accent: "#60a5fa", badge: "AD900", realModel: "Maxon AD900 Analog Delay", knobs: k4, oled: true, foot: "dual" };
+      if (/m-echo/.test(n)) return { top: "#15803d", bot: "#052e16", accent: "#86efac", badge: "ECHOPLEX", realModel: "Maestro Echoplex EP-3", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "dual" };
+      if (/tape/.test(n)) return { top: "#15803d", bot: "#052e16", accent: "#86efac", badge: "RE-201", realModel: "Roland RE-201 Space Echo", knobs: k4, toggles: [{ x: 60, y: 46 }], foot: "dual" };
+      if (/bbd/.test(n)) return { top: "#164e63", bot: "#083344", accent: "#67e8f9", badge: "BOSS DM2", realModel: "Boss DM-2 Analog Delay", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/sweet/.test(n)) return { top: "#164e63", bot: "#083344", accent: "#67e8f9", badge: "MEM MAN", realModel: "EHX Deluxe Memory Man", knobs: k4, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/analog/.test(n)) return { top: "#164e63", bot: "#083344", accent: "#67e8f9", badge: "CARBON", realModel: "MXR Carbon Copy Analog", knobs: k3, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/digital/.test(n)) return { top: "#1e3a8a", bot: "#0f172a", accent: "#60a5fa", badge: "TC 2290", realModel: "TC Electronic 2290 Digital", knobs: k5, oled: true, foot: "dual" };
+      if (/vintage/.test(n)) return { top: "#4c1d95", bot: "#1e1b4b", accent: "#c4b5fd", badge: "SDE-3000", realModel: "Roland SDE-3000 Rack Delay", knobs: k4, oled: true, foot: "dual" };
+      if (/sweep/.test(n)) return { top: "#4c1d95", bot: "#1e1b4b", accent: "#c4b5fd", badge: "SWP ECHO", realModel: "Filter Sweep Echo", knobs: k4, oled: true, foot: "dual" };
+      if (/ring/.test(n)) return { top: "#be185d", bot: "#4c0519", accent: "#f9a8d4", badge: "RNG ECHO", realModel: "Ring Modulated Delay", knobs: k4, oled: true, foot: "dual" };
+      if (/tube/.test(n)) return { top: "#15803d", bot: "#052e16", accent: "#fde68a", badge: "ECHOREC", realModel: "Binson Echorec Tube Delay", knobs: k4, foot: "dual" };
+      if (/slap/.test(n)) return { top: "#e2e8f0", bot: "#64748b", accent: "#f59e0b", badge: "SLAPBACK", realModel: "Vintage Tape Slapback", knobs: k3, foot: "stomp" };
+      if (/dual|ping|ice|ambience/.test(n)) {
+        const b = /ping/.test(n) ? "PINGPONG" : (/dual/.test(n) ? "DUAL DLY" : (/ice/.test(n) ? "ICE DLY" : "AMBIENCE"));
+        const rm = /ping/.test(n) ? "Stereo Ping-Pong Delay" : (/dual/.test(n) ? "Dual Stereo Delay" : (/ice/.test(n) ? "Pitch Shimmer Ice Delay" : "Studio Ambience Delay"));
+        return { top: "#1e3a8a", bot: "#0f172a", accent: "#60a5fa", badge: b, realModel: rm, knobs: k5, oled: true, foot: "dual" };
+      }
+      if (/lofi|broken|rev/.test(n)) {
+        const b = /rev/.test(n) ? "REV ECHO" : (/broken/.test(n) ? "BRKN DLY" : "LOFI DLY");
+        const rm = /rev/.test(n) ? "Reverse Tape Echo" : (/broken/.test(n) ? "Worn Tape Glitch Delay" : "Lo-Fi Vinyl/Tape Delay");
+        return { top: "#4c1d95", bot: "#1e1b4b", accent: "#c4b5fd", badge: b, realModel: rm, knobs: k4, oled: true, foot: "dual" };
+      }
+      return { top: "#e2e8f0", bot: "#64748b", accent: "#38bdf8", badge: "BOSS DD3", realModel: "Boss DD-3 Digital Delay", knobs: k4, foot: "boss" };
     }
     if (fam === "RVB") {
-      if (/shimmer|n-star|deepsea|sweet space|church|arena/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: plate, knobs: k5, oled: true, foot: "dual" };
-      if (/spring/.test(n)) return { top: "#cbd5e1", bot: "#64748b", accent: "#2563eb", badge: "SPRING", knobs: k2, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
-      if (/plate|studio/.test(n)) return { top: "#475569", bot: "#1e293b", accent: "#38bdf8", badge: plate, knobs: k4, foot: "stomp" };
-      return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: plate, knobs: k4, foot: "boss" };
+      if (/echo\s*reverb.*asato|asato.*reverb/.test(n)) return { top: "#1d4ed8", bot: "#0f172a", accent: "#fde68a", ledCol: "#60a5fa", badge: "ASAT RVB", realModel: "Asato Echo Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/gp\s*gojira\s*reverb/.test(n)) return { top: "#155e75", bot: "#08242e", accent: "#67e8f9", ledCol: "#22d3ee", badge: "GOJ RVB", realModel: "Gojira Atmospheric Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/gp\s*misha\s*reverb/.test(n)) return { top: "#3730a3", bot: "#13113c", accent: "#c4b5fd", ledCol: "#a78bfa", badge: "MSH RVB", realModel: "Misha Ambient Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/sweet/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: "BIGSKY", realModel: "Strymon BigSky Mod Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/n-?star/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: "NEUNABER", realModel: "Neunaber Wet / Immerse", knobs: k5, oled: true, foot: "dual" };
+      if (/shimmer/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: "SHIMMER", realModel: "Strymon Shimmer Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/deepsea/.test(n)) return { top: "#0369a1", bot: "#082f49", accent: "#7dd3fc", badge: "DEEPSEA", realModel: "Ambient Modulated Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/church|arena/.test(n)) return { top: "#1d4ed8", bot: "#172554", accent: "#93c5fd", badge: /church/.test(n) ? "CHURCH" : "ARENA", realModel: /church/.test(n) ? "Cathedral Church Reverb" : "Stadium Arena Reverb", knobs: k5, oled: true, foot: "dual" };
+      if (/concert|hall/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: "LEXICON", realModel: /concert/.test(n) ? "Lexicon Concert Hall" : "Lexicon Studio Hall", knobs: k4, foot: "boss" };
+      if (/tube\s*spring/.test(n)) return { top: "#cbd5e1", bot: "#64748b", accent: "#2563eb", badge: "6G15 TNK", realModel: "Fender 6G15 Tube Spring", knobs: k3, foot: "stomp" };
+      if (/amp\s*spring/.test(n)) return { top: "#cbd5e1", bot: "#64748b", accent: "#2563eb", badge: "AMP SPRG", realModel: "Combo Amp Spring Tank", knobs: k2, foot: "stomp" };
+      if (/spring/.test(n)) return { top: "#cbd5e1", bot: "#64748b", accent: "#2563eb", badge: "SPRING", realModel: "Fender Spring Reverb Tank", knobs: k2, toggles: [{ x: 60, y: 58 }], foot: "stomp" };
+      if (/plate/.test(n)) return { top: "#475569", bot: "#1e293b", accent: "#38bdf8", badge: "EMT 140", realModel: "EMT 140 Studio Plate", knobs: k4, foot: "stomp" };
+      if (/studio|club|room/.test(n)) return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: plate, realModel: /studio/.test(n) ? "Studio Chamber Reverb" : (/club/.test(n) ? "Live Club Reverb" : "Studio Room Reverb"), knobs: k4, foot: "boss" };
+      return { top: "#0f766e", bot: "#134e4a", accent: "#5eead4", badge: plate, realModel: ef.algorithmName || "Reverb", knobs: k4, foot: "boss" };
     }
-    return { top: col, bot: "#0c0e14", accent: "#f8fafc", badge: plate, knobs: k3, foot: "stomp" };
+    if (fam === "WAH") {
+      const wn = (ef.algorithmName || "").toLowerCase();
+      const wb = /v-?wah/.test(wn) ? "VOX V846" : (/c-?wah/.test(wn) ? "CRY BABY" : (/p-?wah/.test(wn) ? "JP95 WAH" : (/b-?wah/.test(wn) ? "105Q WAH" : (/hammy/.test(wn) ? "WHAMMY" : "SOUL WAH"))));
+      const wrm = /v-?wah/.test(wn) ? "Vox V846 Wah" : (/c-?wah/.test(wn) ? "Dunlop Cry Baby GCB95" : (/p-?wah/.test(wn) ? "Dunlop JP95 Petrucci Wah" : (/b-?wah/.test(wn) ? "Dunlop 105Q Bass Wah" : (/hammy/.test(wn) ? "DigiTech Whammy" : "Studio Optical Wah"))));
+      return { top: "#2b2538", bot: "#120f1a", accent: "#a855f7", ledCol: "#a855f7", badge: wb, realModel: wrm, knobs: k1, foot: "stomp" };
+    }
+    if (fam === "VOL") {
+      return { top: "#cbd5e1", bot: "#64748b", accent: "#22c55e", ledCol: "#22c55e", badge: "VP JR", realModel: "Ernie Ball VP Jr Volume", knobs: k1, foot: "stomp" };
+    }
+    return { top: col, bot: "#0c0e14", accent: "#f8fafc", badge: plate, realModel: ef.algorithmName || fam, knobs: k3, foot: "stomp" };
   }
 
   /* ---- NEW STYLE 1: VALETON GP-200 HARDWARE LCD BLOCKS (100% Authentic Stock Colors & Shapes) ---- */
@@ -1999,13 +2417,32 @@ window.PedalArt = (() => {
       return HW_GLOW[fam] || "#ff3856";
     }
     const clean = String(ef.algorithmName || "").replace(/^(?:IR|NAM|SnapTone)\s*\d+\s*[·:\-_]?\s*/i, "").trim();
-    const n = clean.toLowerCase();
+    const n = clean.replace(/[_\-./]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
     const empty = !clean || /^(vac[ií]o|empty|none|---|\d+)$/i.test(clean);
     if (fam === "WAH") return "#a855f7";
     if (fam === "VOL") return "#94a3b8";
 
+    if (fam === "NAM") {
+      const namSp = resolveSpec(ef);
+      if (namSp) {
+        if (namSp.glow) return namSp.glow;
+        const top = namSp.tolexTop || namSp.top || "";
+        return hexLuma(top) < 62 ? (namSp.accent || "#a78bfa") : (top || namSp.accent || "#a78bfa");
+      }
+      return "#a78bfa";
+    }
+
     const brandGlow = () => {
       if (empty) return null;
+      if (/gp\s*henson\s*pink|pink\s*amp/.test(n)) return "#f472b6";
+      if (/gp\s*henson\s*rose/.test(n)) return "#fb7185";
+      if (/gp\s*henson\s*cherub|gp\s*asato\b|gp\s*asato\s*2/.test(n)) return "#f59e0b";
+      if (/gp\s*gojira\s*rust|gp\s*abasi\s*rhythm/.test(n)) return "#f97316";
+      if (/gp\s*-\s*fortin|fortin|nameless|gp\s*nts\b|gp\s*gojira|gp\s*misha\s*lead/.test(n)) return "#ef4444";
+      if (/octopus|parallax|gp\s*abasi\s*lead|gp\s*soldano/.test(n)) return "#a855f7";
+      if (/gp\s*nolly|gp\s*ac20|morgan\s*ac20|gp\s*abasi\s*clean/.test(n)) return "#22d3ee";
+      if (/gp\s*petrucci|jp-?2c|gp\s*plini|gp\s*asato\s*3|gp\s*misha|gp\s*nts\s*clean|darkglass|b7k/.test(n)) return "#38bdf8";
+      if (/gp\s*mgf/.test(n)) return "#eab308";
       if (/juice|orange|ppc|rockerverb|ad30|terror/.test(n)) return "#f97316";
       if (/tweedy|tweed|bellman|bassman|dumb|dumble|^ac$|om$|jumbo|bird|ga$|mandolin|acoustic|taylor|martin/.test(n)) return "#d9a05b";
       if (/foxy|vox|ac\s?30|ac\s?15|alnico/.test(n)) return "#b91c1c";
@@ -2016,13 +2453,6 @@ window.PedalArt = (() => {
       return null;
     };
 
-    if (fam === "NAM") {
-      const bg = brandGlow();
-      if (bg) return bg;
-      const ped = !empty ? resolveCatalogStompSpec({ ...ef, familyName: "DST", algorithmName: clean }, true) : null;
-      if (ped) return ped.top || ped.accent || "#8b5cf6";
-      return "#8b5cf6";
-    }
     if (fam === "AMP") return brandGlow() || "#f59e0b";
     if (fam === "CAB") {
       const bg = brandGlow();
@@ -2035,5 +2465,30 @@ window.PedalArt = (() => {
     return darkSet.has((sp.top || "").toLowerCase()) ? (sp.accent || "#ef4444") : (sp.top || sp.accent || "#ef4444");
   }
 
-  return { render, skinColor };
+  function resolveSpec(ef) {
+    if (!ef) return null;
+    try {
+      const fam = ef.familyName || "DST";
+      const P = themePalette("realistic");
+      if (fam === "NAM") {
+        const namSpec = renderRealistic({ ...ef, __specOnly: true }, false);
+        if (namSpec && typeof namSpec === "object") return namSpec;
+      }
+      if (fam === "AMP") {
+        const amp = renderRealistic({ ...ef, __specOnly: true }, false);
+        return { kind: "amp", ...(amp && typeof amp === "object" ? amp : resolveAmp(ef.algorithmName || "", P)) };
+      }
+      if (fam === "CAB") {
+        const cab = renderRealistic({ ...ef, __specOnly: true }, false);
+        return { kind: "cab", ...(cab && typeof cab === "object" ? cab : resolveCab(ef.algorithmName || "", P)) };
+      }
+      const sp = resolveCatalogStompSpec(ef, false);
+      if (fam === "EQ" || sp.faders) return { kind: "eq", ...sp };
+      return { kind: "stomp", ...sp };
+    } catch {
+      return null;
+    }
+  }
+
+  return { render, skinColor, resolveSpec };
 })();

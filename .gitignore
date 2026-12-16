@@ -26,7 +26,3 @@ refs/*
 *.jks
 *.keystore
 signing.properties
-
-# Compiled release artifacts (published via GitHub Releases & Portal)
-*.apk
-*.exe

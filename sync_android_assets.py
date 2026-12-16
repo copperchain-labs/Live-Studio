@@ -2,6 +2,7 @@
 """Sync unified mobile UI + full GP-200 effect catalog into android-app/app/src/main/assets/www/."""
 import json
 import os
+import re
 import shutil
 
 from gp200.catalog import Mx42Catalog
@@ -11,29 +12,29 @@ WEB_DIR = os.path.join(BASE_DIR, "web")
 DATA_DIR = os.path.join(BASE_DIR, "refs", "data")
 ASSETS_WWW = os.path.join(BASE_DIR, "android-app", "app", "src", "main", "assets", "www")
 
+UI_HASH_FILES = ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "songbook.js", "cloud-sync.js", "icon.svg")
+
 
 def main():
     os.makedirs(ASSETS_WWW, exist_ok=True)
-    # 1. Copy mobile.html with relative icon path for file:///android_asset/www/
+    # 1. Copy mobile.html with relative paths & stripped ?v=... query params for file:///android_asset/www/
     with open(os.path.join(WEB_DIR, "mobile.html"), "r", encoding="utf-8") as f:
         html = f.read()
     html = html.replace('src="/icon.svg"', 'src="icon.svg"').replace('href="/icon.svg"', 'href="icon.svg"')
-    html = html.replace('src="/pedal-art.js"', 'src="pedal-art.js"')
-    html = html.replace('src="/songbook.js"', 'src="songbook.js"')
-    html = html.replace('src="/cloud-sync.js"', 'src="cloud-sync.js"')
+    html = re.sub(r'src="/?(pedal-art|gear-info|i18n|songbook|cloud-sync)\.js(?:\?[^"]*)?"', r'src="\1.js"', html)
     with open(os.path.join(ASSETS_WWW, "mobile.html"), "w", encoding="utf-8") as f:
         f.write(html)
 
-    # 2. Copy icon.svg, pedal-art.js, i18n.js and optional assets if present
-    for rel_f in ("icon.svg", "pedal-art.js", "i18n.js", "songbook.js", "cloud-sync.js", "worship-pack.json"):
+    # 2. Copy icon.svg, pedal-art.js, gear-info.js, i18n.js and optional assets if present
+    for rel_f in ("icon.svg", "pedal-art.js", "gear-info.js", "i18n.js", "songbook.js", "cloud-sync.js", "worship-pack.json"):
         src_p = os.path.join(WEB_DIR, rel_f)
         if os.path.isfile(src_p):
             shutil.copyfile(src_p, os.path.join(ASSETS_WWW, rel_f))
 
-    # 3. Export complete GP-200 catalog + exact UI hash matching app.py /api/mobile/version
+    # 3. Export complete GP-200 catalog + exact UI hash matching app.py /api/mobile/version & build_android_apk.sh
     import hashlib
     ui_h = hashlib.sha256()
-    for rel_f in ("mobile.html", "pedal-art.js", "i18n.js", "songbook.js", "cloud-sync.js", "icon.svg"):
+    for rel_f in UI_HASH_FILES:
         fp = os.path.join(WEB_DIR, rel_f)
         if os.path.isfile(fp):
             with open(fp, "rb") as f:
