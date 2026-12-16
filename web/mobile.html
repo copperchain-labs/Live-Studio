@@ -3446,6 +3446,15 @@
           <button type="button" class="btn btn-primary" id="mUpdOtaGoBtn" style="width:100%;min-height:52px;font-size:15px;border-radius:16px;">⬇ Buscar e instalar actualización (APK)</button>
           <div class="hint" id="mUpdOtaStatus">Cada actualización incluye la app y la interfaz completas en una sola APK.</div>
         </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:18px;margin-top:10px;border-color:rgba(227,168,87,0.28);">
+          <span class="eyebrow">APOYÁ EL PROYECTO · COPPERCHAIN</span>
+          <div class="hint" style="font-size:12px;">Live Studio es 100% gratuito y de código abierto (GPL-3.0). Si te sirve en el ensayo o en vivo, podés dar una mano para seguir sumando funciones.</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="mBtnSupportUsd" style="flex:1;min-height:42px;">★ Internacional (USD)</button>
+            <button type="button" class="btn btn-sm" id="mBtnSupportArs" style="flex:1;min-height:42px;">☕ Cafecito (ARS)</button>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -8508,6 +8517,8 @@
         b.addEventListener("click", () => { M.prefs.knobStyle = b.dataset.kstyle; applyPrefs(); renderStyleModal(); renderKnobDeck(); });
       });
       $("mBtnToggleDemoMode")?.addEventListener("click", toggleMobileDemoMode);
+      $("mBtnSupportUsd")?.addEventListener("click", () => openExternal("https://copperchain.gumroad.com/l/Live-Studio"));
+      $("mBtnSupportArs")?.addEventListener("click", () => openExternal("https://cafecito.app/copperchain"));
       $("mBtnEqExpand")?.addEventListener("click", (e) => { e.stopPropagation(); openMobileEqFullscreen(); });
       $("mEqFullClose")?.addEventListener("click", closeMobileEqFullscreen);
       $("mEqFullToggle")?.addEventListener("click", () => $("mBtnEqToggle")?.click());
