@@ -1955,6 +1955,431 @@
       text-overflow: ellipsis;
       max-width: 96px;
     }
+
+    /* ==================== DUAL CHAIN STUDIO v1.9.1 (ANDROID LIQUID GLASS) ==================== */
+    .chain-dc-board .mdc-topbar {
+      gap: 6px !important;
+      padding: 2px 2px 7px !important;
+    }
+    .mdc-pill.mix {
+      position: relative;
+      overflow: hidden;
+      padding: 4px 10px 6px !important;
+      background: linear-gradient(160deg, rgba(24, 28, 38, 0.92), rgba(14, 16, 22, 0.95));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    body.light-mode .mdc-pill.mix {
+      background: linear-gradient(160deg, rgba(255, 252, 246, 0.95), rgba(243, 236, 224, 0.96));
+      border-color: rgba(110, 92, 68, 0.24);
+      color: #1f1914;
+    }
+    .mdc-pill.mix .mdc-mix-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2.5px;
+      display: flex;
+      pointer-events: none;
+    }
+    .mdc-pill.mix .mdc-mix-a { background: #38bdf8; }
+    .mdc-pill.mix .mdc-mix-b { background: #e3a857; }
+    .mdc-pill.align-chip {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #7dd3fc;
+    }
+    body.light-mode .mdc-pill.align-chip {
+      color: #0369a1;
+      background: rgba(2, 132, 199, 0.12);
+      border-color: rgba(2, 132, 199, 0.34);
+    }
+    .mdc-pill.gear-pill {
+      padding: 4px 8px;
+      background: rgba(227, 168, 87, 0.14);
+      border-color: rgba(227, 168, 87, 0.38);
+      color: #f3c987;
+    }
+    body.light-mode .mdc-pill.gear-pill {
+      background: rgba(180, 105, 36, 0.12);
+      border-color: rgba(180, 105, 36, 0.35);
+      color: #92400e;
+    }
+    .mdc-split-wrap {
+      grid-template-columns: 22px minmax(0, 1fr) 22px !important;
+    }
+    .mdc-split-rail {
+      width: 22px !important;
+    }
+    .chain-dc-board .mdc-lane.lane-a {
+      background: linear-gradient(165deg, rgba(56, 189, 248, 0.10) 0%, rgba(14, 165, 233, 0.025) 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.28) !important;
+      box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.14), 0 4px 14px rgba(2, 132, 199, 0.08) !important;
+    }
+    .chain-dc-board .mdc-lane.lane-b {
+      background: linear-gradient(165deg, rgba(227, 168, 87, 0.11) 0%, rgba(180, 105, 36, 0.03) 100%) !important;
+      border: 1px solid rgba(227, 168, 87, 0.30) !important;
+      box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.14), 0 4px 14px rgba(180, 105, 36, 0.09) !important;
+    }
+    body.light-mode .chain-dc-board .mdc-lane.lane-a {
+      background: linear-gradient(165deg, rgba(224, 242, 254, 0.68), rgba(255, 253, 248, 0.90)) !important;
+      border-color: rgba(2, 132, 199, 0.30) !important;
+    }
+    body.light-mode .chain-dc-board .mdc-lane.lane-b {
+      background: linear-gradient(165deg, rgba(254, 243, 199, 0.62), rgba(255, 253, 248, 0.90)) !important;
+      border-color: rgba(180, 105, 36, 0.32) !important;
+    }
+    .mdc-lane-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mdc-share-chip {
+      font-family: ui-monospace, monospace;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--grey);
+    }
+    .mdc-pan-chip.is-btn {
+      cursor: pointer;
+      transition: transform 110ms ease, background 120ms ease;
+    }
+    .mdc-pan-chip.is-btn:active { transform: scale(0.94); }
+    .mdc-quick-arrows {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .mdc-qarrow {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    body.light-mode .mdc-qarrow {
+      border-color: rgba(110, 92, 68, 0.22);
+      background: rgba(110, 92, 68, 0.08);
+    }
+    /* Dual Chain Studio Panel (#mDualCard) */
+    .mdc-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .mdc-card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .mdc-dual-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.16), rgba(227, 168, 87, 0.20));
+      border: 1px solid rgba(227, 168, 87, 0.34);
+      flex-shrink: 0;
+    }
+    .mdc-hdr-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .mdc-pwr-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--grey);
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .mdc-pwr-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--mute);
+    }
+    .mdc-pwr-pill.on {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(227, 168, 87, 0.26));
+      border-color: rgba(227, 168, 87, 0.55);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(227, 168, 87, 0.22);
+    }
+    .mdc-pwr-pill.on .dot {
+      background: #e3a857;
+      box-shadow: 0 0 8px #e3a857;
+    }
+    body.light-mode .mdc-pwr-pill {
+      border-color: rgba(110, 92, 68, 0.24);
+      background: rgba(110, 92, 68, 0.08);
+      color: #5b5347;
+    }
+    body.light-mode .mdc-pwr-pill.on {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.15), rgba(180, 105, 36, 0.22));
+      border-color: rgba(180, 105, 36, 0.50);
+      color: #1f1914;
+    }
+    .mdc-section-box {
+      padding: 10px 11px;
+      border-radius: 14px;
+      background: rgba(10, 12, 18, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    body.light-mode .mdc-section-box {
+      background: rgba(255, 252, 246, 0.72);
+      border-color: rgba(110, 92, 68, 0.16);
+    }
+    .mdc-tpl-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .mdc-tpl-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--fg);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease, transform 100ms ease;
+    }
+    .mdc-tpl-btn small {
+      font-family: ui-monospace, monospace;
+      font-size: 8.5px;
+      color: var(--grey);
+      font-weight: 600;
+    }
+    .mdc-tpl-btn:active { transform: scale(0.96); }
+    .mdc-tpl-btn.active {
+      border-color: rgba(227, 168, 87, 0.58);
+      background: linear-gradient(160deg, rgba(56, 189, 248, 0.14), rgba(227, 168, 87, 0.18));
+    }
+    body.light-mode .mdc-tpl-btn {
+      border-color: rgba(110, 92, 68, 0.18);
+      background: rgba(255, 253, 248, 0.85);
+    }
+    .mdc-bounds-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .mdc-bound-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 6px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    body.light-mode .mdc-bound-tile {
+      background: rgba(110, 92, 68, 0.06);
+      border-color: rgba(110, 92, 68, 0.15);
+    }
+    .mdc-bound-tile span.eyebrow { font-size: 8.5px; }
+    .mdc-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 4px;
+    }
+    .mdc-stepper button {
+      width: 28px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--fg);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .mdc-stepper button:disabled { opacity: 0.35; pointer-events: none; }
+    body.light-mode .mdc-stepper button {
+      border-color: rgba(110, 92, 68, 0.24);
+      background: #fffdf8;
+    }
+    .mdc-stepper strong {
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--fg);
+    }
+    .mdc-route-strip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 2px;
+    }
+    .mdc-rs-seg {
+      height: 100%;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, monospace;
+      font-size: 8.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: flex-grow 180ms ease;
+    }
+    .mdc-rs-seg.pre, .mdc-rs-seg.post { background: rgba(148, 163, 184, 0.24); color: var(--fg); }
+    .mdc-rs-seg.ra { background: rgba(56, 189, 248, 0.30); color: #bae6fd; }
+    .mdc-rs-seg.rb { background: rgba(227, 168, 87, 0.34); color: #fde68a; }
+    body.light-mode .mdc-rs-seg.ra { background: rgba(2, 132, 199, 0.22); color: #0369a1; }
+    body.light-mode .mdc-rs-seg.rb { background: rgba(180, 105, 36, 0.24); color: #92400e; }
+    .mdc-meter-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-bottom: 2px;
+    }
+    body.light-mode .mdc-meter-track { background: rgba(110, 92, 68, 0.16); }
+    .mdc-meter-dual {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+    .mdc-meter-dual .seg-a { background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 80ms linear; }
+    .mdc-meter-dual .seg-b { background: linear-gradient(90deg, #e3a857, #b46924); transition: width 80ms linear; }
+    .mdc-meter-bipolar .zero-mark {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.35);
+      z-index: 2;
+    }
+    body.light-mode .mdc-meter-bipolar .zero-mark { background: rgba(31, 25, 20, 0.32); }
+    .mdc-meter-bipolar .bp-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      transition: left 60ms linear, width 60ms linear;
+    }
+    .mdc-meter-bipolar.pan-a .bp-fill { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .mdc-meter-bipolar.pan-b .bp-fill { background: linear-gradient(90deg, #e3a857, #c0782a); }
+    .mdc-pan-presets {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .mdc-mini-chip {
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.light-mode .mdc-mini-chip {
+      border-color: rgba(110, 92, 68, 0.22);
+      background: rgba(255, 253, 248, 0.85);
+    }
+    .mdc-fx-seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    body.light-mode .mdc-fx-seg {
+      background: rgba(110, 92, 68, 0.08);
+      border-color: rgba(110, 92, 68, 0.16);
+    }
+    .mdc-fx-seg button {
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--grey);
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 130ms ease;
+    }
+    .mdc-fx-seg button.active {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(56, 189, 248, 0.24));
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    body.light-mode .mdc-fx-seg button.active {
+      background: #1c1812;
+      color: #fff;
+    }
+    .mdc-fx-route-badge {
+      font-family: ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.14);
+      border: 1px solid rgba(168, 85, 247, 0.34);
+      color: #d8b4fe;
+    }
+    body.light-mode .mdc-fx-route-badge {
+      color: #6d28d9;
+      background: rgba(124, 58, 237, 0.11);
+    }
     .mdc-quick-pills {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2771,66 +3196,171 @@
           <div class="knobs-grid" id="mKnobsGrid"></div>
         </div>
 
-        <!-- DUAL CHAIN & MOD 0.8 (PAN A/B + CHAIN + FX LOOP) -->
-        <div class="card" id="mDualCard" style="display:flex;flex-direction:column;gap:8px;">
-          <div class="row" style="justify-content:space-between;align-items:center;">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <span class="eyebrow">DUAL CHAIN · MOD 0.8</span>
-              <span class="hint" id="mDualBadge" style="font-weight:700;">OFF</span>
+        <!-- DUAL CHAIN STUDIO · MOD 0.8 (ROUTING + MIX + ALIGN + PHASE + PAN A/B + FX LOOP) -->
+        <div class="card" id="mDualCard" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="mdc-card-head">
+            <div class="mdc-card-title-wrap">
+              <span class="mdc-dual-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M2 12H6C8 12 8.5 7 11 7H15C17.5 7 18 12 20 12H22" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M6 12C8 12 8.5 17 11 17H15C17.5 17 18 12 20 12" stroke="#e3a857" stroke-width="2.2" stroke-linecap="round"/>
+                  <circle cx="6" cy="12" r="2" fill="#f8fafc"/><circle cx="19.5" cy="12" r="2" fill="#f8fafc"/>
+                </svg>
+              </span>
+              <div style="display:flex;flex-direction:column;min-width:0;">
+                <span class="eyebrow" style="line-height:1.15;">DUAL CHAIN STUDIO</span>
+                <span class="hint" id="mDualBadge" style="font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">OFF · Cadena en serie</span>
+              </div>
             </div>
-            <button type="button" class="btn btn-sm" id="mDualToggleBtn">Mostrar</button>
+            <div class="mdc-hdr-actions">
+              <button type="button" class="mdc-pwr-pill" id="mDcEnableBtn" title="Activar o desactivar Dual Chain"><span class="dot"></span><span id="mDcEnableLbl">OFF</span></button>
+              <button type="button" class="btn btn-sm" id="mDualToggleBtn">Ajustes ▾</button>
+            </div>
           </div>
+
           <div id="mDualBody" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" id="mDcEnableBtn" style="flex:1.2;">Activar Dual Chain</button>
-              <button type="button" class="btn btn-sm" id="mDcTplDualAmp" title="2 Amplis paralelos"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> 2 Amplis</button>
-              <button type="button" class="btn btn-sm" id="mDcTplWetDry" title="Wet / Dry"><svg class="m-ico" viewBox="0 0 24 24"><path d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/><path d="M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></svg> Wet/Dry</button>
-              <button type="button" class="btn btn-sm" id="mDcInvertBtn" title="Invertir fase Cadena B">Ø Fase B</button>
-            </div>
-            <div style="padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-              <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-                <span class="eyebrow">BALANCE A / B</span>
-                <strong id="mDcBlendVal" style="font-size:11px;cursor:pointer;" title="Tocar para 50%">50%</strong>
-              </div>
-              <input type="range" id="mDcBlend" min="0" max="100" step="1" value="50" style="width:100%;">
-            </div>
-            <div class="row" style="gap:8px;flex-wrap:wrap;">
-              <div style="flex:1;min-width:130px;padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-                <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-                  <span class="eyebrow">PAN CHAIN A</span>
-                  <strong id="mDcPanAVal" style="font-size:11px;cursor:pointer;" title="Tocar para centrar">C</strong>
-                </div>
-                <input type="range" id="mDcPanA" min="-100" max="100" step="1" value="0" style="width:100%;">
-              </div>
-              <div style="flex:1;min-width:130px;padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-                <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-                  <span class="eyebrow">PAN CHAIN B</span>
-                  <strong id="mDcPanBVal" style="font-size:11px;cursor:pointer;" title="Tocar para centrar">C</strong>
-                </div>
-                <input type="range" id="mDcPanB" min="-100" max="100" step="1" value="0" style="width:100%;">
-              </div>
-            </div>
-            <div class="hint hidden" id="mDcStereoTip" style="font-size:11px;color:#fbbf24;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Mod 0.8: Usá un bloque estéreo real después del punto END para conservar el estéreo.</div>
-            <div style="padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);display:flex;flex-direction:column;gap:8px;">
+            <!-- 1. Plantillas rápidas de ruteo -->
+            <div class="mdc-section-box">
               <div class="row" style="justify-content:space-between;align-items:center;">
-                <span class="eyebrow">CHAIN + FX LOOP</span>
+                <span class="eyebrow">PLANTILLAS DE RUTEO PARALELO</span>
+                <span class="hint" style="font-size:10px;">1 toque</span>
+              </div>
+              <div class="mdc-tpl-grid">
+                <button type="button" class="mdc-tpl-btn" id="mDcTplDualAmp" title="2 Amplis paralelos (3|6|9)"><span>⚡ 2 Amplis</span><small>3·6·9</small></button>
+                <button type="button" class="mdc-tpl-btn" id="mDcTplWetDry" title="Wet / Dry (5|8|11)"><span>〜 Wet/Dry</span><small>5·8·11</small></button>
+                <button type="button" class="mdc-tpl-btn" id="mDcTplStereoFx" title="Efectos estéreo paralelos (6|8|10)"><span>✦ Stereo FX</span><small>6·8·10</small></button>
+                <button type="button" class="mdc-tpl-btn" id="mDcTplFullSplit" title="Split total de punta a punta (0|5|11)"><span>⇄ Full Split</span><small>0·5·11</small></button>
+              </div>
+            </div>
+
+            <!-- 2. Puntos de corte (PRE · RAMA A · RAMA B · POST) -->
+            <div class="mdc-section-box">
+              <div class="row" style="justify-content:space-between;align-items:center;">
+                <span class="eyebrow">PUNTOS DE DIVISIÓN (11 BLOQUES)</span>
+                <span class="hint" id="mDcCountsLbl" style="font-family:ui-monospace,monospace;font-size:10px;">PRE 3 · A 3 · B 3 · POST 2</span>
+              </div>
+              <div class="mdc-route-strip" id="mDcRouteStrip">
+                <div class="mdc-rs-seg pre" id="mDcSegPre" style="flex-grow:3;">PRE 3</div>
+                <div class="mdc-rs-seg ra" id="mDcSegA" style="flex-grow:3;">A 3</div>
+                <div class="mdc-rs-seg rb" id="mDcSegB" style="flex-grow:3;">B 3</div>
+                <div class="mdc-rs-seg post" id="mDcSegPost" style="flex-grow:2;">POST 2</div>
+              </div>
+              <div class="mdc-bounds-grid">
+                <div class="mdc-bound-tile">
+                  <span class="eyebrow">INICIO (PRE→A)</span>
+                  <div class="mdc-stepper">
+                    <button type="button" id="mDcStartDec" aria-label="Reducir inicio">−</button>
+                    <strong id="mDcStartVal">3</strong>
+                    <button type="button" id="mDcStartInc" aria-label="Aumentar inicio">+</button>
+                  </div>
+                </div>
+                <div class="mdc-bound-tile">
+                  <span class="eyebrow" style="color:#7dd3fc;">SPLIT (A→B)</span>
+                  <div class="mdc-stepper">
+                    <button type="button" id="mDcSplitDec" aria-label="Reducir split">−</button>
+                    <strong id="mDcSplitVal">6</strong>
+                    <button type="button" id="mDcSplitInc" aria-label="Aumentar split">+</button>
+                  </div>
+                </div>
+                <div class="mdc-bound-tile">
+                  <span class="eyebrow" style="color:#f3c987;">FIN (B→POST)</span>
+                  <div class="mdc-stepper">
+                    <button type="button" id="mDcEndDec" aria-label="Reducir fin">−</button>
+                    <strong id="mDcEndVal">9</strong>
+                    <button type="button" id="mDcEndInc" aria-label="Aumentar fin">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Mezcla A/B, Fase y Alineación -->
+            <div class="mdc-section-box">
+              <div>
+                <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:5px;">
+                  <span class="eyebrow">BALANCE A / B</span>
+                  <strong id="mDcBlendVal" style="font-family:ui-monospace,monospace;font-size:11px;cursor:pointer;" title="Tocar para 50/50">A 50% · B 50%</strong>
+                </div>
+                <div class="mdc-meter-track">
+                  <div class="mdc-meter-dual">
+                    <div class="seg-a" id="mDcBlendBarA" style="width:50%;"></div>
+                    <div class="seg-b" id="mDcBlendBarB" style="width:50%;"></div>
+                  </div>
+                </div>
+                <input type="range" id="mDcBlend" min="0" max="100" step="1" value="50" style="width:100%;">
+              </div>
+
+              <div class="row" style="gap:8px;align-items:center;padding-top:4px;border-top:1px solid rgba(255,255,255,0.06);">
+                <div style="flex:1;min-width:0;">
+                  <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+                    <span class="eyebrow">ALINEACIÓN DE FASE</span>
+                    <strong id="mDcAlignVal" style="font-family:ui-monospace,monospace;font-size:11px;cursor:pointer;" title="Tocar para 0 smp">0 smp</strong>
+                  </div>
+                  <input type="range" id="mDcAlign" min="-32" max="32" step="1" value="0" style="width:100%;">
+                </div>
+                <button type="button" class="btn btn-sm" id="mDcInvertBtn" title="Invertir polaridad de Cadena B" style="min-height:38px;white-space:nowrap;">Ø Fase B</button>
+              </div>
+            </div>
+
+            <!-- 4. Paneo Estéreo Independiente A/B -->
+            <div class="mdc-section-box">
+              <div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="eyebrow">PANEO ESTÉREO A / B</span>
+                <div class="mdc-pan-presets">
+                  <button type="button" class="mdc-mini-chip" id="mDcPanWide">L65 · R65</button>
+                  <button type="button" class="mdc-mini-chip" id="mDcPanHard">L100 · R100</button>
+                  <button type="button" class="mdc-mini-chip" id="mDcPanCenter">Centrar</button>
+                </div>
+              </div>
+              <div class="row" style="gap:8px;flex-wrap:wrap;">
+                <div style="flex:1;min-width:130px;">
+                  <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+                    <span class="eyebrow" style="color:#7dd3fc;">PAN RAMA A</span>
+                    <strong id="mDcPanAVal" style="font-family:ui-monospace,monospace;font-size:11px;cursor:pointer;" title="Tocar para centrar">C</strong>
+                  </div>
+                  <div class="mdc-meter-track mdc-meter-bipolar pan-a"><div class="zero-mark"></div><div class="bp-fill" id="mDcPanABar" style="left:50%;width:0%;"></div></div>
+                  <input type="range" id="mDcPanA" min="-100" max="100" step="1" value="0" style="width:100%;">
+                </div>
+                <div style="flex:1;min-width:130px;">
+                  <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+                    <span class="eyebrow" style="color:#f3c987;">PAN RAMA B</span>
+                    <strong id="mDcPanBVal" style="font-family:ui-monospace,monospace;font-size:11px;cursor:pointer;" title="Tocar para centrar">C</strong>
+                  </div>
+                  <div class="mdc-meter-track mdc-meter-bipolar pan-b"><div class="zero-mark"></div><div class="bp-fill" id="mDcPanBBar" style="left:50%;width:0%;"></div></div>
+                  <input type="range" id="mDcPanB" min="-100" max="100" step="1" value="0" style="width:100%;">
+                </div>
+              </div>
+              <div class="hint hidden" id="mDcStereoTip" style="font-size:11px;color:#fbbf24;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Mod 0.8: Usá un bloque estéreo real después del punto FIN para conservar la separación estéreo.</div>
+            </div>
+
+            <!-- 5. CHAIN + FX LOOP concurrente -->
+            <div class="mdc-section-box">
+              <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  <span class="eyebrow">CHAIN + FX LOOP</span>
+                  <span class="mdc-fx-route-badge hidden" id="mDcFxRouteBadge">B·0 → B·0</span>
+                </div>
                 <button type="button" class="btn btn-primary btn-sm" id="mBtnApplyChainFx">Aplicar FX</button>
               </div>
-              <select id="mDcFxMode" style="width:100%;">
+              <div class="mdc-fx-seg" id="mDcFxSeg">
+                <button type="button" data-fxm="off" class="active">Apagado</button>
+                <button type="button" data-fxm="series">Serie</button>
+                <button type="button" data-fxm="parallel">Paralelo</button>
+              </div>
+              <select id="mDcFxMode" class="hidden" aria-hidden="true">
                 <option value="off">Solo CHAIN (FX Loop apagado)</option>
                 <option value="series">CHAIN + FX Loop · Serie</option>
                 <option value="parallel">CHAIN + FX Loop · Paralelo</option>
               </select>
-              <div class="row" style="gap:6px;">
+              <div class="row" style="gap:8px;">
                 <div style="flex:1;display:flex;flex-direction:column;gap:4px;">
-                  <span class="eyebrow" style="color:#60a5fa;">↑ SEND</span>
+                  <span class="eyebrow" style="color:#60a5fa;">↑ SEND (SALIDA)</span>
                   <div class="row" style="gap:4px;">
                     <select id="mDcFxSendGroup" style="flex:1;"><option value="0">IN</option><option value="1">A</option><option value="2" selected>B</option><option value="3">OUT</option></select>
                     <select id="mDcFxSendRank" style="flex:1;"></select>
                   </div>
                 </div>
                 <div style="flex:1;display:flex;flex-direction:column;gap:4px;">
-                  <span class="eyebrow" style="color:#c084fc;">↓ RETURN</span>
+                  <span class="eyebrow" style="color:#c084fc;">↓ RETURN (RETORNO)</span>
                   <div class="row" style="gap:4px;">
                     <select id="mDcFxRetGroup" style="flex:1;"><option value="0">IN</option><option value="1">A</option><option value="2" selected>B</option><option value="3">OUT</option></select>
                     <select id="mDcFxRetRank" style="flex:1;"></select>
@@ -4973,6 +5503,15 @@
       if (path === "/api/chain/dual") { Object.assign(d.dualChain, { enabled: !!body.enabled, start: Number(body.start), split: Number(body.split), end: Number(body.end), blend: Number(body.blend), align: Number(body.align || 0), inverted: !!body.inverted }); return buildMobileDemoState(); }
       if (path === "/api/chain/dual-move") { if (Array.isArray(body.order)) d.preset.chain = body.order.map(Number); Object.assign(d.dualChain, { enabled: true, start: Number(body.start), split: Number(body.split), end: Number(body.end), blend: Number(body.blend), align: Number(body.align || 0), inverted: !!body.inverted }); return buildMobileDemoState(); }
       if (path === "/api/chain/pan") { d.dualChain[Number(body.branch) === 0 ? "panA" : "panB"] = Number(body.value); return buildMobileDemoState(); }
+      if (path === "/api/chain/fx-loop") {
+        const mode = String(body.mode || "off").toLowerCase();
+        d.dualChain.chainFx = {
+          enabled: mode !== "off", mode,
+          sendGroup: Number(body.sendGroup ?? 2), sendRank: Number(body.sendRank ?? 0),
+          returnGroup: Number(body.returnGroup ?? 2), returnRank: Number(body.returnRank ?? 0),
+        };
+        return buildMobileDemoState();
+      }
       if (path === "/api/scenes/action") {
         if (body.action === "on") { d.scenes.enabled = true; if (d.scenes.activeScene == null) d.scenes.activeScene = "BASE"; }
         else if (body.action === "off") { d.scenes.enabled = false; d.scenes.activeScene = "BASE"; }
@@ -5628,46 +6167,66 @@
         const sp = Math.max(st, Math.min(chainArr.length, Number(dc.split ?? 6)));
         const en = Math.max(sp, Math.min(chainArr.length, Number(dc.end ?? 9)));
         const blend = Math.round(Number(dc.blend ?? 50));
+        const shareA = 100 - blend;
+        const shareB = blend;
+        const alignVal = Math.round(Number(dc.align || 0));
         const panOk = dc.branchPanSupported !== false;
         const panAVal = Math.max(-100, Math.min(100, Math.round(Number(dc.panA || 0))));
         const panBVal = Math.max(-100, Math.min(100, Math.round(Number(dc.panB || 0))));
         const fmtPan = (v) => (v === 0 ? "C" : (v < 0 ? `L${Math.abs(v)}` : `R${v}`));
         const fx = dc.chainFx || { enabled: false, mode: "off", sendGroup: 2, sendRank: 0, returnGroup: 2, returnRank: 0 };
 
+        const openDualMixer = () => {
+          const body = $("mDualBody");
+          if (body && body.classList.contains("hidden")) {
+            body.classList.remove("hidden");
+            if ($("mDualToggleBtn")) $("mDualToggleBtn").textContent = "Ocultar ▴";
+          }
+          $("mDualCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        };
+
         const top = document.createElement("div");
         top.className = "mdc-topbar";
         top.innerHTML = `
           <div class="mdc-badge-group">
             <button type="button" class="cable-jack" style="width:auto;padding:4px 8px;" id="mDcJackIn">IN</button>
-            <button type="button" class="mdc-pill mix" id="mDcOpenMixer">DUAL · MIX ${blend}%</button>
-            ${dc.inverted ? `<span class="mdc-pill phase">Ø FASE B</span>` : ""}
-            ${fx.enabled ? `<span class="mdc-pill fx">FX ${fx.mode === "parallel" ? "PAR" : "SER"}</span>` : ""}
+            <button type="button" class="mdc-pill mix" id="mDcOpenMixer" title="Abrir mezclador Dual Chain">
+              <span>A ${shareA}% · B ${shareB}%</span>
+              <span class="mdc-mix-bar"><span class="mdc-mix-a" style="width:${shareA}%"></span><span class="mdc-mix-b" style="width:${shareB}%"></span></span>
+            </button>
+            ${dc.inverted ? `<button type="button" class="mdc-pill phase" id="mDcBoardPhase" title="Fase B invertida (tocar para normal)">Ø FASE B</button>` : ""}
+            ${alignVal !== 0 ? `<button type="button" class="mdc-pill align-chip" id="mDcBoardAlign" title="Alineación de fase">${alignVal > 0 ? "+" : ""}${alignVal} smp</button>` : ""}
+            ${fx.enabled ? `<button type="button" class="mdc-pill fx" id="mDcBoardFx" title="Configurar FX Loop">FX ${fx.mode === "parallel" ? "PAR" : "SER"}</button>` : ""}
           </div>
-          <button type="button" class="cable-jack" style="width:auto;padding:4px 8px;" id="mDcJackOut">OUT</button>
+          <div class="mdc-badge-group">
+            <button type="button" class="mdc-pill gear-pill" id="mDcBoardGear" title="Ajustes Dual Chain">⚙ Dual</button>
+            <button type="button" class="cable-jack" style="width:auto;padding:4px 8px;" id="mDcJackOut">OUT</button>
+          </div>
         `;
         top.querySelector("#mDcJackIn")?.addEventListener("click", () => $("mJackIn")?.click());
         top.querySelector("#mDcJackOut")?.addEventListener("click", () => $("mJackOut")?.click());
-        top.querySelector("#mDcOpenMixer")?.addEventListener("click", () => {
-          const body = $("mDualBody");
-          if (body && body.classList.contains("hidden")) {
-            body.classList.remove("hidden");
-            if ($("mDualToggleBtn")) $("mDualToggleBtn").textContent = "Ocultar";
-          }
-          $("mDualCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        });
+        top.querySelector("#mDcOpenMixer")?.addEventListener("click", openDualMixer);
+        top.querySelector("#mDcBoardGear")?.addEventListener("click", openDualMixer);
+        top.querySelector("#mDcBoardAlign")?.addEventListener("click", openDualMixer);
+        top.querySelector("#mDcBoardFx")?.addEventListener("click", openDualMixer);
+        top.querySelector("#mDcBoardPhase")?.addEventListener("click", () => $("mDcInvertBtn")?.click());
         dcBoard.appendChild(top);
 
-        const buildLane = (groupIdx, label, items, posOffset, extraCls = "", rightChip = "") => {
+        const buildLane = (groupIdx, label, items, posOffset, extraCls = "", rightChip = "", shareTxt = "") => {
           const lane = document.createElement("div");
           lane.className = `mdc-lane ${extraCls}${items.length === 0 ? " is-empty" : ""}`.trim();
           lane.dataset.dcGroup = String(groupIdx);
           lane.innerHTML = `
             <div class="mdc-lane-head">
               <span class="mdc-lane-tag">${label} <span class="mdc-cnt-badge">${items.length}</span></span>
-              ${rightChip ? `<span class="mdc-pan-chip">${rightChip}</span>` : ""}
+              <div class="mdc-lane-right">
+                ${shareTxt ? `<span class="mdc-share-chip">${shareTxt}</span>` : ""}
+                ${rightChip ? `<button type="button" class="mdc-pan-chip is-btn">${rightChip}</button>` : ""}
+              </div>
             </div>
             <div class="mdc-tiles"><div class="mdc-tiles-inner"></div></div>
           `;
+          lane.querySelector(".mdc-pan-chip.is-btn")?.addEventListener("click", openDualMixer);
           const wrap = lane.querySelector(".mdc-tiles-inner");
           const hasSend = fx.enabled && Number(fx.sendGroup) === groupIdx;
           const hasRet = fx.enabled && Number(fx.returnGroup) === groupIdx;
@@ -5702,7 +6261,7 @@
         const bItems = chainArr.slice(sp, en);
         const postItems = chainArr.slice(en);
 
-        // 1-Tap Quick Branch Switcher at top of Dual Chain (always visible — unlimited blocks per branch!)
+        // 1-Tap Quick Branch Switcher + Reorder Arrows (always visible — unlimited blocks per branch!)
         const selEf = p.effects[M.selMod];
         const selPos = chainArr.indexOf(M.selMod);
         const selGroup = selPos < st ? 0 : (selPos < sp ? 1 : (selPos < en ? 2 : 3));
@@ -5716,6 +6275,10 @@
             <button type="button" class="mdc-qbtn qb${selGroup === 2 ? " active" : ""}" data-qgrp="2">RAMA B</button>
             <button type="button" class="mdc-qbtn${selGroup === 3 ? " active" : ""}" data-qgrp="3">POST</button>
           </div>
+          <div class="mdc-quick-arrows">
+            <button type="button" class="mdc-qarrow" id="mDcQLeft" title="Mover izquierda">◀</button>
+            <button type="button" class="mdc-qarrow" id="mDcQRight" title="Mover derecha">▶</button>
+          </div>
         `;
         qBar.querySelectorAll(".mdc-qbtn").forEach((b) => {
           b.addEventListener("click", () => {
@@ -5725,35 +6288,43 @@
             moveBlockToDualLane(M.selMod, dst, null);
           });
         });
+        qBar.querySelector("#mDcQLeft")?.addEventListener("click", () => $("mMoveLeft")?.click());
+        qBar.querySelector("#mDcQRight")?.addEventListener("click", () => $("mMoveRight")?.click());
         dcBoard.appendChild(qBar);
 
-        dcBoard.appendChild(buildLane(0, "ENTRADA · PRE", preItems, 0));
+        dcBoard.appendChild(buildLane(0, "IN → PRE", preItems, 0));
 
         const splitWrap = document.createElement("div");
         splitWrap.className = "mdc-split-wrap";
         splitWrap.innerHTML = `
-          <svg class="mdc-split-rail" viewBox="0 0 16 200" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M 2 108 C 2 62, 6 60, 18 60" fill="none" stroke="#38bdf8" stroke-width="4.2" stroke-linecap="round"/>
-            <path d="M 2 108 C 2 154, 6 156, 18 156" fill="none" stroke="#e3a857" stroke-width="4.2" stroke-linecap="round"/>
-            <circle cx="3" cy="108" r="3.4" fill="#f8fafc"/>
+          <svg class="mdc-split-rail" viewBox="0 0 22 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 4 104 C 4 58, 9 54, 24 54" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 4 104 C 4 58, 9 54, 24 54" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M 4 104 C 4 150, 9 154, 24 154" fill="none" stroke="rgba(227,168,87,0.28)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 4 104 C 4 150, 9 154, 24 154" fill="none" stroke="#e3a857" stroke-width="3.6" stroke-linecap="round"/>
+            <circle cx="5" cy="104" r="5.2" fill="rgba(248,250,252,0.20)"/>
+            <circle cx="5" cy="104" r="3.4" fill="#f8fafc"/>
           </svg>
           <div class="mdc-split-lanes"></div>
-          <svg class="mdc-split-rail" viewBox="0 0 16 200" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M -2 60 C 10 60, 14 62, 14 108" fill="none" stroke="#38bdf8" stroke-width="4.2" stroke-linecap="round"/>
-            <path d="M -2 156 C 10 156, 14 154, 14 108" fill="none" stroke="#e3a857" stroke-width="4.2" stroke-linecap="round"/>
-            <circle cx="13" cy="108" r="3.4" fill="#f8fafc"/>
+          <svg class="mdc-split-rail" viewBox="0 0 22 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M -2 54 C 13 54, 18 58, 18 104" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M -2 54 C 13 54, 18 58, 18 104" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M -2 154 C 13 154, 18 150, 18 104" fill="none" stroke="rgba(227,168,87,0.28)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M -2 154 C 13 154, 18 150, 18 104" fill="none" stroke="#e3a857" stroke-width="3.6" stroke-linecap="round"/>
+            <circle cx="17" cy="104" r="5.2" fill="rgba(248,250,252,0.20)"/>
+            <circle cx="17" cy="104" r="3.4" fill="#f8fafc"/>
           </svg>
         `;
         const splitLanes = splitWrap.querySelector(".mdc-split-lanes");
         splitLanes.appendChild(
-          buildLane(1, `<span class="mdc-dot a">A</span> RAMA A`, aItems, st, "lane-a", panOk ? `PAN ${fmtPan(panAVal)}` : `${100 - blend}%`)
+          buildLane(1, `<span class="mdc-dot a">A</span> RAMA A`, aItems, st, "lane-a", panOk ? `PAN ${fmtPan(panAVal)}` : "", `${shareA}%`)
         );
         splitLanes.appendChild(
-          buildLane(2, `<span class="mdc-dot b">B</span> RAMA B`, bItems, sp, "lane-b", panOk ? `PAN ${fmtPan(panBVal)}` : `${blend}%`)
+          buildLane(2, `<span class="mdc-dot b">B</span> RAMA B`, bItems, sp, "lane-b", panOk ? `PAN ${fmtPan(panBVal)}` : "", `${shareB}%`)
         );
         dcBoard.appendChild(splitWrap);
 
-        dcBoard.appendChild(buildLane(3, "SALIDA · POST", postItems, en));
+        dcBoard.appendChild(buildLane(3, "POST → OUT", postItems, en));
       } else {
         if (sBoard) sBoard.classList.remove("hidden");
         if (dcBoard) dcBoard.classList.add("hidden");
@@ -7114,6 +7685,20 @@
       }
       sel.value = String(val);
     }
+    function mSetPanBar(elId, val) {
+      const el = $(elId);
+      if (!el) return;
+      const v = Math.max(-100, Math.min(100, Math.round(Number(val) || 0)));
+      const w = Math.abs(v) / 2;
+      el.style.left = v < 0 ? `${50 - w}%` : "50%";
+      el.style.width = `${w}%`;
+    }
+    function mFmtAlign(v) {
+      const n = Math.round(Number(v) || 0);
+      if (n === 0) return "0 smp";
+      const ms = (Math.abs(n) / 48).toFixed(2);
+      return `${n > 0 ? "+" : ""}${n} smp (${ms} ms)`;
+    }
     function renderMobileDualV08() {
       const card = $("mDualCard");
       if (!card) return;
@@ -7121,22 +7706,64 @@
       const connectedLive = isPcConnected() && !isOffline() && !!dc;
       card.classList.toggle("hidden", !connectedLive);
       if (!connectedLive) return;
+      const st = Math.max(0, Math.min(11, Number(dc.start ?? 3)));
+      const sp = Math.max(st, Math.min(11, Number(dc.split ?? 6)));
+      const en = Math.max(sp, Math.min(11, Number(dc.end ?? 9)));
       const fx = dc.chainFx || { enabled: false, mode: "off", sendGroup: 2, sendRank: 0, returnGroup: 2, returnRank: 0 };
-      const fxTag = dc.enabled && fx.enabled ? (fx.mode === "series" ? " + FX SER" : " + FX PAR") : "";
-      $("mDualBadge").textContent = dc.enabled ? `ON (${dc.start}|${dc.split}|${dc.end})${fxTag}` : "OFF";
+      const b = Math.max(0, Math.min(100, Math.round(Number(dc.blend ?? 50))));
+      const fxTag = dc.enabled && fx.enabled ? (fx.mode === "series" ? " · FX SER" : " · FX PAR") : "";
+      $("mDualBadge").textContent = dc.enabled ? `ON · ${st}|${sp}|${en} · A ${100 - b}% / B ${b}%${fxTag}` : "OFF · Cadena en serie";
       if ($("mDcEnableBtn")) {
-        $("mDcEnableBtn").textContent = dc.enabled ? "Desactivar Dual Chain" : "Activar Dual Chain";
-        $("mDcEnableBtn").className = "btn btn-sm " + (dc.enabled ? "btn-red" : "btn-primary");
+        $("mDcEnableBtn").classList.toggle("on", !!dc.enabled);
+        if ($("mDcEnableLbl")) $("mDcEnableLbl").textContent = dc.enabled ? "ACTIVO" : "OFF";
       }
+      // Highlight matching template
+      const tpls = [
+        ["mDcTplDualAmp", 3, 6, 9],
+        ["mDcTplWetDry", 5, 8, 11],
+        ["mDcTplStereoFx", 6, 8, 10],
+        ["mDcTplFullSplit", 0, 5, 11],
+      ];
+      tpls.forEach(([id, a, m, e]) => $(id)?.classList.toggle("active", !!dc.enabled && st === a && sp === m && en === e));
+      // Route visual strip & boundary steppers
+      const cPre = st, cA = sp - st, cB = en - sp, cPost = 11 - en;
+      if ($("mDcCountsLbl")) $("mDcCountsLbl").textContent = `PRE ${cPre} · A ${cA} · B ${cB} · POST ${cPost}`;
+      const setSeg = (id, cnt, lbl) => {
+        const el = $(id); if (!el) return;
+        el.style.flexGrow = String(Math.max(0, cnt));
+        el.style.display = cnt > 0 ? "inline-flex" : "none";
+        el.textContent = `${lbl} ${cnt}`;
+      };
+      setSeg("mDcSegPre", cPre, "PRE");
+      setSeg("mDcSegA", cA, "A");
+      setSeg("mDcSegB", cB, "B");
+      setSeg("mDcSegPost", cPost, "POST");
+      if ($("mDcStartVal")) $("mDcStartVal").textContent = String(st);
+      if ($("mDcSplitVal")) $("mDcSplitVal").textContent = String(sp);
+      if ($("mDcEndVal")) $("mDcEndVal").textContent = String(en);
+      if ($("mDcStartDec")) $("mDcStartDec").disabled = !dc.enabled || st <= 0;
+      if ($("mDcStartInc")) $("mDcStartInc").disabled = !dc.enabled || st >= sp;
+      if ($("mDcSplitDec")) $("mDcSplitDec").disabled = !dc.enabled || sp <= st;
+      if ($("mDcSplitInc")) $("mDcSplitInc").disabled = !dc.enabled || sp >= en;
+      if ($("mDcEndDec")) $("mDcEndDec").disabled = !dc.enabled || en <= sp;
+      if ($("mDcEndInc")) $("mDcEndInc").disabled = !dc.enabled || en >= 11;
+
       if ($("mDcInvertBtn")) {
         $("mDcInvertBtn").classList.toggle("btn-amber", !!dc.inverted);
         $("mDcInvertBtn").disabled = !dc.enabled;
       }
       if ($("mDcBlend")) {
-        const b = Math.round(Number(dc.blend ?? 50));
         $("mDcBlend").value = b;
         $("mDcBlend").disabled = !dc.enabled;
-        if ($("mDcBlendVal")) $("mDcBlendVal").textContent = `${b}%`;
+        if ($("mDcBlendVal")) $("mDcBlendVal").textContent = `A ${100 - b}% · B ${b}%`;
+        if ($("mDcBlendBarA")) $("mDcBlendBarA").style.width = `${100 - b}%`;
+        if ($("mDcBlendBarB")) $("mDcBlendBarB").style.width = `${b}%`;
+      }
+      if ($("mDcAlign")) {
+        const al = Math.max(-32, Math.min(32, Math.round(Number(dc.align || 0))));
+        $("mDcAlign").value = al;
+        $("mDcAlign").disabled = !dc.enabled;
+        if ($("mDcAlignVal")) $("mDcAlignVal").textContent = mFmtAlign(al);
       }
       const panA = Math.max(-100, Math.min(100, Math.round(Number(dc.panA || 0))));
       const panB = Math.max(-100, Math.min(100, Math.round(Number(dc.panB || 0))));
@@ -7144,9 +7771,12 @@
       $("mDcPanA").value = panA;
       $("mDcPanA").disabled = !panOk;
       $("mDcPanAVal").textContent = mFmtPan(panA);
+      mSetPanBar("mDcPanABar", panA);
       $("mDcPanB").value = panB;
       $("mDcPanB").disabled = !panOk;
       $("mDcPanBVal").textContent = mFmtPan(panB);
+      mSetPanBar("mDcPanBBar", panB);
+      ["mDcPanWide", "mDcPanHard", "mDcPanCenter"].forEach((id) => { if ($(id)) $(id).disabled = !panOk; });
       $("mDcStereoTip").classList.toggle("hidden", !(dc.enabled && (panA !== 0 || panB !== 0)));
 
       if (!M._dcFxDirty) {
@@ -7154,8 +7784,8 @@
         $("mDcFxMode").disabled = !dc.enabled;
         $("mDcFxSendGroup").value = String(fx.sendGroup ?? 2);
         $("mDcFxRetGroup").value = String(fx.returnGroup ?? 2);
-        mFillFxRanks($("mDcFxSendRank"), Number(fx.sendGroup ?? 2), dc.start, dc.split, dc.end, fx.sendRank ?? 0);
-        mFillFxRanks($("mDcFxRetRank"), Number(fx.returnGroup ?? 2), dc.start, dc.split, dc.end, fx.returnRank ?? 0);
+        mFillFxRanks($("mDcFxSendRank"), Number(fx.sendGroup ?? 2), st, sp, en, fx.sendRank ?? 0);
+        mFillFxRanks($("mDcFxRetRank"), Number(fx.returnGroup ?? 2), st, sp, en, fx.returnRank ?? 0);
         syncMobileFxUi("send", false);
       }
     }
@@ -7165,6 +7795,10 @@
       if (markDirty) M._dcFxDirty = true;
       const mode = $("mDcFxMode").value;
       const isOn = !!dc.enabled && mode !== "off";
+      document.querySelectorAll("#mDcFxSeg button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.fxm === mode);
+        b.disabled = !dc.enabled;
+      });
       let sg = Number($("mDcFxSendGroup").value);
       let rg = Number($("mDcFxRetGroup").value);
       mFillFxRanks($("mDcFxSendRank"), sg, dc.start, dc.split, dc.end, $("mDcFxSendRank").value);
@@ -7187,6 +7821,12 @@
         }
       }
       ["mDcFxSendGroup", "mDcFxSendRank", "mDcFxRetGroup", "mDcFxRetRank"].forEach((id) => ($(id).disabled = !isOn));
+      const gName = ["IN", "A", "B", "OUT"];
+      const badge = $("mDcFxRouteBadge");
+      if (badge) {
+        badge.classList.toggle("hidden", !isOn);
+        badge.textContent = `${gName[sg] || "B"}·${sr} → ${gName[rg] || "B"}·${rr}`;
+      }
       const s2 = (sg << 4) | sr, r2 = (rg << 4) | rr;
       const valid = !isOn || (sg === rg ? s2 <= r2 : (sg !== 3 && rg !== 0));
       $("mBtnApplyChainFx").disabled = !dc.enabled || !valid;
@@ -8869,11 +9509,11 @@
       finally { btn.disabled = false; }
     });
 
-    /* Dual Chain Mod 0.8 (Toggle + Blend + Phase + Pan A/B + CHAIN + FX Loop) */
+    /* Dual Chain Mod 0.8 (Toggle + Templates + Split Steppers + Blend + Align + Phase + Pan A/B + CHAIN + FX Loop) */
     $("mDualToggleBtn")?.addEventListener("click", () => {
       const body = $("mDualBody");
       const hidden = body.classList.toggle("hidden");
-      $("mDualToggleBtn").textContent = hidden ? "Mostrar" : "Ocultar";
+      $("mDualToggleBtn").textContent = hidden ? "Ajustes ▾" : "Ocultar ▴";
       if (hidden) M._dcFxDirty = false;
     });
     async function mCommitDual(overrides = {}, msg = "Dual Chain actualizado") {
@@ -8910,30 +9550,86 @@
     });
     $("mDcTplDualAmp")?.addEventListener("click", () => mCommitDual({ enabled: true, start: 3, split: 6, end: 9, blend: 50 }, "Plantilla 2 Amplis aplicada"));
     $("mDcTplWetDry")?.addEventListener("click", () => mCommitDual({ enabled: true, start: 5, split: 8, end: 11, blend: 45 }, "Plantilla Wet / Dry aplicada"));
+    $("mDcTplStereoFx")?.addEventListener("click", () => mCommitDual({ enabled: true, start: 6, split: 8, end: 10, blend: 50 }, "Plantilla Stereo FX aplicada"));
+    $("mDcTplFullSplit")?.addEventListener("click", () => mCommitDual({ enabled: true, start: 0, split: 5, end: 11, blend: 50 }, "Plantilla Full Split aplicada"));
+
+    function mStepDualBound(key, delta) {
+      const dc = M.dev?.dualChain;
+      if (!dc || !dc.enabled) return;
+      let st = Number(dc.start ?? 3), sp = Number(dc.split ?? 6), en = Number(dc.end ?? 9);
+      if (key === "start") st = Math.max(0, Math.min(sp, st + delta));
+      else if (key === "split") sp = Math.max(st, Math.min(en, sp + delta));
+      else if (key === "end") en = Math.max(sp, Math.min(11, en + delta));
+      mCommitDual({ start: st, split: sp, end: en }, `Cortes: ${st} | ${sp} | ${en}`);
+    }
+    $("mDcStartDec")?.addEventListener("click", () => mStepDualBound("start", -1));
+    $("mDcStartInc")?.addEventListener("click", () => mStepDualBound("start", +1));
+    $("mDcSplitDec")?.addEventListener("click", () => mStepDualBound("split", -1));
+    $("mDcSplitInc")?.addEventListener("click", () => mStepDualBound("split", +1));
+    $("mDcEndDec")?.addEventListener("click", () => mStepDualBound("end", -1));
+    $("mDcEndInc")?.addEventListener("click", () => mStepDualBound("end", +1));
+
     $("mDcInvertBtn")?.addEventListener("click", () => {
       const dc = M.dev?.dualChain;
       if (!dc || !dc.enabled) return;
       mCommitDual({ inverted: !dc.inverted }, !dc.inverted ? "Fase B invertida (Ø)" : "Fase B normal");
     });
-    $("mDcBlend")?.addEventListener("input", () => { if ($("mDcBlendVal")) $("mDcBlendVal").textContent = `${$("mDcBlend").value}%`; });
-    $("mDcBlend")?.addEventListener("change", () => mCommitDual({ blend: Number($("mDcBlend").value) }, `Balance A/B: ${$("mDcBlend").value}%`));
+    $("mDcBlend")?.addEventListener("input", () => {
+      const b = Math.round(Number($("mDcBlend").value) || 0);
+      if ($("mDcBlendVal")) $("mDcBlendVal").textContent = `A ${100 - b}% · B ${b}%`;
+      if ($("mDcBlendBarA")) $("mDcBlendBarA").style.width = `${100 - b}%`;
+      if ($("mDcBlendBarB")) $("mDcBlendBarB").style.width = `${b}%`;
+    });
+    $("mDcBlend")?.addEventListener("change", () => mCommitDual({ blend: Number($("mDcBlend").value) }, `Balance A/B: ${100 - Number($("mDcBlend").value)}% / ${$("mDcBlend").value}%`));
     $("mDcBlendVal")?.addEventListener("click", () => { if (!$("mDcBlend").disabled) { $("mDcBlend").value = "50"; mCommitDual({ blend: 50 }, "Balance 50/50"); } });
+
+    $("mDcAlign")?.addEventListener("input", () => { if ($("mDcAlignVal")) $("mDcAlignVal").textContent = mFmtAlign($("mDcAlign").value); });
+    $("mDcAlign")?.addEventListener("change", () => mCommitDual({ align: Number($("mDcAlign").value) }, `Alineación: ${mFmtAlign($("mDcAlign").value)}`));
+    $("mDcAlignVal")?.addEventListener("click", () => { if (!$("mDcAlign").disabled) { $("mDcAlign").value = "0"; mCommitDual({ align: 0 }, "Alineación en 0 smp"); } });
 
     async function mCommitPan(branch, val) {
       const v = Math.round(Number(val) || 0);
       if (M.dev?.dualChain) M.dev.dualChain[branch === 0 ? "panA" : "panB"] = v;
+      mSetPanBar(branch === 0 ? "mDcPanABar" : "mDcPanBBar", v);
       try {
         M.dev = await api("/api/chain/pan", { method: "POST", body: { branch, value: v } });
-        renderMobileDualV08();
+        renderAll();
         toast(`Pan ${branch === 0 ? "A" : "B"}: ${mFmtPan(v)}`);
       } catch (err) { toast(err.message, true); renderMobileDualV08(); }
     }
-    $("mDcPanA")?.addEventListener("input", () => { $("mDcPanAVal").textContent = mFmtPan($("mDcPanA").value); });
+    async function mCommitPanPair(pa, pb, label) {
+      if ($("mDcPanA").disabled) return;
+      $("mDcPanA").value = String(pa); $("mDcPanAVal").textContent = mFmtPan(pa); mSetPanBar("mDcPanABar", pa);
+      $("mDcPanB").value = String(pb); $("mDcPanBVal").textContent = mFmtPan(pb); mSetPanBar("mDcPanBBar", pb);
+      try {
+        await api("/api/chain/pan", { method: "POST", body: { branch: 0, value: pa } });
+        M.dev = await api("/api/chain/pan", { method: "POST", body: { branch: 1, value: pb } });
+        renderAll();
+        haptic();
+        toast(label);
+      } catch (err) { toast(err.message, true); renderMobileDualV08(); }
+    }
+    $("mDcPanWide")?.addEventListener("click", () => mCommitPanPair(-65, 65, "Paneo estéreo L65 · R65"));
+    $("mDcPanHard")?.addEventListener("click", () => mCommitPanPair(-100, 100, "Paneo estéreo L100 · R100"));
+    $("mDcPanCenter")?.addEventListener("click", () => mCommitPanPair(0, 0, "Paneo centrado (C / C)"));
+    $("mDcPanA")?.addEventListener("input", () => { $("mDcPanAVal").textContent = mFmtPan($("mDcPanA").value); mSetPanBar("mDcPanABar", $("mDcPanA").value); });
     $("mDcPanA")?.addEventListener("change", () => mCommitPan(0, $("mDcPanA").value));
     $("mDcPanAVal")?.addEventListener("click", () => { if (!$("mDcPanA").disabled) { $("mDcPanA").value = "0"; mCommitPan(0, 0); } });
-    $("mDcPanB")?.addEventListener("input", () => { $("mDcPanBVal").textContent = mFmtPan($("mDcPanB").value); });
+    $("mDcPanB")?.addEventListener("input", () => { $("mDcPanBVal").textContent = mFmtPan($("mDcPanB").value); mSetPanBar("mDcPanBBar", $("mDcPanB").value); });
     $("mDcPanB")?.addEventListener("change", () => mCommitPan(1, $("mDcPanB").value));
     $("mDcPanBVal")?.addEventListener("click", () => { if (!$("mDcPanB").disabled) { $("mDcPanB").value = "0"; mCommitPan(1, 0); } });
+
+    document.querySelectorAll("#mDcFxSeg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        const nextMode = btn.dataset.fxm;
+        const wasActive = !!M.dev?.dualChain?.chainFx?.enabled;
+        $("mDcFxMode").value = nextMode;
+        syncMobileFxUi("send", true);
+        haptic();
+        if (nextMode === "off" && wasActive) mApplyChainFx("off");
+      });
+    });
 
     async function mApplyChainFx(overrideMode = null) {
       const btn = $("mBtnApplyChainFx");

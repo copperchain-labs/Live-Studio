@@ -12,6 +12,8 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -21,6 +23,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -29,6 +32,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -40,6 +44,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -66,6 +71,9 @@ class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private lateinit var rootContainer: FrameLayout
+    private var splashOverlay: FrameLayout? = null
+    private var splashShownAtMs: Long = 0L
+    private var splashDismissed: Boolean = false
     private var browserPanel: LinearLayout? = null
     private var browserWebView: WebView? = null
     private var browserTitleView: TextView? = null
@@ -130,6 +138,11 @@ class MainActivity : Activity() {
                 }
                 return false
             }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                dismissSplashSmoothly()
+            }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -167,13 +180,143 @@ class MainActivity : Activity() {
 
         webView.addJavascriptInterface(GP200Bridge(), "GP200Android")
         rootContainer = FrameLayout(this)
-        rootContainer.setBackgroundColor(0xFF000000.toInt())
+        rootContainer.setBackgroundColor(0xFF090A0E.toInt())
         rootContainer.addView(
             webView,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
+        splashOverlay = buildSplashOverlay().also { overlay ->
+            rootContainer.addView(
+                overlay,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+        }
+        splashShownAtMs = SystemClock.elapsedRealtime()
         setContentView(rootContainer)
         loadAppEntry()
+        // Failsafe: never leave splash stuck even if WebView fails to fire onPageFinished
+        mainHandler.postDelayed({ dismissSplashSmoothly() }, 2600L)
+    }
+
+    private fun buildSplashOverlay(): FrameLayout {
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(0xFF090A0E.toInt())
+            isClickable = true
+            isFocusable = true
+        }
+
+        // Subtle warm copper ambient glow behind the icon
+        val glow = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = dp(170).toFloat()
+                colors = intArrayOf(0x30D99748, 0x10B46924, 0x00090A0E)
+            }
+        }
+        overlay.addView(
+            glow,
+            FrameLayout.LayoutParams(dp(340), dp(340), Gravity.CENTER).apply {
+                bottomMargin = dp(48)
+            }
+        )
+
+        // Center column: Squircle icon + "Live Studio"
+        val centerCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            translationY = -dp(22).toFloat()
+        }
+
+        val iconSize = dp(104)
+        val iconRadius = dp(26).toFloat()
+        val iconBox = FrameLayout(this).apply {
+            elevation = dp(12).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, iconRadius)
+                }
+            }
+            clipToOutline = true
+        }
+        val iconImg = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        val iconBorder = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = iconRadius
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), 0x33FFFFFF)
+            }
+        }
+        iconBox.addView(iconImg, FrameLayout.LayoutParams(iconSize, iconSize))
+        iconBox.addView(iconBorder, FrameLayout.LayoutParams(iconSize, iconSize))
+        centerCol.addView(iconBox, LinearLayout.LayoutParams(iconSize, iconSize))
+
+        val titleView = TextView(this).apply {
+            text = "Live Studio"
+            setTextColor(0xFFF5F7FA.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = 0.02f
+            gravity = Gravity.CENTER
+        }
+        centerCol.addView(
+            titleView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(18) }
+        )
+
+        overlay.addView(
+            centerCol,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+
+        // Bottom-center brand credit in the icon's signature warm copper (#D99748)
+        val footerView = TextView(this).apply {
+            text = "by CopperChain Labs"
+            setTextColor(0xFFD99748.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.06f
+            gravity = Gravity.CENTER
+        }
+        overlay.addView(
+            footerView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply { bottomMargin = dp(44) }
+        )
+
+        return overlay
+    }
+
+    private fun dismissSplashSmoothly() {
+        if (splashDismissed) return
+        val overlay = splashOverlay ?: return
+        splashDismissed = true
+        val elapsed = SystemClock.elapsedRealtime() - splashShownAtMs
+        val waitMs = (900L - elapsed).coerceAtLeast(0L)
+        mainHandler.postDelayed({
+            overlay.animate()
+                .alpha(0f)
+                .setDuration(320L)
+                .withEndAction {
+                    (overlay.parent as? ViewGroup)?.removeView(overlay)
+                    splashOverlay = null
+                }
+                .start()
+        }, waitMs)
     }
 
     private fun dp(v: Int): Int = TypedValue.applyDimension(
