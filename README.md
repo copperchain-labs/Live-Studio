@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_85-f59e0b?style=for-the-badge" alt="Build DEV 85" />
+    <img src="https://img.shields.io/badge/DEV-build_86-f59e0b?style=for-the-badge" alt="Build DEV 86" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,6 +138,9 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 86 *(canal `dev`)*
+- **Interfaz Android renovada y mucho más armónica (especialmente Modo Offline y Librería)**: rediseñada por completo la barra del Editor Offline (con botón Compartir integrado), unificada la pestaña **Librería → Offline** con encabezados limpios e íconos consistentes entre **Mi GP-200 Guardada** y **Mis Presets Offline**, alineado el encabezado del **Organizador de Bancos** y armonizados los colores de controles, botones activos, deslizadores y tarjetas en toda la app móvil (modo oscuro y claro).
+
 ### v1.9.0 · build 85 *(canal `dev`)*
 - **Mi GP-200 Guardada (Bóveda Offline en PC y Android)**: sincronizá una vez tus presets, escenas, capturas NAM e IRs de la pedalera y llevalos guardados dentro de la app para poder editarlos y compartirlos (presets, bancos, packs con escenas, capturas e IRs) desde cualquier lugar sin necesidad de tener la GP-200 enchufada.
 - **Estética renovada y unificada en toda la app (PC y Android)**: tarjetas, pestañas, botones principales, campos de texto y paneles actualizados con la misma identidad visual limpia de la ventana de Compartir, tanto en modo oscuro como en modo claro.
@@ -218,7 +221,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 85)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 86)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

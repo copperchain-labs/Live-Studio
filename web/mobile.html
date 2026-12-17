@@ -3911,8 +3911,104 @@
       color: #9a5313;
       background: rgba(180, 105, 36, 0.12);
     }
+
+    /* Full Android Harmonic Polish: unify harsh white/neon accents into CopperChain Studio palette */
+    .btn-ok {
+      background: rgba(52, 211, 153, 0.14) !important;
+      border: 1px solid rgba(52, 211, 153, 0.42) !important;
+      color: #6ee7b7 !important;
+      font-weight: 800 !important;
+    }
+    body.light-mode .btn-ok {
+      background: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(5, 150, 105, 0.4) !important;
+      color: #065f46 !important;
+    }
+    .sc-btn.active:not(.preset-active),
+    .mkp-pill.active {
+      background: linear-gradient(145deg, #e3a857, #b46924) !important;
+      color: #140d05 !important;
+      border-color: rgba(253, 230, 138, 0.65) !important;
+      box-shadow: 0 3px 12px rgba(180, 105, 36, 0.34) !important;
+    }
+    .deck-bypass.on {
+      background: rgba(52, 211, 153, 0.18) !important;
+      border: 1.5px solid #34d399 !important;
+      color: #6ee7b7 !important;
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.22) !important;
+    }
+    body.light-mode .deck-bypass.on {
+      background: rgba(16, 185, 129, 0.16) !important;
+      color: #065f46 !important;
+    }
+    #mBtnGigView {
+      border-color: rgba(227, 168, 87, 0.48) !important;
+      background: rgba(227, 168, 87, 0.12) !important;
+      color: #f4c37b !important;
+    }
+    body.light-mode #mBtnGigView {
+      color: #9a5313 !important;
+      background: rgba(180, 105, 36, 0.12) !important;
+    }
+    input[type="range"],
+    input[type="checkbox"] {
+      accent-color: #e3a857;
+    }
+    .m-gear-slot.loaded {
+      border-color: rgba(227, 168, 87, 0.35) !important;
+      background: linear-gradient(180deg, rgba(227, 168, 87, 0.08), rgba(255, 255, 255, 0.02)) !important;
+    }
+    .m-gear-slot-idx {
+      color: #e3a857 !important;
+    }
+    body.light-mode .m-gear-slot-idx { color: #9a5313 !important; }
+    .m-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+    .m-card-head-l {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .m-card-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .m-card-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--grey);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .m-card-divider {
+      height: 1px;
+      background: var(--s2);
+      margin: 2px 0;
+    }
+    .m-off-empty {
+      text-align: center;
+      padding: 16px 12px;
+      border-radius: 14px;
+      border: 1px dashed rgba(227, 168, 87, 0.24);
+      background: rgba(227, 168, 87, 0.03);
+      font-size: 11.5px;
+      color: var(--grey);
+      line-height: 1.45;
+    }
     .m-vault-list {
-      display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto;
     }
     .m-vault-row {
       display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 13px;
@@ -3978,16 +4074,20 @@
           </div>
         </div>
 
-        <!-- OFFLINE PRESET BAR -->
-        <div class="card amber preset-strip hidden" id="mOfflinePresetCard">
-          <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-            <span class="eyebrow" style="color:var(--amber);">MODO OFFLINE · PRESET LOCAL</span>
-            <span class="badge-sync pending" id="mOffActiveBadge">Sin guardar</span>
+        <!-- OFFLINE PRESET BAR (UNIFIED COPPERCHAIN STUDIO LOOK) -->
+        <div class="card preset-strip hidden" id="mOfflinePresetCard" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(227,168,87,0.34);">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap;">
+            <div class="row" style="gap:7px;align-items:center;min-width:0;">
+              <span class="m-sh-tag">OFFLINE</span>
+              <span class="hint" style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Editor local sin pedalera</span>
+            </div>
+            <span class="badge-sync pending" id="mOffActiveBadge" style="flex-shrink:0;">Sin guardar</span>
           </div>
-          <div class="row">
-            <input type="text" id="mOffNameInput" maxlength="16" placeholder="Nombre del preset (1-16)" style="flex:1;">
-            <button class="btn btn-amber btn-sm" id="mOffQuickSave"><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
-            <button class="btn btn-ok btn-sm" id="mOffQuickSync">⬆ PC</button>
+          <div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center;">
+            <input type="text" id="mOffNameInput" maxlength="16" placeholder="Nombre del preset..." style="flex:1;min-width:0;height:38px;font-weight:700;">
+            <button type="button" class="p-save-mini" id="mOffQuickShare" title="Compartir preset offline"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+            <button type="button" class="btn btn-primary btn-sm" id="mOffQuickSave" style="height:38px;padding:0 12px;flex-shrink:0;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
+            <button type="button" class="btn btn-ok btn-sm" id="mOffQuickSync" title="Enviar este preset a tu PC" style="height:38px;padding:0 10px;flex-shrink:0;">⬆ PC</button>
           </div>
         </div>
 
@@ -4765,63 +4865,69 @@
           <button type="button" class="conn-tab" data-osub="backups"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg><span>Backups</span></button>
         </div>
 
-        <!-- SUB 1: MY OFFLINE PRESETS & PERSISTENT GP-200 VAULT -->
+        <!-- SUB 1: MY OFFLINE PRESETS & PERSISTENT GP-200 VAULT (UNIFIED HARMONIC STUDIO LAYOUT) -->
         <div class="conn-pane active" id="osub-lib">
-          <!-- MI GP-200 GUARDADA EN ESTE TELÉFONO (EDITAR Y COMPARTIR SIN ENCHUFAR) -->
-          <div class="card" id="mVaultCard" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(227,168,87,0.34);">
-            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-              <div>
-                <span class="eyebrow" style="color:#e3a857;">MI GP-200 GUARDADA EN ESTE TELÉFONO</span>
-                <div class="hint" id="mVaultSub">Guardá tus presets, escenas, NAMs e IRs para editarlos y compartirlos desde cualquier lugar sin enchufar la pedalera.</div>
+          <!-- CARD 1: MI GP-200 GUARDADA EN ESTE TELÉFONO -->
+          <div class="card" id="mVaultCard" style="display:flex;flex-direction:column;gap:10px;border-color:rgba(227,168,87,0.34);">
+            <div class="m-card-head">
+              <div class="m-card-head-l">
+                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="14" r="1.5"/><circle cx="12" cy="14" r="1.5"/><circle cx="16" cy="14" r="1.5"/><line x1="7" y1="8.5" x2="17" y2="8.5"/></svg></span>
+                <div style="min-width:0;">
+                  <strong class="m-card-title">Mi GP-200 Guardada</strong>
+                  <span class="m-card-sub" id="mVaultSub">Llevá tus presets, escenas, NAMs e IRs sin enchufar</span>
+                </div>
               </div>
-              <span class="badge-sync synced" id="mVaultBadge">0</span>
+              <span class="badge-sync synced" id="mVaultBadge" style="flex-shrink:0;">Vacía</span>
             </div>
-            <div class="row" style="gap:6px;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1.3;">↻ Sincronizar mi GP-200</button>
-              <button type="button" class="btn btn-sm" id="mBtnVaultShare" style="flex:0.8;">Compartir</button>
+            <div class="row" style="gap:7px;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1.35;height:38px;">↻ Sincronizar GP-200</button>
+              <button type="button" class="btn btn-sm" id="mBtnVaultShare" style="flex:0.85;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
             </div>
-            <input type="search" id="mVaultSearch" placeholder="Buscar preset guardado de tu GP-200..." class="hidden" style="height:36px;">
+            <div class="m-sh-search hidden" id="mVaultSearchWrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="search" id="mVaultSearch" placeholder="Buscar preset guardado de tu GP-200...">
+            </div>
             <div class="m-vault-list" id="mVaultList"></div>
           </div>
 
-          <div class="card amber" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;">
-              <div>
-                <span class="eyebrow" style="color:var(--amber);">MIS PRESETS OFFLINE</span>
-                <div class="hint" id="mCatalogInfo">Catálogo listo</div>
+          <!-- CARD 2: MIS PRESETS OFFLINE (UNIFIED ACTIONS + LIST IN ONE CLEAN CARD) -->
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="m-card-head">
+              <div class="m-card-head-l">
+                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+                <div style="min-width:0;">
+                  <strong class="m-card-title">Mis Presets Offline</strong>
+                  <span class="m-card-sub"><span id="mOffTotalLabel">0 presets</span> · <span id="mCatalogInfo">Catálogo listo</span></span>
+                </div>
               </div>
-              <span class="badge-sync pending" id="mPendingCountBadge">0 pendientes</span>
+              <span class="badge-sync pending" id="mPendingCountBadge" style="flex-shrink:0;">0 pendientes</span>
             </div>
-            <div class="row">
-              <button class="btn btn-amber" id="mBtnNewOffline" style="flex:1;">＋ Nuevo</button>
-              <button class="btn" id="mBtnCloneCurrent" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
-              <button class="btn" id="mBtnOffShareMulti" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+            <div class="row" style="gap:6px;">
+              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1.1;height:38px;">＋ Nuevo</button>
+              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:1;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+              <button class="btn btn-sm" id="mBtnOffShareMulti" style="flex:1;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
             </div>
-            <button class="btn btn-ok" id="mBtnSyncAllPc" style="width:100%;height:42px;">⬆ Pasar pendientes a mi PC (.prst)</button>
-          </div>
-
-          <input type="text" id="mOffSearchInput" class="hidden" placeholder="Buscar en mis presets offline...">
-
-          <div class="card" style="display:flex;flex-direction:column;gap:9px;">
-            <div class="row" style="justify-content:space-between;">
-              <span class="eyebrow">GUARDADOS EN ESTE TELÉFONO</span>
-              <span class="hint" id="mOffTotalLabel">0 presets</span>
-            </div>
+            <button class="btn btn-ok btn-sm" id="mBtnSyncAllPc" style="width:100%;height:36px;">⬆ Sincronizar pendientes con tu PC (.prst)</button>
+            <input type="text" id="mOffSearchInput" class="hidden" placeholder="Buscar en mis presets offline...">
+            <div class="m-card-divider"></div>
             <div class="off-list" id="mOffLibList"></div>
           </div>
         </div>
 
         <!-- SUB 1B: ORGANIZADOR TÁCTIL DRAG & DROP (PRESETS, BANCOS Y ESCENAS) -->
         <div class="conn-pane" id="osub-org">
-          <div class="card" style="display:flex;flex-direction:column;gap:9px;">
-            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-              <div>
-                <span class="eyebrow" style="color:var(--amber);">ORGANIZADOR TÁCTIL · DRAG &amp; DROP</span>
-                <div class="hint" id="mOrgHint" style="margin-top:2px;">Mantené y arrastrá ⋮⋮ en cualquier preset, banco o escena para soltarlo en otro lugar.</div>
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="m-card-head">
+              <div class="m-card-head-l">
+                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg></span>
+                <div style="min-width:0;">
+                  <strong class="m-card-title">Organizador de Bancos</strong>
+                  <span class="m-card-sub" id="mOrgHint">Arrastrá ⋮⋮ para mover presets, bancos o escenas</span>
+                </div>
               </div>
-              <div class="row" style="gap:6px;flex-shrink:0;">
-                <button type="button" class="btn btn-sm" id="mBtnOrgShareMulti" title="Seleccionar varios presets, bancos o escenas para compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
-                <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);flex-shrink:0;">↶ Deshacer</button>
+              <div class="row" style="gap:5px;flex-shrink:0;">
+                <button type="button" class="btn btn-sm" id="mBtnOrgShareMulti" title="Compartir presets o bancos" style="height:34px;padding:0 10px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+                <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);height:34px;flex-shrink:0;">↶</button>
               </div>
             </div>
             <div class="m-org-modes" id="mOrgModeBar">
@@ -4832,17 +4938,17 @@
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
-              <span class="eyebrow" style="color:var(--amber);">ESCENAS DEL PRESET ACTUAL (A · B · C · D)</span>
-              <span class="hint" id="mOrgSceneLbl" style="font-size:10.5px;">Arrastrá ⋮⋮</span>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;">
+              <span class="eyebrow" style="color:#e3a857;">ESCENAS DEL PRESET ACTUAL (A · B · C · D)</span>
+              <span class="hint" id="mOrgSceneLbl" style="font-size:10.5px;flex-shrink:0;">Arrastrá ⋮⋮</span>
             </div>
             <div class="m-org-sc-grid" id="mOrgScenesGrid"></div>
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:9px;">
-            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-              <span class="eyebrow" style="color:var(--amber);">BANCOS Y PRESETS (01-A .. 64-D)</span>
-              <select id="mOrgBankRange" style="max-width:155px;height:34px;font-size:11.5px;">
+            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap;">
+              <span class="eyebrow" style="color:#e3a857;white-space:nowrap;">BANCOS (01–64)</span>
+              <select id="mOrgBankRange" style="max-width:165px;height:34px;font-size:11.5px;">
                 <option value="0">Bancos 01–08</option>
                 <option value="32">Bancos 09–16</option>
                 <option value="64">Bancos 17–24</option>
@@ -11780,6 +11886,7 @@
     /* Offline Bar & Chain Reorder (Works Live, USB & Offline!) */
     $("mOffNameInput").addEventListener("input", (e) => { if (M.offPreset) { M.offPreset.name = sanitizeName(e.target.value); M.offDirty = true; renderHeader(); } });
     $("mOffQuickSave").addEventListener("click", () => saveCurrentOfflinePreset(true));
+    $("mOffQuickShare")?.addEventListener("click", () => { haptic(); $("mQuickShareMenu")?.click(); });
     $("mOffQuickSync").addEventListener("click", () => { if (M.offPreset) { saveCurrentOfflinePreset(false); syncPresetsToPc([M.offPreset], false); } });
     async function commitMobileChainOrder(nextOrder) {
       const p = activePreset(); if (!p?.chain) return;
@@ -13979,15 +14086,15 @@
         const v = getAndroidVaultSummary();
         if (!v || (!v.presetCount && !v.namCount && !v.irCount)) {
           if (badge) badge.textContent = "Vacía";
-          if (srch) srch.classList.add("hidden");
-          listEl.innerHTML = `<div class="hint" style="font-size:11.5px;">Enchufá tu GP-200 por USB-C o conectate a tu PC por Wi-Fi y tocá <strong>Sincronizar mi GP-200</strong> para llevar todos tus presets, escenas, NAMs e IRs en el teléfono.</div>`;
+          $("mVaultSearchWrap")?.classList.add("hidden");
+          listEl.innerHTML = `<div class="m-off-empty">Conectá tu GP-200 por USB-C o a tu PC por Wi-Fi y tocá <strong>Sincronizar GP-200</strong> para llevar toda tu pedalera en el teléfono.</div>`;
           return;
         }
         if (badge) badge.textContent = `${v.presetCount || 0} P · ${v.namCount || 0} N · ${v.irCount || 0} IR`;
         if (sub && v.syncedAt) {
-          sub.textContent = `Guardado en tu teléfono (${new Date(v.syncedAt).toLocaleDateString()}) · ${v.scenesCount || 0} con escenas · Listo para editar y compartir sin pedalera.`;
+          sub.textContent = `Copia del ${new Date(v.syncedAt).toLocaleDateString()} · ${v.scenesCount || 0} con escenas`;
         }
-        if (srch) srch.classList.toggle("hidden", !(v.presets && v.presets.length));
+        $("mVaultSearchWrap")?.classList.toggle("hidden", !(v.presets && v.presets.length));
         const q = (srch?.value || "").trim().toLowerCase();
         const items = (v.presets || []).filter((p) => !q || `${p.position} ${p.name}`.toLowerCase().includes(q));
         const frag = document.createDocumentFragment();
