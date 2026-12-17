@@ -163,6 +163,28 @@
 
 ## Historial de cambios
 
+### v1.9.0 (build 75 · canal `dev`)
+- **Organizador Drag & Drop de Presets, Bancos y Escenas (PC y Android)**:
+  - Integrado directamente en **Librería**: arrastrá cualquier **preset**, **banco entero (4 slots)** o **Escena (`A · B · C · D`)** para **Intercambiar**, **Mover / Desplazar** o **Copiar**, con respaldo automático previo en `backups/organizer/`, soporte de Escenas **MX42/MX43** y **GP-Snap**, y **↶ Deshacer último movimiento** en 1 clic.
+  - Reordenamiento optimista en **0 ms** con rollback automático, vista **Todos los Bancos (01–64)**, drag táctil nativo a 120fps (`requestAnimationFrame`) en Android, y `user-select: none` global (sensación de app nativa).
+- **Modo Escenario (Gig View) renovado en Android**:
+  - Renderizado in-place a 60fps con toque optimista en 0 ms (sin parpadeos en toques rápidos) y bloques `ON` / `OFF` de alto contraste.
+  - Ciclo inteligente de 3 estados en el botón **`BASE`**: `Escena A–D → BASE → MODO PRESET (Escenas en bypass) → MODO ESCENAS`.
+  - El botón **Afinador** abre y cierra directamente el **afinador real de la GP-200** mediante **MIDI CC 58**.
+- **Importación directa universal (WhatsApp / Telegram / Archivos) y Wi-Fi en segundo plano**:
+  - Al abrir o compartir archivos **`.prst`**, **`.gpscene`**, **`.nam`**, **`.wav`/`.ir`** o **Snaptone (`.clo`/`.snt`)** se detectan por extensión o firma binaria (hasta 6 MB) y se guardan directo en su librería/carpeta designada (`offline-presets`, `scenes`, `nam-library`, `ir-library`, `snaptone-library`), tanto en Android como en PC (incluyendo Drag & Drop universal en PC).
+  - Nuevo servicio **`WifiKeepAliveService`** (`WifiLock` + heartbeat liviano + reconexión silenciosa al volver a la app) para mantener el enlace Wi-Fi activo en segundo plano.
+  - Instalador OTA nativo migrado a la API oficial **`PackageInstaller.Session`** de Android con botón persistente **"Instalar ahora"** y respaldo automático antes de flashear **Drum Bank**.
+- **Productividad extra y Flasher optimizado**:
+  - Aviso automático de actualizaciones en PC, compartir/abrir `.prst` offline nativo en Android, barra rápida Undo/Redo + Comparador A/B en móvil, y optimización del flasher USB-MIDI (pipelining 1-bloque, `select.poll()`, `MOM_DONE` y caché `MIDIHDR`).
+
+### v1.9.0 (build 70 + Hotfix Windows · estable)
+- **Hotfix crítico de Windows 64-bit (`WinMM`)**:
+  - Corregida la corrupción de paquetes SysEx en el primer byte `0x00` (`MIDIHDR.lpData` cambiado de `c_char_p` a `c_void_p` + `addressof`) y empaquetado exacto `_pack_ = 1` (112 bytes Win64) en `protocol.py` y `flasher.py`, con firmas `argtypes` completas y mensajes claros cuando el puerto está ocupado o hay timeout.
+- **Android Dual Chain Studio & Identidad CopperChain Labs**:
+  - Visor Dual Chain rediseñado en móvil con carriles paralelos, Pan A/B y controles de mezcla/alineación, pantalla de inicio nativa *"Live Studio · by CopperChain Labs"* y migración oficial a **CopperChain Labs**.
+  - Endurecimiento de seguridad en redirecciones anti-SSRF, sanitización de nombres ZIP, soporte completo de Modo Demo y firma Release estable.
+
 ### v1.9.0 (build 64)
 - **Interfaz Liquid Glass Studio & Nueva Identidad Visual**:
   - Nuevo ícono oficial **Dual Chain (Titanio & Ámbar)** en Linux, Windows (`.ico` multi-resolución 16–256 px) y Android (Adaptativo + Monocromo).
@@ -280,3 +302,15 @@ Para compilar la app Android desde el código fuente (requiere JDK 17, Android S
 
 Podés usar, estudiar, modificar y redistribuir el código respetando los términos de la GPL v3.0 (cualquier obra derivada distribuida debe conservar los avisos de autoría y publicarse bajo la misma licencia GPL v3.0).  
 *Live Studio es un proyecto independiente y no está afiliado ni respaldado por Valeton / Hotone.*
+
+---
+
+## Descargas directas · Última Release y Último Build DEV
+
+| Canal | Versión | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
+|---|---|---|---|---|
+| **Estable (Recomendada)** | **v1.9.0** *(build 70 + Hotfix WinMM)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
+| **DEV (Experimental)** | **v1.9.0** *(build 75)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+
+- **Última Release en GitHub:** [Releases · Live Studio v1.9.0](https://github.com/copperchain-labs/Live-Studio/releases/latest)
+- **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)
