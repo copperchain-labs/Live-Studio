@@ -56,6 +56,7 @@ class Gp200Device:
         self.capabilities: int = 0
         self.cap_list: list[str] = []
         self.gpforge_info: dict | None = None
+        self._tuner_until: float = 0.0
         self.gpsnap_info: dict | None = None
         self.gpsnap_settings: dict | None = None
         self.gpsnap_guests: list[dict] = []
@@ -3167,6 +3168,10 @@ class Gp200Device:
     def send_midi_cc(self, cc: int, value: int, channel: int | None = None) -> dict:
         if not (0 <= int(cc) <= 127 and 0 <= int(value) <= 127):
             raise ValueError("MIDI CC y valor deben estar entre 0 y 127.")
+        # Pause SysEx hardware polling while GP-200 hardware tuner (CC 58) is open so
+        # closing the tuner (CC 58 = 0) never waits behind a SysEx poll timeout!
+        if int(cc) == 58:
+            self._tuner_until = (time.monotonic() + 90.0) if int(value) >= 64 else 0.0
         with self.midi.lock:
             if not self.connected:
                 self.connect()
@@ -3915,6 +3920,8 @@ class Gp200Device:
         """Lightweight readback for Auto-Sync with physical GP-200 footswitches & knobs."""
         if self.offline_mode or not self.connected or not self.midi.is_open:
             return {"changed": False, "offlineMode": self.offline_mode, "connected": self.connected}
+        if self._tuner_until > time.monotonic():
+            return {"changed": False, "tunerActive": True}
         if not self.midi.lock.acquire(blocking=False):
             return {"changed": False, "busy": True}
         try:

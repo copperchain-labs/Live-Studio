@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_75-f59e0b?style=for-the-badge" alt="Build DEV 75" />
+    <img src="https://img.shields.io/badge/DEV-build_76-f59e0b?style=for-the-badge" alt="Build DEV 76" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,11 +138,11 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
-### v1.9.0 · build 75 *(canal `dev`)*
-- **Organizador arrastrando y soltando (PC y Android)**: reordená presets, bancos completos (4 slots a la vez) y **Escenas (`A · B · C · D`)** desde la Librería, con vista de todos los bancos (`01–64`), respaldo automático previo y botón **Deshacer**.
-- **Modo Escenario mejorado en Android**: respuesta instantánea al activar o desactivar bloques, cambio rápido entre Escenas (`A–D`), `BASE` y modo `PRESET` desde un mismo botón, y botón **Afinador** que abre directamente el afinador de la GP-200.
-- **Importación directa de archivos y Wi-Fi estable en segundo plano**: abrir o compartir `.prst`, `.gpscene`, `.nam`, `.wav`/`.ir` o Snaptone desde WhatsApp, Telegram o tus archivos los guarda automáticamente en su librería correspondiente; conexión Wi-Fi persistente al cambiar de app y nuevo instalador automático para actualizaciones en Android.
-- **Mejoras generales y firmware más rápido**: aviso de actualizaciones en PC, respaldo automático antes de guardar bancos de ritmos, compartir presets offline y Deshacer / Comparador A/B en Android, y mayor velocidad al cargar firmware.
+### v1.9.0 · build 76 *(canal `dev`)*
+- **Modo Preset con botones `A / B / C / D` en Android**: al cambiar a Modo Preset (tanto en Modo Escenario como en el editor principal, y también en Firmware Stock), los botones `A / B / C / D` cambian directamente los 4 presets del banco actual y las flechas `◀ / ▶` avanzan o retroceden de banco en banco (en Modo Escenas siguen pasando de preset en preset).
+- **Afinador instantáneo en Modo Escenario**: corregida la demora al desactivar el afinador de la GP-200 tanto por cable USB-C OTG como por Wi-Fi, y solucionado el botón de flechas `◀ / ▶` en Modo Escenario.
+- **Organizador en PC sin salir de la vista**: ahora al hacer clic en un preset dentro de Organizar lo escuchás en vivo y ves sus escenas en la misma pantalla sin saltar al Editor (doble clic para abrirlo en el Editor).
+- **Incluye todo lo del build 75**: organizador arrastrando y soltando de presets, bancos y escenas con respaldo automático y Deshacer, importación directa desde WhatsApp/Telegram/Archivos a cada librería, conexión Wi-Fi estable en segundo plano e instalador automático de actualizaciones en Android.
 
 ### v1.9.0 · build 70 + Fix Windows *(estable)*
 - **Corrección crítica de conexión en Windows 10/11**: solucionado el error que impedía detectar la Valeton GP-200 en Windows 64-bit, con avisos claros si el puerto USB está ocupado o no responde.
@@ -179,7 +179,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 75)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 76)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

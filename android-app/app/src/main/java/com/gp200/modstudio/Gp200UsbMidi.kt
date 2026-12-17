@@ -2465,6 +2465,13 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     fun handleApi(path: String, body: JSONObject): JSONObject {
+        // Fast-path MIDI CC (Tuner CC 58, Looper, Tap, CTRL): 3-byte channel message does not touch
+        // SysEx state or queues, so never wait behind slow SysEx polls or metadata scans!
+        if (path == "/api/midi/cc") {
+            if (!isConnected) throw IllegalStateException("GP-200 USB no conectada.")
+            sendMidiCcRaw(body.getInt("cc"), body.getInt("value"), body.optInt("channel", 1) - 1)
+            return JSONObject().put("ok", true)
+        }
         // Cooperative background metadata fetch yields ioLock between slots so interactive edits never block!
         if (path == "/api/usb/meta") {
             return refreshAllMetaCooperative()

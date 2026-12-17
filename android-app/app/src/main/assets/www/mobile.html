@@ -135,7 +135,13 @@
       opacity: 0.5;
     }
     .sm-btn.active .sm-dot { opacity: 1; background: var(--accent, var(--ok)); }
-    .scenes-row.scenes-off .sc-btn:not(#mStudioTapBtn) { opacity: 0.52; }
+    .scenes-row.scenes-off #mScBase { opacity: 0.52; }
+    .sc-btn.preset-active {
+      background: linear-gradient(145deg, #38bdf8, #0284c7) !important;
+      color: #061420 !important;
+      border-color: #bae6fd !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
     .m-swatch-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
     .m-swatch-dot {
       width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2);
@@ -739,7 +745,7 @@
     }
     .pin-input { text-align: center; font-size: 22px; font-family: ui-monospace, monospace; letter-spacing: 0.3em; font-weight: 800; }
     .drawer {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); z-index: 80;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); z-index: 10020;
       display: flex; flex-direction: column; padding: 12px;
     }
     .drawer-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
@@ -750,7 +756,7 @@
     .drawer-item.active { background: var(--fg); color: var(--ink); font-weight: 800; }
 
     .toast {
-      position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 130;
+      position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 10060;
       background: var(--fg); color: var(--ink); padding: 8px 16px; border-radius: 999px;
       font-size: 12px; font-weight: 700; pointer-events: none; max-width: 90vw; text-align: center;
       box-shadow: 0 8px 24px rgba(0,0,0,0.5);
@@ -2515,7 +2521,7 @@
       gap: 7px;
     }
     .m-gig-sc {
-      height: 52px;
+      height: 54px;
       border-radius: 15px;
       border: 1.5px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05);
@@ -2524,9 +2530,34 @@
       font-weight: 900;
       letter-spacing: 0.04em;
       cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 2px 4px;
+      overflow: hidden;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
       transition: transform 90ms ease, background 120ms ease, border-color 120ms ease, opacity 140ms ease;
+    }
+    .m-gig-sc-main {
+      line-height: 1.05;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .m-gig-sc-sub {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      opacity: 0.78;
+      line-height: 1.05;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .m-gig-sc:active { transform: scale(0.95); }
     .m-gig-sc.active {
@@ -2535,11 +2566,16 @@
       color: #120d06;
       box-shadow: 0 0 18px rgba(227, 168, 87, 0.48);
     }
-    .m-gig-sc.preset-mode {
+    .m-gig-sc.preset-mode,
+    .m-gig-sc.preset-active {
       background: linear-gradient(145deg, #38bdf8, #0284c7);
       border-color: #bae6fd;
       color: #061420;
       box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    }
+    .m-gig-sc.preset-bank {
+      border-color: rgba(56, 189, 248, 0.32);
+      background: rgba(56, 189, 248, 0.09);
     }
     .m-gig-sc.dimmed {
       opacity: 0.36;
@@ -6613,15 +6649,18 @@
         const sc = M.dev?.scenes || {};
         const scOn = !!sc.enabled;
         const isGs = sc.backend === "gpsnap";
+        const curSlot = Number(p.index ?? 0);
+        const curLetter = curSlot % 4;
         $("mBtnModeScenes")?.classList.toggle("active", scOn);
         $("mBtnModePreset")?.classList.toggle("active", !scOn);
         $("mScenesRow")?.classList.toggle("scenes-off", !scOn);
-        $("mScenesRow")?.classList.toggle("is-gpsnap", isGs);
+        $("mScenesRow")?.classList.toggle("is-gpsnap", scOn && isGs);
         $("mScBase").classList.toggle("active", scOn && sc.activeScene === "BASE");
         document.querySelectorAll(".sc-btn[data-sc]").forEach((b) => {
           const idx = Number(b.dataset.sc);
           b.classList.toggle("active", scOn && sc.activeScene === idx);
-          if (isGs) {
+          b.classList.toggle("preset-active", !scOn && idx === curLetter);
+          if (scOn && isGs) {
             const nm = String(sc.sceneNames?.[idx] || "").trim();
             b.textContent = nm || "ABCD"[idx];
           } else {
@@ -9958,7 +9997,11 @@
         b.innerHTML = `<strong style="font-family:monospace;">${pos}</strong><span>${esc(nm || "—")}</span>`;
         b.addEventListener("click", async () => {
           $("mPresetDrawer").classList.add("hidden"); haptic();
-          try { M.dev = await api("/api/preset/select", { method: "POST", body: { slot: i } }); renderChainAndHeader(); renderKnobDeck(); } catch (err) { toast(err.message, true); }
+          try {
+            M.dev = await api("/api/preset/select", { method: "POST", body: { slot: i } });
+            if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) renderGigView();
+            else { renderChainAndHeader(); renderKnobDeck(); }
+          } catch (err) { toast(err.message, true); }
         });
         list.appendChild(b);
       }
@@ -9997,15 +10040,19 @@
 
       let _syncInFlight = false;
       const syncFromPcOnce = async () => {
-        if (_syncInFlight || !isPcConnected() || document.hidden || M.dragging) return;
+        if (_syncInFlight || !isPcConnected() || document.hidden || M.dragging || _gigTunerOn) return;
         _syncInFlight = true;
         try {
           const s = await api(`/api/sync/version?since=${M.uiRev}`, { timeout: 2500 });
           if (s.changed && s.state) {
             M.dev = s.state;
             M.uiRev = s.uiRevision;
-            renderChainAndHeader();
-            renderKnobDeck();
+            if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+              renderGigView();
+            } else {
+              renderChainAndHeader();
+              renderKnobDeck();
+            }
           }
         } catch (_) {
         } finally {
@@ -10462,6 +10509,17 @@
       b.addEventListener("click", async () => {
         haptic();
         const idx = Number(b.dataset.sc);
+        if (!M.dev?.scenes?.enabled) {
+          const bankBase = Math.floor((M.dev?.preset?.index ?? 0) / 4) * 4;
+          const targetSlot = Math.max(0, Math.min(255, bankBase + idx));
+          try {
+            M.dev = await api("/api/preset/select", { method: "POST", body: { slot: targetSlot } });
+            renderChainAndHeader();
+            renderKnobDeck();
+            toast(`Preset ${slotLabel(targetSlot)}`);
+          } catch (e) { toast(e.message, true); }
+          return;
+        }
         try { M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "recall", scene: idx } }); renderChainAndHeader(); renderKnobDeck(); toast(`Escena ${"ABCD"[idx]}`); } catch (e) { toast(e.message, true); }
       });
     });
@@ -11627,30 +11685,67 @@
       if ($("mGigName")) $("mGigName").textContent = p.name || "Mi Preset";
       if ($("mGigBpm")) $("mGigBpm").textContent = String(Math.round(Number(p.tempo || 120)));
 
-      // Scenes row: supports smart 3-state BASE <-> MODO PRESET <-> MODO ESCENAS toggle!
+      // Scenes / Preset Bank row:
+      // - In MODO ESCENAS: BASE + Escenas A/B/C/D (dorado)
+      // - In MODO PRESET (or Stock firmware): PRESET/Bank + Presets A/B/C/D del banco actual (celeste)
       const scBar = $("mGigScenes");
       const sc = !isOffline() ? M.dev?.scenes : null;
+      const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+      const scenesSupported = !isOffline() && prof !== "stock" && !!(sc && sc.supported !== false);
+      const scenesOn = scenesSupported && !!sc.enabled;
+      const curSlot = Number(p.index ?? 0);
+      const bankIdx = Math.floor(curSlot / 4);
+      const bankBase = bankIdx * 4;
+      const curLetter = curSlot % 4;
+      const bankTag = `B${String(bankIdx + 1).padStart(2, "0")}`;
+      const namesMap = M.dev?.presetNames || {};
+
+      if ($("mGigPrev")) $("mGigPrev").setAttribute("aria-label", scenesOn ? "Preset anterior" : "Banco anterior");
+      if ($("mGigNext")) $("mGigNext").setAttribute("aria-label", scenesOn ? "Preset siguiente" : "Banco siguiente");
+
       if (scBar) {
-        scBar.classList.toggle("hidden", !sc);
-        if (sc) {
-          const scenesOn = !!sc.enabled;
+        scBar.classList.toggle("hidden", isOffline());
+        if (!isOffline()) {
           const act = scenesOn ? sc.activeScene : null;
+          const isGs = sc?.backend === "gpsnap";
           scBar.querySelectorAll(".m-gig-sc").forEach((b) => {
             const g = b.dataset.gsc;
             if (g === "base") {
-              if (!scenesOn) {
-                b.textContent = "PRESET";
+              b.classList.remove("preset-active", "preset-bank", "dimmed");
+              if (!scenesSupported) {
+                b.innerHTML = `<span class="m-gig-sc-main">${bankTag}</span><span class="m-gig-sc-sub">PRESET</span>`;
+                b.classList.remove("active");
+                b.classList.add("preset-mode");
+              } else if (!scenesOn) {
+                b.innerHTML = `<span class="m-gig-sc-main">PRESET</span><span class="m-gig-sc-sub">${bankTag}</span>`;
                 b.classList.remove("active");
                 b.classList.add("preset-mode");
               } else {
-                b.textContent = "BASE";
+                b.innerHTML = `<span class="m-gig-sc-main">BASE</span>`;
                 b.classList.remove("preset-mode");
                 b.classList.toggle("active", act === "BASE" || act == null);
               }
             } else {
-              const isAct = scenesOn && act !== "BASE" && act != null && Number(g) === Number(act);
-              b.classList.toggle("active", isAct);
-              b.classList.toggle("dimmed", !scenesOn);
+              const idx = Number(g);
+              const letter = "ABCD"[idx] || String(idx + 1);
+              b.classList.remove("preset-mode", "dimmed");
+              if (scenesOn) {
+                const isAct = act !== "BASE" && act != null && idx === Number(act);
+                const gsName = isGs ? String(sc.sceneNames?.[idx] || "").trim() : "";
+                b.innerHTML = gsName
+                  ? `<span class="m-gig-sc-main">${letter}</span><span class="m-gig-sc-sub">${esc(gsName)}</span>`
+                  : `<span class="m-gig-sc-main">${letter}</span>`;
+                b.classList.toggle("active", isAct);
+                b.classList.remove("preset-active", "preset-bank");
+              } else {
+                const slotIdx = bankBase + idx;
+                const pName = String(namesMap[String(slotIdx)] || "").trim();
+                const subLabel = pName || slotLabel(slotIdx);
+                b.innerHTML = `<span class="m-gig-sc-main">${letter}</span><span class="m-gig-sc-sub">${esc(subLabel)}</span>`;
+                b.classList.remove("active");
+                b.classList.toggle("preset-active", idx === curLetter);
+                b.classList.toggle("preset-bank", idx !== curLetter);
+              }
             }
           });
         }
@@ -11698,10 +11793,53 @@
       }
     }
 
+    async function gigSelectPresetSlot(targetSlot) {
+      if (isOffline() || _gigSceneBusy) return;
+      const s = Math.max(0, Math.min(255, Number(targetSlot || 0)));
+      haptic();
+      // Instant optimistic slot/name feedback (0ms!)
+      if (M.dev?.preset) {
+        M.dev.preset.index = s;
+        M.dev.preset.position = slotLabel(s);
+        const cachedName = M.dev?.presetNames?.[String(s)];
+        if (cachedName) M.dev.preset.name = cachedName;
+      }
+      renderGigView();
+      _gigSceneBusy = true;
+      try {
+        M.dev = await api("/api/preset/select", { method: "POST", body: { slot: s } });
+        renderGigView();
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        _gigSceneBusy = false;
+      }
+    }
+
     $("mBtnGigView")?.addEventListener("click", openGigView);
     $("mBtnGigClose")?.addEventListener("click", closeGigView);
-    $("mGigPrev")?.addEventListener("click", () => $("mPrevPreset")?.click());
-    $("mGigNext")?.addEventListener("click", () => $("mNextPreset")?.click());
+    $("mGigPrev")?.addEventListener("click", () => {
+      if (isOffline()) return;
+      const cur = Number(M.dev?.preset?.index ?? 0);
+      const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+      const scenesOn = prof !== "stock" && !!(M.dev?.scenes?.supported !== false && M.dev?.scenes?.enabled);
+      const step = scenesOn ? 1 : 4;
+      gigSelectPresetSlot(Math.max(0, cur - step));
+    });
+    $("mGigNext")?.addEventListener("click", () => {
+      if (isOffline()) return;
+      const cur = Number(M.dev?.preset?.index ?? 0);
+      const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+      const scenesOn = prof !== "stock" && !!(M.dev?.scenes?.supported !== false && M.dev?.scenes?.enabled);
+      const step = scenesOn ? 1 : 4;
+      gigSelectPresetSlot(Math.min(255, cur + step));
+    });
+    $("mGigSlot")?.parentElement?.addEventListener("click", () => {
+      if (isOffline()) return;
+      $("mPresetDrawer")?.classList.remove("hidden");
+      if ($("mPresetSearch")) $("mPresetSearch").value = "";
+      renderPresetDrawer();
+    });
     $("mGigTapBtn")?.addEventListener("click", () => { handleMobileTapTempo(); if ($("mGigBpm") && $("mBpmVal")) $("mGigBpm").textContent = $("mBpmVal").textContent; });
     $("mGigTunerBtn")?.addEventListener("click", async () => {
       haptic();
@@ -11732,13 +11870,32 @@
         if (isOffline() || _gigSceneBusy) return;
         const g = b.dataset.gsc;
         const sc = M.dev?.scenes;
-        if (!sc) return;
+        const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+        const scenesSupported = prof !== "stock" && !!(sc && sc.supported !== false);
+        const scenesOn = scenesSupported && !!sc.enabled;
         haptic();
+
+        if (g === "base") {
+          if (!scenesSupported) {
+            $("mPresetDrawer")?.classList.remove("hidden");
+            if ($("mPresetSearch")) $("mPresetSearch").value = "";
+            renderPresetDrawer();
+            return;
+          }
+        } else if (!scenesOn) {
+          // In MODO PRESET (or Stock): A/B/C/D select the 4 presets of the current bank (XX-A .. XX-D)!
+          const curSlot = Number(M.dev?.preset?.index ?? 0);
+          const bankBase = Math.floor(curSlot / 4) * 4;
+          await gigSelectPresetSlot(bankBase + Number(g));
+          return;
+        }
+
+        if (!sc) return;
 
         // Smart 3-state BASE button:
         // 1) In Scene A/B/C/D -> tap BASE -> recall BASE
-        // 2) Already on BASE (Scenes ON) -> tap BASE again -> MODO PRESET (Scenes OFF)
-        // 3) In MODO PRESET (Scenes OFF) -> tap PRESET again -> MODO ESCENAS (Scenes ON)
+        // 2) Already on BASE (Scenes ON) -> tap BASE again -> MODO PRESET (Scenes OFF, A-D switch presets)
+        // 3) In MODO PRESET (Scenes OFF) -> tap PRESET again -> MODO ESCENAS (Scenes ON, A-D switch scenes)
         let reqBody;
         let msg = "";
         if (g === "base") {
@@ -11746,12 +11903,12 @@
             reqBody = { action: "on" };
             sc.enabled = true;
             sc.activeScene = "BASE";
-            msg = "Modo Escenas activado (BASE)";
+            msg = "Modo Escenas activado (A–D cambian escenas)";
           } else if (sc.activeScene === "BASE" || sc.activeScene == null) {
             reqBody = { action: "off" };
             sc.enabled = false;
             sc.activeScene = "BASE";
-            msg = "Modo Preset activado (Escenas en bypass)";
+            msg = "Modo Preset activado (A–D cambian presets del banco)";
           } else {
             reqBody = { action: "base" };
             sc.enabled = true;

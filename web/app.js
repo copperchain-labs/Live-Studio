@@ -781,6 +781,15 @@ function renderAll() {
   renderDualChain(d.dualChain, p);
   renderChain(p, d.dualChain);
   renderInspector(p);
+  if (typeof libOrg !== "undefined" && libOrg.active) {
+    const grid = $("libraryGrid");
+    if (grid) {
+      grid.querySelectorAll(".lib-item[data-slot]").forEach((el) => {
+        el.classList.toggle("current", Number(el.dataset.slot) === Number(p.index));
+      });
+    }
+    if (typeof renderLibOrgScenes === "function") renderLibOrgScenes();
+  }
 }
 
 function renderDsp(dsp) {
@@ -6626,15 +6635,19 @@ function renderLibraryItems(presets, start) {
         cleanupOrgDragState();
         if (Number.isInteger(fs) && fs !== s) void executePresetOrganize(libOrg.mode, fs, s);
       });
+      item.dataset.slot = String(s);
       item.addEventListener("click", async () => {
         if (libOrg.busy) return;
         if (!libOrg.clickPick) {
+          // Stay in Organizer view while auditioning/selecting presets!
+          grid.querySelectorAll(".lib-item.current").forEach((el) => el.classList.remove("current"));
+          item.classList.add("current");
           try {
             resetToneHistory();
             state.device = await api("/api/preset/select", { method: "POST", body: { slot: s } });
             renderAll();
-            toast(`Cargado ${pr.position} · ${state.device.preset.name}`, "ok");
-            switchTab("editor");
+            if (typeof renderLibOrgScenes === "function") renderLibOrgScenes();
+            toast(`Activo ${pr.position} · ${state.device.preset.name} (seguís en Organizar)`, "ok");
           } catch (err) { toast(err.message, "error"); }
           return;
         }
@@ -6651,6 +6664,15 @@ function renderLibraryItems(presets, start) {
         } else {
           void executePresetOrganize(libOrg.mode, libOrg.selectedSlot, s);
         }
+      });
+      item.addEventListener("dblclick", async () => {
+        if (libOrg.busy) return;
+        try {
+          resetToneHistory();
+          state.device = await api("/api/preset/select", { method: "POST", body: { slot: s } });
+          renderAll();
+          switchTab("editor");
+        } catch (err) { toast(err.message, "error"); }
       });
       slotsWrap.appendChild(item);
     }
