@@ -4456,7 +4456,7 @@ class Gp200Device:
             try:
                 self.midi.write_records(repl)
                 if self.supports(16):
-                    self._wait_idle(timeout=2.5)
+                    self._wait_idle(timeout=4.5)
                     time.sleep(0.015)
                 else:
                     time.sleep(0.10)
@@ -4913,7 +4913,7 @@ class Gp200Device:
                 if save:
                     repl = self._build_replacement_records(s, cur_doc)
                     self.midi.write_records(repl)
-                    self._wait_idle(timeout=2.5)
+                    self._wait_idle(timeout=4.5)
                 st = self._build_state_payload(cur_doc, self.last_chain, self.last_scene_info)
                 return {"ok": True, "slot": s, "volume": vol, "saved": bool(save), "state": st}
             # Non-active slot: read saved doc, patch volume and write back to Flash
@@ -4922,7 +4922,7 @@ class Gp200Device:
             repl = self._build_replacement_records(s, doc)
             self.midi.write_records(repl)
             if self.supports(16):
-                self._wait_idle(timeout=2.5)
+                self._wait_idle(timeout=4.5)
             else:
                 time.sleep(0.10)
             return {"ok": True, "slot": s, "volume": vol, "saved": True}

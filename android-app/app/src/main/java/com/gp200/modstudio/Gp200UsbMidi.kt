@@ -2124,12 +2124,17 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun computePollSigLocked(): String = buildString {
-        append(activeSlot).append(':')
+        append(activeSlot).append(':').append(activeVol).append(':').append(activeTempo).append(':')
+        var pHash = 17
         for (m in 0 until 11) {
             append(if (activeEnabled[m]) '1' else '0')
             append(activeCodes[m]).append(',')
+            val ps = activeParams[m]
+            for (s in 0 until 15) {
+                pHash = pHash * 31 + Math.round(ps[s] * 10f)
+            }
         }
-        append(usbSceneStatus ?: usbGpSnapActiveScene ?: "none")
+        append(pHash).append(':').append(usbSceneStatus ?: usbGpSnapActiveScene ?: "none")
     }
 
     private fun refreshPollSigLocked() {
@@ -2679,6 +2684,9 @@ class Gp200UsbMidi(private val context: Context) {
             try {
                 val raw = readActivePresetRaw(maxAttempts = 1, firstTimeoutMs = 450L)
                 parseAndBuildState(raw)
+                if ((usbCapabilities and 16) != 0 && interactivePending.get() == 0) {
+                    try { readSceneStateLocked() } catch (_: Exception) {}
+                }
                 val sig = computePollSigLocked()
                 val changed = lastPollSig.isNotEmpty() && sig != lastPollSig
                 lastPollSig = sig

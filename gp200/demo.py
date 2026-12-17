@@ -786,6 +786,8 @@ class DemoDeviceProxy:
         return f"{self._doc.name.replace(' ', '_')}.prst", self._doc.to_bytes()
 
     def get_bank_levels(self, bank: int | None = None) -> dict:
+        if not self.demo_enabled:
+            return self._real.get_bank_levels(bank)
         cur = int(self._slot)
         b = (cur // 4) if bank is None else max(0, min(63, int(bank)))
         base = b * 4
@@ -806,12 +808,14 @@ class DemoDeviceProxy:
         return {"bank": b, "bankLabel": f"BANCO {b + 1:02d}", "activeSlot": cur, "slots": slots}
 
     def set_bank_level(self, slot: int, volume: int, save: bool = False) -> dict:
+        if not self.demo_enabled:
+            return self._real.set_bank_level(slot, volume, save=save)
         s = max(0, min(255, int(slot)))
         vol = max(0, min(100, int(volume)))
         if s == int(self._slot):
             self._doc.patch_general_local(volume=vol)
             if save:
-                self._presets[s] = PresetDocument.from_bytes(self._doc.to_bytes())
+                self._presets[s] = PresetDocument(self._doc.to_bytes())
             return {"ok": True, "slot": s, "volume": vol, "saved": bool(save), "state": self.get_full_state()}
         d = self._presets.get(s)
         if d is not None:
@@ -819,6 +823,8 @@ class DemoDeviceProxy:
         return {"ok": True, "slot": s, "volume": vol, "saved": True}
 
     def export_preset_pack(self) -> tuple[str, bytes]:
+        if not self.demo_enabled:
+            return self._real.export_preset_pack()
         import io
         import zipfile
 
@@ -830,6 +836,29 @@ class DemoDeviceProxy:
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
             zf.writestr(prst_name, prst_bytes)
         return f"{base}.gp200pack.zip", buf.getvalue()
+
+    def upload_user_ir(self, slot: int, name: str, wav_bytes: bytes) -> dict:
+        if not self.demo_enabled:
+            return self._real.upload_user_ir(slot, name, wav_bytes)
+        idx = max(0, min(19, int(slot)))
+        clean = (name or f"IR {idx + 1:02d}").strip()[:16] or f"IR {idx + 1:02d}"
+        DEMO_IRS[idx] = clean
+        return {"ok": True, "confirmed": True, "slot": idx, "name": clean, "irs": self.list_user_irs()["slots"], "demo": True}
+
+    def rename_user_ir(self, slot: int, name: str) -> dict:
+        if not self.demo_enabled:
+            return self._real.rename_user_ir(slot, name)
+        idx = max(0, min(19, int(slot)))
+        clean = (name or f"IR {idx + 1:02d}").strip()[:16] or f"IR {idx + 1:02d}"
+        DEMO_IRS[idx] = clean
+        return {"ok": True, "slot": idx, "name": clean, "irs": self.list_user_irs()["slots"], "demo": True}
+
+    def clear_user_ir(self, slot: int) -> dict:
+        if not self.demo_enabled:
+            return self._real.clear_user_ir(slot)
+        idx = max(0, min(19, int(slot)))
+        DEMO_IRS.pop(idx, None)
+        return {"ok": True, "slot": idx, "irs": self.list_user_irs()["slots"], "demo": True}
 
     def list_snaptones(self) -> dict:
         if not self.demo_enabled:

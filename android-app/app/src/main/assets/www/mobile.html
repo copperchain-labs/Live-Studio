@@ -8763,18 +8763,26 @@
                       throw new Error("Conversor NAM no disponible.");
                     }
                   } else {
-                    const r = await api("/api/tone3000/download", { method: "POST", body: { modelUrl: url, filename: fn, toneTitle: tone.title || "", targetBlock, slot }, timeout: 20000 });
-                    if (targetBlock === "nam") {
-                      await api("/api/nam/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
-                    } else if (targetBlock === "ir") {
-                      await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
-                    } else if (window.LiveStudioNamConverter) {
+                    if (targetBlock === "nam" && !isA2Lite && window.LiveStudioNamConverter && url) {
                       const b64 = await downloadUrlBase64Native(url);
                       const rawTxt = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
-                      const stSlot = targetBlock === "dst" ? (5 + (slot % 5)) : (slot % 5);
-                      toast(`Convirtiendo a SnapTone GP-200 (${tLbl})...`);
-                      const conv = await window.LiveStudioNamConverter.convertToSnapTone({ namText: rawTxt });
-                      await api("/api/snaptone/upload", { method: "POST", body: { slot: stSlot, name: shortName, blobBase64: conv.blobBase64 }, timeout: 45000 });
+                      toast("Destilando a NAM A2 Lite en tu celular (~15–25 s)...");
+                      const conv = await window.LiveStudioNamConverter.convertToA2Lite({ namText: rawTxt, quality: "fast" });
+                      await api("/api/nam/upload", { method: "POST", body: { slot, name: shortName, contentBase64: conv.namBase64, filename: fn }, timeout: 45000 });
+                    } else {
+                      const r = await api("/api/tone3000/download", { method: "POST", body: { modelUrl: url, filename: fn, toneTitle: tone.title || "", targetBlock, slot }, timeout: 20000 });
+                      if (targetBlock === "nam") {
+                        await api("/api/nam/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
+                      } else if (targetBlock === "ir") {
+                        await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
+                      } else if (window.LiveStudioNamConverter) {
+                        const b64 = await downloadUrlBase64Native(url);
+                        const rawTxt = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+                        const stSlot = targetBlock === "dst" ? (5 + (slot % 5)) : (slot % 5);
+                        toast(`Convirtiendo a SnapTone GP-200 (${tLbl})...`);
+                        const conv = await window.LiveStudioNamConverter.convertToSnapTone({ namText: rawTxt });
+                        await api("/api/snaptone/upload", { method: "POST", body: { slot: stSlot, name: shortName, blobBase64: conv.blobBase64 }, timeout: 45000 });
+                      }
                     }
                   }
                   haptic();
@@ -11289,6 +11297,21 @@
 
     let _mMissingDepMod = null;
     let _mMissingDepKey = "";
+    let _mDepsPrefetchAt = 0;
+    function prefetchMobileDepsIfNeeded() {
+      if (!isPcConnected() || M.transport === "demo") return;
+      if (Array.isArray(M.namSlots) && M.namSlots.length && Array.isArray(M.irSlots) && M.irSlots.length) return;
+      if (Date.now() - _mDepsPrefetchAt < 25000) return;
+      _mDepsPrefetchAt = Date.now();
+      Promise.all([
+        api("/api/nam/slots", { timeout: 6000 }).catch(() => null),
+        api("/api/ir/slots", { timeout: 6000 }).catch(() => null),
+      ]).then(([n, ir]) => {
+        if (n && Array.isArray(n.slots)) M.namSlots = n.slots;
+        if (ir && Array.isArray(ir.slots)) M.irSlots = ir.slots;
+        checkMobileMissingNamIrDeps();
+      }).catch(() => {});
+    }
     function checkMobileMissingNamIrDeps() {
       const bar = $("mMissingDepsBanner");
       const txt = $("mMissingDepsText");
@@ -11298,11 +11321,14 @@
         bar.classList.add("hidden");
         return;
       }
-      const namUsed = Array.isArray(M.namSlots) && M.namSlots.length
-        ? new Set(M.namSlots.filter((s) => s.used).map((s) => Number(s.index ?? s.slot)))
+      const rawNams = (Array.isArray(M.namSlots) && M.namSlots.length) ? M.namSlots : (Array.isArray(M.dev?.usbNamSlots) ? M.dev.usbNamSlots : null);
+      const rawIrs = (Array.isArray(M.irSlots) && M.irSlots.length) ? M.irSlots : (Array.isArray(M.dev?.usbUserIrs) ? M.dev.usbUserIrs : null);
+      if (!rawNams || !rawIrs) prefetchMobileDepsIfNeeded();
+      const namUsed = rawNams && rawNams.length
+        ? new Set(rawNams.filter((s) => s.used).map((s) => Number(s.index ?? s.slot)))
         : null;
-      const irUsed = Array.isArray(M.irSlots) && M.irSlots.length
-        ? new Set(M.irSlots.filter((s) => s.used).map((s) => Number(s.slot ?? s.index)))
+      const irUsed = rawIrs && rawIrs.length
+        ? new Set(rawIrs.filter((s) => s.used).map((s) => Number(s.slot ?? s.index)))
         : null;
       const missing = [];
       let firstMod = null;
@@ -11491,6 +11517,7 @@
             inverted: !!dc.inverted,
           },
         });
+        setMobileLiveDirty(true);
         renderAll();
       } catch (e) { toast(e.message, true); }
     }

@@ -1946,14 +1946,14 @@ class MainActivity : Activity() {
                     val i18nBytes = try { downloadBytes("$base/i18n.js", pin) } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/songbook.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/cloud-sync.js", pin) } catch (_: Exception) { ByteArray(0) }
-                    val namConvBytes = try { downloadBytes("$base/nam-converter.js", pin) } catch (_: Exception) { ByteArray(0) }
+                    val namConvBytes = try { downloadBytes("$base/nam-converter.js", pin) } catch (_: Exception) { try { assets.open("www/nam-converter.js").use { it.readBytes() } } catch (_: Exception) { ByteArray(0) } }
                     val iconBytes = downloadBytes("$base/icon.svg", pin)
                     val catBytes = downloadBytes("$base/api/mobile/catalog.js", pin)
 
                     val htmlFixed = String(htmlBytes, Charsets.UTF_8)
                         .replace("src=\"/icon.svg\"", "src=\"icon.svg\"")
                         .replace("href=\"/icon.svg\"", "href=\"icon.svg\"")
-                        .replace(Regex("src=\"/?(pedal-art|gear-info|i18n|songbook|cloud-sync)\\.js(?:\\?[^\"]*)?\""), "src=\"$1.js\"")
+                        .replace(Regex("src=\"/?(pedal-art|gear-info|i18n|nam-converter|songbook|cloud-sync)\\.js(?:\\?[^\"]*)?\""), "src=\"$1.js\"")
                         .toByteArray(Charsets.UTF_8)
 
                     val newDir = File(filesDir, "www_tmp_$newUiHash")
@@ -2089,7 +2089,7 @@ class MainActivity : Activity() {
                     val i18nBytes = try { downloadBytes("$base/web/i18n.js", "") } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/web/songbook.js", "") } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/web/cloud-sync.js", "") } catch (_: Exception) { ByteArray(0) }
-                    val namConvBytes = try { downloadBytes("$base/web/nam-converter.js", "") } catch (_: Exception) { ByteArray(0) }
+                    val namConvBytes = try { downloadBytes("$base/web/nam-converter.js", "") } catch (_: Exception) { try { assets.open("www/nam-converter.js").use { it.readBytes() } } catch (_: Exception) { ByteArray(0) } }
                     val iconBytes = try { downloadBytes("$base/web/icon.svg", "") } catch (_: Exception) { ByteArray(0) }
                     val catBytes = try {
                         downloadBytes("$base/android-app/app/src/main/assets/www/catalog.js", "")
@@ -2100,7 +2100,7 @@ class MainActivity : Activity() {
                     val htmlFixed = String(htmlBytes, Charsets.UTF_8)
                         .replace("src=\"/icon.svg\"", "src=\"icon.svg\"")
                         .replace("href=\"/icon.svg\"", "href=\"icon.svg\"")
-                        .replace(Regex("src=\"/?(pedal-art|gear-info|i18n|songbook|cloud-sync)\\.js(?:\\?[^\"]*)?\""), "src=\"$1.js\"")
+                        .replace(Regex("src=\"/?(pedal-art|gear-info|i18n|nam-converter|songbook|cloud-sync)\\.js(?:\\?[^\"]*)?\""), "src=\"$1.js\"")
                         .toByteArray(Charsets.UTF_8)
 
                     val newDir = File(filesDir, "www_tmp_$newUiHash")
@@ -2272,7 +2272,7 @@ class MainActivity : Activity() {
             return try {
                 val safe = filename.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "preset.prst" }
                 val bytes = Base64.decode(base64Content, Base64.DEFAULT)
-                if (bytes.isEmpty() || bytes.size > 4 * 1024 * 1024) return false
+                if (bytes.isEmpty() || bytes.size > 16 * 1024 * 1024) return false
                 val dir = File(cacheDir, "exports")
                 if (!dir.exists()) dir.mkdirs()
                 val outFile = File(dir, safe)
@@ -2282,6 +2282,7 @@ class MainActivity : Activity() {
                     type = if (mime.isNotBlank()) mime else "application/octet-stream"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_SUBJECT, safe)
+                    clipData = android.content.ClipData.newRawUri(safe, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 runOnUiThread {
