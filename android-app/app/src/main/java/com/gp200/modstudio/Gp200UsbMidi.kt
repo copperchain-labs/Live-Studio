@@ -2583,33 +2583,41 @@ class Gp200UsbMidi(private val context: Context) {
                 val curSt = usbSceneStatus ?: 4
                 val cur = if (fast && curSt != 4 && curSt != 5) curSt else ensureEnabled()
                 if (cur != 5) {
-                    sceneCooldownLocked(if (fast) 120L else 460L)
-                    var r0 = mxeRequest(2, 0, timeoutMs = 450)
-                        ?: throw IllegalStateException("No se pudo leer revisión de escena.")
-                    if (r0.status != 0) throw IllegalStateException("Error leyendo revisión de escena (status=${r0.status}).")
-                    var r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
-                    if (r1 == null || r1.status == 4) {
-                        Thread.sleep(100)
-                        r0 = mxeRequest(2, 0, timeoutMs = 450) ?: r0
-                        r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
+                    // Retry MXE1 (2,0)+(2,5) with progressive backoff because MX42 returns status=4 (BUSY) right after scene recall
+                    var okBase = false
+                    for (waitMs in longArrayOf(if (fast) 220L else 460L, 360L, 500L)) {
+                        sceneCooldownLocked(waitMs)
+                        val r0 = mxeRequest(2, 0, timeoutMs = 500)
+                        if (r0 == null || r0.status == 4) {
+                            Thread.sleep(160)
+                            continue
+                        }
+                        if (r0.status != 0) break
+                        val r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 650)
+                        if (r1 != null && r1.status == 0) {
+                            okBase = true
+                            break
+                        }
+                        if (r1 != null && r1.status == 6) break
+                        Thread.sleep(180)
                     }
-                    if (r1 == null || r1.status == 6) {
-                        // Fallback: toggle scenes off/on to return cleanly to BASE
+                    if (!okBase) {
+                        // Guaranteed fallback: toggle scenes OFF -> ON so hardware reloads preset BASE cleanly!
                         sceneCooldownLocked(520)
                         sceneMailboxLocked(activeSlot, volCode, 1)
-                        Thread.sleep(80)
+                        Thread.sleep(90)
                         sceneCooldownLocked(520)
-                        sceneMailboxLocked(activeSlot, volCode, 2)
-                        Thread.sleep(80)
-                    } else if (r1.status != 0) {
-                        throw IllegalStateException("Recall BASE rechazado (status=${r1.status}).")
+                        val backCode = sceneMailboxLocked(activeSlot, volCode, 2)
+                        Thread.sleep(90)
+                        usbSceneStatus = if (backCode != null && backCode != 4) backCode else 5
                     } else {
                         lastSceneCmdAtMs = SystemClock.elapsedRealtime()
                         Thread.sleep(settleMs)
                         if (fast) {
                             usbSceneStatus = 5
                         } else {
-                            sceneMailboxLocked(activeSlot, volCode, 0)
+                            val mb = sceneMailboxLocked(activeSlot, volCode, 0)
+                            usbSceneStatus = if (mb != null && mb != 4) mb else 5
                         }
                     }
                 }

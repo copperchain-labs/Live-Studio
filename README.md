@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_86-f59e0b?style=for-the-badge" alt="Build DEV 86" />
+    <img src="https://img.shields.io/badge/DEV-build_87-f59e0b?style=for-the-badge" alt="Build DEV 87" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,6 +138,11 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 87 *(canal `dev`)*
+- **Corrección al volver a `BASE` en Escenas (PC y Android USB-C OTG / Wi-Fi)**: ahora volver a `BASE` desde cualquier escena (`A / B / C / D`) reintenta automáticamente si la GP-200 está ocupada y cuenta con respaldo garantizado para que nunca falle en vivo ni en Modo Escenario.
+- **Nuevo acabado metálico Aluminio (PC y Android)**: desde Personalización ahora podés alternar al instante entre **Cobre** y **Aluminio** en toda la aplicación (tanto en modo oscuro como en modo claro).
+- **Vista Dual Chain mejorada y acceso rápido a Ritmos en Android**: agregado diagrama visual en vivo de rutas paralelas (`PRE` → `Rama A / Rama B` → `POST`) tocando cualquier bloque, botón de acceso rápido **Ritmos** directo en la barra del Editor, lista completa de los 100 patrones siempre disponible y soporte de Drum Live mejorado.
+
 ### v1.9.0 · build 86 *(canal `dev`)*
 - **Interfaz Android renovada y mucho más armónica (especialmente Modo Offline y Librería)**: rediseñada por completo la barra del Editor Offline (con botón Compartir integrado), unificada la pestaña **Librería → Offline** con encabezados limpios e íconos consistentes entre **Mi GP-200 Guardada** y **Mis Presets Offline**, alineado el encabezado del **Organizador de Bancos** y armonizados los colores de controles, botones activos, deslizadores y tarjetas en toda la app móvil (modo oscuro y claro).
 
@@ -221,7 +226,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 86)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 87)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

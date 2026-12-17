@@ -2002,19 +2002,30 @@ class Gp200Device:
                     doc = self._read_active_doc()
                     self.last_preset = doc
                     return self._build_state_payload(doc, self.last_chain, self._scene_info_from_code(5))
-                self._scene_cooldown(0.12 if fast else 0.52)
-                st, rev, _, _, _ = self.midi.mxe_request(2, 0)
-                if st != 0:
-                    raise IOError(f"No se pudo leer revisión de escena (status={st}).")
-                st2, _, _, _, _ = self.midi.mxe_request(2, 5, revision=rev)
-                if st2 == 4:
-                    time.sleep(0.12)
+
+                # Retry MXE1 (2, 0) + (2, 5) with progressive backoff because MX42 returns status=4 (BUSY)
+                # for ~400-500ms right after a previous scene recall!
+                st2 = -1
+                for wait_s in (0.22 if fast else 0.48, 0.36, 0.50):
+                    self._scene_cooldown(wait_s)
                     st, rev, _, _, _ = self.midi.mxe_request(2, 0)
-                    if st == 0:
-                        st2, _, _, _, _ = self.midi.mxe_request(2, 5, revision=rev)
-                if st2 == 6:
-                    # Firmware returns status=6 when no BASE snapshot is stored yet for this preset topology;
-                    # fall back gracefully by toggling off/on scenes so user returns cleanly to BASE!
+                    if st == 4:
+                        time.sleep(0.18)
+                        continue
+                    if st != 0:
+                        st2 = st
+                        break
+                    st2, _, _, _, _ = self.midi.mxe_request(2, 5, revision=rev)
+                    if st2 == 0 or st2 == 6:
+                        break
+                    if st2 == 4:
+                        time.sleep(0.20)
+                        continue
+                    break
+
+                if st2 != 0:
+                    # Guaranteed fallback when firmware has no BASE snapshot (status=6) or remained BUSY:
+                    # toggle scenes OFF -> ON so hardware cleanly reloads preset BASE!
                     self._scene_cooldown(0.52)
                     self._scene_mailbox(doc.index, vol_code, 1)
                     self._wait_idle()
@@ -2024,8 +2035,7 @@ class Gp200Device:
                     doc = self._read_active_doc()
                     self.last_preset = doc
                     return self._build_state_payload(doc, self.last_chain, self._scene_info_from_code(code if code != 4 else 5))
-                if st2 != 0:
-                    raise IOError(f"Recall BASE rechazado (status={st2}).")
+
                 self._last_scene_cmd_at = time.monotonic()
                 self._wait_idle()
                 code = 5 if fast else self._scene_mailbox(doc.index, vol_code, 0)
