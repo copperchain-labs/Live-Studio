@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -43,6 +44,51 @@ _WINDOW_STYLE_LOCK = threading.Lock()
 _WINDOW_STYLE = {"dark": True, "bg": "#0b0e14", "text": "#eef2ff", "accent": "#c2410c"}
 _WINDOW_STYLE_CALLBACKS = []
 _COMPRESSIBLE_TYPES = ("application/json", "application/javascript", "text/", "image/svg+xml")
+_PC_UPDATE_CACHE: dict = {"ts": 0.0, "data": None}
+
+
+def _check_pc_app_update(force: bool = False) -> dict:
+    """Non-blocking cached check against copperchain-labs.github.io/downloads/version.json."""
+    now = time.monotonic()
+    if not force and _PC_UPDATE_CACHE["data"] is not None and (now - _PC_UPDATE_CACHE["ts"]) < 900.0:
+        return _PC_UPDATE_CACHE["data"]
+    local_ver, local_build = "1.9.0", 0
+    vpath = os.path.join(BASE_DIR, "version.json")
+    try:
+        if os.path.isfile(vpath):
+            lv = json.loads(open(vpath, "r", encoding="utf-8").read())
+            local_ver = str(lv.get("version") or local_ver)
+            local_build = int(lv.get("versionCode") or 0)
+    except Exception:
+        pass
+    out = {
+        "ok": True,
+        "currentVersion": local_ver,
+        "currentBuild": local_build,
+        "remoteVersion": local_ver,
+        "remoteBuild": local_build,
+        "updateAvailable": False,
+        "portalUrl": "https://copperchain-labs.github.io/",
+        "windowsUrl": "https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe",
+    }
+    try:
+        raw = safe_urlopen(
+            "https://copperchain-labs.github.io/downloads/version.json",
+            timeout=5,
+            max_bytes=64 * 1024,
+            require_https=True,
+        )
+        rv = json.loads(raw.decode("utf-8", errors="replace"))
+        r_ver = str(rv.get("version") or local_ver)
+        r_build = int(rv.get("versionCode") or 0)
+        out["remoteVersion"] = r_ver
+        out["remoteBuild"] = r_build
+        out["updateAvailable"] = r_build > local_build
+    except Exception:
+        out["offline"] = True
+    _PC_UPDATE_CACHE["ts"] = now
+    _PC_UPDATE_CACHE["data"] = out
+    return out
 
 
 def register_window_style_callback(cb):
@@ -211,6 +257,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/health":
                 return self._send_json({"ok": True, "connected": DEVICE.connected, "demoMode": DEVICE.demo_enabled})
+            if path == "/api/app/update-check":
+                return self._send_json(_check_pc_app_update(force=qs.get("force", ["0"])[0] == "1"))
             if path == "/api/demo/status":
                 return self._send_json({"enabled": DEVICE.demo_enabled})
             if path == "/manifest.webmanifest":
@@ -666,6 +714,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.select_preset(int(body["slot"])))
             if path == "/api/preset/save":
                 return self._send_json(DEVICE.save_preset(int(body["slot"]), str(body["name"])))
+            if path == "/api/presets/organize":
+                return self._send_json(
+                    DEVICE.organize_presets(
+                        action=str(body.get("action") or "swap"),
+                        from_slot=int(body["fromSlot"]),
+                        to_slot=int(body["toSlot"]),
+                        include_scenes=bool(body.get("includeScenes", True)),
+                    )
+                )
+            if path == "/api/banks/organize":
+                return self._send_json(
+                    DEVICE.organize_banks(
+                        action=str(body.get("action") or "swap"),
+                        from_bank=int(body["fromBank"]),
+                        to_bank=int(body["toBank"]),
+                        include_scenes=bool(body.get("includeScenes", True)),
+                    )
+                )
             if path == "/api/preset/general":
                 return self._send_json(
                     DEVICE.set_general(

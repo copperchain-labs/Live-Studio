@@ -2380,6 +2380,225 @@
       color: #6d28d9;
       background: rgba(124, 58, 237, 0.11);
     }
+
+    /* ==================== MOBILE STUDIO TOOLS (UNDO / A-B / SHARE .PRST / GIG VIEW) ==================== */
+    .m-studio-tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding: 4px 0 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    body.light-mode .m-studio-tools { border-top-color: rgba(110, 92, 68, 0.14); }
+    .m-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: all 120ms ease;
+    }
+    .m-tool-btn:disabled { opacity: 0.35; pointer-events: none; }
+    .m-tool-btn:active { transform: scale(0.95); }
+    .m-tool-btn.ab-b {
+      border-color: rgba(227, 168, 87, 0.55);
+      background: rgba(227, 168, 87, 0.18);
+      color: #fde68a;
+    }
+    .m-tool-btn.gig-btn {
+      margin-left: auto;
+      border-color: rgba(56, 189, 248, 0.44);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(227, 168, 87, 0.18));
+      color: #f8fafc;
+    }
+    body.light-mode .m-tool-btn {
+      border-color: rgba(110, 92, 68, 0.22);
+      background: rgba(255, 252, 246, 0.88);
+      color: #1f1914;
+    }
+    body.light-mode .m-tool-btn.ab-b {
+      background: rgba(227, 168, 87, 0.24);
+      border-color: rgba(180, 105, 36, 0.50);
+      color: #78350f;
+    }
+    body.light-mode .m-tool-btn.gig-btn {
+      background: #1c1812;
+      border-color: #1c1812;
+      color: #ffffff;
+    }
+    /* Fullscreen Gig View Overlay */
+    .m-gig-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 8%, #1f170f 0%, #090a0e 58%) !important;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: calc(env(safe-area-inset-top, 10px) + 10px) 14px calc(env(safe-area-inset-bottom, 12px) + 12px);
+      overflow-y: auto;
+    }
+    body.light-mode .m-gig-overlay {
+      background: radial-gradient(circle at 50% 8%, #f8ebd4 0%, #f4ede0 62%) !important;
+    }
+    .m-gig-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .m-gig-preset-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 12px;
+      border-radius: 20px;
+      background: linear-gradient(165deg, rgba(28, 32, 44, 0.88), rgba(14, 16, 23, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    }
+    body.light-mode .m-gig-preset-card {
+      background: rgba(255, 252, 246, 0.96);
+      border-color: rgba(110, 92, 68, 0.22);
+    }
+    .m-gig-nav-btn {
+      width: 48px;
+      height: 56px;
+      border-radius: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--fg);
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    body.light-mode .m-gig-nav-btn {
+      border-color: rgba(110, 92, 68, 0.24);
+      background: rgba(110, 92, 68, 0.08);
+    }
+    .m-gig-preset-meta {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
+    .m-gig-slot {
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #e3a857;
+    }
+    .m-gig-name {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .m-gig-scenes {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .m-gig-sc {
+      height: 52px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .m-gig-sc.active {
+      background: linear-gradient(145deg, #e3a857, #b46924);
+      border-color: #fde68a;
+      color: #120d06;
+      box-shadow: 0 0 18px rgba(227, 168, 87, 0.42);
+    }
+    body.light-mode .m-gig-sc {
+      border-color: rgba(110, 92, 68, 0.22);
+      background: rgba(255, 252, 246, 0.90);
+    }
+    .m-gig-stomps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      flex: 1;
+    }
+    @media (min-width: 680px) {
+      .m-gig-stomps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .m-gig-stomp {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 82px;
+      padding: 10px 6px;
+      border-radius: 18px;
+      border: 1.5px solid rgba(255, 255, 255, 0.10);
+      background: rgba(18, 21, 30, 0.72);
+      color: var(--grey);
+      cursor: pointer;
+      transition: transform 100ms ease, border-color 140ms ease, background 140ms ease;
+    }
+    .m-gig-stomp:active { transform: scale(0.95); }
+    .m-gig-stomp.on {
+      border-color: rgba(227, 168, 87, 0.65);
+      background: linear-gradient(160deg, rgba(227, 168, 87, 0.20), rgba(20, 24, 34, 0.92));
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(227, 168, 87, 0.16);
+    }
+    body.light-mode .m-gig-stomp {
+      background: rgba(255, 252, 246, 0.78);
+      border-color: rgba(110, 92, 68, 0.18);
+    }
+    body.light-mode .m-gig-stomp.on {
+      background: linear-gradient(160deg, rgba(254, 243, 199, 0.92), rgba(255, 252, 246, 0.96));
+      border-color: rgba(180, 105, 36, 0.58);
+      color: #1f1914;
+    }
+    .m-gig-led {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .m-gig-stomp.on .m-gig-led {
+      background: #3ddc84;
+      box-shadow: 0 0 10px #3ddc84;
+    }
+    .m-gig-stomp strong { font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: 0.08em; }
+    .m-gig-stomp span { font-size: 10.5px; opacity: 0.82; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-gig-foot {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 10px;
+    }
+    .m-gig-foot button {
+      height: 56px;
+      border-radius: 17px;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
     .mdc-quick-pills {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2678,11 +2897,11 @@
     }
     body.light-mode .mdc-cnt-badge { background: rgba(110, 92, 68, 0.12); color: #5b5347; }
 
-    /* Unified 4-Tab Librería (Offline · Nube · Descargados · Backups) */
+    /* Unified 5-Tab Librería (Offline · Bancos · Nube · Descargados · Backups) */
     #mOffSubTabs {
       display: grid !important;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-      gap: 6px !important;
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      gap: 4px !important;
       padding: 4px !important;
       border-radius: 16px !important;
       background: rgba(255, 255, 255, 0.04);
@@ -3186,6 +3405,14 @@
               <button type="button" class="btn btn-sm" id="mMoveRight" title="Mover bloque a la derecha">▶</button>
             </div>
             <button type="button" class="deck-bypass on" id="mDeckBypass">● ON</button>
+          </div>
+          <div class="m-studio-tools" id="mStudioToolsBar">
+            <button type="button" class="m-tool-btn" id="mBtnUndo" title="Deshacer cambio" disabled>↶</button>
+            <button type="button" class="m-tool-btn" id="mBtnRedo" title="Rehacer cambio" disabled>↷</button>
+            <button type="button" class="m-tool-btn" id="mBtnABToggle" title="Comparar versión A / B">A/B · A</button>
+            <button type="button" class="m-tool-btn" id="mBtnABCopy" title="Copiar actual al otro banco">A→B</button>
+            <button type="button" class="m-tool-btn" id="mBtnSharePrst" title="Compartir preset .prst (WhatsApp / Archivos)">↗ .prst</button>
+            <button type="button" class="m-tool-btn gig-btn" id="mBtnGigView" title="Modo Escenario a pantalla completa">✦ Escenario</button>
           </div>
           <div class="mknobs-pager" id="mKnobsPager">
             <button type="button" class="btn btn-sm" id="mBtnKnobPrev" title="Página anterior">◀</button>
@@ -3819,6 +4046,7 @@
       <section class="page" id="pg-offline">
         <div class="conn-tabs" id="mOffSubTabs">
           <button type="button" class="conn-tab active" data-osub="lib"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Offline</span></button>
+          <button type="button" class="conn-tab" data-osub="org"><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg><span>Bancos</span></button>
           <button type="button" class="conn-tab" data-osub="cloud"><svg class="m-ico" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span>Nube</span></button>
           <button type="button" class="conn-tab" data-osub="cloud-dl"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span>Descarg.</span></button>
           <button type="button" class="conn-tab" data-osub="backups"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg><span>Backups</span></button>
@@ -3849,6 +4077,45 @@
               <span class="hint" id="mOffTotalLabel">0 presets</span>
             </div>
             <div class="off-list" id="mOffLibList"></div>
+          </div>
+        </div>
+
+        <!-- SUB 1B: ORGANIZADOR DE PRESETS Y BANCOS EN LA GP-200 -->
+        <div class="conn-pane" id="osub-org">
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <span class="eyebrow" style="color:var(--amber);">MOVER / INTERCAMBIAR PRESET (01-A .. 64-D)</span>
+              <div class="hint" id="mOrgHint" style="margin-top:3px;">Reordená presets en tu GP-200 por USB-C OTG o Wi-Fi (PC).</div>
+            </div>
+            <label class="hint" style="font-size:11px;">Origen</label>
+            <select id="mOrgFromSlot"></select>
+            <label class="hint" style="font-size:11px;">Acción</label>
+            <select id="mOrgPresetAct">
+              <option value="swap">⇄ Intercambiar con destino</option>
+              <option value="move">↕ Mover (desplazar intermedios) a</option>
+              <option value="copy">⧉ Copiar sobre destino</option>
+            </select>
+            <label class="hint" style="font-size:11px;">Destino</label>
+            <select id="mOrgToSlot"></select>
+            <button type="button" class="btn btn-primary" id="mBtnOrgPresetGo" style="height:42px;">Aplicar cambio de Preset</button>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <span class="eyebrow" style="color:var(--amber);">MOVER / INTERCAMBIAR BANCO ENTERO (4 PRESETS)</span>
+              <div class="hint" style="margin-top:3px;">Intercambiá, copiá o desplazá los 4 slots (A–D) de un banco completo.</div>
+            </div>
+            <label class="hint" style="font-size:11px;">Banco origen</label>
+            <select id="mOrgFromBank"></select>
+            <label class="hint" style="font-size:11px;">Acción</label>
+            <select id="mOrgBankAct">
+              <option value="swap">⇄ Intercambiar bancos</option>
+              <option value="move">↕ Mover banco (desplazar) a</option>
+              <option value="copy">⧉ Copiar banco sobre</option>
+            </select>
+            <label class="hint" style="font-size:11px;">Banco destino</label>
+            <select id="mOrgToBank"></select>
+            <button type="button" class="btn btn-amber" id="mBtnOrgBankGo" style="height:42px;">Aplicar cambio de Banco</button>
           </div>
         </div>
 
@@ -4148,6 +4415,34 @@
   </div>
 
   <!-- FULLSCREEN LANDSCAPE PRO-Q GLOBAL EQ OVERLAY -->
+  <!-- FULLSCREEN GIG VIEW (MODO ESCENARIO) -->
+  <div class="m-gig-overlay hidden" id="mGigOverlay" role="dialog" aria-label="Modo Escenario">
+    <div class="m-gig-top">
+      <span class="eyebrow" style="letter-spacing:0.14em;color:#e3a857;">MODO ESCENARIO · LIVE STUDIO</span>
+      <button type="button" class="btn btn-sm" id="mBtnGigClose">✕ Salir</button>
+    </div>
+    <div class="m-gig-preset-card">
+      <button type="button" class="m-gig-nav-btn" id="mGigPrev" aria-label="Preset anterior">◀</button>
+      <div class="m-gig-preset-meta">
+        <div class="m-gig-slot" id="mGigSlot">01-A</div>
+        <div class="m-gig-name" id="mGigName">Mi Preset</div>
+      </div>
+      <button type="button" class="m-gig-nav-btn" id="mGigNext" aria-label="Preset siguiente">▶</button>
+    </div>
+    <div class="m-gig-scenes" id="mGigScenes">
+      <button type="button" class="m-gig-sc" data-gsc="base">BASE</button>
+      <button type="button" class="m-gig-sc" data-gsc="0">A</button>
+      <button type="button" class="m-gig-sc" data-gsc="1">B</button>
+      <button type="button" class="m-gig-sc" data-gsc="2">C</button>
+      <button type="button" class="m-gig-sc" data-gsc="3">D</button>
+    </div>
+    <div class="m-gig-stomps" id="mGigStomps"></div>
+    <div class="m-gig-foot">
+      <button type="button" class="btn btn-primary" id="mGigTapBtn">TAP · <span id="mGigBpm">120</span> BPM</button>
+      <button type="button" class="btn" id="mGigTunerBtn">Afinador</button>
+    </div>
+  </div>
+
   <div class="m-eq-full-overlay hidden" id="mEqFullOverlay">
     <div class="m-eq-full-top">
       <div class="row" style="gap:6px;flex-shrink:0;">
@@ -4990,6 +5285,10 @@
 
     window.__onAndroidBack = function () {
       if (_mConfirmCancelFn) { _mConfirmCancelFn(); return true; }
+      if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+        closeGigView();
+        return true;
+      }
       if ($("mEqFullOverlay") && !$("mEqFullOverlay").classList.contains("hidden")) {
         closeMobileEqFullscreen();
         return true;
@@ -5606,6 +5905,51 @@
         d.preset = JSON.parse(JSON.stringify(d.presets[s] || createBlankOfflinePreset(d.names[String(s)])));
         d.preset.index = s; d.preset.position = slotLabel(s);
         return buildMobileDemoState();
+      }
+      if (path === "/api/presets/organize") {
+        const act = String(body.action || "swap").toLowerCase();
+        const src = Math.max(0, Math.min(255, Number(body.fromSlot || 0)));
+        const dst = Math.max(0, Math.min(255, Number(body.toSlot || 0)));
+        if (src === dst) throw new Error("Elegí dos presets distintos.");
+        const getP = (s) => JSON.parse(JSON.stringify(d.presets[s] || createBlankOfflinePreset(d.names[String(s)] || `Preset ${slotLabel(s)}`)));
+        let plan = [], read = [];
+        if (act === "swap") { read = [src, dst]; plan = [[dst, src], [src, dst]]; }
+        else if (act === "copy") { read = [src]; plan = [[dst, src]]; }
+        else if (act === "move") {
+          if (Math.abs(dst - src) > 32) throw new Error("Máximo 32 presets al desplazar.");
+          if (src < dst) { for (let i = src; i <= dst; i++) read.push(i); for (let i = src; i < dst; i++) plan.push([i, i + 1]); plan.push([dst, src]); }
+          else { for (let i = dst; i <= src; i++) read.push(i); plan.push([dst, src]); for (let i = dst + 1; i <= src; i++) plan.push([i, i - 1]); }
+        }
+        const snap = {};
+        read.forEach((s) => { snap[s] = { p: getP(s), nm: d.names[String(s)] || `Preset ${slotLabel(s)}` }; });
+        plan.forEach(([dd, ss]) => { d.presets[dd] = JSON.parse(JSON.stringify(snap[ss].p)); d.names[String(dd)] = snap[ss].nm; });
+        d.slot = dst; d.preset = getP(dst); d.preset.index = dst; d.preset.position = slotLabel(dst);
+        return { ok: true, movedCount: plan.length, scenesMoved: 0, names: { ...d.names }, state: buildMobileDemoState() };
+      }
+      if (path === "/api/banks/organize") {
+        const act = String(body.action || "swap").toLowerCase();
+        const fb = Math.max(1, Math.min(64, Number(body.fromBank || 1)));
+        const tb = Math.max(1, Math.min(64, Number(body.toBank || 1)));
+        if (fb === tb) throw new Error("Elegí dos bancos distintos.");
+        const bSlots = (b) => [(b - 1) * 4, (b - 1) * 4 + 1, (b - 1) * 4 + 2, (b - 1) * 4 + 3];
+        const getP = (s) => JSON.parse(JSON.stringify(d.presets[s] || createBlankOfflinePreset(d.names[String(s)] || `Preset ${slotLabel(s)}`)));
+        let bRead = [], bPlan = [];
+        if (act === "swap") { bRead = [fb, tb]; bPlan = [[tb, fb], [fb, tb]]; }
+        else if (act === "copy") { bRead = [fb]; bPlan = [[tb, fb]]; }
+        else if (act === "move") {
+          if (Math.abs(tb - fb) > 8) throw new Error("Máximo 8 bancos al desplazar.");
+          if (fb < tb) { for (let b = fb; b <= tb; b++) bRead.push(b); for (let b = fb; b < tb; b++) bPlan.push([b, b + 1]); bPlan.push([tb, fb]); }
+          else { for (let b = tb; b <= fb; b++) bRead.push(b); bPlan.push([tb, fb]); for (let b = tb + 1; b <= fb; b++) bPlan.push([b, b - 1]); }
+        }
+        const snap = {};
+        bRead.forEach((b) => bSlots(b).forEach((s) => { snap[s] = { p: getP(s), nm: d.names[String(s)] || `Preset ${slotLabel(s)}` }; }));
+        let moved = 0;
+        bPlan.forEach(([db, sb]) => {
+          const ds = bSlots(db), ss = bSlots(sb);
+          for (let k = 0; k < 4; k++) { d.presets[ds[k]] = JSON.parse(JSON.stringify(snap[ss[k]].p)); d.names[String(ds[k])] = snap[ss[k]].nm; moved++; }
+        });
+        d.slot = (tb - 1) * 4; d.preset = getP(d.slot); d.preset.index = d.slot; d.preset.position = slotLabel(d.slot);
+        return { ok: true, movedCount: moved, scenesMoved: 0, names: { ...d.names }, state: buildMobileDemoState() };
       }
       if (path === "/api/preset/general") {
         if (body.name != null) d.preset.name = sanitizeName(body.name);
@@ -7500,9 +7844,84 @@
     function setOfflineSubTab(sub) {
       document.querySelectorAll("#mOffSubTabs .conn-tab").forEach((b) => b.classList.toggle("active", b.dataset.osub === sub));
       document.querySelectorAll("#pg-offline .conn-pane").forEach((p) => p.classList.toggle("active", p.id === `osub-${sub}`));
+      if (sub === "org") populateMobileOrganizerSelects();
       if (sub === "cloud" && !$("mCloudResults")?.children.length) void loadMobileCloud(1);
       if (sub === "cloud-dl") void loadMobileCloudDl();
       if (sub === "backups") void loadMobileBackups();
+    }
+
+    function populateMobileOrganizerSelects() {
+      const fs = $("mOrgFromSlot"), ts = $("mOrgToSlot"), fb = $("mOrgFromBank"), tb = $("mOrgToBank");
+      if (!fs || !ts || !fb || !tb) return;
+      const curSlot = String(M.dev?.preset?.index ?? 0);
+      const prevFS = fs.value || curSlot;
+      const prevTS = ts.value || String((Number(curSlot) + 1) % 256);
+      const prevFB = fb.value || String(Math.floor(Number(curSlot) / 4) + 1);
+      const prevTB = tb.value || String(((Math.floor(Number(curSlot) / 4) + 1) % 64) + 1);
+      const names = M.dev?.presetNames || {};
+      let sHtml = "";
+      for (let s = 0; s < 256; s++) {
+        const nm = names[String(s)] ? ` · ${names[String(s)]}` : "";
+        sHtml += `<option value="${s}">${slotLabel(s)}${esc(nm)}</option>`;
+      }
+      fs.innerHTML = sHtml; ts.innerHTML = sHtml;
+      fs.value = prevFS; ts.value = prevTS;
+      let bHtml = "";
+      for (let b = 1; b <= 64; b++) {
+        const s0 = (b - 1) * 4;
+        const first = names[String(s0)] ? ` (${names[String(s0)]}…)` : "";
+        bHtml += `<option value="${b}">Banco ${String(b).padStart(2, "0")} [${slotLabel(s0)}–${slotLabel(s0 + 3)}]${esc(first)}</option>`;
+      }
+      fb.innerHTML = bHtml; tb.innerHTML = bHtml;
+      fb.value = prevFB; tb.value = prevTB;
+    }
+
+    async function runMobileOrganize(kind) {
+      if (M.transport === "offline") {
+        toast("Conectá tu GP-200 por USB-C OTG, Wi-Fi o activá Modo Demo para organizar bancos.", true);
+        return;
+      }
+      const hint = $("mOrgHint");
+      try {
+        if (kind === "preset") {
+          const act = $("mOrgPresetAct")?.value || "swap";
+          const fromSlot = Number($("mOrgFromSlot")?.value || 0);
+          const toSlot = Number($("mOrgToSlot")?.value || 0);
+          if (fromSlot === toSlot) { toast("Elegí dos presets distintos", true); return; }
+          if (hint) hint.textContent = `Aplicando en GP-200 (${slotLabel(fromSlot)} → ${slotLabel(toSlot)})...`;
+          const res = await api("/api/presets/organize", {
+            method: "POST",
+            body: { action: act, fromSlot, toSlot, includeScenes: true },
+            timeout: 30000,
+          });
+          if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
+          if (res.names && M.dev) M.dev.presetNames = res.names;
+          renderAll();
+          populateMobileOrganizerSelects();
+          if (hint) hint.textContent = `✓ Listo (${slotLabel(fromSlot)} → ${slotLabel(toSlot)})`;
+          toast(`✓ Presets organizados (${slotLabel(fromSlot)} → ${slotLabel(toSlot)})`);
+        } else {
+          const act = $("mOrgBankAct")?.value || "swap";
+          const fromBank = Number($("mOrgFromBank")?.value || 1);
+          const toBank = Number($("mOrgToBank")?.value || 1);
+          if (fromBank === toBank) { toast("Elegí dos bancos distintos", true); return; }
+          if (hint) hint.textContent = `Organizando Banco ${String(fromBank).padStart(2, "0")} → Banco ${String(toBank).padStart(2, "0")}...`;
+          const res = await api("/api/banks/organize", {
+            method: "POST",
+            body: { action: act, fromBank, toBank, includeScenes: true },
+            timeout: 45000,
+          });
+          if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
+          if (res.names && M.dev) M.dev.presetNames = res.names;
+          renderAll();
+          populateMobileOrganizerSelects();
+          if (hint) hint.textContent = `✓ Banco ${String(fromBank).padStart(2, "0")} → Banco ${String(toBank).padStart(2, "0")} listo`;
+          toast(`✓ Bancos organizados (${res.movedCount || 4} presets)`);
+        }
+      } catch (e) {
+        if (hint) hint.textContent = "Error: " + e.message;
+        toast(e.message, true);
+      }
     }
 
     async function loadMobileCloud(pg = 1) {
@@ -7996,6 +8415,9 @@
       renderKnobDeck();
       renderMobileDualV08();
       renderOfflineLibrary();
+      if (typeof renderGigView === "function" && $("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+        renderGigView();
+      }
     }
 
     /* ==================== CONNECTION WIZARD ==================== */
@@ -8355,6 +8777,10 @@
     function mEqRedrawAll() {
       if (!M.settings?.eqMap) return;
       drawMobileEqSvg(M.settings.eqMap, "mEqSvg");
+      if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+        closeGigView();
+        return true;
+      }
       if ($("mEqFullOverlay") && !$("mEqFullOverlay").classList.contains("hidden")) {
         drawMobileEqSvg(M.settings.eqMap, "mEqFullSvg");
         syncMobileEqFullControls();
@@ -10075,6 +10501,8 @@
 
     /* Offline, Cloud & Backups Library Events */
     document.querySelectorAll("#mOffSubTabs .conn-tab").forEach((b) => b.addEventListener("click", () => setOfflineSubTab(b.dataset.osub)));
+    $("mBtnOrgPresetGo")?.addEventListener("click", () => void runMobileOrganize("preset"));
+    $("mBtnOrgBankGo")?.addEventListener("click", () => void runMobileOrganize("bank"));
     $("mCloudGo")?.addEventListener("click", () => void loadMobileCloud(1));
     $("mCloudQ")?.addEventListener("keydown", (e) => { if (e.key === "Enter") void loadMobileCloud(1); });
     $("mCloudSrc")?.addEventListener("change", () => void loadMobileCloud(1));
@@ -10266,6 +10694,387 @@
         };
       } catch (_) {}
     }
+
+    /* ==================== REAL .PRST CODEC (SHARE & OPEN FROM WHATSAPP/FILES) ==================== */
+    function encodeMobilePrstBytes(preset) {
+      const p = preset || activePreset();
+      if (!p) throw new Error("No hay preset activo.");
+      const clean = sanitizeName(p.name || "Mi Preset");
+      const recs = [];
+      const pushRec = (type, bytes) => recs.push([type, bytes]);
+
+      // Record 2 (88 bytes): general metadata
+      const rec2 = new Uint8Array(88);
+      const dv2 = new DataView(rec2.buffer);
+      dv2.setUint16(0, Number(p.index || 0) & 0xFF, true);
+      dv2.setUint16(2, Math.max(40, Math.min(250, Math.round(Number(p.tempo || 120)))), true);
+      dv2.setUint16(4, Math.max(0, Math.min(100, Math.round(Number(p.volume ?? 50)))), true);
+      dv2.setInt8(7, Math.max(-100, Math.min(100, Math.round(Number(p.pan || 0)))));
+      dv2.setUint16(10, Math.round(Number(p.fxSendLevel ?? 50)), true);
+      dv2.setUint16(12, Math.round(Number(p.fxReturnLevel ?? 50)), true);
+      rec2[14] = Number(p.fxLoopMode || 0) & 0xFF;
+      for (let i = 0; i < Math.min(16, clean.length); i++) rec2[16 + i] = clean.charCodeAt(i) & 0x7F;
+      pushRec(2, rec2);
+
+      // Record 8 (16 bytes): chain order
+      const rec8 = new Uint8Array(16);
+      rec8[2] = 5; rec8[3] = 7;
+      const chain = (Array.isArray(p.chain) && p.chain.length === 11) ? p.chain : [0,1,2,3,4,5,6,7,8,9,10];
+      for (let i = 0; i < 11; i++) rec8[4 + i] = Number(chain[i]) & 0xFF;
+      pushRec(8, rec8);
+
+      // Records 20 (11 x 68 bytes): effect blocks
+      for (let m = 0; m < 11; m++) {
+        const ef = (p.effects || [])[m] || {};
+        const r20 = new Uint8Array(68);
+        const dv20 = new DataView(r20.buffer);
+        r20[0] = m;
+        r20[1] = ef.enabled ? 1 : 0;
+        let code = Number(ef.code || 0) >>> 0;
+        if (!code && M.cat) {
+          const fam = M.cat.families.find((f) => f.id === Number(ef.family));
+          const alg = fam?.algorithms?.find((a) => a.ordinal === Number(ef.ordinal)) || fam?.algorithms?.[0];
+          if (alg && alg.nativeCode) code = Number(alg.nativeCode) >>> 0;
+        }
+        dv20.setUint32(4, code, true);
+        const params = Array.isArray(ef.parameters) ? ef.parameters : [];
+        for (let s = 0; s < 15; s++) dv20.setFloat32(8 + s * 4, Number(params[s] || 0), true);
+        pushRec(20, r20);
+      }
+      for (let s = 0; s < 9; s++) { const r12 = new Uint8Array(12); r12[0] = s; r12[1] = 255; pushRec(12, r12); }
+      for (let s = 0; s < 3; s++) pushRec(16, new Uint8Array([s, 255, 0, 0]));
+      for (let s = 0; s < 8; s++) { const r15 = new Uint8Array(8); r15[0] = s; pushRec(15, r15); }
+
+      let bodyLen = 0;
+      recs.forEach(([, b]) => { bodyLen += 4 + b.length; });
+      const fileBuf = new Uint8Array(bodyLen + 56);
+      const dv = new DataView(fileBuf.buffer);
+      fileBuf.set([0x54, 0x53, 0x52, 0x50], 0); // TSRP
+      dv.setUint16(10, 0x0108, true);
+      fileBuf.set([0x32, 0x2D, 0x50, 0x47], 16); // 2-PG
+      dv.setUint16(20, 0x0100, true);
+      dv.setUint16(22, 1, true);
+      dv.setUint32(32, 40, true);
+      dv.setUint32(36, bodyLen + 4, true);
+      fileBuf.set([0x4D, 0x52, 0x41, 0x50], 40); // MRAP
+      dv.setUint32(44, bodyLen + 4, true);
+      let pos = 48;
+      for (const [rtype, val] of recs) {
+        dv.setUint16(pos, rtype, true);
+        dv.setUint16(pos + 2, val.length, true);
+        fileBuf.set(val, pos + 4);
+        pos += 4 + val.length;
+      }
+      dv.setUint32(fileBuf.length - 8, fileBuf.length - 8, true);
+      let sum = 0;
+      for (let i = 0; i < fileBuf.length - 4; i++) sum = (sum + fileBuf[i]) >>> 0;
+      dv.setUint32(fileBuf.length - 4, sum, false); // Big-endian checksum
+      return fileBuf;
+    }
+
+    function decodeMobilePrstBytes(bytes, fallbackName = "Importado") {
+      if (!bytes || bytes.length < 56) throw new Error("Archivo .prst muy corto.");
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+      if (magic !== "TSRP") throw new Error("El archivo no es un preset .prst válido de GP-200.");
+      let name = fallbackName.replace(/\.prst$/i, "");
+      let tempo = 120, volume = 50, pan = 0;
+      let chain = [0,1,2,3,4,5,6,7,8,9,10];
+      const effects = Array.from({ length: 11 }, (_, m) => ({ module: m, enabled: false, family: m, ordinal: 0, code: 0, parameters: new Array(15).fill(0) }));
+      const secCount = dv.getUint16(22, true);
+      for (let n = 0; n < secCount; n++) {
+        const offIdx = 32 + 8 * n;
+        if (offIdx + 4 > bytes.length) break;
+        const start = dv.getUint32(offIdx, true);
+        if (start + 8 > bytes.length) continue;
+        const mrap = String.fromCharCode(bytes[start], bytes[start+1], bytes[start+2], bytes[start+3]);
+        if (mrap !== "MRAP") continue;
+        const size = dv.getUint32(start + 4, true);
+        const bodyEnd = Math.min(bytes.length, start + 8 + size) - 4;
+        let pos = start + 8;
+        while (pos + 4 <= bodyEnd) {
+          const rtype = dv.getUint16(pos, true);
+          const rlen = dv.getUint16(pos + 2, true);
+          if (pos + 4 + rlen > bytes.length) break;
+          const voff = pos + 4;
+          if (rtype === 2 && rlen >= 32) {
+            tempo = dv.getUint16(voff + 2, true) || 120;
+            volume = dv.getUint16(voff + 4, true);
+            pan = dv.getInt8(voff + 7);
+            let nm = "";
+            for (let i = 0; i < 16; i++) { const c = bytes[voff + 16 + i]; if (!c) break; nm += String.fromCharCode(c); }
+            if (nm.trim()) name = nm.trim();
+          } else if (rtype === 8 && rlen >= 15) {
+            const c = [];
+            for (let i = 0; i < 11; i++) c.push(bytes[voff + 4 + i]);
+            if (new Set(c).size === 11 && c.every((x) => x < 11)) chain = c;
+          } else if (rtype === 20 && rlen >= 68) {
+            const m = bytes[voff];
+            if (m < 11) {
+              const en = bytes[voff + 1] !== 0;
+              const code = dv.getUint32(voff + 4, true);
+              const params = [];
+              for (let s = 0; s < 15; s++) params.push(dv.getFloat32(voff + 8 + s * 4, true));
+              let famId = m, ord = 0;
+              if (M.cat) {
+                for (const f of M.cat.families) {
+                  const found = f.algorithms.find((a) => !a.isNone && (Number(a.nativeCode) >>> 0) === code);
+                  if (found) { famId = f.id; ord = found.ordinal; break; }
+                }
+              }
+              effects[m] = hydrateEffect({ module: m, enabled: en, family: famId, ordinal: ord, code, parameters: params, __forceHydrate: true });
+            }
+          }
+          pos += 4 + rlen;
+        }
+      }
+      return {
+        id: "prst_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: sanitizeName(name),
+        tempo, volume, pan, chain, effects,
+        updatedAt: Date.now(),
+      };
+    }
+
+    function bytesToBase64(u8) {
+      let s = "";
+      for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+      return btoa(s);
+    }
+
+    async function shareCurrentPresetAsPrst() {
+      const p = activePreset();
+      if (!p) { toast("No hay preset activo para compartir.", true); return; }
+      try {
+        const bytes = encodeMobilePrstBytes(p);
+        const safeName = sanitizeName(p.name || "LiveStudio").replace(/[^A-Za-z0-9._ -]/g, "_") + ".prst";
+        haptic();
+        if (HAS_ANDROID && typeof window.GP200Android.shareBinaryFile === "function") {
+          const ok = window.GP200Android.shareBinaryFile(safeName, "application/octet-stream", bytesToBase64(bytes));
+          if (ok) { toast(`Compartiendo ${safeName}...`); return; }
+        }
+        const blob = new Blob([bytes], { type: "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = safeName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        toast(`✓ Descargado ${safeName}`);
+      } catch (err) {
+        toast("Error generando .prst: " + (err.message || err), true);
+      }
+    }
+    $("mBtnSharePrst")?.addEventListener("click", shareCurrentPresetAsPrst);
+
+    window.__onAndroidIncomingPrst = function (filename, b64) {
+      try {
+        const bin = atob(b64 || "");
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const pr = decodeMobilePrstBytes(u8, filename || "Compartido.prst");
+        loadOfflineLib();
+        M.offlineLib.unshift(pr);
+        persistOfflineLib();
+        openOfflinePreset(pr);
+        switchPage("studio");
+        haptic();
+        toast(`✓ Preset abierto: "${pr.name}" (guardado en Biblioteca Offline)`);
+      } catch (err) {
+        toast("No se pudo abrir el .prst: " + (err.message || err), true);
+      }
+    };
+
+    /* ==================== MOBILE UNDO / REDO & A/B COMPARE ==================== */
+    M._undoStack = [];
+    M._redoStack = [];
+    M._abSlots = { A: null, B: null };
+    M._abActive = "A";
+
+    function mCapturePresetSnap() {
+      const p = activePreset();
+      if (!p || !Array.isArray(p.effects)) return null;
+      return {
+        effects: p.effects.map((e) => ({
+          module: e.module, enabled: !!e.enabled, family: e.family, ordinal: e.ordinal,
+          code: e.code || 0, parameters: Array.isArray(e.parameters) ? [...e.parameters] : [],
+        })),
+      };
+    }
+
+    function mUpdateToolButtons() {
+      if ($("mBtnUndo")) $("mBtnUndo").disabled = M._undoStack.length === 0;
+      if ($("mBtnRedo")) $("mBtnRedo").disabled = M._redoStack.length === 0;
+      const abBtn = $("mBtnABToggle");
+      if (abBtn) {
+        abBtn.textContent = `A/B · ${M._abActive}`;
+        abBtn.classList.toggle("ab-b", M._abActive === "B");
+      }
+      if ($("mBtnABCopy")) $("mBtnABCopy").textContent = M._abActive === "A" ? "A→B" : "B→A";
+    }
+
+    function mPushUndoSnap() {
+      const snap = mCapturePresetSnap();
+      if (!snap) return;
+      M._undoStack.push(snap);
+      if (M._undoStack.length > 25) M._undoStack.shift();
+      M._redoStack = [];
+      mUpdateToolButtons();
+    }
+
+    async function mApplyPresetSnap(snap, label) {
+      const p = activePreset();
+      if (!p || !snap || !Array.isArray(snap.effects)) return;
+      const changed = [];
+      snap.effects.forEach((sEf, idx) => {
+        const cur = p.effects[idx];
+        if (!cur) return;
+        const diff = cur.enabled !== sEf.enabled || cur.family !== sEf.family || cur.ordinal !== sEf.ordinal ||
+          JSON.stringify(cur.parameters || []) !== JSON.stringify(sEf.parameters || []);
+        if (diff) changed.push(sEf);
+      });
+      if (!changed.length) { if (label) toast(label); return; }
+      if (isOffline()) {
+        changed.forEach((sEf) => {
+          p.effects[sEf.module] = hydrateEffect({ ...p.effects[sEf.module], ...sEf, parameters: [...sEf.parameters], __forceHydrate: true });
+        });
+        M.offDirty = true;
+        renderAll();
+        haptic();
+        if (label) toast(label);
+        return;
+      }
+      for (const sEf of changed) {
+        try {
+          M.dev = await api("/api/effect/snapshot", {
+            method: "POST",
+            body: { module: sEf.module, family: sEf.family, ordinal: sEf.ordinal, enabled: sEf.enabled, parameters: sEf.parameters },
+          });
+        } catch (_) {}
+      }
+      renderAll();
+      haptic();
+      if (label) toast(label);
+    }
+
+    // Auto-record undo snapshot before user interacts with bypass, algorithm selects, or knobs
+    ["mDeckBypass", "mFamSel", "mAlgoSel"].forEach((id) => {
+      $(id)?.addEventListener("pointerdown", mPushUndoSnap, { passive: true });
+    });
+    $("mKnobsGrid")?.addEventListener("pointerdown", (e) => {
+      if (e.target && e.target.closest(".knob-card, input, button")) mPushUndoSnap();
+    }, { passive: true });
+
+    $("mBtnUndo")?.addEventListener("click", async () => {
+      if (!M._undoStack.length) return;
+      const cur = mCapturePresetSnap();
+      const prev = M._undoStack.pop();
+      if (cur) M._redoStack.push(cur);
+      mUpdateToolButtons();
+      await mApplyPresetSnap(prev, "↶ Cambio deshecho");
+    });
+    $("mBtnRedo")?.addEventListener("click", async () => {
+      if (!M._redoStack.length) return;
+      const cur = mCapturePresetSnap();
+      const next = M._redoStack.pop();
+      if (cur) M._undoStack.push(cur);
+      mUpdateToolButtons();
+      await mApplyPresetSnap(next, "↷ Cambio rehecho");
+    });
+    $("mBtnABToggle")?.addEventListener("click", async () => {
+      const cur = mCapturePresetSnap();
+      if (!cur) return;
+      M._abSlots[M._abActive] = cur;
+      const nextKey = M._abActive === "A" ? "B" : "A";
+      if (!M._abSlots[nextKey]) M._abSlots[nextKey] = JSON.parse(JSON.stringify(cur));
+      M._abActive = nextKey;
+      mUpdateToolButtons();
+      await mApplyPresetSnap(M._abSlots[nextKey], `Comparando banco ${nextKey}`);
+    });
+    $("mBtnABCopy")?.addEventListener("click", () => {
+      const cur = mCapturePresetSnap();
+      if (!cur) return;
+      const dst = M._abActive === "A" ? "B" : "A";
+      M._abSlots[M._abActive] = cur;
+      M._abSlots[dst] = JSON.parse(JSON.stringify(cur));
+      haptic();
+      toast(`✓ Copiado ${M._abActive} → ${dst}`);
+    });
+
+    /* ==================== FULLSCREEN GIG VIEW (MODO ESCENARIO) ==================== */
+    function openGigView() {
+      const ov = $("mGigOverlay");
+      if (!ov) return;
+      ov.classList.remove("hidden");
+      renderGigView();
+      haptic();
+    }
+    function closeGigView() {
+      $("mGigOverlay")?.classList.add("hidden");
+    }
+    function renderGigView() {
+      const p = activePreset();
+      if (!p) return;
+      if ($("mGigSlot")) $("mGigSlot").textContent = isOffline() ? "OFFLINE" : slotLabel(p.index || 0);
+      if ($("mGigName")) $("mGigName").textContent = p.name || "Mi Preset";
+      if ($("mGigBpm")) $("mGigBpm").textContent = String(Math.round(Number(p.tempo || 120)));
+
+      // Scenes row visibility & active highlight
+      const scBar = $("mGigScenes");
+      const sc = !isOffline() ? M.dev?.scenes : null;
+      if (scBar) {
+        scBar.classList.toggle("hidden", !sc);
+        if (sc) {
+          const act = sc.enabled ? sc.activeScene : "BASE";
+          scBar.querySelectorAll(".m-gig-sc").forEach((b) => {
+            const g = b.dataset.gsc;
+            const isAct = g === "base" ? (act === "BASE" || act == null) : Number(g) === Number(act);
+            b.classList.toggle("active", isAct);
+          });
+        }
+      }
+
+      // Giant stompbox pads (safe ON/OFF toggles — zero tiny knobs!)
+      const grid = $("mGigStomps");
+      if (grid) {
+        grid.innerHTML = "";
+        const chain = (Array.isArray(p.chain) && p.chain.length === 11) ? p.chain : [0,1,2,3,4,5,6,7,8,9,10];
+        chain.forEach((modIdx) => {
+          const ef = p.effects?.[modIdx];
+          if (!ef) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "m-gig-stomp" + (ef.enabled ? " on" : "");
+          btn.innerHTML = `
+            <span class="m-gig-led"></span>
+            <strong>${esc(ef.familyName || "FX")}</strong>
+            <span>${esc(ef.algorithmName || "—")}</span>
+          `;
+          btn.addEventListener("click", () => toggleModuleBypass(modIdx));
+          grid.appendChild(btn);
+        });
+      }
+    }
+
+    $("mBtnGigView")?.addEventListener("click", openGigView);
+    $("mBtnGigClose")?.addEventListener("click", closeGigView);
+    $("mGigPrev")?.addEventListener("click", () => $("mPrevPreset")?.click());
+    $("mGigNext")?.addEventListener("click", () => $("mNextPreset")?.click());
+    $("mGigTapBtn")?.addEventListener("click", () => { handleMobileTapTempo(); if ($("mGigBpm") && $("mBpmVal")) $("mGigBpm").textContent = $("mBpmVal").textContent; });
+    $("mGigTunerBtn")?.addEventListener("click", () => { closeGigView(); ($("mBtnTuner") || $("mStudioTunerBtn"))?.click(); });
+    $("mGigScenes")?.querySelectorAll(".m-gig-sc").forEach((b) => {
+      b.addEventListener("click", async () => {
+        if (isOffline()) return;
+        const g = b.dataset.gsc;
+        haptic();
+        try {
+          M.dev = await api("/api/scenes/action", {
+            method: "POST",
+            body: g === "base" ? { action: "base" } : { action: "recall", scene: Number(g) },
+          });
+          renderAll();
+        } catch (err) { toast(err.message, true); }
+      });
+    });
   </script>
 </body>
 </html>

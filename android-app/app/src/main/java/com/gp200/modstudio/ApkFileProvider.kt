@@ -44,6 +44,7 @@ class ApkFileProvider : ContentProvider() {
     override fun getType(uri: Uri): String {
         val name = uri.lastPathSegment?.lowercase() ?: ""
         return when {
+            name.endsWith(".prst") -> "application/octet-stream"
             name.endsWith(".json") -> "application/json"
             name.endsWith(".cho") || name.endsWith(".txt") -> "text/plain"
             else -> "application/vnd.android.package-archive"

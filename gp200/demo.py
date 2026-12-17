@@ -299,6 +299,107 @@ class DemoDeviceProxy:
         self._names[str(s)] = nm
         return self._bump()
 
+    def _demo_get_slot_doc(self, slot: int) -> PresetDocument:
+        if slot in self._presets:
+            return PresetDocument(self._presets[slot].to_bytes())
+        return PresetDocument.create_blank(self._real.catalog, self._names.get(str(slot), f"Preset {slot_label(slot)}"), slot)
+
+    def organize_presets(self, action: str, from_slot: int, to_slot: int, include_scenes: bool = True):
+        if not self.demo_enabled:
+            return self._real.organize_presets(action, from_slot, to_slot, include_scenes=include_scenes)
+        act = (action or "swap").strip().lower()
+        src, dst = int(from_slot), int(to_slot)
+        if not (0 <= src <= 255 and 0 <= dst <= 255) or src == dst:
+            raise ValueError("Slots origen/destino inválidos.")
+        if act == "swap":
+            plan = [(dst, src), (src, dst)]
+            read_slots = [src, dst]
+        elif act == "copy":
+            plan = [(dst, src)]
+            read_slots = [src]
+        elif act == "move":
+            if abs(dst - src) > 32:
+                raise ValueError("Para mover desplazando más de 32 presets usá 'Intercambiar'.")
+            if src < dst:
+                read_slots = list(range(src, dst + 1))
+                plan = [(s, s + 1) for s in range(src, dst)] + [(dst, src)]
+            else:
+                read_slots = list(range(dst, src + 1))
+                plan = [(dst, src)] + [(s, s - 1) for s in range(dst + 1, src + 1)]
+        else:
+            raise ValueError("Acción inválida.")
+        snap = {s: (self._demo_get_slot_doc(s), self._names.get(str(s), f"Preset {slot_label(s)}")) for s in read_slots}
+        for d, s in plan:
+            doc_copy = PresetDocument(snap[s][0].to_bytes())
+            self._presets[d] = doc_copy
+            self._names[str(d)] = snap[s][1]
+        self._slot = dst
+        self._doc = PresetDocument(self._presets[dst].to_bytes())
+        return {
+            "ok": True,
+            "action": act,
+            "fromSlot": src,
+            "toSlot": dst,
+            "fromLabel": slot_label(src),
+            "toLabel": slot_label(dst),
+            "movedCount": len(plan),
+            "scenesMoved": 0,
+            "backupDir": "",
+            "names": dict(self._names),
+            "state": self._bump(),
+        }
+
+    def organize_banks(self, action: str, from_bank: int, to_bank: int, include_scenes: bool = True):
+        if not self.demo_enabled:
+            return self._real.organize_banks(action, from_bank, to_bank, include_scenes=include_scenes)
+        act = (action or "swap").strip().lower()
+        fb, tb = int(from_bank), int(to_bank)
+        if not (1 <= fb <= 64 and 1 <= tb <= 64) or fb == tb:
+            raise ValueError("Bancos origen/destino inválidos (1..64).")
+        def bslots(b: int) -> list[int]:
+            base = (b - 1) * 4
+            return [base, base + 1, base + 2, base + 3]
+        if act == "swap":
+            banks_r = [fb, tb]
+            bplan = [(tb, fb), (fb, tb)]
+        elif act == "copy":
+            banks_r = [fb]
+            bplan = [(tb, fb)]
+        elif act == "move":
+            if abs(tb - fb) > 8:
+                raise ValueError("Para mover desplazando más de 8 bancos usá 'Intercambiar bancos'.")
+            if fb < tb:
+                banks_r = list(range(fb, tb + 1))
+                bplan = [(b, b + 1) for b in range(fb, tb)] + [(tb, fb)]
+            else:
+                banks_r = list(range(tb, fb + 1))
+                bplan = [(tb, fb)] + [(b, b - 1) for b in range(tb + 1, fb + 1)]
+        else:
+            raise ValueError("Acción inválida.")
+        snap = {}
+        for b in banks_r:
+            for s in bslots(b):
+                snap[s] = (self._demo_get_slot_doc(s), self._names.get(str(s), f"Preset {slot_label(s)}"))
+        moved = 0
+        for db, sb in bplan:
+            for ds, ss in zip(bslots(db), bslots(sb)):
+                self._presets[ds] = PresetDocument(snap[ss][0].to_bytes())
+                self._names[str(ds)] = snap[ss][1]
+                moved += 1
+        self._slot = (tb - 1) * 4
+        self._doc = PresetDocument(self._presets[self._slot].to_bytes())
+        return {
+            "ok": True,
+            "action": act,
+            "fromBank": fb,
+            "toBank": tb,
+            "movedCount": moved,
+            "scenesMoved": 0,
+            "backupDir": "",
+            "names": dict(self._names),
+            "state": self._bump(),
+        }
+
     def set_general(self, name=None, volume=None, tempo=None):
         if not self.demo_enabled:
             return self._real.set_general(name=name, volume=volume, tempo=tempo)
@@ -541,6 +642,13 @@ class DemoDeviceProxy:
         self._drum_live["pattern"] = pattern
         self._drum_live["revision"] += 1
         return copy.deepcopy(self._drum_live)
+
+    def drum_bank_save_slot(self, slot: int, pattern: dict):
+        if not self.demo_enabled:
+            return self._real.drum_bank_save_slot(slot, pattern)
+        self._drum_live["pattern"] = pattern
+        self._drum_live["revision"] += 1
+        return {"ok": True, "changed": True, "slot": int(slot), "revision": self._drum_live["revision"]}
 
     def send_midi_cc(self, cc: int, value: int, channel=None):
         return {"ok": True, "cc": int(cc), "value": int(value)} if self.demo_enabled else self._real.send_midi_cc(cc, value, channel)

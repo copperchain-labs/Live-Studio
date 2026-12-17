@@ -6135,49 +6135,142 @@ function startStopRemoteSyncLoop(active) {
 
 startStopRemoteSyncLoop(true);
 
-/* ==================== LIBRARY & FIRMWARE ==================== */
-function renderLibraryFromCacheOrLoad() {
-  const grid = $("libraryGrid");
-  if (!grid) return;
-  const start = Number($("libBankRange")?.value || 0);
-  const curIdx = state.device?.preset?.index ?? -1;
+/* ==================== LIBRARY & PRESET/BANK ORGANIZER ==================== */
+const libOrg = {
+  active: true,
+  clickPick: false,    // false = click loads preset & drag organizes; true = click source -> click target
+  mode: "swap",        // "swap" | "move" | "copy"
+  selectedSlot: null,
+  selectedBank: null,
+  busy: false,
+};
+
+function populateLibOrganizerSelects() {
+  const fromS = $("libOrgFromSlot");
+  const toS = $("libOrgToSlot");
+  const fromB = $("libOrgFromBank");
+  const toB = $("libOrgToBank");
+  if (!fromS || !toS || !fromB || !toB) return;
+
+  const prevFS = fromS.value || "0";
+  const prevTS = toS.value || "1";
+  const prevFB = fromB.value || "1";
+  const prevTB = toB.value || "2";
   const names = state.presetNames || {};
-  const hasRangeNames = Object.keys(names).some((k) => Number(k) >= start && Number(k) < start + 32);
-  if (hasRangeNames) {
-    grid.innerHTML = "";
-    for (let s = start; s < start + 32; s++) {
-      const pos = slotLabel(s);
-      const nm = names[String(s)] || "—";
-      const item = document.createElement("div");
-      item.className = "lib-item" + (s === curIdx ? " current" : "");
-      item.innerHTML = `<span class="lib-pos">${pos}</span><span class="lib-name">${escHtml(nm)}</span>`;
-      item.addEventListener("click", async () => {
-        try {
-          resetToneHistory();
-          state.device = await api("/api/preset/select", { method: "POST", body: { slot: s } });
-          renderAll();
-          toast(`Cargado ${pos} · ${state.device.preset.name}`, "ok");
-          switchTab("editor");
-        } catch (err) { toast(err.message, "error"); }
-      });
-      grid.appendChild(item);
-    }
+
+  const slotOpts = [];
+  for (let s = 0; s < 256; s++) {
+    const nm = names[String(s)] ? ` · ${names[String(s)]}` : "";
+    slotOpts.push(`<option value="${s}">${slotLabel(s)}${escHtml(nm)}</option>`);
+  }
+  const slotHtml = slotOpts.join("");
+  fromS.innerHTML = slotHtml;
+  toS.innerHTML = slotHtml;
+  fromS.value = prevFS;
+  toS.value = prevTS;
+
+  const bankOpts = [];
+  for (let b = 1; b <= 64; b++) {
+    const s0 = (b - 1) * 4;
+    const firstNm = names[String(s0)] ? ` (${names[String(s0)]}…)` : "";
+    bankOpts.push(`<option value="${b}">Banco ${String(b).padStart(2, "0")} [${slotLabel(s0)}–${slotLabel(s0 + 3)}]${escHtml(firstNm)}</option>`);
+  }
+  const bankHtml = bankOpts.join("");
+  fromB.innerHTML = bankHtml;
+  toB.innerHTML = bankHtml;
+  fromB.value = prevFB;
+  toB.value = prevTB;
+}
+
+function setLibOrgHint(msg) {
+  const el = $("libOrgHint");
+  if (el) el.textContent = msg;
+}
+
+async function executePresetOrganize(action, fromSlot, toSlot) {
+  if (libOrg.busy) return;
+  const fs = Number(fromSlot);
+  const ts = Number(toSlot);
+  if (!Number.isInteger(fs) || !Number.isInteger(ts) || fs === ts) {
+    toast("Elegí dos presets distintos", "error");
     return;
   }
-  if (state.device?.connected && !state.device?.offlineMode) {
-    void loadLibraryRange();
+  const incScenes = Boolean($("libOrgIncludeScenes")?.checked ?? true);
+  libOrg.busy = true;
+  libOrg.selectedSlot = null;
+  libOrg.selectedBank = null;
+  const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
+  setLibOrgHint(`${actLabel} ${slotLabel(fs)} → ${slotLabel(ts)} en la GP-200...`);
+  try {
+    const res = await api("/api/presets/organize", {
+      method: "POST",
+      body: { action, fromSlot: fs, toSlot: ts, includeScenes: incScenes },
+    });
+    if (res.names) state.presetNames = res.names;
+    state.presetCache = {};
+    if (res.state) state.device = res.state;
+    renderAll();
+    populateLibOrganizerSelects();
+    renderLibraryFromCacheOrLoad();
+    const scTxt = res.scenesMoved ? ` · ${res.scenesMoved} con Escenas` : "";
+    const verb = action === "copy" ? "Copiado" : action === "move" ? "Movido" : "Intercambiados";
+    toast(`${verb}: ${slotLabel(fs)} → ${slotLabel(ts)} (${res.movedCount} slot${res.movedCount === 1 ? "" : "s"}${scTxt})`, "ok");
+    setLibOrgHint("Listo · Respaldo automático guardado en backups/organizer/. Arrastrá o elegí otro movimiento.");
+  } catch (err) {
+    toast(err.message, "error");
+    setLibOrgHint("Error: " + err.message);
+  } finally {
+    libOrg.busy = false;
   }
 }
 
-async function loadLibraryRange() {
-  const start = Number($("libBankRange").value);
-  const grid = $("libraryGrid");
-  grid.innerHTML = `<div class="hint">Leyendo 32 presets desde la GP-200...</div>`;
+async function executeBankOrganize(action, fromBank, toBank) {
+  if (libOrg.busy) return;
+  const fb = Number(fromBank);
+  const tb = Number(toBank);
+  if (!Number.isInteger(fb) || !Number.isInteger(tb) || fb === tb) {
+    toast("Elegí dos bancos distintos (01–64)", "error");
+    return;
+  }
+  const incScenes = Boolean($("libOrgIncludeScenes")?.checked ?? true);
+  const bStr = (n) => String(n).padStart(2, "0");
+  libOrg.busy = true;
+  libOrg.selectedSlot = null;
+  libOrg.selectedBank = null;
+  const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
+  setLibOrgHint(`${actLabel} Banco ${bStr(fb)} → Banco ${bStr(tb)} (4 presets por banco)...`);
   try {
-    const res = await api(`/api/library?start=${start}&count=32`);
-    grid.innerHTML = "";
-    const curIdx = state.device?.preset?.index ?? -1;
-    res.presets.forEach((pr) => {
+    const res = await api("/api/banks/organize", {
+      method: "POST",
+      body: { action, fromBank: fb, toBank: tb, includeScenes: incScenes },
+    });
+    if (res.names) state.presetNames = res.names;
+    state.presetCache = {};
+    if (res.state) state.device = res.state;
+    renderAll();
+    populateLibOrganizerSelects();
+    renderLibraryFromCacheOrLoad();
+    const scTxt = res.scenesMoved ? ` · ${res.scenesMoved} con Escenas` : "";
+    const verb = action === "copy" ? "Banco copiado" : action === "move" ? "Banco movido" : "Bancos intercambiados";
+    toast(`${verb}: Banco ${bStr(fb)} → Banco ${bStr(tb)} (${res.movedCount} presets${scTxt})`, "ok");
+    setLibOrgHint("Listo · Respaldo automático guardado en backups/organizer/.");
+  } catch (err) {
+    toast(err.message, "error");
+    setLibOrgHint("Error: " + err.message);
+  } finally {
+    libOrg.busy = false;
+  }
+}
+
+function renderLibraryItems(presets, start) {
+  const grid = $("libraryGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  const curIdx = state.device?.preset?.index ?? -1;
+  grid.classList.toggle("org-banks-mode", libOrg.active);
+
+  if (!libOrg.active) {
+    presets.forEach((pr) => {
       const item = document.createElement("div");
       item.className = "lib-item" + (pr.slot === curIdx ? " current" : "");
       item.innerHTML = `<span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span>`;
@@ -6192,6 +6285,161 @@ async function loadLibraryRange() {
       });
       grid.appendChild(item);
     });
+    return;
+  }
+
+  // Organizer mode: group 32 slots into 8 visual Bank cards (4 presets each) with Drag & Drop + Click-to-Swap/Move/Copy
+  const bySlot = new Map(presets.map((p) => [p.slot, p]));
+  const firstBank = Math.floor(start / 4) + 1;
+  for (let b = firstBank; b < firstBank + 8; b++) {
+    const card = document.createElement("div");
+    card.className = "lib-bank-card" + (libOrg.selectedBank === b ? " org-selected" : "");
+    card.dataset.bank = String(b);
+
+    const head = document.createElement("div");
+    head.className = "lib-bank-head";
+    head.draggable = true;
+    const bLabel = `BANCO ${String(b).padStart(2, "0")}`;
+    head.innerHTML = `<span class="lib-bank-title"><span class="lib-drag-grip">⋮⋮</span>${bLabel}</span><span class="lib-bank-badge">${libOrg.selectedBank === b ? "ORIGEN · elegí destino" : "Arrastrá o clic"}</span>`;
+
+    head.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("application/x-gp200-bank", String(b));
+      e.dataTransfer.effectAllowed = "move";
+    });
+    head.addEventListener("click", () => {
+      if (libOrg.busy) return;
+      libOrg.selectedSlot = null;
+      if (libOrg.selectedBank === null) {
+        libOrg.selectedBank = b;
+        setLibOrgHint(`Banco ${String(b).padStart(2, "0")} seleccionado como origen · Tocá otro banco para aplicar (${libOrg.mode}).`);
+        renderLibraryItems(presets, start);
+      } else if (libOrg.selectedBank === b) {
+        libOrg.selectedBank = null;
+        setLibOrgHint("Selección cancelada.");
+        renderLibraryItems(presets, start);
+      } else {
+        void executeBankOrganize(libOrg.mode, libOrg.selectedBank, b);
+      }
+    });
+
+    card.addEventListener("dragover", (e) => {
+      if (e.dataTransfer.types.includes("application/x-gp200-bank")) {
+        e.preventDefault();
+        card.classList.add("org-over");
+      }
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("org-over"));
+    card.addEventListener("drop", (e) => {
+      card.classList.remove("org-over");
+      const rawBank = e.dataTransfer.getData("application/x-gp200-bank");
+      if (rawBank) {
+        e.preventDefault();
+        const fb = Number(rawBank);
+        if (fb && fb !== b) void executeBankOrganize(libOrg.mode, fb, b);
+      }
+    });
+
+    const slotsWrap = document.createElement("div");
+    slotsWrap.className = "lib-bank-slots";
+    const s0 = (b - 1) * 4;
+    for (let k = 0; k < 4; k++) {
+      const s = s0 + k;
+      const pr = bySlot.get(s) || { slot: s, position: slotLabel(s), name: "—" };
+      const item = document.createElement("div");
+      item.className = "lib-item org-draggable"
+        + (s === curIdx ? " current" : "")
+        + (libOrg.selectedSlot === s ? " org-selected" : "");
+      item.draggable = true;
+      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span>`;
+
+      item.addEventListener("dragstart", (e) => {
+        e.stopPropagation();
+        e.dataTransfer.setData("application/x-gp200-slot", String(s));
+        e.dataTransfer.effectAllowed = "move";
+      });
+      item.addEventListener("dragover", (e) => {
+        if (e.dataTransfer.types.includes("application/x-gp200-slot")) {
+          e.preventDefault();
+          e.stopPropagation();
+          item.classList.add("org-over");
+        }
+      });
+      item.addEventListener("dragleave", () => item.classList.remove("org-over"));
+      item.addEventListener("drop", (e) => {
+        item.classList.remove("org-over");
+        const rawSlot = e.dataTransfer.getData("application/x-gp200-slot");
+        if (rawSlot !== "") {
+          e.preventDefault();
+          e.stopPropagation();
+          const fs = Number(rawSlot);
+          if (Number.isInteger(fs) && fs !== s) void executePresetOrganize(libOrg.mode, fs, s);
+        }
+      });
+      item.addEventListener("click", async () => {
+        if (libOrg.busy) return;
+        if (!libOrg.clickPick) {
+          try {
+            resetToneHistory();
+            state.device = await api("/api/preset/select", { method: "POST", body: { slot: s } });
+            renderAll();
+            toast(`Cargado ${pr.position} · ${state.device.preset.name}`, "ok");
+            switchTab("editor");
+          } catch (err) { toast(err.message, "error"); }
+          return;
+        }
+        libOrg.selectedBank = null;
+        if (libOrg.selectedSlot === null) {
+          libOrg.selectedSlot = s;
+          setLibOrgHint(`Preset ${pr.position} seleccionado como origen · Tocá el destino para aplicar (${libOrg.mode}).`);
+          renderLibraryItems(presets, start);
+        } else if (libOrg.selectedSlot === s) {
+          libOrg.selectedSlot = null;
+          setLibOrgHint("Selección cancelada.");
+          renderLibraryItems(presets, start);
+        } else {
+          void executePresetOrganize(libOrg.mode, libOrg.selectedSlot, s);
+        }
+      });
+      slotsWrap.appendChild(item);
+    }
+
+    card.appendChild(head);
+    card.appendChild(slotsWrap);
+    grid.appendChild(card);
+  }
+}
+
+function renderLibraryFromCacheOrLoad() {
+  const grid = $("libraryGrid");
+  if (!grid) return;
+  const start = Number($("libBankRange")?.value || 0);
+  const names = state.presetNames || {};
+  const hasRangeNames = Object.keys(names).some((k) => Number(k) >= start && Number(k) < start + 32);
+  if (libOrg.active) populateLibOrganizerSelects();
+  if (hasRangeNames) {
+    const presets = [];
+    for (let s = start; s < start + 32; s++) {
+      presets.push({ slot: s, position: slotLabel(s), name: names[String(s)] || "—" });
+    }
+    renderLibraryItems(presets, start);
+    return;
+  }
+  if (state.device?.connected && !state.device?.offlineMode) {
+    void loadLibraryRange();
+  }
+}
+
+async function loadLibraryRange() {
+  const start = Number($("libBankRange").value);
+  const grid = $("libraryGrid");
+  grid.innerHTML = `<div class="hint">Leyendo 32 presets desde la GP-200...</div>`;
+  try {
+    const res = await api(`/api/library?start=${start}&count=32`);
+    if (res.presets) {
+      res.presets.forEach((pr) => { state.presetNames[String(pr.slot)] = pr.name; });
+      if (libOrg.active) populateLibOrganizerSelects();
+      renderLibraryItems(res.presets, start);
+    }
   } catch (err) { grid.innerHTML = `<div class="hint">Error: ${escHtml(err.message)}</div>`; }
 }
 
@@ -6614,9 +6862,9 @@ function switchGlobalSec(name) {
   if (name === "eq") requestAnimationFrame(() => state.settings?.eqMap && drawEqSvg(state.settings.eqMap));
 }
 
-async function connectAndSync() {
+async function connectAndSync(manual = false) {
   try {
-    $("connSubtitle").textContent = "Conectando a la GP-200 por ALSA raw MIDI...";
+    $("connSubtitle").textContent = "Conectando a la GP-200 por USB-MIDI...";
     state.device = await api("/api/connect", { method: "POST" });
     state.catalog = await api("/api/catalog");
     rememberSnapshot(state.device);
@@ -6624,6 +6872,8 @@ async function connectAndSync() {
     toast(`Conectada · ${state.device.preset.position} ${state.device.preset.name}`, "ok");
   } catch (err) {
     $("connDot").classList.remove("online");
+    const rawMsg = String(err?.message || "No se pudo conectar con la GP-200");
+    const isActionableErr = /ocupad|timeout|bootloader|update|falló|código|permiso|sysex/i.test(rawMsg);
     // Auto-enter Offline Studio so the user can create/edit presets anywhere without the GP-200!
     try {
       state.catalog = await api("/api/catalog");
@@ -6631,10 +6881,15 @@ async function connectAndSync() {
       if (namesRes.names) state.presetNames = namesRes.names;
       state.device = await api("/api/offline/enter", { method: "POST", body: { mode: "new" } });
       renderAll();
-      toast("GP-200 no detectada · Modo Offline Studio listo para crear o editar presets", "ok");
+      if (manual || isActionableErr) {
+        $("connSubtitle").textContent = rawMsg;
+        toast(rawMsg, "error");
+      } else {
+        toast("GP-200 no detectada · Modo Offline Studio listo para crear o editar presets", "ok");
+      }
     } catch (_) {
-      $("connSubtitle").textContent = "Desconectada: " + err.message;
-      toast(err.message, "error");
+      $("connSubtitle").textContent = "Desconectada: " + rawMsg;
+      toast(rawMsg, "error");
     }
   }
 }
@@ -6644,7 +6899,7 @@ function wireEvents() {
   document.querySelectorAll(".gnav-btn").forEach((b) => b.addEventListener("click", () => switchGlobalSec(b.dataset.gsec)));
   $("btnReloadGlobal").addEventListener("click", loadGlobalSettings);
 
-  $("btnReconnect").addEventListener("click", connectAndSync);
+  $("btnReconnect").addEventListener("click", () => connectAndSync(true));
   $("btnRefresh").addEventListener("click", async () => {
     try {
       state.device = await api("/api/state");
@@ -8225,6 +8480,47 @@ function wireEvents() {
   /* Library & Firmware */
   $("btnLoadLibRange").addEventListener("click", loadLibraryRange);
   $("libBankRange")?.addEventListener("change", renderLibraryFromCacheOrLoad);
+  $("btnLibOrganizeToggle")?.addEventListener("click", () => {
+    libOrg.active = !libOrg.active;
+    libOrg.selectedSlot = null;
+    libOrg.selectedBank = null;
+    $("btnLibOrganizeToggle")?.classList.toggle("active", libOrg.active);
+    $("libOrganizerPanel")?.classList.toggle("hidden", !libOrg.active);
+    if (libOrg.active) populateLibOrganizerSelects();
+    renderLibraryFromCacheOrLoad();
+  });
+  $("btnLibOrgClickMode")?.addEventListener("click", () => {
+    libOrg.clickPick = !libOrg.clickPick;
+    libOrg.selectedSlot = null;
+    libOrg.selectedBank = null;
+    $("btnLibOrgClickMode")?.classList.toggle("active", libOrg.clickPick);
+    setLibOrgHint(
+      libOrg.clickPick
+        ? "Modo Clic→Clic activo: hacé clic en el preset o banco origen y luego en el destino."
+        : "Clic en un preset lo carga · Arrastrá cualquier preset o banco (⋮⋮) sobre otro para reorganizar."
+    );
+    renderLibraryFromCacheOrLoad();
+  });
+  document.querySelectorAll(".lib-org-mode").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      libOrg.mode = btn.dataset.orgmode || "swap";
+      document.querySelectorAll(".lib-org-mode").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
+  $("btnLibOrgPresetGo")?.addEventListener("click", () => {
+    void executePresetOrganize(
+      $("libOrgPresetAct")?.value || "swap",
+      $("libOrgFromSlot")?.value,
+      $("libOrgToSlot")?.value
+    );
+  });
+  $("btnLibOrgBankGo")?.addEventListener("click", () => {
+    void executeBankOrganize(
+      $("libOrgBankAct")?.value || "swap",
+      $("libOrgFromBank")?.value,
+      $("libOrgToBank")?.value
+    );
+  });
   $("btnFullBackup").addEventListener("click", () => runFullBackup($("libStatusBox")));
 
   /* Native Presets + Scenes Full Backup with live progress & ZIP */

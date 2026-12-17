@@ -3001,6 +3001,15 @@ class Gp200Device:
             if idle != 1:
                 raise IOError("Detené primero la batería y el looper antes de guardar en Flash.")
             old = self._drum_bank_read_all(g)
+            # Safety backup of the current 100-slot drum bank before flashing
+            try:
+                ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                bdir = os.path.join(BACKUP_ROOT, "drum-banks")
+                os.makedirs(bdir, exist_ok=True)
+                with open(os.path.join(bdir, f"drum_bank_{ts}_before_slot{slot:02d}.bin"), "wb") as bf:
+                    bf.write(old)
+            except OSError:
+                pass
             wanted = bytearray(old)
             wanted[slot * cap : (slot + 1) * cap] = padded
             if wanted == old:
@@ -4184,3 +4193,211 @@ class Gp200Device:
                 raise IOError(f"Commit de Escenas rechazado por la GP-200 (status={mst}).")
             self._wait_idle()
             return self.get_full_state()
+
+    # ---------- PRESET & BANK ORGANIZER ----------
+    def _backup_organizer_packages(self, pkgs: list[dict], tag: str) -> str:
+        ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        bdir = os.path.join(BACKUP_ROOT, "organizer", f"{ts}_{tag}")
+        try:
+            os.makedirs(bdir, exist_ok=True)
+            for pkg in pkgs:
+                s = int(pkg["slot"])
+                doc: PresetDocument = pkg["doc"]
+                safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in (doc.name or "Preset")).strip() or "Preset"
+                base = f"{slot_label(s)}_{safe}"
+                with open(os.path.join(bdir, f"{base}.prst"), "wb") as f:
+                    f.write(doc.to_bytes())
+                if pkg.get("sceneSnap"):
+                    with open(os.path.join(bdir, f"{base}.scenes.bin"), "wb") as sf:
+                        sf.write(pkg["sceneSnap"])
+        except Exception:
+            return ""
+        return bdir
+
+    def _read_slot_package_locked(self, slot: int, include_scenes: bool) -> dict:
+        doc = self._read_saved_doc(slot)
+        snap_bytes: bytes | None = None
+        if include_scenes and self.supports(16) and self.supports(32):
+            try:
+                self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
+                self._wait_idle()
+                raw_snap, _ = self._read_full_scene_snapshot_bytes()
+                presence = struct.unpack_from("<I", raw_snap, 24)[0] if len(raw_snap) >= 28 else 0
+                if presence != 0:
+                    snap_bytes = raw_snap
+            except Exception:
+                snap_bytes = None
+        return {"slot": int(slot), "doc": doc, "sceneSnap": snap_bytes}
+
+    def _write_slot_package_locked(self, target_slot: int, pkg: dict, include_scenes: bool) -> bool:
+        doc: PresetDocument = pkg["doc"]
+        repl = self._build_replacement_records(target_slot, doc)
+        self.midi.write_records(repl)
+        time.sleep(0.14)
+        self._remember_preset_name(target_slot, doc.name, flush=False)
+        snap = pkg.get("sceneSnap")
+        if include_scenes and snap and self.supports(16) and self.supports(32):
+            try:
+                self.midi.write_records([(0x1008, struct.pack("<HH", 0, target_slot))])
+                self._wait_idle()
+                _, live_rev = self._read_full_scene_snapshot_bytes()
+                patched = bytearray(snap)
+                struct.pack_into("<I", patched, 16, int(target_slot))
+                struct.pack_into("<H", patched, 64, int(target_slot) & 0xFFFF)
+                struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
+                final_snap = bytes(patched)
+                st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
+                if st == 0 and token != 0:
+                    ok = True
+                    for off in range(0, len(final_snap), self.max_chunk):
+                        part = final_snap[off : off + self.max_chunk]
+                        cst, _, _, _, _ = self.midi.mxe_request(2, 3, revision=live_rev, arg0=off, arg1=token, payload=part)
+                        if cst != 0:
+                            ok = False
+                            break
+                    if ok:
+                        mst, _, _, _, _ = self.midi.mxe_request(2, 4, revision=live_rev, arg0=0, arg1=token)
+                        if mst == 0:
+                            self._wait_idle()
+                            return True
+            except Exception:
+                return False
+        return False
+
+    def organize_presets(self, action: str, from_slot: int, to_slot: int, include_scenes: bool = True) -> dict:
+        """Swap, copy, or shift-move presets across GP-200 flash slots with automatic pre-backup."""
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 en vivo para mover o intercambiar presets.")
+        act = (action or "swap").strip().lower()
+        if act not in ("swap", "copy", "move"):
+            raise ValueError("Acción inválida (usá swap, copy o move).")
+        src = int(from_slot)
+        dst = int(to_slot)
+        if not (0 <= src <= 255 and 0 <= dst <= 255):
+            raise ValueError("Slot fuera de rango (0..255).")
+        if src == dst:
+            raise ValueError("El preset de origen y el de destino son el mismo.")
+        if act == "move" and abs(dst - src) > 32:
+            raise ValueError("Para mover desplazando más de 32 presets usá 'Intercambiar' o mové por bancos.")
+
+        with self.midi.lock:
+            if act == "swap":
+                read_slots = [src, dst]
+                plan = [(dst, src), (src, dst)]
+            elif act == "copy":
+                read_slots = [src, dst]
+                plan = [(dst, src)]
+            else:  # move (insert + shift)
+                if src < dst:
+                    span = list(range(src, dst + 1))
+                    read_slots = span
+                    plan = [(s, s + 1) for s in range(src, dst)] + [(dst, src)]
+                else:
+                    span = list(range(dst, src + 1))
+                    read_slots = span
+                    plan = [(dst, src)] + [(s, s - 1) for s in range(dst + 1, src + 1)]
+
+            pkgs: dict[int, dict] = {}
+            for s in read_slots:
+                pkgs[s] = self._read_slot_package_locked(s, include_scenes=bool(include_scenes))
+
+            backup_dir = self._backup_organizer_packages(
+                list(pkgs.values()),
+                f"preset_{act}_{slot_label(src)}_to_{slot_label(dst)}",
+            )
+
+            scenes_moved = 0
+            for target_slot, source_slot in plan:
+                if self._write_slot_package_locked(target_slot, pkgs[source_slot], include_scenes=bool(include_scenes)):
+                    scenes_moved += 1
+
+            self._save_preset_names_cache()
+            # Reload destination slot into active RAM so pedal UI matches flash immediately
+            self.midi.write_records([(0x1008, struct.pack("<HH", 0, dst))])
+            self._wait_idle()
+            state = self.get_full_state()
+            return {
+                "ok": True,
+                "action": act,
+                "fromSlot": src,
+                "toSlot": dst,
+                "fromLabel": slot_label(src),
+                "toLabel": slot_label(dst),
+                "movedCount": len(plan),
+                "scenesMoved": scenes_moved,
+                "backupDir": backup_dir,
+                "names": dict(self.preset_names),
+                "state": state,
+            }
+
+    def organize_banks(self, action: str, from_bank: int, to_bank: int, include_scenes: bool = True) -> dict:
+        """Swap, copy, or shift-move whole 4-preset banks (1..64) with automatic pre-backup."""
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 en vivo para mover o intercambiar bancos.")
+        act = (action or "swap").strip().lower()
+        if act not in ("swap", "copy", "move"):
+            raise ValueError("Acción inválida (usá swap, copy o move).")
+        fb = int(from_bank)
+        tb = int(to_bank)
+        if not (1 <= fb <= 64 and 1 <= tb <= 64):
+            raise ValueError("Número de banco fuera de rango (1..64).")
+        if fb == tb:
+            raise ValueError("El banco de origen y el de destino son el mismo.")
+        if act == "move" and abs(tb - fb) > 8:
+            raise ValueError("Para mover desplazando más de 8 bancos (32 presets) usá 'Intercambiar bancos'.")
+
+        def bank_slots(b: int) -> list[int]:
+            base = (b - 1) * 4
+            return [base, base + 1, base + 2, base + 3]
+
+        with self.midi.lock:
+            if act == "swap":
+                banks_to_read = [fb, tb]
+                bank_plan = [(tb, fb), (fb, tb)]
+            elif act == "copy":
+                banks_to_read = [fb, tb]
+                bank_plan = [(tb, fb)]
+            else:  # move (insert bank + shift intermediate banks)
+                if fb < tb:
+                    banks_to_read = list(range(fb, tb + 1))
+                    bank_plan = [(b, b + 1) for b in range(fb, tb)] + [(tb, fb)]
+                else:
+                    banks_to_read = list(range(tb, fb + 1))
+                    bank_plan = [(tb, fb)] + [(b, b - 1) for b in range(tb + 1, fb + 1)]
+
+            pkgs: dict[int, dict] = {}
+            for b in banks_to_read:
+                for s in bank_slots(b):
+                    pkgs[s] = self._read_slot_package_locked(s, include_scenes=bool(include_scenes))
+
+            backup_dir = self._backup_organizer_packages(
+                list(pkgs.values()),
+                f"bank_{act}_{fb:02d}_to_{tb:02d}",
+            )
+
+            slot_plan: list[tuple[int, int]] = []
+            for dst_b, src_b in bank_plan:
+                for dst_s, src_s in zip(bank_slots(dst_b), bank_slots(src_b)):
+                    slot_plan.append((dst_s, src_s))
+
+            scenes_moved = 0
+            for dst_s, src_s in slot_plan:
+                if self._write_slot_package_locked(dst_s, pkgs[src_s], include_scenes=bool(include_scenes)):
+                    scenes_moved += 1
+
+            self._save_preset_names_cache()
+            target_first = (tb - 1) * 4
+            self.midi.write_records([(0x1008, struct.pack("<HH", 0, target_first))])
+            self._wait_idle()
+            state = self.get_full_state()
+            return {
+                "ok": True,
+                "action": act,
+                "fromBank": fb,
+                "toBank": tb,
+                "movedCount": len(slot_plan),
+                "scenesMoved": scenes_moved,
+                "backupDir": backup_dir,
+                "names": dict(self.preset_names),
+                "state": state,
+            }

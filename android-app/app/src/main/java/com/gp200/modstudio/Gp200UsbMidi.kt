@@ -979,6 +979,68 @@ class Gp200UsbMidi(private val context: Context) {
         sendFrames(encodeFrames(0x12, records))
     }
 
+    private fun readSavedSlotRecordsLocked(slot: Int): List<Pair<Int, ByteArray>> {
+        val s = slot.coerceIn(0, 255)
+        val ctx = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(1).putShort(s.toShort()).array()
+        val rng = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(s.toShort()).putShort(s.toShort()).array()
+        val recs = exchangeRecords(0x11, listOf(0 to ctx, 1 to rng), 2600L) { rs ->
+            val hasGen = rs.any { it.first == 2 && it.second.size == 88 && (ByteBuffer.wrap(it.second).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == s }
+            val effCnt = rs.count { it.first == 20 && it.second.size == 68 }
+            hasGen && effCnt == 11
+        } ?: throw RuntimeException("Timeout leyendo preset guardado en slot $s.")
+        return recs.filter { it.first != 0 && it.first != 1 }
+    }
+
+    private fun writeSavedSlotRecordsLocked(targetSlot: Int, recs: List<Pair<Int, ByteArray>>) {
+        val slot = targetSlot.coerceIn(0, 255)
+        val out = mutableListOf<Pair<Int, ByteArray>>()
+        val ctrls = HashMap<Int, ByteArray>()
+        for ((rtype, rawVal) in recs) {
+            val buf = rawVal.copyOf()
+            if ((rtype == 2 || rtype == 8) && buf.size >= 2) {
+                ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
+            }
+            if (rtype == 15 && buf.isNotEmpty()) {
+                ctrls[buf[0].toInt() and 0xFF] = buf
+                continue
+            }
+            out.add(rtype to buf)
+        }
+        for (idx in 0 until 8) {
+            val c = ctrls[idx] ?: ByteArray(8).also { it[0] = idx.toByte() }
+            out.add(15 to c)
+        }
+        val ctx = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).put(1.toByte()).put(0.toByte()).putShort(slot.toShort()).array()
+        val rng = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(slot.toShort()).putShort(slot.toShort()).array()
+        val all = ArrayList<Pair<Int, ByteArray>>(out.size + 2)
+        all.add(0 to ctx)
+        all.add(1 to rng)
+        all.addAll(out)
+        writeRecords(all)
+        Thread.sleep(160)
+    }
+
+    private fun organizeSlotsLocked(plan: List<Pair<Int, Int>>, readSlots: List<Int>, finalSelectSlot: Int): JSONObject {
+        val snap = HashMap<Int, List<Pair<Int, ByteArray>>>()
+        for (s in readSlots.distinct()) {
+            snap[s] = readSavedSlotRecordsLocked(s)
+        }
+        for ((dst, src) in plan) {
+            val recs = snap[src] ?: continue
+            writeSavedSlotRecordsLocked(dst, recs)
+        }
+        val sel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(finalSelectSlot.coerceIn(0, 255).toShort()).array()
+        writeRecords(listOf(0x1008 to sel))
+        Thread.sleep(120)
+        val st = readFullStateLocked()
+        return JSONObject().apply {
+            put("ok", true)
+            put("movedCount", plan.size)
+            put("scenesMoved", 0)
+            put("state", st)
+        }
+    }
+
     private fun buildActivePresetReqFrame(): ByteArray {
         val reqPayload = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
             .putShort(0).putShort(4).putShort(0).putShort(0)
@@ -2384,6 +2446,57 @@ class Gp200UsbMidi(private val context: Context) {
                     writeRecords(listOf(0x2003 to v))
                     Thread.sleep(220)
                     readFullStateLocked()
+                }
+                "/api/presets/organize" -> {
+                    val act = body.optString("action", "swap").lowercase()
+                    val src = body.getInt("fromSlot").coerceIn(0, 255)
+                    val dst = body.getInt("toSlot").coerceIn(0, 255)
+                    if (src == dst) throw IllegalArgumentException("Origen y destino son el mismo preset.")
+                    val readSlots: List<Int>
+                    val plan: List<Pair<Int, Int>>
+                    when (act) {
+                        "swap" -> { readSlots = listOf(src, dst); plan = listOf(dst to src, src to dst) }
+                        "copy" -> { readSlots = listOf(src); plan = listOf(dst to src) }
+                        "move" -> {
+                            if (kotlin.math.abs(dst - src) > 32) throw IllegalArgumentException("Máximo 32 presets al desplazar; usá Intercambiar.")
+                            if (src < dst) {
+                                readSlots = (src..dst).toList()
+                                plan = (src until dst).map { it to (it + 1) } + (dst to src)
+                            } else {
+                                readSlots = (dst..src).toList()
+                                plan = listOf(dst to src) + ((dst + 1)..src).map { it to (it - 1) }
+                            }
+                        }
+                        else -> throw IllegalArgumentException("Acción inválida.")
+                    }
+                    organizeSlotsLocked(plan, readSlots, dst)
+                }
+                "/api/banks/organize" -> {
+                    val act = body.optString("action", "swap").lowercase()
+                    val fb = body.getInt("fromBank").coerceIn(1, 64)
+                    val tb = body.getInt("toBank").coerceIn(1, 64)
+                    if (fb == tb) throw IllegalArgumentException("Origen y destino son el mismo banco.")
+                    fun bSlots(b: Int) = List(4) { (b - 1) * 4 + it }
+                    val banksToRead: List<Int>
+                    val bankPlan: List<Pair<Int, Int>>
+                    when (act) {
+                        "swap" -> { banksToRead = listOf(fb, tb); bankPlan = listOf(tb to fb, fb to tb) }
+                        "copy" -> { banksToRead = listOf(fb); bankPlan = listOf(tb to fb) }
+                        "move" -> {
+                            if (kotlin.math.abs(tb - fb) > 8) throw IllegalArgumentException("Máximo 8 bancos al desplazar; usá Intercambiar.")
+                            if (fb < tb) {
+                                banksToRead = (fb..tb).toList()
+                                bankPlan = (fb until tb).map { it to (it + 1) } + (tb to fb)
+                            } else {
+                                banksToRead = (tb..fb).toList()
+                                bankPlan = listOf(tb to fb) + ((tb + 1)..fb).map { it to (it - 1) }
+                            }
+                        }
+                        else -> throw IllegalArgumentException("Acción inválida.")
+                    }
+                    val readSlots = banksToRead.flatMap { bSlots(it) }
+                    val slotPlan = bankPlan.flatMap { (db, sb) -> bSlots(db).zip(bSlots(sb)) }
+                    organizeSlotsLocked(slotPlan, readSlots, (tb - 1) * 4)
                 }
                 "/api/settings/global" -> {
                     val sel = body.getInt("selector")

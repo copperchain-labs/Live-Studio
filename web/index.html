@@ -8,7 +8,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/styles.css?v=189">
-  <link rel="stylesheet" href="/studio-pro.css?v=269">
+  <link rel="stylesheet" href="/studio-pro.css?v=270">
 </head>
 <body>
   <div class="ambient-glow" id="ambientGlow"></div>
@@ -1074,8 +1074,53 @@
               <option value="224">Bancos 57–64 (57-A a 64-D)</option>
             </select>
             <button class="btn btn-ghost btn-sm" id="btnLoadLibRange">Leer rango</button>
+            <button class="btn btn-ghost btn-sm active" id="btnLibOrganizeToggle" title="Mostrar u ocultar el panel de organizar presets y bancos">⇄ Organizar</button>
             <button class="btn btn-ghost btn-sm" id="btnFullBackup" title="Respaldo rápido solo de archivos .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Solo Presets (256)</button>
             <button class="btn btn-primary btn-sm" id="btnFullBackupScenes" title="Respalda los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Backup Presets + Escenas</button>
+          </div>
+        </div>
+        <div class="lib-org-panel" id="libOrganizerPanel">
+          <div class="lib-org-top">
+            <div>
+              <strong>Organizador de Presets y Bancos</strong>
+              <div class="hint" id="libOrgHint">Clic en un preset lo carga · Arrastrá cualquier preset o banco (⋮⋮) sobre otro para reorganizar · Respaldo automático antes de cada cambio.</div>
+            </div>
+            <div class="lib-org-modes">
+              <span class="hint">Al arrastrar:</span>
+              <button type="button" class="btn btn-ghost btn-sm lib-org-mode active" data-orgmode="swap">⇄ Intercambiar</button>
+              <button type="button" class="btn btn-ghost btn-sm lib-org-mode" data-orgmode="move">↕ Mover / Desplazar</button>
+              <button type="button" class="btn btn-ghost btn-sm lib-org-mode" data-orgmode="copy">⧉ Copiar</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnLibOrgClickMode" title="Permite elegir origen y destino haciendo clic sin arrastrar">Modo Clic→Clic</button>
+              <label class="lib-org-check"><input type="checkbox" id="libOrgIncludeScenes" checked /> Incluir Escenas</label>
+            </div>
+          </div>
+          <div class="lib-org-quick-grid">
+            <div class="lib-org-quick-box">
+              <span class="lib-org-tag">PRESET (01-A .. 64-D)</span>
+              <div class="lib-org-controls">
+                <select id="libOrgFromSlot" class="select-sm"></select>
+                <select id="libOrgPresetAct" class="select-sm">
+                  <option value="swap">⇄ Intercambiar con</option>
+                  <option value="move">↕ Mover (desplazar) a</option>
+                  <option value="copy">⧉ Copiar sobre</option>
+                </select>
+                <select id="libOrgToSlot" class="select-sm"></select>
+                <button type="button" class="btn btn-accent btn-sm" id="btnLibOrgPresetGo">Aplicar</button>
+              </div>
+            </div>
+            <div class="lib-org-quick-box">
+              <span class="lib-org-tag">BANCO ENTERO (4 PRESETS)</span>
+              <div class="lib-org-controls">
+                <select id="libOrgFromBank" class="select-sm"></select>
+                <select id="libOrgBankAct" class="select-sm">
+                  <option value="swap">⇄ Intercambiar con</option>
+                  <option value="move">↕ Mover (desplazar) a</option>
+                  <option value="copy">⧉ Copiar sobre</option>
+                </select>
+                <select id="libOrgToBank" class="select-sm"></select>
+                <button type="button" class="btn btn-accent btn-sm" id="btnLibOrgBankGo">Aplicar</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="lib-backup-box hidden" id="libBackupBox">
@@ -1930,8 +1975,8 @@
   <script src="/pedal-art.js?v=205"></script>
   <script src="/i18n.js?v=177"></script>
   <script src="/gear-info.js?v=203"></script>
-  <script src="/app.js?v=248"></script>
+  <script src="/app.js?v=249"></script>
   <script src="/pc-studio.js?v=177"></script>
-  <script src="/studio-pro.js?v=239"></script>
+  <script src="/studio-pro.js?v=240"></script>
 </body>
 </html>

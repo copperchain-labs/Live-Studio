@@ -1528,6 +1528,8 @@
     mountZoomBar();
     mountGridPickerBtn();
     hookInspector();
+    mountPcUpdateNotice();
+    mountUniversalFileDrop();
     setTimeout(() => {
       const st = getAppState();
       if (st?.prefs && st.prefs.knobStyle === "glyph") {
@@ -1538,4 +1540,102 @@
       dressPhysicalInspector();
     }, 650);
   });
+
+  /* ---- PC Auto-Update Notice (checks /api/app/update-check silently) ---- */
+  function mountPcUpdateNotice() {
+    setTimeout(async () => {
+      try {
+        const res = await fetch("/api/app/update-check").then((r) => r.json());
+        if (!res || !res.updateAvailable) return;
+        const bar = document.querySelector(".hdr-actions, header .row-gap");
+        if (!bar || document.getElementById("pcUpdatePill")) return;
+        const a = document.createElement("a");
+        a.id = "pcUpdatePill";
+        a.className = "pc-update-pill";
+        a.href = res.portalUrl || "https://copperchain-labs.github.io/";
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = `Disponible v${res.remoteVersion} (build ${res.remoteBuild}) · Tu versión: v${res.currentVersion} (build ${res.currentBuild})`;
+        a.textContent = `↑ Nueva v${res.remoteVersion} (b${res.remoteBuild})`;
+        bar.insertBefore(a, bar.firstChild);
+      } catch (_) {}
+    }, 2200);
+  }
+
+  /* ---- PC Universal Drag & Drop (.prst / .gpscene / .nam / .wav / .bin) ---- */
+  function mountUniversalFileDrop() {
+    if (document.getElementById("pcUniversalDropOverlay")) return;
+    const ov = document.createElement("div");
+    ov.id = "pcUniversalDropOverlay";
+    ov.className = "pc-drop-overlay";
+    ov.innerHTML = `
+      <div class="pc-drop-card">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#e3a857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <strong>Soltá tu archivo en Live Studio</strong>
+        <span>Se detecta automáticamente el tipo y se carga en su sección</span>
+        <div class="pc-drop-chips"><em>.prst</em><em>.gpscene</em><em>.nam</em><em>.wav (IR)</em><em>.bin (FW)</em></div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    let dragDepth = 0;
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
+    const hide = () => { dragDepth = 0; ov.classList.remove("visible"); };
+
+    window.addEventListener("dragenter", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth++;
+      ov.classList.add("visible");
+    });
+    window.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    });
+    window.addEventListener("dragleave", (e) => {
+      if (!hasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) ov.classList.remove("visible");
+    });
+    window.addEventListener("drop", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      hide();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const low = (file.name || "").toLowerCase();
+      const feedInput = (inputId, tabName) => {
+        if (tabName) document.querySelector(`.tab[data-tab="${tabName}"]`)?.click();
+        const inp = document.getElementById(inputId);
+        if (!inp) return false;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      };
+      if (low.endsWith(".prst")) {
+        if (feedInput("offImportFile", "editor")) window.toast?.(`Importando preset: ${file.name}`, "ok");
+      } else if (low.endsWith(".gpscene")) {
+        if (feedInput("sceneImportFile", "editor")) window.toast?.(`Importando escenas: ${file.name}`, "ok");
+      } else if (low.endsWith(".nam")) {
+        if (feedInput("quickCaptureInput", "nam")) window.toast?.(`Cargando captura NAM: ${file.name}`, "ok");
+      } else if (low.endsWith(".wav") || low.endsWith(".ir")) {
+        if (feedInput("quickIrInput", "nam")) window.toast?.(`Cargando impulso IR: ${file.name}`, "ok");
+      } else if (low.endsWith(".bin")) {
+        document.querySelector('.tab[data-tab="firmware"]')?.click();
+        document.querySelector('.fw-source-card[data-fwmode="manual"]')?.click();
+        setTimeout(() => {
+          if (feedInput("fwFlashFileInput", null)) window.toast?.(`Verificando firmware: ${file.name}`, "ok");
+        }, 120);
+      } else {
+        window.toast?.(`Formato no reconocido (${file.name}). Usá .prst, .gpscene, .nam, .wav o .bin.`, "error");
+      }
+    });
+  }
 })();

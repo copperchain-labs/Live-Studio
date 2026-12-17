@@ -352,12 +352,14 @@ def _winmm_query_dev_interface(winmm, is_input: bool, dev_idx: int) -> str:
     DRV_QUERYDEVICEINTERFACESIZE = 0x0802
     fn = winmm.midiInMessage if is_input else winmm.midiOutMessage
     try:
+        fn.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t]
+        fn.restype = wintypes.UINT
         size = wintypes.DWORD(0)
         rc = fn(ctypes.c_void_p(dev_idx), DRV_QUERYDEVICEINTERFACESIZE, ctypes.byref(size), 0)
         if rc != 0 or size.value < 4 or size.value > 4096:
             return ""
         buf = ctypes.create_unicode_buffer(size.value // 2 + 2)
-        rc2 = fn(ctypes.c_void_p(dev_idx), DRV_QUERYDEVICEINTERFACE, buf, size.value)
+        rc2 = fn(ctypes.c_void_p(dev_idx), DRV_QUERYDEVICEINTERFACE, ctypes.byref(buf), size.value)
         if rc2 != 0:
             return ""
         return (buf.value or "").lower()
@@ -371,8 +373,17 @@ def _detect_usb_mode_windows() -> dict:
     from ctypes import wintypes
 
     winmm = ctypes.windll.winmm
+    winmm.midiInGetNumDevs.argtypes = []
+    winmm.midiInGetNumDevs.restype = wintypes.UINT
+    winmm.midiOutGetNumDevs.argtypes = []
+    winmm.midiOutGetNumDevs.restype = wintypes.UINT
+    winmm.midiInGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.c_void_p, wintypes.UINT]
+    winmm.midiInGetDevCapsW.restype = wintypes.UINT
+    winmm.midiOutGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.c_void_p, wintypes.UINT]
+    winmm.midiOutGetDevCapsW.restype = wintypes.UINT
 
     class MIDIINCAPSW(ctypes.Structure):
+        _pack_ = 1
         _fields_ = [
             ("wMid", wintypes.WORD),
             ("wPid", wintypes.WORD),
@@ -382,6 +393,7 @@ def _detect_usb_mode_windows() -> dict:
         ]
 
     class MIDIOUTCAPSW(ctypes.Structure):
+        _pack_ = 1
         _fields_ = [
             ("wMid", wintypes.WORD),
             ("wPid", wintypes.WORD),
@@ -817,10 +829,10 @@ class WinMmBootloaderIo(BootloaderIo):
         self.h_out = ctypes.c_void_p()
 
         class MIDIHDR(ctypes.Structure):
-            pass
+            _pack_ = 1  # Windows SDK mmeapi.h uses pshpack1.h (112 bytes on Win64, 44 on Win32)
 
         MIDIHDR._fields_ = [
-            ("lpData", ctypes.c_char_p),
+            ("lpData", ctypes.c_void_p),  # MUST be c_void_p: c_char_p truncates SysEx at first 0x00 byte!
             ("dwBufferLength", wintypes.DWORD),
             ("dwBytesRecorded", wintypes.DWORD),
             ("dwUser", ctypes.c_size_t),
@@ -892,10 +904,16 @@ class WinMmBootloaderIo(BootloaderIo):
         for _ in range(16):
             buf = ctypes.create_string_buffer(4096)
             hdr = MIDIHDR()
-            hdr.lpData = ctypes.cast(buf, ctypes.c_char_p)
+            hdr.lpData = ctypes.addressof(buf)
             hdr.dwBufferLength = 4096
-            self._winmm.midiInPrepareHeader(self.h_in, ctypes.byref(hdr), ctypes.sizeof(hdr))
-            self._winmm.midiInAddBuffer(self.h_in, ctypes.byref(hdr), ctypes.sizeof(hdr))
+            rc_p = self._winmm.midiInPrepareHeader(self.h_in, ctypes.byref(hdr), ctypes.sizeof(hdr))
+            if rc_p != 0:
+                self.close()
+                raise IOError(f"WinMM midiInPrepareHeader falló en {self.label} (código {rc_p})")
+            rc_a = self._winmm.midiInAddBuffer(self.h_in, ctypes.byref(hdr), ctypes.sizeof(hdr))
+            if rc_a != 0:
+                self.close()
+                raise IOError(f"WinMM midiInAddBuffer falló en {self.label} (código {rc_a})")
             self._in_bufs.append(buf)
             self._in_hdrs.append(hdr)
         self._winmm.midiInStart(self.h_in)
@@ -995,7 +1013,7 @@ class WinMmBootloaderIo(BootloaderIo):
         if cached is None:
             buf = self._ctypes.create_string_buffer(flen)
             hdr = self._MIDIHDR()
-            hdr.lpData = self._ctypes.cast(buf, self._ctypes.c_char_p)
+            hdr.lpData = self._ctypes.addressof(buf)
             hdr.dwBufferLength = flen
             rc_prep = self._winmm.midiOutPrepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
             if rc_prep != 0:

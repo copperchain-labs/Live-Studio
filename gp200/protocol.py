@@ -48,13 +48,41 @@ def crc32_bytes(data: bytes) -> int:
     return zlib.crc32(data) & 0xFFFFFFFF
 
 
+def _winmm_err_desc(code: int) -> str:
+    """Human-readable Spanish explanation for common Windows WinMM MMRESULT error codes."""
+    table = {
+        1: "error general de WinMM",
+        2: "ID de puerto MIDI inválido o pedalera desconectada",
+        4: "puerto MIDI ocupado por otro programa (cerrá Valeton GP-200 Editor, DAWs o pestañas web MIDI)",
+        7: "sin memoria disponible en el driver MIDI",
+        11: "parámetro o cabecera MIDIHDR inválida",
+        64: "el driver MIDI todavía está procesando buffers",
+        65: "cabecera MIDI no preparada",
+    }
+    msg = table.get(int(code))
+    return f"código {code}: {msg}" if msg else f"código {code}"
+
+
 def _winmm_find_ports() -> tuple[int, int, str]:
     import ctypes
     from ctypes import wintypes
 
     winmm = ctypes.windll.winmm
+    winmm.midiInGetNumDevs.argtypes = []
+    winmm.midiInGetNumDevs.restype = wintypes.UINT
+    winmm.midiOutGetNumDevs.argtypes = []
+    winmm.midiOutGetNumDevs.restype = wintypes.UINT
+    winmm.midiInGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.c_void_p, wintypes.UINT]
+    winmm.midiInGetDevCapsW.restype = wintypes.UINT
+    winmm.midiOutGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.c_void_p, wintypes.UINT]
+    winmm.midiOutGetDevCapsW.restype = wintypes.UINT
+    winmm.midiInMessage.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t]
+    winmm.midiInMessage.restype = wintypes.UINT
+    winmm.midiOutMessage.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t]
+    winmm.midiOutMessage.restype = wintypes.UINT
 
     class MIDIINCAPSW(ctypes.Structure):
+        _pack_ = 1
         _fields_ = [
             ("wMid", wintypes.WORD),
             ("wPid", wintypes.WORD),
@@ -64,6 +92,7 @@ def _winmm_find_ports() -> tuple[int, int, str]:
         ]
 
     class MIDIOUTCAPSW(ctypes.Structure):
+        _pack_ = 1
         _fields_ = [
             ("wMid", wintypes.WORD),
             ("wPid", wintypes.WORD),
@@ -83,7 +112,7 @@ def _winmm_find_ports() -> tuple[int, int, str]:
             if fn(ctypes.c_void_p(idx), 0x0802, ctypes.byref(sz), 0) != 0 or sz.value < 4 or sz.value > 4096:
                 return ""
             buf = ctypes.create_unicode_buffer(sz.value // 2 + 2)
-            if fn(ctypes.c_void_p(idx), 0x0801, buf, sz.value) != 0:
+            if fn(ctypes.c_void_p(idx), 0x0801, ctypes.byref(buf), sz.value) != 0:
                 return ""
             return (buf.value or "").lower()
         except Exception:
@@ -103,36 +132,43 @@ def _winmm_find_ports() -> tuple[int, int, str]:
 
     in_idx, out_idx, dev_name = -1, -1, ""
     saw_boot = False
+    seen_in: list[str] = []
+    seen_out: list[str] = []
     for i in range(winmm.midiInGetNumDevs()):
         caps = MIDIINCAPSW()
         if winmm.midiInGetDevCapsW(i, ctypes.byref(caps), ctypes.sizeof(caps)) == 0:
+            if caps.szPname:
+                seen_in.append(caps.szPname)
             iface = _query_iface(True, i)
             if is_boot(caps.szPname, iface):
                 saw_boot = True
                 continue
-            if is_gp(caps.szPname, iface):
+            if is_gp(caps.szPname, iface) and in_idx < 0:
                 in_idx = i
                 dev_name = caps.szPname
-                break
     for i in range(winmm.midiOutGetNumDevs()):
         caps = MIDIOUTCAPSW()
         if winmm.midiOutGetDevCapsW(i, ctypes.byref(caps), ctypes.sizeof(caps)) == 0:
+            if caps.szPname:
+                seen_out.append(caps.szPname)
             iface = _query_iface(False, i)
             if is_boot(caps.szPname, iface):
                 saw_boot = True
                 continue
-            if is_gp(caps.szPname, iface):
+            if is_gp(caps.szPname, iface) and out_idx < 0:
                 out_idx = i
                 if not dev_name:
                     dev_name = caps.szPname
-                break
     if in_idx < 0 or out_idx < 0:
         if saw_boot:
             raise FileNotFoundError(
                 "La GP-200 está conectada en Modo Update / Bootloader (84EF:002B), no en Modo Normal. "
                 "Usá la pestaña Firmware para flashear o reiniciá la pedalera normalmente."
             )
-        raise FileNotFoundError("No se detectó la Valeton GP-200 por USB-MIDI en Windows (WinMM).")
+        ports_hint = ""
+        if seen_in or seen_out:
+            ports_hint = f" (Puertos WinMM IN={seen_in[:4]} OUT={seen_out[:4]})"
+        raise FileNotFoundError(f"No se detectó la Valeton GP-200 por USB-MIDI en Windows (WinMM).{ports_hint}")
     return in_idx, out_idx, f"WinMM:{dev_name}"
 
 
@@ -326,10 +362,10 @@ class _WinMmMidiBackend:
         self._in_bufs = []
 
         class MIDIHDR(ctypes.Structure):
-            pass
+            _pack_ = 1  # Windows SDK mmeapi.h uses pshpack1.h (112 bytes on Win64, 44 on Win32)
 
         MIDIHDR._fields_ = [
-            ("lpData", ctypes.c_char_p),
+            ("lpData", ctypes.c_void_p),  # MUST be c_void_p: c_char_p truncates SysEx at first 0x00 byte!
             ("dwBufferLength", wintypes.DWORD),
             ("dwBytesRecorded", wintypes.DWORD),
             ("dwUser", ctypes.c_size_t),
@@ -396,21 +432,27 @@ class _WinMmMidiBackend:
             self.ctypes.byref(self.h_in), in_idx, self._cb_ref, 0, CALLBACK_FUNCTION
         )
         if rc_in != 0:
-            raise IOError(f"WinMM midiInOpen falló (código {rc_in})")
+            raise IOError(f"WinMM midiInOpen falló ({_winmm_err_desc(rc_in)})")
         rc_out = self.winmm.midiOutOpen(self.ctypes.byref(self.h_out), out_idx, 0, 0, 0)
         if rc_out != 0:
             self.winmm.midiInClose(self.h_in)
             self.h_in = self.ctypes.c_void_p()
-            raise IOError(f"WinMM midiOutOpen falló (código {rc_out})")
+            raise IOError(f"WinMM midiOutOpen falló ({_winmm_err_desc(rc_out)})")
 
         # Queue 8 x 4KB SysEx receive buffers
         for _ in range(8):
             buf = self.ctypes.create_string_buffer(4096)
             hdr = self.MIDIHDR()
-            hdr.lpData = self.ctypes.cast(buf, self.ctypes.c_char_p)
+            hdr.lpData = self.ctypes.addressof(buf)
             hdr.dwBufferLength = 4096
-            self.winmm.midiInPrepareHeader(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
-            self.winmm.midiInAddBuffer(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+            rc_p = self.winmm.midiInPrepareHeader(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+            if rc_p != 0:
+                self.close()
+                raise IOError(f"WinMM midiInPrepareHeader falló ({_winmm_err_desc(rc_p)})")
+            rc_a = self.winmm.midiInAddBuffer(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+            if rc_a != 0:
+                self.close()
+                raise IOError(f"WinMM midiInAddBuffer falló ({_winmm_err_desc(rc_a)})")
             self._in_bufs.append(buf)
             self._in_hdrs.append(hdr)
         self.winmm.midiInStart(self.h_in)
@@ -428,9 +470,11 @@ class _WinMmMidiBackend:
             raise IOError("Puerto MIDI Windows cerrado")
         buf = self.ctypes.create_string_buffer(data, len(data))
         hdr = self.MIDIHDR()
-        hdr.lpData = self.ctypes.cast(buf, self.ctypes.c_char_p)
+        hdr.lpData = self.ctypes.addressof(buf)
         hdr.dwBufferLength = len(data)
-        self.winmm.midiOutPrepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+        rc_p = self.winmm.midiOutPrepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+        if rc_p != 0:
+            raise IOError(f"WinMM midiOutPrepareHeader falló ({_winmm_err_desc(rc_p)})")
         rc = self.winmm.midiOutLongMsg(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
         # Wait briefly for MHDR_DONE (0x01)
         t0 = time.monotonic()
@@ -445,7 +489,7 @@ class _WinMmMidiBackend:
 
         self.winmm.midiOutUnprepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
         if rc != 0:
-            raise IOError(f"WinMM midiOutLongMsg falló (código {rc})")
+            raise IOError(f"WinMM midiOutLongMsg falló ({_winmm_err_desc(rc)})")
 
     def write_short(self, status: int, data1: int, data2: int):
         if not self.h_out.value:

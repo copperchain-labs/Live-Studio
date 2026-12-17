@@ -34,8 +34,10 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.TextUtils
+import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -82,6 +84,7 @@ class MainActivity : Activity() {
     private var splashOverlay: FrameLayout? = null
     private var splashShownAtMs: Long = 0L
     private var splashDismissed: Boolean = false
+    private var pendingIncomingPrst: Pair<String, String>? = null
     private var browserPanel: LinearLayout? = null
     private var browserWebView: WebView? = null
     private var browserTitleView: TextView? = null
@@ -170,6 +173,7 @@ class MainActivity : Activity() {
                         evalJs("window.__onUsbAttached && window.__onUsbAttached();")
                     }, 220L)
                 }
+                mainHandler.postDelayed({ deliverPendingIncomingPrst() }, 450L)
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -221,6 +225,7 @@ class MainActivity : Activity() {
         }
         splashShownAtMs = SystemClock.elapsedRealtime()
         setContentView(rootContainer)
+        handleIncomingFileIntent(intent)
         loadAppEntry()
         // Failsafe: never leave splash stuck even if WebView fails to fire onPageFinished
         mainHandler.postDelayed({ dismissSplashSmoothly() }, 2600L)
@@ -903,7 +908,64 @@ class MainActivity : Activity() {
             mainHandler.postDelayed({
                 evalJs("window.__onUsbAttached && window.__onUsbAttached();")
             }, 220L)
+        } else {
+            handleIncomingFileIntent(intent)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun handleIncomingFileIntent(inIntent: Intent?) {
+        val act = inIntent?.action ?: return
+        val uri: Uri? = when (act) {
+            Intent.ACTION_VIEW -> inIntent.data
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) {
+                inIntent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                inIntent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            else -> null
+        }
+        if (uri == null) return
+        ioPool.execute {
+            try {
+                var displayName = "preset.prst"
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val n = c.getString(0)
+                        if (!n.isNullOrBlank()) displayName = n
+                    }
+                }
+                val raw = contentResolver.openInputStream(uri)?.use { ins ->
+                    val buf = java.io.ByteArrayOutputStream()
+                    val tmp = ByteArray(4096)
+                    var total = 0
+                    while (true) {
+                        val r = ins.read(tmp)
+                        if (r <= 0) break
+                        total += r
+                        if (total > 65536) return@execute
+                        buf.write(tmp, 0, r)
+                    }
+                    buf.toByteArray()
+                } ?: return@execute
+                val isPrst = raw.size >= 256 && (
+                    displayName.lowercase(Locale.ROOT).endsWith(".prst") ||
+                    String(raw, 0, minOf(32, raw.size), Charsets.ISO_8859_1).contains("TSRP")
+                )
+                if (!isPrst) return@execute
+                val b64 = Base64.encodeToString(raw, Base64.NO_WRAP)
+                pendingIncomingPrst = Pair(displayName, b64)
+                mainHandler.post { deliverPendingIncomingPrst() }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun deliverPendingIncomingPrst() {
+        val pair = pendingIncomingPrst ?: return
+        val nameJson = JSONObject.quote(pair.first)
+        val b64Json = JSONObject.quote(pair.second)
+        evalJs("if(typeof window.__onAndroidIncomingPrst==='function'){window.__onAndroidIncomingPrst($nameJson,$b64Json);}")
+        pendingIncomingPrst = null
     }
 
     override fun onResume() {
@@ -1868,6 +1930,32 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     startActivity(Intent.createChooser(sendIntent, "Guardar / Compartir $safe"))
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun shareBinaryFile(filename: String, mime: String, base64Content: String): Boolean {
+            return try {
+                val safe = filename.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "preset.prst" }
+                val bytes = Base64.decode(base64Content, Base64.DEFAULT)
+                if (bytes.isEmpty() || bytes.size > 4 * 1024 * 1024) return false
+                val dir = File(cacheDir, "exports")
+                if (!dir.exists()) dir.mkdirs()
+                val outFile = File(dir, safe)
+                outFile.writeBytes(bytes)
+                val uri = ApkFileProvider.exportUri(safe)
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = if (mime.isNotBlank()) mime else "application/octet-stream"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, safe)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runOnUiThread {
+                    startActivity(Intent.createChooser(sendIntent, "Compartir $safe"))
                 }
                 true
             } catch (_: Exception) {
