@@ -34,13 +34,23 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Dedicated toggleable alias for Android "Always open Live Studio when Valeton GP-200 is connected" -->
+        <activity-alias
+            android:name=".UsbAutoLaunchActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Live Studio (GP-200 USB)"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <meta-data
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_device_filter" />
-        </activity>
+        </activity-alias>
 
         <provider
             android:name=".ApkFileProvider"

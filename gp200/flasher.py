@@ -23,6 +23,7 @@ Safety guarantees:
 
 from __future__ import annotations
 
+import collections
 import datetime
 import errno
 import glob
@@ -43,6 +44,7 @@ PID_BOOTLOADER = "002b"
 
 PREFIX = b"\xf0\x7e\x48"
 PKT_IDENTITY_QUERY = b"\xf0\x7e\x48\x01\xf7"
+PKT_ACK = b"\xf0\x7e\x48\x03\x7f\xf7"
 PKT_SECTION_TERMINATOR = b"\xf0\x7e\x48\x05\x7b\xf7"
 PKT_GLOBAL_ERROR = b"\xf0\x7e\x48\x06\xf7"
 PKT_TERMINAL_QUERY = b"\xf0\x7e\x48\x07\xf7"
@@ -86,12 +88,13 @@ def _u32le(buf: bytes, off: int) -> int:
     return struct.unpack_from("<I", buf, off)[0]
 
 
+# Precomputed 256-entry LUTs for C-speed nibble encoding & safe-frame checks
+_NIBBLE_PAIRS: tuple[bytes, ...] = tuple(bytes((b >> 4, b & 0x0F)) for b in range(256))
+_HIGH_BIT_BYTES: bytes = bytes(range(0x80, 0x100))
+
+
 def _encode_nibbles(data: bytes) -> bytes:
-    out = bytearray(len(data) * 2)
-    for i, b in enumerate(data):
-        out[2 * i] = b >> 4
-        out[2 * i + 1] = b & 0x0F
-    return bytes(out)
+    return b"".join(map(_NIBBLE_PAIRS.__getitem__, data))
 
 
 def _decode_nibbles(nibbles: bytes) -> bytes:
@@ -120,25 +123,23 @@ def build_descriptor(section_bytes: int, block_count: int) -> bytes:
 def build_block_packet(cursor: int, chunk_bytes: int, data: bytes) -> bytes:
     if not (1 <= chunk_bytes <= 255):
         raise ValueError(f"Tamaño de chunk inválido: {chunk_bytes}")
-    if not (1 <= len(data) <= chunk_bytes):
-        raise ValueError(f"Bloque fuera de rango: {len(data)} bytes (chunk={chunk_bytes})")
-    if len(data) < chunk_bytes:
-        padded = data + (b"\xff" * (chunk_bytes - len(data)))
-    else:
-        padded = data
-    nibbles = _encode_nibbles(padded)
+    dlen = len(data)
+    if not (1 <= dlen <= chunk_bytes):
+        raise ValueError(f"Bloque fuera de rango: {dlen} bytes (chunk={chunk_bytes})")
+    padded = data if dlen == chunk_bytes else (data + (b"\xff" * (chunk_bytes - dlen)))
+    nibbles = b"".join(map(_NIBBLE_PAIRS.__getitem__, padded))
     cksum = sum(nibbles) & 0xFF
-    out = bytearray(chunk_bytes * 2 + 8)
-    out[0:4] = b"\xf0\x7e\x48\x04"
-    out[4] = cursor % 128
-    out[5 : 5 + len(nibbles)] = nibbles
-    out[5 + len(nibbles)] = cksum >> 4
-    out[6 + len(nibbles)] = cksum & 0x0F
-    out[7 + len(nibbles)] = 0xF7
-    return bytes(out)
+    return b"".join((
+        b"\xf0\x7e\x48\x04",
+        bytes((cursor & 0x7F,)),
+        nibbles,
+        bytes((cksum >> 4, cksum & 0x0F, 0xF7)),
+    ))
 
 
 def is_safe_frame(raw: bytes) -> bool:
+    if raw is PKT_ACK or raw == PKT_ACK:
+        return True
     return (
         5 <= len(raw) <= 4096
         and raw[:3] == PREFIX
@@ -280,7 +281,8 @@ def inspect_frmw_image(raw: bytes, filename: str = "firmware.bin") -> FrmwImage:
     has_goaltoday_sig = any(sig in raw for sig in (b"MXE1", b"NAM1", b"A2L1", b"MX42"))
     has_gpforge_sig = has_goaltoday_sig and any(sig in raw for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
     has_gpsnap_sig = (b"GP-Snap" in raw) or (b"GPAJ" in raw and b"GG" in raw)
-    has_mod_sig = has_goaltoday_sig or has_gpsnap_sig
+    has_tnt_sig = any(sig in raw for sig in (b"Carry-over", b"gp200-patcher"))
+    has_mod_sig = has_goaltoday_sig or has_gpsnap_sig or has_tnt_sig
     if is_stock_182:
         label = "Valeton GP-200 Stock oficial V1.8.2 (SHA-256 verificado)"
     elif has_gpforge_sig:
@@ -289,6 +291,10 @@ def inspect_frmw_image(raw: bytes, filename: str = "firmware.bin") -> FrmwImage:
         label = f"Goaltoday Custom Firmware Mod (base {version_pretty} · MXE1/NAM detectado)"
     elif has_gpsnap_sig:
         label = f"GP-Snap · Groove Gurus Mod (base {version_pretty} · Escenas/CTRL detectado)"
+    elif has_tnt_sig:
+        label = f"GP-200 Community Mod · tntexplosivesltd (base {version_pretty})"
+    elif version_pretty == "V1.8.2":
+        label = f"Mod ligero GP-200 (base {version_pretty} · tntexplosivesltd / dkzT / custom)"
     else:
         label = f"Imagen FRMW GP-200 ({version_pretty})"
 
@@ -574,20 +580,29 @@ class BootloaderIo:
 
 
 class RawMidiBootloaderIo(BootloaderIo):
-    """Direct Linux ALSA rawmidi (/dev/snd/midiC*D*) SysEx frame transport."""
+    """Direct Linux ALSA rawmidi (/dev/snd/midiC*D*) SysEx frame transport (low-latency poll + ACK fast-path)."""
 
     def __init__(self, dev_path: str):
         self.dev_path = dev_path
         self.fd: int | None = None
         self._rx_buf = bytearray()
+        self._rx_frames: collections.deque[bytes] = collections.deque()
         self._in_sysex = False
+        self._r_poll = None
+        self._w_poll = None
 
     def open(self):
         if self.fd is not None:
             return
         self.fd = os.open(self.dev_path, os.O_RDWR | os.O_NONBLOCK)
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
+        if hasattr(select, "poll"):
+            self._r_poll = select.poll()
+            self._r_poll.register(self.fd, select.POLLIN)
+            self._w_poll = select.poll()
+            self._w_poll.register(self.fd, select.POLLOUT)
         self.drain_input()
 
     def close(self):
@@ -597,16 +612,23 @@ class RawMidiBootloaderIo(BootloaderIo):
             except OSError:
                 pass
             self.fd = None
+        self._r_poll = None
+        self._w_poll = None
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def drain_input(self):
         if self.fd is None:
             return
         while True:
-            r, _, _ = select.select([self.fd], [], [], 0.01)
-            if not r:
-                break
+            if self._r_poll is not None:
+                if not self._r_poll.poll(10):
+                    break
+            else:
+                r, _, _ = select.select([self.fd], [], [], 0.01)
+                if not r:
+                    break
             try:
                 chunk = os.read(self.fd, 4096)
                 if not chunk:
@@ -616,23 +638,46 @@ class RawMidiBootloaderIo(BootloaderIo):
             except OSError:
                 break
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def write_frame(self, frame: bytes, timeout: float = ACTION_TIMEOUT_SEC):
-        if self.fd is None:
+        fd = self.fd
+        if fd is None:
             raise IOError("Puerto rawmidi cerrado.")
+        flen = len(frame)
+        # Fast-path: single direct non-blocking write (avoids select/poll syscall on 99.9% of blocks)
+        try:
+            n = os.write(fd, frame)
+            if n == flen:
+                return
+            if n <= 0:
+                raise IOError("os.write devolvió 0 bytes en rawmidi.")
+            sent = n
+        except BlockingIOError:
+            sent = 0
+        except OSError as e:
+            if e.errno in (errno.EAGAIN, errno.EINTR):
+                sent = 0
+            else:
+                raise IOError(f"Error escribiendo en {self.dev_path}: {e}") from e
+
         deadline = time.monotonic() + timeout
         view = memoryview(frame)
-        sent = 0
-        while sent < len(frame):
+        wpoll = self._w_poll
+        while sent < flen:
             rem = deadline - time.monotonic()
             if rem <= 0:
-                raise TimeoutError(f"Timeout escribiendo SysEx ({sent}/{len(frame)}B enviados).")
-            _, w, _ = select.select([], [self.fd], [], min(0.25, rem))
-            if not w:
-                continue
+                raise TimeoutError(f"Timeout escribiendo SysEx ({sent}/{flen}B enviados).")
+            if wpoll is not None:
+                if not wpoll.poll(int(min(0.25, rem) * 1000) or 1):
+                    continue
+            else:
+                _, w, _ = select.select([], [fd], [], min(0.25, rem))
+                if not w:
+                    continue
             try:
-                n = os.write(self.fd, view[sent:])
+                n = os.write(fd, view[sent:])
                 if n <= 0:
                     raise IOError("os.write devolvió 0 bytes en rawmidi.")
                 sent += n
@@ -644,18 +689,26 @@ class RawMidiBootloaderIo(BootloaderIo):
                 raise IOError(f"Error escribiendo en {self.dev_path}: {e}") from e
 
     def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
-        if self.fd is None:
+        if self._rx_frames:
+            return self._rx_frames.popleft()
+        fd = self.fd
+        if fd is None:
             raise IOError("Puerto rawmidi cerrado.")
         deadline = time.monotonic() + timeout
+        rpoll = self._r_poll
         while True:
             rem = deadline - time.monotonic()
             if rem <= 0:
                 return None
-            r, _, _ = select.select([self.fd], [], [], min(0.05, rem))
-            if not r:
-                continue
+            if rpoll is not None:
+                if not rpoll.poll(max(1, int(min(0.05, rem) * 1000))):
+                    continue
+            else:
+                r, _, _ = select.select([fd], [], [], min(0.05, rem))
+                if not r:
+                    continue
             try:
-                chunk = os.read(self.fd, 4096)
+                chunk = os.read(fd, 4096)
             except BlockingIOError:
                 continue
             except OSError as e:
@@ -664,25 +717,68 @@ class RawMidiBootloaderIo(BootloaderIo):
                 raise IOError(f"Error leyendo de {self.dev_path}: {e}") from e
             if not chunk:
                 continue
-            for b in chunk:
-                if b == 0xF0:
-                    self._rx_buf = bytearray([0xF0])
-                    self._in_sysex = True
-                elif self._in_sysex:
-                    self._rx_buf.append(b)
-                    if b == 0xF7:
-                        self._in_sysex = False
-                        frame = bytes(self._rx_buf)
+            # Ultra-fast path: single complete ACK frame arrived (99.9% of block writes)
+            if not self._in_sysex and chunk == PKT_ACK:
+                return PKT_ACK
+            # General C-accelerated SysEx slicer (preserves ALL frames if multiple arrive in one read)
+            pos = 0
+            clen = len(chunk)
+            while pos < clen:
+                if not self._in_sysex:
+                    s = chunk.find(0xF0, pos)
+                    if s < 0:
+                        break
+                    e = chunk.find(0xF7, s + 1)
+                    if e >= 0:
+                        # Check for nested 0xF0 before 0xF7
+                        nxt = chunk.find(0xF0, s + 1, e)
+                        while nxt >= 0:
+                            s = nxt
+                            nxt = chunk.find(0xF0, s + 1, e)
+                        frame = chunk[s : e + 1]
+                        if len(frame) > 4096:
+                            raise IOError("Frame SysEx del bootloader excedió 4096 bytes.")
+                        self._rx_frames.append(frame)
+                        pos = e + 1
+                    else:
+                        nxt = chunk.rfind(0xF0, s)
+                        self._rx_buf = bytearray(chunk[nxt:])
+                        self._in_sysex = True
+                        if len(self._rx_buf) > 4096:
+                            self._in_sysex = False
+                            self._rx_buf.clear()
+                            raise IOError("Frame SysEx del bootloader excedió 4096 bytes.")
+                        break
+                else:
+                    e = chunk.find(0xF7, pos)
+                    s_restart = chunk.find(0xF0, pos, e if e >= 0 else clen)
+                    if s_restart >= 0:
                         self._rx_buf.clear()
-                        return frame
-                    if len(self._rx_buf) > 4096:
                         self._in_sysex = False
+                        pos = s_restart
+                        continue
+                    if e >= 0:
+                        self._rx_buf.extend(chunk[pos : e + 1])
+                        self._in_sysex = False
+                        if len(self._rx_buf) > 4096:
+                            self._rx_buf.clear()
+                            raise IOError("Frame SysEx del bootloader excedió 4096 bytes.")
+                        self._rx_frames.append(bytes(self._rx_buf))
                         self._rx_buf.clear()
-                        raise IOError("Frame SysEx del bootloader excedió 4096 bytes.")
+                        pos = e + 1
+                    else:
+                        self._rx_buf.extend(chunk[pos:])
+                        if len(self._rx_buf) > 4096:
+                            self._in_sysex = False
+                            self._rx_buf.clear()
+                            raise IOError("Frame SysEx del bootloader excedió 4096 bytes.")
+                        break
+            if self._rx_frames:
+                return self._rx_frames.popleft()
 
 
 class WinMmBootloaderIo(BootloaderIo):
-    """Zero-dependency Windows WinMM SysEx frame transport for GP-200 bootloader & mode switch."""
+    """Zero-dependency Windows WinMM SysEx frame transport (MOM_DONE callback + prepared MIDIHDR cache + 1ms timer)."""
 
     def __init__(self, dev_path: str):
         parts = dev_path.split(":", 3)
@@ -700,7 +796,11 @@ class WinMmBootloaderIo(BootloaderIo):
         self._in_sysex = False
         self._in_bufs = []
         self._in_hdrs = []
+        self._out_cache: dict[int, tuple] = {}
+        self._tx_done = threading.Event()
+        self._timer_boosted = False
         self._cb_ref = None
+        self._out_cb_ref = None
         self._ctypes = None
         self._winmm = None
         self._MIDIHDR = None
@@ -735,12 +835,13 @@ class WinMmBootloaderIo(BootloaderIo):
             None, ctypes.c_void_p, wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_size_t
         )
         self._cb_ref = CALLBACK_TYPE(self._on_midi_in)
+        self._out_cb_ref = CALLBACK_TYPE(self._on_midi_out)
 
         # Explicit Win64 pointer-safe ctypes signatures (prevents 64-bit HMIDIIN/LPMIDIHDR truncation!)
         w = self._winmm
         w.midiInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD]
         w.midiInOpen.restype = wintypes.UINT
-        w.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD]
+        w.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD]
         w.midiOutOpen.restype = wintypes.UINT
         w.midiInPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
         w.midiInPrepareHeader.restype = wintypes.UINT
@@ -763,17 +864,29 @@ class WinMmBootloaderIo(BootloaderIo):
         self._closed = False
         self._rx_buf.clear()
         self._in_sysex = False
+        self._out_cache.clear()
+        self._tx_done.clear()
+
+        try:
+            w.timeBeginPeriod.argtypes = [wintypes.UINT]
+            w.timeEndPeriod.argtypes = [wintypes.UINT]
+            if w.timeBeginPeriod(1) == 0:
+                self._timer_boosted = True
+        except Exception:
+            self._timer_boosted = False
 
         CALLBACK_FUNCTION = 0x00030000
         rc_in = self._winmm.midiInOpen(ctypes.byref(self.h_in), self.in_idx, self._cb_ref, 0, CALLBACK_FUNCTION)
         if rc_in != 0:
             self._closed = True
+            self._end_timer_boost()
             raise IOError(f"WinMM midiInOpen falló en {self.label} (código {rc_in})")
-        rc_out = self._winmm.midiOutOpen(ctypes.byref(self.h_out), self.out_idx, 0, 0, 0)
+        rc_out = self._winmm.midiOutOpen(ctypes.byref(self.h_out), self.out_idx, self._out_cb_ref, 0, CALLBACK_FUNCTION)
         if rc_out != 0:
             self._winmm.midiInClose(self.h_in)
             self.h_in = ctypes.c_void_p()
             self._closed = True
+            self._end_timer_boost()
             raise IOError(f"WinMM midiOutOpen falló en {self.label} (código {rc_out})")
 
         for _ in range(16):
@@ -788,6 +901,19 @@ class WinMmBootloaderIo(BootloaderIo):
         self._winmm.midiInStart(self.h_in)
         self.drain_input()
 
+    def _end_timer_boost(self):
+        if self._timer_boosted and self._winmm is not None:
+            try:
+                self._winmm.timeEndPeriod(1)
+            except Exception:
+                pass
+            self._timer_boosted = False
+
+    def _on_midi_out(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
+        # MOM_DONE = 0x3C9 — instant wakeup instead of 1..15.6ms sleep polling!
+        if wmsg == 0x3C9:
+            self._tx_done.set()
+
     def _on_midi_in(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
         # MIM_LONGDATA = 0x3C4
         if self._closed or wmsg != 0x3C4 or not dwparam1:
@@ -797,19 +923,22 @@ class WinMmBootloaderIo(BootloaderIo):
             n = int(hdr.dwBytesRecorded)
             if n > 0 and hdr.lpData:
                 raw = self._ctypes.string_at(hdr.lpData, n)
-                for b in raw:
-                    if b == 0xF0:
-                        self._rx_buf = bytearray([0xF0])
-                        self._in_sysex = True
-                    elif self._in_sysex:
-                        self._rx_buf.append(b)
-                        if b == 0xF7:
-                            self._in_sysex = False
-                            self._rx_frames.put(bytes(self._rx_buf))
-                            self._rx_buf.clear()
-                        elif len(self._rx_buf) > 4096:
-                            self._in_sysex = False
-                            self._rx_buf.clear()
+                if not self._in_sysex and raw == PKT_ACK:
+                    self._rx_frames.put(PKT_ACK)
+                else:
+                    for b in raw:
+                        if b == 0xF0:
+                            self._rx_buf = bytearray([0xF0])
+                            self._in_sysex = True
+                        elif self._in_sysex:
+                            self._rx_buf.append(b)
+                            if b == 0xF7:
+                                self._in_sysex = False
+                                self._rx_frames.put(bytes(self._rx_buf))
+                                self._rx_buf.clear()
+                            elif len(self._rx_buf) > 4096:
+                                self._in_sysex = False
+                                self._rx_buf.clear()
             if not self._closed and self.h_in and self.h_in.value:
                 hdr.dwBytesRecorded = 0
                 self._winmm.midiInAddBuffer(self.h_in, dwparam1, self._ctypes.sizeof(self._MIDIHDR))
@@ -818,6 +947,7 @@ class WinMmBootloaderIo(BootloaderIo):
 
     def close(self):
         self._closed = True
+        self._tx_done.set()
         if self._winmm is not None:
             if self.h_in and self.h_in.value:
                 try:
@@ -832,10 +962,17 @@ class WinMmBootloaderIo(BootloaderIo):
             if self.h_out and self.h_out.value:
                 try:
                     self._winmm.midiOutReset(self.h_out)
+                    for _buf, hdr in self._out_cache.values():
+                        try:
+                            self._winmm.midiOutUnprepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
+                        except Exception:
+                            pass
                     self._winmm.midiOutClose(self.h_out)
                 except Exception:
                     pass
                 self.h_out = None
+        self._end_timer_boost()
+        self._out_cache.clear()
         self._in_hdrs.clear()
         self._in_bufs.clear()
         self._rx_buf.clear()
@@ -853,27 +990,31 @@ class WinMmBootloaderIo(BootloaderIo):
     def write_frame(self, frame: bytes, timeout: float = ACTION_TIMEOUT_SEC):
         if self._closed or not self.h_out or not self.h_out.value:
             raise IOError("Puerto MIDI Windows cerrado.")
-        buf = self._ctypes.create_string_buffer(frame, len(frame))
-        hdr = self._MIDIHDR()
-        hdr.lpData = self._ctypes.cast(buf, self._ctypes.c_char_p)
-        hdr.dwBufferLength = len(frame)
-        self._winmm.midiOutPrepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
+        flen = len(frame)
+        cached = self._out_cache.get(flen)
+        if cached is None:
+            buf = self._ctypes.create_string_buffer(flen)
+            hdr = self._MIDIHDR()
+            hdr.lpData = self._ctypes.cast(buf, self._ctypes.c_char_p)
+            hdr.dwBufferLength = flen
+            rc_prep = self._winmm.midiOutPrepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
+            if rc_prep != 0:
+                raise IOError(f"WinMM midiOutPrepareHeader falló (código {rc_prep})")
+            cached = (buf, hdr)
+            self._out_cache[flen] = cached
+        buf, hdr = cached
+        self._ctypes.memmove(buf, frame, flen)
+        self._tx_done.clear()
         rc = self._winmm.midiOutLongMsg(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
-        deadline = time.monotonic() + max(0.5, timeout)
-        while (hdr.dwFlags & 0x01) == 0 and time.monotonic() < deadline:
-            time.sleep(0.001)
-        timed_out = (hdr.dwFlags & 0x01) == 0
-        if timed_out:
+        if rc != 0:
+            raise IOError(f"WinMM midiOutLongMsg falló (código {rc})")
+        if not self._tx_done.wait(timeout=max(0.5, timeout)) and (hdr.dwFlags & 0x01) == 0:
             try:
                 self._winmm.midiOutReset(self.h_out)
                 time.sleep(0.02)
             except Exception:
                 pass
-        self._winmm.midiOutUnprepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
-        if rc != 0:
-            raise IOError(f"WinMM midiOutLongMsg falló (código {rc})")
-        if timed_out:
-            raise TimeoutError("WinMM midiOutLongMsg expiró esperando MHDR_DONE.")
+            raise TimeoutError("WinMM midiOutLongMsg expiró esperando MOM_DONE/MHDR_DONE.")
 
     def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
         if self._closed:
@@ -1274,9 +1415,9 @@ class NativeFirmwareFlasher:
                 raise RuntimeError("Actualización cancelada antes de entrar al Modo Update.")
             u = detect_usb_mode()
             if u["bootloaderReady"] and u["midiPath"]:
-                time.sleep(0.45)  # Let USB-MIDI endpoint settle cleanly after enumeration
+                time.sleep(0.25)  # Let USB-MIDI endpoint settle cleanly after enumeration
                 return u["midiPath"]
-            time.sleep(0.25)
+            time.sleep(0.12)
 
         # Fallback: wait smoothly for manual combo without losing the session
         self._update(
@@ -1452,23 +1593,30 @@ class NativeFirmwareFlasher:
                     )
 
                 # Step D: Data blocks (0x04) — ACK verified on EVERY SINGLE BLOCK
+                # 1-block lookahead CPU pipelining: builds packet (cursor+1) WHILE USB/GP-200
+                # is transferring & acknowledging block (cursor), so write(cursor+1) fires immediately!
                 self._update(phase="flashing", message=f"Escribiendo {sec_label}...")
+                pkt = build_block_packet(0, chunk, sec_data[0:chunk]) if block_count > 0 else b""
                 for cursor in range(block_count):
-                    if cursor % 32 == 0:
+                    if (cursor & 63) == 0:
                         check_cancel()
-                    start_off = cursor * chunk
-                    block_bytes = sec_data[start_off : start_off + chunk]
-                    pkt = build_block_packet(cursor, chunk, block_bytes)
                     io.write_frame(pkt)
+                    next_cursor = cursor + 1
+                    if next_cursor < block_count:
+                        next_off = next_cursor * chunk
+                        next_pkt = build_block_packet(next_cursor, chunk, sec_data[next_off : next_off + chunk])
+                    else:
+                        next_pkt = b""
                     blk_reply = expect_reply(f"Bloque {cursor + 1}/{block_count} (sección {sec_idx + 1})")
-                    if len(blk_reply) < 6 or blk_reply[4] != 0x7F:
+                    if blk_reply is not PKT_ACK and (len(blk_reply) < 6 or blk_reply[4] != 0x7F):
                         status_b = blk_reply[4] if len(blk_reply) >= 5 else -1
                         raise IOError(
                             f"Bloque {cursor + 1}/{block_count} de sección {sec_idx + 1} rechazado "
                             f"(status=0x{status_b:02X}, esperado ACK 0x7F). Transferencia detenida."
                         )
+                    pkt = next_pkt
                     sent_blocks += 1
-                    if sent_blocks == total_blocks or (sent_blocks % 25 == 0):
+                    if sent_blocks == total_blocks or (sent_blocks & 63) == 0:
                         elapsed = max(0.001, time.monotonic() - t_start)
                         rate = sent_blocks / elapsed
                         eta = int((total_blocks - sent_blocks) / rate) if rate > 0 else None
@@ -1537,7 +1685,7 @@ class NativeFirmwareFlasher:
                     if u["normalReady"]:
                         reconnected = True
                         break
-                    time.sleep(0.6)
+                    time.sleep(0.25)
 
             finished_at = datetime.datetime.now().isoformat(timespec="seconds")
             final_msg = (

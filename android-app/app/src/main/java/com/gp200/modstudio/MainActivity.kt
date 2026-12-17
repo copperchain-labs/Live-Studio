@@ -7,17 +7,24 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +34,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -84,6 +92,10 @@ class MainActivity : Activity() {
     private var autoImportEnabled: Boolean = true
     private var pendingExtractRunnable: Runnable? = null
     private lateinit var usbMidi: Gp200UsbMidi
+    private var usbAttachReceiver: BroadcastReceiver? = null
+    private var midiDeviceCallback: MidiManager.DeviceCallback? = null
+    @Volatile private var pendingUsbAttach: Boolean = false
+    @Volatile private var launchedByUsb: Boolean = false
     private val ioPool = Executors.newCachedThreadPool()
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
@@ -114,6 +126,16 @@ class MainActivity : Activity() {
         // Keep screen awake on stage
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMidi = Gp200UsbMidi(this)
+        usbMidi.onConnectionLost = { reason ->
+            ioPool.execute { usbMidi.disconnect() }
+            evalJs("window.__onUsbDetached && window.__onUsbDetached(${JSONObject.quote(reason)});")
+        }
+        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            launchedByUsb = true
+            pendingUsbAttach = true
+            usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
+        }
+        registerUsbHotplugMonitors()
 
         requestBtPermissionsIfNeeded()
 
@@ -142,6 +164,12 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 dismissSplashSmoothly()
+                if (pendingUsbAttach) {
+                    pendingUsbAttach = false
+                    mainHandler.postDelayed({
+                        evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+                    }, 220L)
+                }
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -750,10 +778,131 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    private fun registerUsbHotplugMonitors() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                        mainHandler.postDelayed({
+                            evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+                        }, 260L)
+                    }
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                        if (usbMidi.isConnected && !usbMidi.hasGp200Connected()) {
+                            ioPool.execute { usbMidi.disconnect() }
+                            evalJs("window.__onUsbDetached && window.__onUsbDetached('GP-200 USB desconectada');")
+                        } else {
+                            evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
+                        }
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(receiver, filter)
+            }
+            usbAttachReceiver = receiver
+        } catch (_: Exception) {}
+
+        val mm = getSystemService(Context.MIDI_SERVICE) as? MidiManager
+        if (mm != null) {
+            val cb = object : MidiManager.DeviceCallback() {
+                override fun onDeviceAdded(device: MidiDeviceInfo?) {
+                    mainHandler.postDelayed({
+                        evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+                    }, 220L)
+                }
+
+                override fun onDeviceRemoved(device: MidiDeviceInfo?) {
+                    if (usbMidi.isConnected && !usbMidi.hasGp200Connected()) {
+                        ioPool.execute { usbMidi.disconnect() }
+                        evalJs("window.__onUsbDetached && window.__onUsbDetached('GP-200 USB desconectada');")
+                    } else {
+                        evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
+                    }
+                }
+            }
+            try {
+                mm.registerDeviceCallback(cb, mainHandler)
+                midiDeviceCallback = cb
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun unregisterUsbHotplugMonitors() {
+        usbAttachReceiver?.let {
+            try { unregisterReceiver(it) } catch (_: Exception) {}
+        }
+        usbAttachReceiver = null
+        midiDeviceCallback?.let { cb ->
+            try {
+                val mm = getSystemService(Context.MIDI_SERVICE) as? MidiManager
+                mm?.unregisterDeviceCallback(cb)
+            } catch (_: Exception) {}
+        }
+        midiDeviceCallback = null
+    }
+
+    private fun extractUsbDevice(intent: Intent?): UsbDevice? {
+        if (intent == null) return null
+        return try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun usbAutoLaunchComponent(): ComponentName =
+        ComponentName(this, "$packageName.UsbAutoLaunchActivity")
+
+    private fun isUsbAutoLaunchEnabled(): Boolean {
+        return try {
+            val st = packageManager.getComponentEnabledSetting(usbAutoLaunchComponent())
+            st != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun setUsbAutoLaunchEnabled(enabled: Boolean): Boolean {
+        return try {
+            val next = if (enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            packageManager.setComponentEnabledSetting(
+                usbAutoLaunchComponent(),
+                next,
+                PackageManager.DONT_KILL_APP
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        if (intent?.action == "android.hardware.usb.action.USB_DEVICE_ATTACHED") {
-            evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            launchedByUsb = true
+            usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
+            mainHandler.postDelayed({
+                evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+            }, 220L)
         }
     }
 
@@ -773,6 +922,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        unregisterUsbHotplugMonitors()
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
         stopNativeTunerInternal()
@@ -1287,6 +1437,43 @@ class MainActivity : Activity() {
         /* ---------- DIRECT USB-OTG GP-200 BRIDGE ---------- */
         @JavascriptInterface
         fun usbList(): String = usbMidi.listDevices().toString()
+
+        @JavascriptInterface
+        fun usbHasDevice(): Boolean = usbMidi.hasGp200Connected()
+
+        @JavascriptInterface
+        fun usbDefaultStatus(): String {
+            val st = usbMidi.usbPermissionStatus()
+            st.put("autoLaunchEnabled", isUsbAutoLaunchEnabled())
+            st.put("launchedByUsb", launchedByUsb)
+            return st.toString()
+        }
+
+        @JavascriptInterface
+        fun usbSetAutoLaunch(enabled: Boolean): Boolean = setUsbAutoLaunchEnabled(enabled)
+
+        @JavascriptInterface
+        fun usbRequestDefaultPermission() {
+            ioPool.execute {
+                val (ok, msg) = usbMidi.requestDefaultPermissionSync()
+                evalJs("window.__onUsbDefaultPermissionResult && window.__onUsbDefaultPermissionResult($ok, ${JSONObject.quote(msg)});")
+            }
+        }
+
+        @JavascriptInterface
+        fun openAppDefaultSettings() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    ).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {}
+            }
+        }
 
         @JavascriptInterface
         fun usbDiag(): String = usbMidi.diagnostics()

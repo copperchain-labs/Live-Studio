@@ -43,11 +43,17 @@ def main():
 
     cat = Mx42Catalog(DATA_DIR)
     cat_json = json.dumps(cat.export_families_summary(), ensure_ascii=False)
+    gpf_path = os.path.join(DATA_DIR, "gpforge-catalog.json")
+    gpf_json = "null"
+    if os.path.isfile(gpf_path):
+        with open(gpf_path, "r", encoding="utf-8") as gf:
+            gpf_json = json.dumps(json.load(gf), ensure_ascii=False)
     with open(os.path.join(ASSETS_WWW, "catalog.js"), "w", encoding="utf-8") as f:
         f.write(f'window.__BUNDLED_UI_HASH__ = "{bundled_hash}";\n')
         f.write(f"window.__EMBEDDED_CATALOG__ = {cat_json};\n")
+        f.write(f"window.__GPFORGE_OVERLAY__ = {gpf_json};\n")
 
-    print(f"Android assets synced -> {ASSETS_WWW} (uiHash={bundled_hash}, catalog.js={len(cat_json)} bytes)")
+    print(f"Android assets synced -> {ASSETS_WWW} (uiHash={bundled_hash}, catalog.js={len(cat_json)}B, gpforge={len(gpf_json)}B)")
 
 
 if __name__ == "__main__":

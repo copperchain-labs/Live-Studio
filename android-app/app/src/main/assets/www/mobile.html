@@ -4062,6 +4062,22 @@
         <div class="hint">Enchufá un cable <strong>USB-C OTG</strong> directo del teléfono a la Valeton GP-200 para editar presets, cadena, modelos y perillas sin llevar la PC al show.</div>
         <div class="off-list" id="mUsbList"></div>
         <button type="button" class="btn btn-purple" id="mBtnUsbConnect"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 2v12"/><circle cx="12" cy="18" r="3"/><path d="M8 7l4-5 4 5"/></svg> Conectar GP-200 por USB-C</button>
+
+        <div id="mUsbAutoCard" style="margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--s2);display:flex;flex-direction:column;gap:8px;">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:12.5px;">⚡ Abrir Live Studio al enchufar GP-200</strong>
+            <span id="mUsbDefaultBadge" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--s2);color:var(--grey);">Verificando...</span>
+          </div>
+          <label class="row" style="justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+            <span style="font-size:11.5px;color:var(--fg);">App predeterminada al conectar USB</span>
+            <input type="checkbox" id="mUsbAutoLaunchToggle" checked style="width:18px;height:18px;accent-color:var(--acc);">
+          </label>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="btn btn-sm btn-ok" id="mBtnUsbSetDefault" style="flex:1;">★ Fijar permiso USB</button>
+            <button type="button" class="btn btn-sm" id="mBtnUsbAndroidSettings">⚙ Ajustes Android</button>
+          </div>
+          <div class="hint" id="mUsbDefaultHint" style="font-size:10.8px;line-height:1.35;">La primera vez que enchufes la GP-200, marcá <strong>Usar de forma predeterminada</strong> en el aviso de Android y después Live Studio se abrirá y conectará sola.</div>
+        </div>
       </div>
 
       <!-- PANE 4: OFFLINE STUDIO -->
@@ -4627,6 +4643,7 @@
     window.__onAppResume = function () {
       checkOtaUpdates({ throttled: true });
       flushPendingAutoUpdate();
+      if (typeof tryAutoConnectUsb === "function") tryAutoConnectUsb("resume", true);
       if (typeof TUNER !== "undefined" && TUNER.open && TUNER.pausedByBg && !TUNER.running) {
         TUNER.pausedByBg = false;
         if (typeof startTunerMic === "function") startTunerMic();
@@ -4768,6 +4785,12 @@
       const fam = M.cat.families.find((f) => f.id === modIdx);
       const alg = fam?.algorithms?.find((a) => (Number(a.nativeCode) >>> 0) === c);
       if (alg) return { family: modIdx, ordinal: alg.ordinal };
+      // Search across all families (e.g. GP-Snap Guest FX native codes placed in another block!)
+      for (const f of M.cat.families) {
+        const hit = f.algorithms?.find((a) => !a.isNone && (Number(a.nativeCode) >>> 0) === c);
+        if (hit) return { family: f.id, ordinal: hit.ordinal };
+      }
+      if (c !== 0) return { family: modIdx, ordinal: -1, unknownCode: c };
       return { family: modIdx, ordinal: 0 };
     }
 
@@ -4775,13 +4798,51 @@
       if (family === 11) return (0xEA0B0000 | (ordinal & 0xFFFF)) >>> 0;
       const fam = M.cat?.families?.find((f) => f.id === family);
       const alg = fam?.algorithms?.find((a) => a.ordinal === ordinal);
+      const prof = getMobileFwProfile();
+      // GP-Snap Guest FX uses the algorithm's real nativeCode directly (not 0xE9 universal prefix!)
+      if (prof === "gpsnap" && alg && !alg.isNone && alg.nativeCode) {
+        return Number(alg.nativeCode) >>> 0;
+      }
       if (family === modIdx && alg && !alg.isNone && alg.nativeCode) {
         return Number(alg.nativeCode) >>> 0;
       }
       return (0xE9000000 | ((family & 0x0F) << 16) | (ordinal & 0xFFFF)) >>> 0;
     }
 
+    function applyMobileModOverlay(profileName) {
+      const target = profileName === "gpforge" && window.__GPFORGE_OVERLAY__?.effects ? "gpforge" : "";
+      if (M._appliedUsbOverlay === target) return;
+      if (!M._baseCat && window.__EMBEDDED_CATALOG__?.families) {
+        M._baseCat = JSON.parse(JSON.stringify(window.__EMBEDDED_CATALOG__));
+      }
+      if (!M._baseCat) return;
+      const fresh = JSON.parse(JSON.stringify(M._baseCat));
+      if (target === "gpforge") {
+        const byCode = new Map();
+        Object.entries(window.__GPFORGE_OVERLAY__.effects).forEach(([rawCode, spec]) => {
+          const cid = Number(rawCode) >>> 0;
+          if (cid && spec && typeof spec === "object") byCode.set(cid, spec);
+        });
+        fresh.families.forEach((fam) => {
+          (fam.algorithms || []).forEach((alg) => {
+            const ov = byCode.get(Number(alg.nativeCode) >>> 0);
+            if (!ov) return;
+            if (ov.name) alg.name = String(ov.name);
+            if (Array.isArray(ov.parameters) && ov.parameters.length) alg.parameters = ov.parameters;
+            if (ov.replaces) alg.replaces = String(ov.replaces);
+            alg.customModFx = true;
+          });
+        });
+        fresh.activeModProfile = "gpforge";
+      } else {
+        fresh.activeModProfile = "";
+      }
+      M.cat = fresh;
+      M._appliedUsbOverlay = target;
+    }
+
     function hydrateUsbState(devState) {
+      applyMobileModOverlay(devState?.fwProfile || "");
       if (M.cat) {
         // Apply live hardware CAB map from USB-OTG so ordinals match GP-200 1:1
         if (Array.isArray(devState?.usbCabMap) && devState.usbCabMap.length) {
@@ -4837,8 +4898,22 @@
       if (!devState?.preset?.effects) return devState;
       devState.preset.effects = devState.preset.effects.map((ef, idx) => {
         const mod = ef.module ?? idx;
-        const { family, ordinal } = resolveCodeFromCatalog(mod, ef.code || 0);
-        return hydrateEffect({ ...ef, module: mod, family, ordinal, __forceHydrate: true });
+        const resolved = resolveCodeFromCatalog(mod, ef.code || 0);
+        if (resolved.ordinal === -1 && resolved.unknownCode) {
+          const fam = M.cat?.families?.find((f) => f.id === mod);
+          return {
+            ...ef,
+            module: mod,
+            family: mod,
+            familyName: fam?.name || ["PRE","WAH","DST","AMP","NR","CAB","EQ","MOD","DLY","RVB","VOL"][mod] || "FX",
+            ordinal: -1,
+            algorithmName: `Mod FX 0x${resolved.unknownCode.toString(16).toUpperCase().padStart(8, "0")}`,
+            isNone: false,
+            customModFx: true,
+            paramDefs: Array.from({ length: 15 }, (_, s) => ({ slot: s, name: `Param ${s + 1}`, min: 0, max: 100, step: 1, default: 50, kind: "Knob", unit: "", menus: [] })),
+          };
+        }
+        return hydrateEffect({ ...ef, module: mod, family: resolved.family, ordinal: resolved.ordinal, __forceHydrate: true });
       });
       return devState;
     }
@@ -5230,21 +5305,44 @@
       }
     };
 
+    let _usbAttachTimer = null;
+    function tryAutoConnectUsb(reason = "auto", silent = false) {
+      if (!HAS_ANDROID || !window.GP200Android.usbConnectAsync) return;
+      if (M._usbConnecting || M.transport === "usb") return;
+      const hasDev = typeof window.GP200Android.usbHasDevice === "function"
+        ? !!window.GP200Android.usbHasDevice()
+        : (JSON.parse(window.GP200Android.usbList?.() || "[]").length > 0);
+      if (!hasDev) return;
+      if (reason === "attach") {
+        M._usbManualDisconnect = false;
+      } else if (M._usbManualDisconnect || M.transport !== "offline") {
+        return;
+      }
+      M._usbConnecting = true;
+      M._usbSilentAttempt = !!silent;
+      if (!silent) toast("GP-200 detectada por USB-C · conectando...");
+      window.GP200Android.usbConnectAsync(-1);
+    }
+
     window.__onUsbConnectResult = async function (ok, msg) {
+      M._usbConnecting = false;
+      const wasSilent = !!M._usbSilentAttempt;
+      M._usbSilentAttempt = false;
       if (!ok) {
         $("mConnStatus").style.color = "var(--red)";
         $("mConnStatus").textContent = msg || "No se detectó la GP-200 por USB";
-        toast(msg || "No se detectó la GP-200 por USB", true);
+        if (!wasSilent) toast(msg || "No se detectó la GP-200 por USB", true);
         if (typeof renderUsbDevices === "function") renderUsbDevices();
         return;
       }
+      M._usbManualDisconnect = false;
       M.transport = "usb";
       $("mConnStatus").style.color = "var(--ok)";
       $("mConnStatus").textContent = msg;
       const connected = await connectCurrentTransport(false);
-      // Background non-blocking load of User IR names, NAM names & hardware CAB map (never delays initial connect!)
+      // Background cooperative load of User IR names, NAM names & hardware CAB map (yields lock between slots!)
       if (connected && M.transport === "usb") {
-        api("/api/usb/meta", { timeout: 22000 }).then((meta) => {
+        api("/api/usb/meta", { timeout: 25000 }).then((meta) => {
           if (M.transport !== "usb") return;
           M.dev = meta;
           renderAll();
@@ -5257,9 +5355,32 @@
 
     window.__onUsbAttached = function () {
       if (typeof renderUsbDevices === "function") renderUsbDevices();
-      if (M.transport === "offline" && HAS_ANDROID && window.GP200Android.usbConnectAsync) {
-        toast("GP-200 detectada por USB-C · conectando...");
-        window.GP200Android.usbConnectAsync(-1);
+      clearTimeout(_usbAttachTimer);
+      _usbAttachTimer = setTimeout(() => {
+        if (typeof renderUsbDevices === "function") renderUsbDevices();
+        tryAutoConnectUsb("attach", false);
+      }, 360);
+    };
+
+    window.__onUsbDetached = function (msg) {
+      M._usbConnecting = false;
+      clearTimeout(_usbAttachTimer);
+      if (typeof renderUsbDevices === "function") renderUsbDevices();
+      if (M.transport === "usb") {
+        toast(msg || "GP-200 USB desconectada · Modo Offline");
+        enterOfflineMode(true);
+      }
+    };
+
+    window.__onUsbDevicesChanged = function () {
+      if (typeof renderUsbDevices === "function") renderUsbDevices();
+    };
+
+    window.__onUsbDefaultPermissionResult = function (ok, msg) {
+      if (typeof renderUsbDefaultCard === "function") renderUsbDefaultCard();
+      toast(msg || (ok ? "Permiso USB concedido" : "Permiso USB no concedido"), !ok);
+      if (ok && M.transport !== "usb") {
+        tryAutoConnectUsb("attach", false);
       }
     };
 
@@ -5559,7 +5680,7 @@
       }
       // 1. Direct USB-OTG GP-200 (Android native MIDI!)
       if (M.transport === "usb" && HAS_ANDROID && window.GP200Android.usbRequest) {
-        const { status, data } = await callNative("usb", { path, body: opts.body }, opts.timeout || 5000);
+        const { status, data } = await callNative("usb", { path, body: opts.body }, opts.timeout || 9000);
         if (status >= 400 || data.error) throw new Error(data.error || "Error USB GP-200");
         return data.usbDirect ? hydrateUsbState(data) : data;
       }
@@ -5595,6 +5716,8 @@
     /* ==================== CATALOG & OFFLINE LIBRARY ==================== */
     function loadCachedCatalog() {
       if (window.__EMBEDDED_CATALOG__?.families) {
+        M._baseCat = JSON.parse(JSON.stringify(window.__EMBEDDED_CATALOG__));
+        M._appliedUsbOverlay = "";
         M.cat = window.__EMBEDDED_CATALOG__;
         try { localStorage.setItem(STORAGE.CATALOG, JSON.stringify(M.cat)); } catch (_) {}
         return true;
@@ -5840,8 +5963,19 @@
       }
 
       if (M.transport === "usb") {
-        pill.className = "conn-pill usb";
-        txt.textContent = "USB GP-200";
+        if (prof === "gpforge") {
+          pill.className = "conn-pill gpforge";
+          txt.textContent = "USB · GP FORGE";
+        } else if (prof === "gpsnap") {
+          pill.className = "conn-pill gpsnap";
+          txt.textContent = "USB · GP-SNAP";
+        } else if (prof === "goaltoday") {
+          pill.className = "conn-pill usb";
+          txt.textContent = "USB · GOALTODAY";
+        } else {
+          pill.className = "conn-pill usb";
+          txt.textContent = "USB · GP-200";
+        }
       } else if (M.transport === "bt") {
         pill.className = "conn-pill bt";
         txt.textContent = `BT · ${M.btDeviceName || "PC"}`;
@@ -5868,28 +6002,29 @@
       }
 
       const off = isOffline();
-      const pc = isPcConnected();
-      if (off || M.transport === "usb") {
+      const hw = isHardwareLive();
+      if (M.dev?.dsp && !off) {
+        $("mDsp").textContent = M.dev.dsp.hwRealDsp ? `GPF ${M.dev.dsp.estimatedPct}%` : `DSP ${M.dev.dsp.estimatedPct}%`;
+      } else if (off || M.transport === "usb") {
         const p = activePreset();
         const onCount = p ? p.effects.filter((e) => e.enabled).length : 0;
         $("mDsp").textContent = `${onCount}/11 ON`;
-      } else if (M.dev?.dsp) {
-        $("mDsp").textContent = M.dev.dsp.hwRealDsp ? `GPF ${M.dev.dsp.estimatedPct}%` : `DSP ${M.dev.dsp.estimatedPct}%`;
       } else {
         $("mDsp").textContent = "DSP —";
       }
 
+      const scenesVisible = !off && prof !== "stock" && M.dev?.scenes?.supported !== false;
       $("mLivePresetCard").classList.toggle("hidden", off);
       $("mOfflinePresetCard").classList.toggle("hidden", !off);
-      $("mScenesRow").classList.toggle("hidden", M.transport === "usb" || prof === "stock");
-      $("mSceneModeBar")?.classList.toggle("hidden", M.transport === "usb" || prof === "stock");
-      $("mHwIoCard").style.opacity = pc ? "1" : "0.45";
-      $("mHwIoCard").style.pointerEvents = pc ? "auto" : "none";
+      $("mScenesRow").classList.toggle("hidden", !scenesVisible);
+      $("mSceneModeBar")?.classList.toggle("hidden", !scenesVisible);
+      $("mHwIoCard").style.opacity = hw ? "1" : "0.45";
+      $("mHwIoCard").style.pointerEvents = hw ? "auto" : "none";
       if ($("mHwUsbCard")) {
-        $("mHwUsbCard").style.opacity = pc ? "1" : "0.45";
-        $("mHwUsbCard").style.pointerEvents = pc ? "auto" : "none";
+        $("mHwUsbCard").style.opacity = hw ? "1" : "0.45";
+        $("mHwUsbCard").style.pointerEvents = hw ? "auto" : "none";
       }
-      $("mDrumOffHint").classList.toggle("hidden", pc);
+      $("mDrumOffHint").classList.toggle("hidden", hw);
       $("mSaveBtn").innerHTML = `${mIco("save")} ${off ? "Guardar en Biblioteca Offline" : "Guardar Preset en GP-200"}`;
       $("mSaveBtn").className = "btn " + (off ? "btn-amber" : "btn-primary");
     }
@@ -6396,16 +6531,35 @@
       $("mDeckBypass").textContent = ef.enabled ? "● ON" : "○ OFF";
       $("mDeckBypass").className = "deck-bypass" + (ef.enabled ? " on" : "");
 
+      const prof = getMobileFwProfile();
+      const gsAllowedCodes = prof === "gpsnap"
+        ? new Set((M.dev?.gpsnapGuestsByBlock?.[String(M.selMod)] || []).map((c) => Number(c) >>> 0))
+        : null;
+      const allowedFams = M.cat.families.filter((f) => {
+        if (f.id === ef.family || f.id === M.selMod) return true;
+        if (prof === "stock") return false;
+        if (prof === "gpsnap") {
+          if (f.id === 11) return false;
+          return (f.algorithms || []).some((a) => !a.isNone && gsAllowedCodes.has(Number(a.nativeCode) >>> 0));
+        }
+        return true;
+      });
       const fSel = $("mFamSel");
-      if (!fSel.options.length) {
-        fSel.innerHTML = M.cat.families.map((f) => `<option value="${f.id}">${f.id === 11 ? "NAM A2" : esc(f.name)}</option>`).join("");
+      const famSig = `${prof}:${M.selMod}:${allowedFams.map((f) => f.id).join(",")}`;
+      if (fSel.dataset.famSig !== famSig) {
+        fSel.innerHTML = allowedFams.map((f) => `<option value="${f.id}">${f.id === 11 ? "NAM A2" : esc(f.name)}</option>`).join("");
+        fSel.dataset.famSig = famSig;
       }
       if (fSel.value !== String(ef.family)) fSel.value = String(ef.family);
 
       const fam = M.cat.families.find((f) => f.id === ef.family);
       const aSel = $("mAlgoSel");
-      const algos = fam?.algorithms || [];
-      const algoSig = `${ef.family}:${algos.map((a) => a.name).join("|")}`;
+      let algos = fam?.algorithms || [];
+      if (prof === "gpsnap" && ef.family !== M.selMod && gsAllowedCodes && gsAllowedCodes.size) {
+        const filtered = algos.filter((a) => a.ordinal === ef.ordinal || (!a.isNone && gsAllowedCodes.has(Number(a.nativeCode) >>> 0)));
+        if (filtered.length) algos = filtered;
+      }
+      const algoSig = `${prof}:${M.selMod}:${ef.family}:${algos.map((a) => a.name).join("|")}`;
       if (aSel.dataset.algoSig !== algoSig) {
         aSel.innerHTML = algos.map((a) => `<option value="${a.ordinal}">${esc(a.name)}</option>`).join("");
         aSel.dataset.algoSig = algoSig;
@@ -6797,7 +6951,9 @@
         try {
           const ef = activePreset()?.effects?.[module];
           const body = { module, slot, value };
-          if (M.transport === "usb" && ef) body.code = computeWireCode(module, ef.family, ef.ordinal);
+          if (M.transport === "usb" && ef) {
+            body.code = (ef.ordinal >= 0) ? computeWireCode(module, ef.family, ef.ordinal) : (Number(ef.code) >>> 0);
+          }
           const r = await api("/api/effect/param", { method: "POST", body });
           if (r.uiRevision) M.uiRev = r.uiRevision;
         } catch (err) { toast(err.message, true); }
@@ -7703,7 +7859,7 @@
       const card = $("mDualCard");
       if (!card) return;
       const dc = M.dev?.dualChain;
-      const connectedLive = isPcConnected() && !isOffline() && !!dc;
+      const connectedLive = isHardwareLive() && !isOffline() && !!dc;
       card.classList.toggle("hidden", !connectedLive);
       if (!connectedLive) return;
       const st = Math.max(0, Math.min(11, Number(dc.start ?? 3)));
@@ -7860,7 +8016,59 @@
       if (errMsg) { $("mConnStatus").style.color = "var(--red)"; $("mConnStatus").textContent = errMsg; }
     }
 
+    function renderUsbDefaultCard() {
+      const card = $("mUsbAutoCard");
+      if (!card) return;
+      if (!HAS_ANDROID || !window.GP200Android.usbDefaultStatus) {
+        card.classList.add("hidden");
+        return;
+      }
+      card.classList.remove("hidden");
+      try {
+        const st = JSON.parse(window.GP200Android.usbDefaultStatus() || "{}");
+        const tog = $("mUsbAutoLaunchToggle");
+        const badge = $("mUsbDefaultBadge");
+        const hint = $("mUsbDefaultHint");
+        const setBtn = $("mBtnUsbSetDefault");
+        if (tog) tog.checked = st.autoLaunchEnabled !== false;
+        if (badge) {
+          if (st.autoLaunchEnabled === false) {
+            badge.textContent = "Desactivada";
+            badge.style.background = "var(--s2)";
+            badge.style.color = "var(--grey)";
+          } else if (st.devicePresent && st.hasPermission) {
+            badge.textContent = st.launchedByUsb ? "✓ Predeterminada" : "✓ Permiso OK";
+            badge.style.background = "rgba(34, 197, 94, 0.18)";
+            badge.style.color = "#4ade80";
+          } else if (st.devicePresent) {
+            badge.textContent = "Falta permiso";
+            badge.style.background = "rgba(245, 158, 11, 0.18)";
+            badge.style.color = "#fbbf24";
+          } else {
+            badge.textContent = "Lista (auto)";
+            badge.style.background = "rgba(56, 189, 248, 0.16)";
+            badge.style.color = "#38bdf8";
+          }
+        }
+        if (setBtn) {
+          setBtn.textContent = st.devicePresent && st.hasPermission ? "✓ Permiso USB activo" : "★ Fijar permiso USB";
+        }
+        if (hint) {
+          if (st.autoLaunchEnabled === false) {
+            hint.innerHTML = "Apertura automática desactivada. Activá el interruptor para que Android abra <strong>Live Studio</strong> al enchufar la GP-200.";
+          } else if (st.devicePresent && st.hasPermission) {
+            hint.innerHTML = `<strong>${esc(st.deviceName || "Valeton GP-200")}</strong> (${esc(st.vidPid || "84EF:002A")}) vinculada. Al enchufarla, Live Studio se abrirá y conectará automáticamente.`;
+          } else if (st.devicePresent) {
+            hint.innerHTML = `GP-200 detectada (${esc(st.vidPid || "USB")}). Tocá <strong>Fijar permiso USB</strong> y marcá <strong>Usar de forma predeterminada</strong> en el aviso de Android.`;
+          } else {
+            hint.innerHTML = "Al enchufar la GP-200 por primera vez, marcá <strong>Usar de forma predeterminada</strong> en el aviso de Android y después Live Studio se abrirá y conectará sola.";
+          }
+        }
+      } catch (_) {}
+    }
+
     function renderUsbDevices() {
+      renderUsbDefaultCard();
       const box = $("mUsbList");
       box.innerHTML = "";
       if (!HAS_ANDROID || !window.GP200Android.usbList) {
@@ -7881,6 +8089,9 @@
           btn.style.width = "100%";
           btn.innerHTML = `${mIco("usb")} ${esc(d.name)}${d.isGp200 ? " (Valeton GP-200)" : ""}`;
           btn.addEventListener("click", () => {
+            M._usbManualDisconnect = false;
+            M._usbConnecting = true;
+            M._usbSilentAttempt = false;
             $("mConnStatus").style.color = "var(--grey)";
             $("mConnStatus").textContent = `Abriendo puerto USB-MIDI (${d.name})...`;
             window.GP200Android.usbConnectAsync(d.id);
@@ -7945,6 +8156,8 @@
       if (M.transport === "bt" && HAS_ANDROID && window.GP200Android.btDisconnect) try { window.GP200Android.btDisconnect(); } catch (_) {}
       if (M.transport === "usb" && HAS_ANDROID && window.GP200Android.usbDisconnect) try { window.GP200Android.usbDisconnect(); } catch (_) {}
       M.transport = "offline";
+      M.settings = null;
+      applyMobileModOverlay("");
       if (!keepModal) $("mConnOverlay").classList.add("hidden");
       if (!M.offPreset) {
         if (M.offlineLib.length) openOfflinePreset(M.offlineLib[0]);
@@ -8843,6 +9056,8 @@
 
       if (IS_STANDALONE) {
         enterOfflineMode(true);
+        // Auto-connect direct USB-C OTG immediately if GP-200 is already plugged in at launch!
+        setTimeout(() => tryAutoConnectUsb("init", false), 260);
       } else {
         M.transport = "wifi";
         await connectCurrentTransport(true);
@@ -9219,7 +9434,7 @@
     $("mConnPill").addEventListener("click", () => openConnSheet());
     $("mCloseConn").addEventListener("click", () => $("mConnOverlay").classList.add("hidden"));
     document.querySelectorAll("#mConnTabs .conn-tab").forEach((b) => b.addEventListener("click", () => setConnTab(b.dataset.ctab)));
-    $("mBtnGoOffline").addEventListener("click", () => enterOfflineMode(false));
+    $("mBtnGoOffline").addEventListener("click", () => { M._usbManualDisconnect = true; enterOfflineMode(false); });
     $("mBtnPresetHotspot").addEventListener("click", () => {
       M.pcUrl = "http://10.42.0.1:18420";
       localStorage.setItem(STORAGE.PC_URL, M.pcUrl);
@@ -9233,9 +9448,30 @@
     $("mBtnUsbScan").addEventListener("click", renderUsbDevices);
     $("mBtnUsbConnect").addEventListener("click", () => {
       if (!HAS_ANDROID || !window.GP200Android.usbConnectAsync) return toast("Disponible en el APK nativo de Android", true);
+      M._usbManualDisconnect = false;
+      M._usbConnecting = true;
+      M._usbSilentAttempt = false;
       $("mConnStatus").style.color = "var(--grey)";
       $("mConnStatus").textContent = "Conectando GP-200 por USB-C...";
       window.GP200Android.usbConnectAsync(-1);
+    });
+    $("mUsbAutoLaunchToggle")?.addEventListener("change", (e) => {
+      if (!HAS_ANDROID || !window.GP200Android.usbSetAutoLaunch) return;
+      const en = !!e.target.checked;
+      const ok = window.GP200Android.usbSetAutoLaunch(en);
+      renderUsbDefaultCard();
+      if (ok) toast(en ? "✓ Live Studio se abrirá al enchufar la GP-200" : "Apertura automática al enchufar USB desactivada");
+      else toast("No se pudo cambiar la preferencia USB", true);
+    });
+    $("mBtnUsbSetDefault")?.addEventListener("click", () => {
+      if (!HAS_ANDROID || !window.GP200Android.usbRequestDefaultPermission) return toast("Disponible en el APK nativo de Android", true);
+      haptic();
+      window.GP200Android.usbRequestDefaultPermission();
+    });
+    $("mBtnUsbAndroidSettings")?.addEventListener("click", () => {
+      if (!HAS_ANDROID || !window.GP200Android.openAppDefaultSettings) return toast("Disponible en el APK nativo de Android", true);
+      haptic();
+      window.GP200Android.openAppDefaultSettings();
     });
     const triggerPcDiscovery = (msg) => {
       if (HAS_ANDROID && window.GP200Android.discoverPc) {

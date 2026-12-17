@@ -411,7 +411,15 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path in ("/api/mobile/catalog.js", "/catalog.js"):
                 cat_json = json.dumps(DEVICE.catalog.export_families_summary(), ensure_ascii=False)
-                js = f"window.__EMBEDDED_CATALOG__ = {cat_json};\n"
+                gpf_path = os.path.join(BASE_DIR, "refs", "data", "gpforge-catalog.json")
+                gpf_json = "null"
+                if os.path.isfile(gpf_path):
+                    try:
+                        with open(gpf_path, "r", encoding="utf-8") as gf:
+                            gpf_json = json.dumps(json.load(gf), ensure_ascii=False)
+                    except Exception:
+                        gpf_json = "null"
+                js = f"window.__EMBEDDED_CATALOG__ = {cat_json};\nwindow.__GPFORGE_OVERLAY__ = {gpf_json};\n"
                 return self._send_bytes(js.encode("utf-8"), "application/javascript; charset=utf-8")
             if path == "/api/mobile/apk":
                 apk_path = os.path.join(BASE_DIR, "GP200-Mod-Studio.apk")

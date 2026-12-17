@@ -19,7 +19,7 @@ PATCHER_DIR = os.path.join(FW_ROOT, "patchers")
 KNOWN_HASHES = {
     "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af": {
         "kind": "stock",
-        "label": "Valeton GP-200 Stock oficial V1.8.2 (base compatible con Goaltoday 0.8 y 0.8.1)",
+        "label": "Valeton GP-200 Stock oficial V1.8.2 (base compatible con Goaltoday 0.8/0.8.1, GP-Snap, tntexplosivesltd y dkzT)",
     },
     "533e11db06afd16950a57df710e85537626551fca84040c7db09d3c58e8514e8": {
         "kind": "stock",
@@ -67,6 +67,11 @@ def inspect_bin(path: str) -> dict:
         elif b"GP-Snap" in blob or b"GPAJ" in blob:
             detected_mod = True
             mod_label = "GP-Snap · Groove Gurus Mod (Escenas/CTRL detectado)"
+        elif blob.startswith(b"FRMW") and (b"Carry-over" in blob or b"Strobe" in blob or b"gp200-patcher" in blob):
+            detected_mod = True
+            mod_label = "GP-200 Community Mod (tntexplosivesltd Patcher detectado)"
+        elif blob.startswith(b"FRMW") and len(blob) > 1024 * 1024:
+            mod_label = "Imagen FRMW GP-200 (Stock otra versión o mod ligero: tntexplosivesltd / dkzT / custom)"
     return {
         "name": os.path.basename(path),
         "path": path,
