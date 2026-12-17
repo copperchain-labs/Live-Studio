@@ -2888,6 +2888,13 @@ class Gp200UsbMidi(private val context: Context) {
                 "/api/share/bundle" -> {
                     exportShareBundleLocked(body)
                 }
+                "/api/vault/sync" -> {
+                    val start = body.optInt("start", 0).coerceIn(0, 255)
+                    val count = body.optInt("count", 256).coerceIn(1, 256)
+                    val incSc = body.optBoolean("includeScenes", true)
+                    val incNam = body.optBoolean("includeNams", true)
+                    syncVaultFromUsbLocked(start, count, incSc, incNam)
+                }
                 "/api/ir/upload" -> {
                     val slot = body.getInt("slot").coerceIn(0, 19)
                     val name = body.optString("name", "User_IR")
@@ -3968,6 +3975,81 @@ class Gp200UsbMidi(private val context: Context) {
         return JSONObject().put("ok", true).put("filename", zipName).put("mime", "application/zip")
             .put("count", exported).put("scenesCount", scenesCount)
             .put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
+    }
+
+    private fun syncVaultFromUsbLocked(start: Int, count: Int, includeScenes: Boolean, includeNams: Boolean): JSONObject {
+        val baseDir = java.io.File(context.filesDir, "gp200_vault")
+        val pDir = java.io.File(baseDir, "presets").apply { if (!exists()) mkdirs() }
+        val sDir = java.io.File(baseDir, "scenes").apply { if (!exists()) mkdirs() }
+        val nDir = java.io.File(baseDir, "nams").apply { if (!exists()) mkdirs() }
+        val metaFile = java.io.File(baseDir, "vault-meta.json")
+        val meta = try { if (metaFile.isFile) JSONObject(metaFile.readText(Charsets.UTF_8)) else JSONObject() } catch (_: Exception) { JSONObject() }
+        val names = meta.optJSONObject("names") ?: JSONObject().also { meta.put("names", it) }
+        val namNames = meta.optJSONObject("nams") ?: JSONObject().also { meta.put("nams", it) }
+
+        val endSlot = minOf(256, start + count)
+        val canSc = includeScenes && ((usbCapabilities and 48) == 48)
+        val origSlot = activeSlot
+        var pCount = 0
+        var scCount = 0
+        var namCount = 0
+
+        try {
+            for (s in start until endSlot) {
+                val recs = readSavedSlotRecordsLocked(s)
+                val prst = buildPrstBytesFromRecords(recs)
+                val r2 = recs.firstOrNull { it.first == 2 && it.second.size >= 32 }?.second
+                val nm = if (r2 != null) asciiTrim(r2, 16, 16).ifEmpty { "Preset %03d".format(s + 1) } else "Preset %03d".format(s + 1)
+                java.io.File(pDir, "%03d.prst".format(s)).writeBytes(prst)
+                names.put(s.toString(), nm)
+                pCount++
+                if (canSc) {
+                    try {
+                        val vSel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(s.toShort()).array()
+                        writeRecords(listOf(0x1008 to vSel))
+                        Thread.sleep(115)
+                        val (scBuf, _) = readMx42SceneSnapshotLocked()
+                        val pres = ByteBuffer.wrap(scBuf).order(ByteOrder.LITTLE_ENDIAN).getInt(24)
+                        if (pres != 0) {
+                            val scObj = JSONObject().apply {
+                                put("format", "gp200-mx42-scene-v1")
+                                put("presetName", nm)
+                                put("slot", s)
+                                put("sceneSnapshotBase64", Base64.encodeToString(scBuf, Base64.NO_WRAP))
+                            }
+                            java.io.File(sDir, "%03d.gpscene".format(s)).writeText(scObj.toString(2), Charsets.UTF_8)
+                            scCount++
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+            if (includeNams && (usbCapabilities and 512) != 0) {
+                for (ns in 0 until 32) {
+                    try {
+                        val hit = readNamRecordRawLocked(ns) ?: continue
+                        java.io.File(nDir, "%02d.bin".format(ns)).writeBytes(hit.second)
+                        namNames.put(ns.toString(), hit.first)
+                        namCount++
+                    } catch (_: Exception) {}
+                }
+            }
+        } finally {
+            if (canSc) {
+                try {
+                    val vBack = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(origSlot.toShort()).array()
+                    writeRecords(listOf(0x1008 to vBack))
+                    Thread.sleep(130)
+                    parseAndBuildState(readActivePresetRaw())
+                } catch (_: Exception) {}
+            }
+        }
+
+        meta.put("syncedAt", System.currentTimeMillis())
+        val tmp = java.io.File(baseDir, "vault-meta.json.tmp")
+        tmp.writeText(meta.toString(2), Charsets.UTF_8)
+        if (metaFile.exists()) metaFile.delete()
+        tmp.renameTo(metaFile)
+        return JSONObject().put("ok", true).put("presetCount", pCount).put("scenesCount", scCount).put("namCount", namCount)
     }
 
     // ==================== DIRECT USB-OTG GP-200 SNAPTONE SLOTS (0x1012 - 0x1015) ====================

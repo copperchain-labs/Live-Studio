@@ -972,6 +972,38 @@ class DemoDeviceProxy:
         zip_name = f"GP200_Banco_{int(banks[0])+1:02d}.zip" if (banks and len(banks) == 1 and not slots) else f"GP200_{len(target_slots)}_Presets.zip"
         return zip_name, "application/zip", buf.getvalue(), len(target_slots)
 
+    def get_vault_status(self) -> dict:
+        if not self.demo_enabled:
+            return self._real.get_vault_status()
+        presets_list = [
+            {"slot": s, "position": slot_label(s), "name": self._names.get(str(s), f"Preset {s+1:03d}"), "hasScene": s < 4}
+            for s in range(16)
+        ]
+        nams_list = [{"slot": s, "name": nm} for s, nm in sorted(DEMO_NAMS.items())]
+        return {
+            "ok": True,
+            "syncedAt": "demo",
+            "presetCount": len(presets_list),
+            "scenesCount": 4,
+            "namCount": len(nams_list),
+            "namLibCount": 0,
+            "snaptoneCount": 3,
+            "irCount": len(DEMO_IRS),
+            "presets": presets_list,
+            "nams": nams_list,
+            "names": dict(self._names),
+        }
+
+    def sync_vault_from_device(self, start: int = 0, count: int = 256, include_scenes: bool = True, include_nams: bool = True) -> dict:
+        if not self.demo_enabled:
+            return self._real.sync_vault_from_device(start=start, count=count, include_scenes=include_scenes, include_nams=include_nams)
+        return self.get_vault_status()
+
+    def open_vault_preset_offline(self, slot: int) -> dict:
+        if not self.demo_enabled:
+            return self._real.open_vault_preset_offline(slot)
+        return self.select_preset(slot)
+
     def clear_snaptone(self, slot: int) -> dict:
         if not self.demo_enabled:
             return self._real.clear_snaptone(slot)

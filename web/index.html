@@ -1108,6 +1108,22 @@
 
     <!-- ==================== TAB 4: LIBRERÍA & BACKUPS ==================== -->
     <section id="tab-library" class="tab-panel">
+      <!-- OFFLINE GP-200 VAULT ("MI GP-200 GUARDADA SIN ENCHUFAR") -->
+      <div class="glass-card pc-vault-card" id="pcVaultCard" style="margin-bottom:14px;">
+        <div class="card-head" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2>Mi GP-200 Guardada <span class="badge" id="pcVaultCountBadge">0 presets</span></h2>
+            <div class="subtitle" id="pcVaultSub">Guardá una copia completa de tus presets, escenas, NAMs e IRs para editarlos y compartirlos aunque no tengas la pedalera enchufada.</div>
+          </div>
+          <div class="row-gap" style="flex-wrap:wrap;">
+            <input type="text" id="pcVaultSearch" class="pp-search" placeholder="Buscar en tu GP-200 guardada..." style="width:210px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnPcVaultSync">↻ Sincronizar mi GP-200</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPcVaultShare">Compartir guardados</button>
+          </div>
+        </div>
+        <div class="pc-vault-grid" id="pcVaultGrid"></div>
+      </div>
+
       <!-- OFFLINE PRESETS LIBRARY (INTUITIVE CARD STUDIO) -->
       <div class="glass-card" style="margin-bottom:14px;">
         <div class="card-head">
@@ -2068,14 +2084,13 @@
         <button type="button" class="pc-sh-tab active" data-shmode="quick">Actual</button>
         <button type="button" class="pc-sh-tab" data-shmode="presets">Presets</button>
         <button type="button" class="pc-sh-tab" data-shmode="banks">Bancos</button>
-        <button type="button" class="pc-sh-tab" data-shmode="scenes">Escenas</button>
         <button type="button" class="pc-sh-tab" data-shmode="offline">Offline</button>
         <button type="button" class="pc-sh-tab" data-shmode="captures">Capturas</button>
         <button type="button" class="pc-sh-tab" data-shmode="irs">User IRs</button>
       </div>
 
-      <!-- Quick share view (current preset / scene / pack / bank) -->
-      <div id="pcShareQuickPane" class="pc-sh-quick-grid">
+      <!-- Quick share view (current preset / pack with scenes / full bank) -->
+      <div id="pcShareQuickPane" class="pc-sh-quick-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
         <button type="button" class="pc-sh-quick-card" id="pcShQuickPrst">
           <span class="pc-sh-qico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
           <span>
@@ -2083,11 +2098,11 @@
             <span class="hint" id="pcShQuickPrstSub">Archivo individual listo para compartir</span>
           </span>
         </button>
-        <button type="button" class="pc-sh-quick-card" id="pcShQuickScene">
-          <span class="pc-sh-qico"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+        <button type="button" class="pc-sh-quick-card" id="pcShQuickPack">
+          <span class="pc-sh-qico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
           <span>
-            <strong>Escenas (.gpscene)</strong>
-            <span class="hint">Las 4 escenas (A · B · C · D) del preset actual</span>
+            <strong>Pack Preset + Escenas</strong>
+            <span class="hint">Preset actual con sus 4 escenas (.gp200pack.zip)</span>
           </span>
         </button>
         <button type="button" class="pc-sh-quick-card" id="pcShQuickBank">
@@ -2095,13 +2110,6 @@
           <span>
             <strong>Banco completo (.zip)</strong>
             <span class="hint" id="pcShQuickBankSub">Los 4 presets del banco actual + escenas</span>
-          </span>
-        </button>
-        <button type="button" class="pc-sh-quick-card" id="pcShQuickPack">
-          <span class="pc-sh-qico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
-          <span>
-            <strong>Pack Preset + Escenas</strong>
-            <span class="hint">Archivo .gp200pack.zip con preset y escenas</span>
           </span>
         </button>
       </div>

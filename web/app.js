@@ -9622,8 +9622,8 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
   if (!modal) return;
   const sh = { scope: "universal", mode: "quick", items: [], selected: new Set(), busy: false };
   const SCOPE_CFG = {
-    universal: { title: "Centro de Compartir", sub: "Compartí el sonido actual o armá un paquete seleccionando varios elementos.", tabs: ["quick", "presets", "banks", "scenes", "offline", "captures", "irs"], def: "quick" },
-    library:   { title: "Compartir desde Librería", sub: "Tildá los presets, bancos o escenas de tu GP-200 que quieras compartir.", tabs: ["presets", "banks", "scenes"], def: "presets" },
+    universal: { title: "Centro de Compartir", sub: "Compartí el sonido actual o armá un paquete seleccionando varios elementos.", tabs: ["quick", "presets", "banks", "offline", "captures", "irs"], def: "quick" },
+    library:   { title: "Compartir desde Librería", sub: "Tildá los presets o bancos de tu GP-200 (con opción de incluir sus escenas).", tabs: ["presets", "banks"], def: "presets" },
     offline:   { title: "Compartir Presets Offline", sub: "Seleccioná uno o varios presets offline para exportar juntos.", tabs: ["offline"], def: "offline" },
     captures:  { title: "Compartir Capturas (NAM & SnapTone)", sub: "Elegí slots NAM de tu GP-200 o archivos locales .nam y .clo.", tabs: ["captures"], def: "captures" },
     irs:       { title: "Compartir Cabinas User IR (.wav)", sub: "Elegí uno o varios impulsos .wav de tu biblioteca local.", tabs: ["irs"], def: "irs" },
@@ -9736,7 +9736,11 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     $("pcShareList").innerHTML = `<div class="hint" style="grid-column:1/-1;padding:24px;text-align:center;">Cargando...</div>`;
 
     try {
-      const names = state.device?.presetNames || {};
+      let names = state.device?.presetNames || {};
+      if (!Object.keys(names).length) {
+        const vs = await api("/api/vault/status", { timeout: 6000 }).catch(() => null);
+        if (vs?.names) names = vs.names;
+      }
       if (mode === "presets" || mode === "scenes") {
         for (let s = 0; s < 256; s++) {
           const pos = slotLabel(s);
@@ -9757,15 +9761,24 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
           sh.items.push({ key: `off:${pr.filename}`, filename: pr.filename, tag: "PRST", title: pr.name || pr.filename, sub: pr.filename, search: `${pr.name || ""} ${pr.filename}`.toLowerCase() });
         });
       } else if (mode === "captures") {
-        const [devNams, libNams, libSnap] = await Promise.all([
-          api("/api/nam/slots", { timeout: 8000 }).catch(() => ({ slots: [] })),
+        const [devNams, libNams, libSnap, vaultSt] = await Promise.all([
+          api("/api/nam/slots", { timeout: 6000 }).catch(() => ({ slots: [] })),
           api("/api/nam/library?compatible=0", { timeout: 8000 }).catch(() => ({ files: [] })),
           api("/api/snaptone/library", { timeout: 8000 }).catch(() => ({ files: [] })),
+          api("/api/vault/status", { timeout: 6000 }).catch(() => ({ nams: [] })),
         ]);
         const devSlots = Array.isArray(devNams) ? devNams : (devNams.slots || []);
+        const seenNamSlots = new Set();
         devSlots.filter((s) => s.used && s.name).forEach((s) => {
           const idx = Number(s.index ?? s.slot ?? 0);
+          seenNamSlots.add(idx);
           sh.items.push({ key: `namslot:${idx}`, namSlot: idx, tag: `N${String(idx + 1).padStart(2, "0")}`, title: s.name, sub: "En tu GP-200 (.bin)", search: `nam ${idx + 1} ${s.name} gp200`.toLowerCase() });
+        });
+        (vaultSt?.nams || []).forEach((s) => {
+          const idx = Number(s.slot ?? 0);
+          if (seenNamSlots.has(idx)) return;
+          seenNamSlots.add(idx);
+          sh.items.push({ key: `namslot:${idx}`, namSlot: idx, tag: `N${String(idx + 1).padStart(2, "0")}`, title: s.name, sub: "Guardado en tu Bóveda (.bin)", search: `nam ${idx + 1} ${s.name} boveda`.toLowerCase() });
         });
         (libNams.files || []).forEach((f) => {
           sh.items.push({ key: `namfile:${f.filename}`, namFile: f.filename, tag: "NAM", title: f.suggestedName || f.filename, sub: f.filename, search: `${f.filename} ${f.suggestedName || ""} nam`.toLowerCase() });
@@ -9802,9 +9815,69 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
 
   $("btnEditorShareMenu")?.addEventListener("click", () => openPcShareModal("universal"));
   $("btnLibShareMulti")?.addEventListener("click", () => openPcShareModal("library"));
+  $("btnPcVaultShare")?.addEventListener("click", () => openPcShareModal("universal"));
   $("btnOfflineShareMulti")?.addEventListener("click", () => openPcShareModal("offline"));
   $("btnNamShareMulti")?.addEventListener("click", () => openPcShareModal("captures"));
   $("btnIrShareMulti")?.addEventListener("click", () => openPcShareModal("irs"));
+
+  // Persistent Offline GP-200 Vault UI (PC)
+  let _pcVaultCache = null;
+  function renderPcVaultGrid() {
+    const grid = $("pcVaultGrid");
+    if (!grid) return;
+    const v = _pcVaultCache;
+    if (!v || !Array.isArray(v.presets) || !v.presets.length) {
+      grid.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:12px 4px;">Todavía no sincronizaste tu GP-200. Conectala una vez y tocá <strong>Sincronizar mi GP-200</strong> para guardar tus presets, escenas y NAMs en esta PC y poder editarlos o compartirlos sin pedalera.</div>`;
+      return;
+    }
+    const q = ($("pcVaultSearch")?.value || "").trim().toLowerCase();
+    const list = v.presets.filter((p) => !q || `${p.position} ${p.name}`.toLowerCase().includes(q));
+    const frag = document.createDocumentFragment();
+    list.slice(0, 128).forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pc-vault-slot";
+      btn.innerHTML = `<span class="pc-sh-tag">${escHtml(p.position)}</span><div class="pc-sh-meta"><div class="pc-sh-title">${escHtml(p.name)}</div><div class="pc-sh-sub">${p.hasScene ? "Con Escenas · Clic para editar offline" : "Clic para editar offline"}</div></div>`;
+      btn.addEventListener("click", async () => {
+        try {
+          state.device = await api("/api/vault/open-preset", { method: "POST", body: { slot: p.slot } });
+          renderAll();
+          switchTab("editor");
+          toast(`Editando ${p.position} · ${p.name} en Modo Offline`, "ok");
+        } catch (err) { toast(err.message, "error"); }
+      });
+      frag.appendChild(btn);
+    });
+    grid.replaceChildren(frag);
+  }
+  async function loadPcVaultStatus() {
+    try {
+      const v = await api("/api/vault/status", { timeout: 6000 });
+      _pcVaultCache = v;
+      if ($("pcVaultCountBadge")) $("pcVaultCountBadge").textContent = `${v.presetCount || 0} presets · ${v.namCount || 0} NAM · ${v.irCount || 0} IR`;
+      if ($("pcVaultSub") && v.syncedAt) {
+        const dt = v.syncedAt === "demo" ? "Modo Demo" : new Date(v.syncedAt).toLocaleString();
+        $("pcVaultSub").textContent = `Última copia: ${dt} · ${v.scenesCount || 0} presets con escenas · Disponible aunque la GP-200 esté desenchufada.`;
+      }
+      renderPcVaultGrid();
+    } catch (_) {}
+  }
+  $("pcVaultSearch")?.addEventListener("input", renderPcVaultGrid);
+  $("btnPcVaultSync")?.addEventListener("click", async () => {
+    const btn = $("btnPcVaultSync");
+    if (btn) { btn.disabled = true; btn.textContent = "Sincronizando GP-200..."; }
+    toast("Guardando presets, escenas y NAMs de tu GP-200 en la Bóveda offline...", "ok");
+    try {
+      await api("/api/vault/sync", { method: "POST", body: { start: 0, count: 256, includeScenes: true, includeNams: true }, timeout: 240000 });
+      await loadPcVaultStatus();
+      toast("✓ Tu GP-200 quedó guardada para editar y compartir sin pedalera", "ok");
+    } catch (err) {
+      toast(err.message || "Error sincronizando Bóveda", "error");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "↻ Sincronizar mi GP-200"; }
+    }
+  });
+  setTimeout(() => void loadPcVaultStatus(), 1100);
   $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
 

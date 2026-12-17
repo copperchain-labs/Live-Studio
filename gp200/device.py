@@ -34,7 +34,7 @@ from .settings import (
     parse_state_records,
 )
 
-from .paths import BACKUP_ROOT, CLOUD_PRESETS_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR
+from .paths import BACKUP_ROOT, CLOUD_PRESETS_DIR, IR_LIB_DIR, NAM_LIB_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, VAULT_DIR
 PRESET_NAMES_CACHE = os.path.expanduser("~/.config/gp200-mod-studio/preset-names.json")
 
 
@@ -4990,21 +4990,34 @@ class Gp200Device:
             if not nam_slots:
                 raise ValueError("Seleccioná al menos un slot NAM para compartir.")
             if not self.connected and not self.offline_mode:
-                self.connect()
-            if not self.connected or self.offline_mode:
-                raise RuntimeError("Conectá la GP-200 para exportar slots NAM.")
-            if not self.supports(512):
-                raise RuntimeError("Este firmware no soporta lectura directa de NAM por USB.")
+                try:
+                    self.connect()
+                except Exception:
+                    pass
             items: list[tuple[str, bytes]] = []
-            with self.midi.lock:
+            if self.connected and not self.offline_mode and self.supports(512):
+                with self.midi.lock:
+                    for s in nam_slots:
+                        cur_name, _, _, raw = self._read_nam_record_locked(s)
+                        if not cur_name:
+                            continue
+                        self._vault_save_nam_bytes(s, cur_name, raw)
+                        safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in cur_name).strip() or f"NAM{s+1:02d}"
+                        items.append((f"NAM{s+1:02d}_{safe}.bin", raw))
+            else:
+                # Offline fallback: read from persistent GP-200 Vault!
+                meta = self._vault_load_meta()
+                _, _, nams_dir = self._vault_dirs()
                 for s in nam_slots:
-                    cur_name, _, _, raw = self._read_nam_record_locked(s)
-                    if not cur_name:
-                        continue
-                    safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in cur_name).strip() or f"NAM{s+1:02d}"
-                    items.append((f"NAM{s+1:02d}_{safe}.bin", raw))
+                    fp = os.path.join(nams_dir, f"{s:02d}.bin")
+                    if os.path.isfile(fp):
+                        with open(fp, "rb") as nf:
+                            raw = nf.read()
+                        nm = str((meta.get("nams") or {}).get(str(s)) or f"NAM{s+1:02d}")
+                        safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in nm).strip() or f"NAM{s+1:02d}"
+                        items.append((f"NAM{s+1:02d}_{safe}.bin", raw))
             if not items:
-                raise ValueError("Los slots NAM seleccionados están vacíos.")
+                raise ValueError("Los slots NAM seleccionados están vacíos (o sincronizá tu GP-200 a la Bóveda primero).")
             if len(items) == 1:
                 return items[0][0], "application/octet-stream", items[0][1], 1
             buf = io.BytesIO()
@@ -5014,9 +5027,12 @@ class Gp200Device:
             return f"GP200_NAM_{len(items)}_Capturas.zip", "application/zip", buf.getvalue(), len(items)
 
         if not self.connected and not self.offline_mode:
-            self.connect()
+            try:
+                self.connect()
+            except Exception:
+                pass
         if not self.connected or self.offline_mode:
-            raise RuntimeError("Conectá la GP-200 para compartir presets, bancos o escenas.")
+            return self._export_share_bundle_from_vault(k, target_slots, banks=banks, include_scenes=include_scenes)
 
         if not target_slots:
             if self.last_preset is not None:
@@ -5142,3 +5158,299 @@ class Gp200Device:
         else:
             zip_name = f"GP200_{len(target_slots)}_Presets.zip"
         return zip_name, "application/zip", buf.getvalue(), len(target_slots)
+
+    # ==================== PERSISTENT OFFLINE GP-200 VAULT ("MI GP-200 GUARDADA") ====================
+    @staticmethod
+    def _vault_dirs() -> tuple[str, str, str]:
+        p_dir = os.path.join(VAULT_DIR, "presets")
+        s_dir = os.path.join(VAULT_DIR, "scenes")
+        n_dir = os.path.join(VAULT_DIR, "nams")
+        for d in (VAULT_DIR, p_dir, s_dir, n_dir):
+            os.makedirs(d, exist_ok=True)
+        return p_dir, s_dir, n_dir
+
+    @classmethod
+    def _vault_meta_path(cls) -> str:
+        return os.path.join(VAULT_DIR, "vault-meta.json")
+
+    @classmethod
+    def _vault_load_meta(cls) -> dict:
+        fp = cls._vault_meta_path()
+        try:
+            if os.path.isfile(fp):
+                with open(fp, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    return d
+        except Exception:
+            pass
+        return {"names": {}, "scenes": [], "nams": {}, "syncedAt": None}
+
+    @classmethod
+    def _vault_save_meta(cls, meta: dict) -> None:
+        cls._vault_dirs()
+        fp = cls._vault_meta_path()
+        tmp = fp + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, fp)
+
+    def _vault_save_preset_bytes(self, slot: int, name: str, prst_bytes: bytes, scene_bytes: bytes | None = None) -> None:
+        try:
+            s = int(slot)
+            if not (0 <= s <= 255):
+                return
+            p_dir, s_dir, _ = self._vault_dirs()
+            with open(os.path.join(p_dir, f"{s:03d}.prst"), "wb") as f:
+                f.write(prst_bytes)
+            meta = self._vault_load_meta()
+            meta.setdefault("names", {})[str(s)] = str(name or f"Preset {s + 1:03d}").strip()
+            sc_set = set(int(x) for x in (meta.get("scenes") or []))
+            if scene_bytes:
+                with open(os.path.join(s_dir, f"{s:03d}.gpscene"), "wb") as sf:
+                    sf.write(scene_bytes)
+                sc_set.add(s)
+            meta["scenes"] = sorted(sc_set)
+            meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_save_nam_bytes(self, slot: int, name: str, raw_bin: bytes) -> None:
+        try:
+            s = int(slot)
+            if not (0 <= s < 32):
+                return
+            _, _, n_dir = self._vault_dirs()
+            with open(os.path.join(n_dir, f"{s:02d}.bin"), "wb") as f:
+                f.write(raw_bin)
+            meta = self._vault_load_meta()
+            meta.setdefault("nams", {})[str(s)] = str(name or f"NAM {s + 1:02d}").strip()
+            meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def get_vault_status(self) -> dict:
+        p_dir, s_dir, n_dir = self._vault_dirs()
+        meta = self._vault_load_meta()
+        names = dict(meta.get("names") or {})
+        presets_list = []
+        for fn in sorted(os.listdir(p_dir)):
+            if not fn.endswith(".prst") or len(fn) < 8:
+                continue
+            try:
+                s = int(fn[:3])
+            except ValueError:
+                continue
+            if 0 <= s <= 255:
+                has_sc = os.path.isfile(os.path.join(s_dir, f"{s:03d}.gpscene"))
+                presets_list.append({
+                    "slot": s,
+                    "position": slot_label(s),
+                    "name": names.get(str(s)) or f"Preset {s + 1:03d}",
+                    "hasScene": has_sc,
+                })
+        nams_list = []
+        nam_names = dict(meta.get("nams") or {})
+        for fn in sorted(os.listdir(n_dir)):
+            if not fn.endswith(".bin") or len(fn) < 6:
+                continue
+            try:
+                s = int(fn[:2])
+            except ValueError:
+                continue
+            if 0 <= s < 32:
+                nams_list.append({"slot": s, "name": nam_names.get(str(s)) or f"NAM {s + 1:02d}"})
+        ir_count = len([f for f in os.listdir(IR_LIB_DIR) if f.lower().endswith((".wav", ".ir"))]) if os.path.isdir(IR_LIB_DIR) else 0
+        nam_lib_count = len([f for f in os.listdir(NAM_LIB_DIR) if f.lower().endswith((".nam", ".json", ".bin"))]) if os.path.isdir(NAM_LIB_DIR) else 0
+        st_count = len([f for f in os.listdir(SNAPTONE_LIB_DIR) if f.lower().endswith((".clo", ".snt", ".snaptone"))]) if os.path.isdir(SNAPTONE_LIB_DIR) else 0
+        return {
+            "ok": True,
+            "syncedAt": meta.get("syncedAt"),
+            "presetCount": len(presets_list),
+            "scenesCount": sum(1 for p in presets_list if p["hasScene"]),
+            "namCount": len(nams_list),
+            "namLibCount": nam_lib_count,
+            "snaptoneCount": st_count,
+            "irCount": ir_count,
+            "presets": presets_list,
+            "nams": nams_list,
+            "names": names,
+        }
+
+    def sync_vault_from_device(
+        self,
+        start: int = 0,
+        count: int = 256,
+        include_scenes: bool = True,
+        include_nams: bool = True,
+    ) -> dict:
+        """Mirror GP-200 presets, scenes, and installed NAMs to persistent offline Vault on disk."""
+        if not self.connected and not self.offline_mode:
+            self.connect()
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 para sincronizar tu pedalera con la Bóveda offline.")
+        st_slot = max(0, min(255, int(start)))
+        end_slot = min(256, st_slot + max(1, min(256, int(count))))
+        inc_sc = bool(include_scenes) and (self.supports(16) or bool(self.gpsnap_info))
+        p_dir, s_dir, n_dir = self._vault_dirs()
+        meta = self._vault_load_meta()
+        names = dict(meta.get("names") or {})
+        sc_set = set(int(x) for x in (meta.get("scenes") or []))
+        nam_map = dict(meta.get("nams") or {})
+        orig_slot = int(self.last_preset.index) if self.last_preset is not None else None
+
+        with self.midi.lock:
+            try:
+                for s in range(st_slot, end_slot):
+                    pkg = self._read_slot_package_locked(s, include_scenes=inc_sc)
+                    doc = pkg["doc"]
+                    with open(os.path.join(p_dir, f"{s:03d}.prst"), "wb") as f:
+                        f.write(doc.to_bytes())
+                    names[str(s)] = doc.name
+                    self._remember_preset_name(s, doc.name)
+                    if pkg.get("mx42_snap"):
+                        sc_obj = {
+                            "format": "gp200-mx42-scene-v1",
+                            "presetName": doc.name,
+                            "slot": s,
+                            "sceneSnapshotBase64": base64.b64encode(pkg["mx42_snap"]).decode("ascii"),
+                        }
+                        with open(os.path.join(s_dir, f"{s:03d}.gpscene"), "wb") as sf:
+                            sf.write(json.dumps(sc_obj, indent=2, ensure_ascii=False).encode("utf-8"))
+                        sc_set.add(s)
+                    elif pkg.get("gpsnap_raw"):
+                        sc_obj = {
+                            "format": "gp200-gpsnap-scene-v1",
+                            "presetName": doc.name,
+                            "slot": s,
+                            "gpsnapRecordBase64": base64.b64encode(pkg["gpsnap_raw"]).decode("ascii"),
+                        }
+                        with open(os.path.join(s_dir, f"{s:03d}.gpscene"), "wb") as sf:
+                            sf.write(json.dumps(sc_obj, indent=2, ensure_ascii=False).encode("utf-8"))
+                        sc_set.add(s)
+                if include_nams and self.supports(512):
+                    for ns in range(32):
+                        try:
+                            cur_name, _, _, raw = self._read_nam_record_locked(ns)
+                            if cur_name and raw:
+                                with open(os.path.join(n_dir, f"{ns:02d}.bin"), "wb") as nf:
+                                    nf.write(raw)
+                                nam_map[str(ns)] = cur_name
+                        except Exception:
+                            continue
+            finally:
+                if inc_sc and orig_slot is not None:
+                    try:
+                        self.midi.write_records([(0x1008, struct.pack("<HH", 0, orig_slot))])
+                        self._wait_idle(timeout=3.0)
+                    except Exception:
+                        pass
+
+        meta["names"] = names
+        meta["scenes"] = sorted(sc_set)
+        meta["nams"] = nam_map
+        meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        self._vault_save_meta(meta)
+        self._save_preset_names_cache()
+        return self.get_vault_status()
+
+    def open_vault_preset_offline(self, slot: int) -> dict:
+        """Open a saved GP-200 Vault preset directly in Offline Editor without hardware."""
+        s = max(0, min(255, int(slot)))
+        p_dir, _, _ = self._vault_dirs()
+        fp = os.path.join(p_dir, f"{s:03d}.prst")
+        if not os.path.isfile(fp):
+            raise FileNotFoundError(f"El preset {slot_label(s)} no está guardado en la Bóveda todavía.")
+        with open(fp, "rb") as f:
+            raw = f.read()
+        doc = PresetDocument(raw)
+        self.offline_mode = True
+        self.offline_doc = doc
+        self.offline_filename = f"{slot_label(s)}_{re.sub(r'[^A-Za-z0-9._-]+', '_', doc.name or 'Preset')}.prst"
+        self.offline_chain = doc.extract_dual_chain_local()
+        return self._build_offline_payload()
+
+    def _export_share_bundle_from_vault(
+        self,
+        kind: str,
+        target_slots: list[int],
+        banks: list[int] | None = None,
+        include_scenes: bool = True,
+    ) -> tuple[str, str, bytes, int]:
+        import io
+        import zipfile
+
+        p_dir, s_dir, _ = self._vault_dirs()
+        meta = self._vault_load_meta()
+        names = dict(meta.get("names") or {})
+        if not target_slots:
+            target_slots = [0]
+
+        if kind in ("scene", "scenes"):
+            items_sc: list[tuple[str, bytes]] = []
+            for s in target_slots:
+                sfp = os.path.join(s_dir, f"{s:03d}.gpscene")
+                if os.path.isfile(sfp):
+                    with open(sfp, "rb") as sf:
+                        nm = names.get(str(s)) or f"Preset_{s+1:03d}"
+                        safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in nm).strip() or "Preset"
+                        items_sc.append((f"{slot_label(s)}_{safe}.gpscene", sf.read()))
+            if not items_sc:
+                raise ValueError("No hay escenas guardadas en la Bóveda para los slots seleccionados.")
+            if len(items_sc) == 1:
+                return items_sc[0][0], "application/json", items_sc[0][1], 1
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fn, raw in items_sc:
+                    zf.writestr(fn, raw)
+            return f"GP200_Escenas_{len(items_sc)}.zip", "application/zip", buf.getvalue(), len(items_sc)
+
+        found_slots = [s for s in target_slots if os.path.isfile(os.path.join(p_dir, f"{s:03d}.prst"))]
+        if not found_slots:
+            raise RuntimeError("No tenés esos presets guardados en tu Bóveda todavía. Enchufá tu GP-200 una vez y tocá 'Sincronizar mi GP-200'.")
+
+        if len(found_slots) == 1 and not include_scenes:
+            s = found_slots[0]
+            with open(os.path.join(p_dir, f"{s:03d}.prst"), "rb") as pf:
+                raw = pf.read()
+            nm = names.get(str(s)) or f"Preset_{s+1:03d}"
+            safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in nm).strip() or "Preset"
+            return f"{slot_label(s)}_{safe}.prst", "application/octet-stream", raw, 1
+
+        buf = io.BytesIO()
+        manifest_items = []
+        scenes_found = 0
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for s in found_slots:
+                with open(os.path.join(p_dir, f"{s:03d}.prst"), "rb") as pf:
+                    praw = pf.read()
+                nm = names.get(str(s)) or f"Preset_{s+1:03d}"
+                safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in nm).strip() or "Preset"
+                pos = slot_label(s)
+                prst_fn = f"{pos}_{safe}.prst"
+                zf.writestr(prst_fn, praw)
+                sc_fn = None
+                if include_scenes:
+                    sfp = os.path.join(s_dir, f"{s:03d}.gpscene")
+                    if os.path.isfile(sfp):
+                        sc_fn = f"{pos}_{safe}.gpscene"
+                        with open(sfp, "rb") as sf:
+                            zf.writestr(sc_fn, sf.read())
+                        scenes_found += 1
+                manifest_items.append({"slot": s, "position": pos, "name": nm, "presetFile": prst_fn, "sceneFile": sc_fn})
+            zf.writestr("manifest.json", json.dumps({
+                "format": "live-studio-share-bundle-v1",
+                "source": "gp200-vault",
+                "count": len(manifest_items),
+                "scenesCount": scenes_found,
+                "items": manifest_items,
+            }, indent=2, ensure_ascii=False))
+        if banks and len(banks) == 1 and len(found_slots) <= 4:
+            zip_name = f"GP200_Banco_{int(banks[0]) + 1:02d}.zip"
+        elif len(found_slots) == 1:
+            zip_name = f"{manifest_items[0]['position']}_{manifest_items[0]['name'].replace(' ', '_')}.gp200pack.zip"
+        else:
+            zip_name = f"GP200_{len(found_slots)}_Presets.zip"
+        return zip_name, "application/zip", buf.getvalue(), len(found_slots)

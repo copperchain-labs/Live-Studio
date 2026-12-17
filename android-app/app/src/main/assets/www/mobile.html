@@ -3812,6 +3812,112 @@
       border-color: var(--skin-accent, #ffffff) !important;
       box-shadow: 0 0 0 2px var(--skin-accent, #ffffff) !important;
     }
+    /* ==================== COPPERCHAIN STUDIO UNIFIED AESTHETIC (ANDROID DARK + LIGHT) ==================== */
+    body:not(.light-mode) .card {
+      background: linear-gradient(180deg, rgba(24, 26, 31, 0.94) 0%, rgba(16, 18, 22, 0.96) 100%);
+      border: 1px solid rgba(227, 168, 87, 0.18);
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+    body.light-mode .card {
+      background: linear-gradient(180deg, rgba(255, 253, 248, 0.97) 0%, rgba(247, 240, 226, 0.97) 100%);
+      border: 1px solid rgba(180, 105, 36, 0.22);
+      border-radius: 20px;
+      box-shadow: 0 8px 22px rgba(82, 54, 22, 0.08);
+    }
+    body:not(.light-mode) .hdr,
+    body:not(.light-mode) .bnav {
+      background: rgba(15, 17, 21, 0.94);
+      border-color: rgba(227, 168, 87, 0.2);
+      backdrop-filter: blur(12px);
+    }
+    body.light-mode .hdr,
+    body.light-mode .bnav {
+      background: rgba(253, 250, 242, 0.94);
+      border-color: rgba(180, 105, 36, 0.22);
+      backdrop-filter: blur(12px);
+    }
+    .bnav button.active {
+      background: linear-gradient(145deg, #e3a857, #b46924) !important;
+      color: #140d05 !important;
+      border: 1px solid rgba(253, 230, 138, 0.65) !important;
+      box-shadow: 0 3px 12px rgba(180, 105, 36, 0.34) !important;
+    }
+    body.light-mode .bnav button.active {
+      background: linear-gradient(145deg, #e3a857, #b46924) !important;
+      color: #140d05 !important;
+    }
+    .sheet,
+    .select-sheet {
+      border: 1.5px solid rgba(227, 168, 87, 0.3);
+      border-radius: 22px;
+    }
+    .conn-tabs,
+    .scene-mode-bar,
+    .m-org-modes,
+    .m-fs-pills {
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid rgba(227, 168, 87, 0.16);
+    }
+    .conn-tab.active,
+    .sm-btn.active,
+    .m-org-mode-btn.active,
+    .m-fs-pill.active {
+      background: linear-gradient(145deg, #e3a857, #b46924) !important;
+      color: #140d05 !important;
+      border-color: rgba(253, 230, 138, 0.65) !important;
+      font-weight: 800 !important;
+      box-shadow: 0 3px 10px rgba(180, 105, 36, 0.32);
+    }
+    .sm-btn.active .sm-dot { background: #140d05 !important; }
+    .btn {
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform 90ms ease, border-color 120ms ease, background 120ms ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    body.light-mode .btn { border-color: rgba(110, 82, 46, 0.2); }
+    .btn-primary,
+    .btn-amber {
+      background: linear-gradient(145deg, #e3a857, #b46924) !important;
+      color: #140d05 !important;
+      border: 1px solid rgba(253, 230, 138, 0.55) !important;
+      font-weight: 800 !important;
+      box-shadow: 0 3px 12px rgba(180, 105, 36, 0.26);
+    }
+    input[type="text"],
+    input[type="search"],
+    input[type="url"],
+    input[type="password"],
+    select {
+      border-radius: 11px;
+      border: 1px solid var(--s2);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #e3a857 !important;
+      box-shadow: 0 0 0 2px rgba(227, 168, 87, 0.2);
+    }
+    .p-pos,
+    .badge-sync.synced {
+      background: rgba(227, 168, 87, 0.15);
+      border: 1px solid rgba(227, 168, 87, 0.34);
+      color: #e3a857;
+    }
+    body.light-mode .p-pos,
+    body.light-mode .badge-sync.synced {
+      color: #9a5313;
+      background: rgba(180, 105, 36, 0.12);
+    }
+    .m-vault-list {
+      display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow-y: auto;
+    }
+    .m-vault-row {
+      display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 13px;
+      border: 1px solid var(--s2); background: var(--bg);
+    }
   </style>
 </head>
 <body data-theme="glyph-dark">
@@ -4659,8 +4765,25 @@
           <button type="button" class="conn-tab" data-osub="backups"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg><span>Backups</span></button>
         </div>
 
-        <!-- SUB 1: MY OFFLINE PRESETS -->
+        <!-- SUB 1: MY OFFLINE PRESETS & PERSISTENT GP-200 VAULT -->
         <div class="conn-pane active" id="osub-lib">
+          <!-- MI GP-200 GUARDADA EN ESTE TELÉFONO (EDITAR Y COMPARTIR SIN ENCHUFAR) -->
+          <div class="card" id="mVaultCard" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(227,168,87,0.34);">
+            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <span class="eyebrow" style="color:#e3a857;">MI GP-200 GUARDADA EN ESTE TELÉFONO</span>
+                <div class="hint" id="mVaultSub">Guardá tus presets, escenas, NAMs e IRs para editarlos y compartirlos desde cualquier lugar sin enchufar la pedalera.</div>
+              </div>
+              <span class="badge-sync synced" id="mVaultBadge">0</span>
+            </div>
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1.3;">↻ Sincronizar mi GP-200</button>
+              <button type="button" class="btn btn-sm" id="mBtnVaultShare" style="flex:0.8;">Compartir</button>
+            </div>
+            <input type="search" id="mVaultSearch" placeholder="Buscar preset guardado de tu GP-200..." class="hidden" style="height:36px;">
+            <div class="m-vault-list" id="mVaultList"></div>
+          </div>
+
           <div class="card amber" style="display:flex;flex-direction:column;gap:8px;">
             <div class="row" style="justify-content:space-between;">
               <div>
@@ -5210,11 +5333,11 @@
             <span class="hint" style="font-size:11px;">Archivo individual listo para WhatsApp o Telegram</span>
           </span>
         </button>
-        <button type="button" class="m-sh-opt" id="mBtnShareScene">
-          <span class="m-sh-opt-ico"><svg class="m-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+        <button type="button" class="m-sh-opt" id="mBtnSharePack">
+          <span class="m-sh-opt-ico"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
           <span>
-            <strong style="display:block;font-size:13px;">Escenas del preset (.gpscene)</strong>
-            <span class="hint" style="font-size:11px;">Las 4 escenas (A · B · C · D) del preset actual</span>
+            <strong style="display:block;font-size:13px;">Pack Preset + Escenas (.gp200pack.zip)</strong>
+            <span class="hint" style="font-size:11px;">Preset actual con sus 4 escenas en un paquete</span>
           </span>
         </button>
         <button type="button" class="m-sh-opt" id="mBtnShareBank">
@@ -5224,18 +5347,11 @@
             <span class="hint" id="mBtnShareBankSub" style="font-size:11px;">Los 4 presets del banco actual + sus escenas</span>
           </span>
         </button>
-        <button type="button" class="m-sh-opt" id="mBtnSharePack">
-          <span class="m-sh-opt-ico"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
-          <span>
-            <strong style="display:block;font-size:13px;">Pack Preset + Escenas (.gp200pack.zip)</strong>
-            <span class="hint" style="font-size:11px;">Preset actual + todas sus escenas en un paquete</span>
-          </span>
-        </button>
         <button type="button" class="m-sh-opt featured" id="mBtnShareOpenMulti">
           <span class="m-sh-opt-ico"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
           <span>
             <strong style="display:block;font-size:13px;">Selección múltiple (todo Live Studio)</strong>
-            <span class="hint" style="font-size:11px;">Elegí varios presets, bancos, escenas, capturas o IRs</span>
+            <span class="hint" style="font-size:11px;">Elegí varios presets, bancos, capturas o IRs</span>
           </span>
         </button>
       </div>
@@ -5258,7 +5374,6 @@
       <div class="m-sh-tabs" id="mMultiShareTabs">
         <button type="button" class="m-sh-tab active" data-msh="presets">Presets</button>
         <button type="button" class="m-sh-tab" data-msh="banks">Bancos</button>
-        <button type="button" class="m-sh-tab" data-msh="scenes">Escenas</button>
         <button type="button" class="m-sh-tab" data-msh="offline">Offline</button>
         <button type="button" class="m-sh-tab" data-msh="captures">Capturas</button>
         <button type="button" class="m-sh-tab" data-msh="irs">IRs</button>
@@ -11805,6 +11920,9 @@
       toast(`Subiendo '${nm}' a NAM ${String(slot + 1).padStart(2, "0")}...`);
       try {
         const b64 = await fileToBase64Mobile(f);
+        if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+          try { window.GP200Android.vaultSaveItem("namlib", f.name, nm, b64); } catch (_) {}
+        }
         await api("/api/nam/upload", { method: "POST", body: { slot, name: nm, contentBase64: b64, filename: f.name }, timeout: 40000 });
         haptic();
         toast(`✓ '${nm}' cargado en NAM ${String(slot + 1).padStart(2, "0")}!`);
@@ -11834,6 +11952,9 @@
       toast(`Subiendo '${nm}' a IR ${String(slot + 1).padStart(2, "0")}...`);
       try {
         const b64 = await fileToBase64Mobile(f);
+        if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+          try { window.GP200Android.vaultSaveItem("irs", f.name, nm, b64); } catch (_) {}
+        }
         await api("/api/ir/upload", { method: "POST", body: { slot, name: nm, contentBase64: b64, filename: f.name }, timeout: 30000 });
         haptic();
         toast(`✓ '${nm}' cargado en IR ${String(slot + 1).padStart(2, "0")}!`);
@@ -13562,22 +13683,38 @@
       if (!sheet) return;
       const msh = { scope: "universal", mode: "presets", items: [], selected: new Set(), busy: false };
       const M_SCOPES = {
-        universal: { title: "Centro de Compartir", sub: "Elegí categoría y tildá lo que quieras enviar", tabs: ["presets", "banks", "scenes", "offline", "captures", "irs"], def: null },
-        library:   { title: "Compartir de Librería", sub: "Elegí presets, bancos o escenas de tu GP-200", tabs: ["presets", "banks", "scenes"], def: "presets" },
+        universal: { title: "Centro de Compartir", sub: "Elegí categoría y tildá lo que quieras enviar", tabs: ["presets", "banks", "offline", "captures", "irs"], def: null },
+        library:   { title: "Compartir de Librería", sub: "Elegí presets o bancos (con opción de incluir sus escenas)", tabs: ["presets", "banks"], def: "presets" },
         offline:   { title: "Compartir Presets Offline", sub: "Tildá los presets guardados en este teléfono", tabs: ["offline"], def: "offline" },
         captures:  { title: "Compartir Capturas", sub: "Slots NAM de tu GP-200 y capturas locales", tabs: ["captures"], def: "captures" },
         irs:       { title: "Compartir User IRs (.wav)", sub: "Impulsos guardados en tu biblioteca ir-library", tabs: ["irs"], def: "irs" },
       };
       const M_CHK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
-      async function shareBundleRequest(body, progressMsg) {
+      function getAndroidVaultSummary() {
+        if (HAS_ANDROID && typeof window.GP200Android?.vaultSummary === "function") {
+          try {
+            const v = JSON.parse(window.GP200Android.vaultSummary() || "{}");
+            if (v && v.ok) return v;
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      async function shareBundleRequest(body, progressMsg, useLocalVault = false) {
         if (msh.busy) return;
         msh.busy = true;
         const goBtn = $("mMultiShareGo");
         if (goBtn) { goBtn.disabled = true; goBtn.textContent = progressMsg; }
         toast(progressMsg);
         try {
-          const res = await api("/api/share/bundle", { method: "POST", body, timeout: 90000 });
+          let res;
+          if (useLocalVault && HAS_ANDROID && typeof window.GP200Android?.vaultShareBundle === "function") {
+            res = JSON.parse(window.GP200Android.vaultShareBundle(JSON.stringify(body)) || "{}");
+            if (!res.ok) throw new Error(res.error || "No se pudo empaquetar desde tu Bóveda.");
+          } else {
+            res = await api("/api/share/bundle", { method: "POST", body, timeout: 90000 });
+          }
           if (!res?.base64 || !res?.filename) throw new Error("No se pudo generar el archivo.");
           shareOrDownloadBase64File(res.filename, res.mime || "application/octet-stream", res.base64);
           haptic();
@@ -13659,28 +13796,42 @@
         if ($("mMultiShareList")) $("mMultiShareList").innerHTML = `<div class="hint" style="text-align:center;padding:20px;">Cargando...</div>`;
 
         try {
-          const names = M.dev?.presetNames || {};
+          const vault = getAndroidVaultSummary();
+          const useVault = !isHardwareLive() && vault;
+          msh.useVault = !!useVault;
+          const names = isHardwareLive() ? (M.dev?.presetNames || {}) : (vault?.names || {});
           if (mode === "presets" || mode === "scenes") {
-            if (!isHardwareLive()) {
-              msh.emptyHint = "Conectá tu GP-200 por USB-C OTG o Wi-Fi para elegir presets o escenas (o usá la pestaña Offline).";
-            } else {
+            if (isHardwareLive()) {
               for (let s = 0; s < 256; s++) {
                 const pos = slotLabel(s);
                 const nm = names[String(s)] || `Preset ${String(s + 1).padStart(3, "0")}`;
                 msh.items.push({ key: `slot:${s}`, slot: s, tag: pos, title: nm, sub: `Banco ${String(Math.floor(s / 4) + 1).padStart(2, "0")}`, search: `${pos} ${nm} banco ${Math.floor(s / 4) + 1}`.toLowerCase() });
               }
               msh.selected.add(`slot:${Number(M.dev?.preset?.index ?? 0)}`);
+            } else if (vault?.presets?.length) {
+              vault.presets.forEach((p) => {
+                msh.items.push({ key: `slot:${p.slot}`, slot: p.slot, tag: p.position, title: p.name, sub: p.hasScene ? "Guardado en teléfono · con Escenas" : "Guardado en teléfono", search: `${p.position} ${p.name}`.toLowerCase() });
+              });
+            } else {
+              msh.emptyHint = "Sincronizá tu GP-200 una vez en Librería → Mi GP-200 Guardada para poder compartir presets sin pedalera.";
             }
           } else if (mode === "banks") {
-            if (!isHardwareLive()) {
-              msh.emptyHint = "Conectá tu GP-200 por USB-C OTG o Wi-Fi para seleccionar bancos.";
-            } else {
+            if (isHardwareLive()) {
               for (let b = 0; b < 64; b++) {
                 const bTag = `B${String(b + 1).padStart(2, "0")}`;
                 const prev = [0, 1, 2, 3].map((k) => names[String(b * 4 + k)] || `${String(b + 1).padStart(2, "0")}-${"ABCD"[k]}`).join(" · ");
                 msh.items.push({ key: `bank:${b}`, bank: b, tag: bTag, title: `Banco ${String(b + 1).padStart(2, "0")}`, sub: prev, search: `banco ${b + 1} ${bTag} ${prev}`.toLowerCase() });
               }
               msh.selected.add(`bank:${Math.floor(Number(M.dev?.preset?.index ?? 0) / 4)}`);
+            } else if (vault?.presets?.length) {
+              const banksPresent = new Set(vault.presets.map((p) => Math.floor(p.slot / 4)));
+              Array.from(banksPresent).sort((a, b) => a - b).forEach((b) => {
+                const bTag = `B${String(b + 1).padStart(2, "0")}`;
+                const prev = [0, 1, 2, 3].map((k) => names[String(b * 4 + k)] || `${String(b + 1).padStart(2, "0")}-${"ABCD"[k]}`).join(" · ");
+                msh.items.push({ key: `bank:${b}`, bank: b, tag: bTag, title: `Banco ${String(b + 1).padStart(2, "0")}`, sub: `Guardado · ${prev}`, search: `banco ${b + 1} ${bTag} ${prev}`.toLowerCase() });
+              });
+            } else {
+              msh.emptyHint = "Sincronizá tu GP-200 una vez para compartir bancos completos sin pedalera.";
             }
           } else if (mode === "offline") {
             (M.offlineLib || []).forEach((pr, idx) => {
@@ -13689,6 +13840,7 @@
             });
             if (!msh.items.length) msh.emptyHint = "Todavía no tenés presets guardados en tu biblioteca Offline.";
           } else if (mode === "captures") {
+            const seenSlots = new Set();
             if (isHardwareLive()) {
               let namSlots = Array.isArray(M.namSlots) && M.namSlots.length ? M.namSlots : (Array.isArray(M.dev?.usbNamSlots) ? M.dev.usbNamSlots : []);
               if (!namSlots.length) {
@@ -13700,7 +13852,21 @@
               }
               namSlots.filter((s) => s.used && s.name).forEach((s) => {
                 const idx = Number(s.index ?? s.slot ?? 0);
+                seenSlots.add(idx);
                 msh.items.push({ key: `namslot:${idx}`, namSlot: idx, tag: `N${String(idx + 1).padStart(2, "0")}`, title: s.name, sub: "En tu GP-200 (.bin)", search: `nam ${idx + 1} ${s.name} gp200`.toLowerCase() });
+              });
+            }
+            if (vault?.nams?.length) {
+              vault.nams.forEach((s) => {
+                const idx = Number(s.slot ?? 0);
+                if (seenSlots.has(idx)) return;
+                seenSlots.add(idx);
+                msh.items.push({ key: `namslot:${idx}`, namSlot: idx, tag: `N${String(idx + 1).padStart(2, "0")}`, title: s.name, sub: "Guardado en teléfono (.bin)", search: `nam ${idx + 1} ${s.name} boveda`.toLowerCase() });
+              });
+            }
+            if (vault?.namLib?.length && !isPcConnected()) {
+              vault.namLib.forEach((f) => {
+                msh.items.push({ key: `namfile:${f.filename}`, namFile: f.filename, tag: "NAM", title: f.name || f.filename, sub: "Guardado en teléfono", search: `${f.filename} ${f.name || ""}`.toLowerCase() });
               });
             }
             if (isPcConnected() && M.transport !== "demo") {
@@ -13715,18 +13881,23 @@
                 msh.items.push({ key: `stfile:${f.filename}`, stFile: f.filename, tag: "CLO", title: f.suggestedName || f.filename, sub: `SnapTone · ${f.filename}`, search: `${f.filename} ${f.suggestedName || ""} snaptone clo`.toLowerCase() });
               });
             }
-            if (!msh.items.length) msh.emptyHint = "No se encontraron capturas NAM cargadas en la GP-200 ni en la biblioteca local.";
+            if (!msh.items.length) msh.emptyHint = "Sincronizá tu GP-200 una vez para guardar y compartir tus capturas NAM sin pedalera.";
           } else if (mode === "irs") {
             if (isPcConnected() && M.transport !== "demo") {
               const libIr = await api("/api/ir/library", { timeout: 7000 }).catch(() => ({ files: [] }));
               (libIr.files || []).forEach((f) => {
                 msh.items.push({ key: `irfile:${f.filename}`, irFile: f.filename, tag: "WAV", title: f.suggestedName || f.filename, sub: `${Math.max(1, Math.round((f.size || 0) / 1024))} KB · ${f.filename}`, search: `${f.filename} ${f.suggestedName || ""} ir wav`.toLowerCase() });
               });
+            } else if (vault?.irs?.length) {
+              msh.useVault = true;
+              vault.irs.forEach((f) => {
+                msh.items.push({ key: `irfile:${f.filename}`, irFile: f.filename, tag: "WAV", title: f.name || f.filename, sub: `${Math.max(1, Math.round((f.size || 0) / 1024))} KB · Guardado en teléfono`, search: `${f.filename} ${f.name || ""} ir wav`.toLowerCase() });
+              });
             }
             if (!msh.items.length) {
               msh.emptyHint = isPcConnected()
                 ? "No tenés archivos .wav en tu carpeta ir-library todavía."
-                : "La GP-200 no permite leer el audio .wav de los User IR desde el pedal; conectate por Wi-Fi a tu PC para compartir varios IRs de ir-library.";
+                : "Sincronizá tus IRs desde la PC o subí un .wav en el teléfono para compartirlos sin pedalera.";
             }
           }
         } catch (err) {
@@ -13785,20 +13956,121 @@
           return;
         }
         if (msh.mode === "presets") {
-          await shareBundleRequest({ kind: "presets", slots: chosen.map((x) => x.slot), includeScenes: incSc }, `Empaquetando ${chosen.length} preset(s)...`);
+          await shareBundleRequest({ kind: "presets", slots: chosen.map((x) => x.slot), includeScenes: incSc }, `Empaquetando ${chosen.length} preset(s)...`, msh.useVault);
         } else if (msh.mode === "banks") {
-          await shareBundleRequest({ kind: "bank", banks: chosen.map((x) => x.bank), includeScenes: incSc }, `Empaquetando ${chosen.length} banco(s)...`);
-        } else if (msh.mode === "scenes") {
-          await shareBundleRequest({ kind: "scenes", slots: chosen.map((x) => x.slot) }, `Exportando escenas (${chosen.length})...`);
+          await shareBundleRequest({ kind: "bank", banks: chosen.map((x) => x.bank), includeScenes: incSc }, `Empaquetando ${chosen.length} banco(s)...`, msh.useVault);
         } else if (msh.mode === "captures") {
           const slots = chosen.filter((x) => x.namSlot != null).map((x) => x.namSlot);
           const files = chosen.filter((x) => x.namFile).map((x) => x.namFile);
           const snaptoneFiles = chosen.filter((x) => x.stFile).map((x) => x.stFile);
-          await shareBundleRequest({ kind: "captures", slots, files, snaptoneFiles }, `Empaquetando ${chosen.length} captura(s)...`);
+          await shareBundleRequest({ kind: "captures", slots, files, snaptoneFiles }, `Empaquetando ${chosen.length} captura(s)...`, msh.useVault);
         } else if (msh.mode === "irs") {
-          await shareBundleRequest({ kind: "irs", files: chosen.map((x) => x.irFile) }, `Empaquetando ${chosen.length} User IR(s)...`);
+          await shareBundleRequest({ kind: "irs", files: chosen.map((x) => x.irFile) }, `Empaquetando ${chosen.length} User IR(s)...`, msh.useVault);
         }
       });
+
+      /* Mobile GP-200 Vault Card ("Mi GP-200 Guardada en este Teléfono") */
+      function renderMobileVaultCard() {
+        const listEl = $("mVaultList");
+        const badge = $("mVaultBadge");
+        const sub = $("mVaultSub");
+        const srch = $("mVaultSearch");
+        if (!listEl) return;
+        const v = getAndroidVaultSummary();
+        if (!v || (!v.presetCount && !v.namCount && !v.irCount)) {
+          if (badge) badge.textContent = "Vacía";
+          if (srch) srch.classList.add("hidden");
+          listEl.innerHTML = `<div class="hint" style="font-size:11.5px;">Enchufá tu GP-200 por USB-C o conectate a tu PC por Wi-Fi y tocá <strong>Sincronizar mi GP-200</strong> para llevar todos tus presets, escenas, NAMs e IRs en el teléfono.</div>`;
+          return;
+        }
+        if (badge) badge.textContent = `${v.presetCount || 0} P · ${v.namCount || 0} N · ${v.irCount || 0} IR`;
+        if (sub && v.syncedAt) {
+          sub.textContent = `Guardado en tu teléfono (${new Date(v.syncedAt).toLocaleDateString()}) · ${v.scenesCount || 0} con escenas · Listo para editar y compartir sin pedalera.`;
+        }
+        if (srch) srch.classList.toggle("hidden", !(v.presets && v.presets.length));
+        const q = (srch?.value || "").trim().toLowerCase();
+        const items = (v.presets || []).filter((p) => !q || `${p.position} ${p.name}`.toLowerCase().includes(q));
+        const frag = document.createDocumentFragment();
+        items.slice(0, 64).forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "m-vault-row";
+          row.innerHTML = `<span class="m-sh-tag">${esc(p.position)}</span><div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</div><div class="hint" style="font-size:10.5px;">${p.hasScene ? "Con Escenas · Editar offline" : "Editar offline"}</div></div><button type="button" class="btn btn-sm">Editar</button>`;
+          row.querySelector("button").addEventListener("click", () => {
+            try {
+              const b64 = window.GP200Android.vaultReadBase64("presets", String(p.slot));
+              if (!b64) return toast("Preset no encontrado en la bóveda", true);
+              const bin = atob(b64);
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              const decoded = decodeMobilePrstBytes(bytes, p.name);
+              openOfflinePreset(decoded);
+              switchPage("studio");
+              haptic();
+              toast(`Editando ${p.position} · ${p.name} (Offline)`);
+            } catch (err) { toast(err.message || "Error abriendo preset", true); }
+          });
+          frag.appendChild(row);
+        });
+        listEl.replaceChildren(frag);
+      }
+      $("mVaultSearch")?.addEventListener("input", renderMobileVaultCard);
+      $("mBtnVaultShare")?.addEventListener("click", () => { haptic(); openMultiShare("universal"); });
+      $("mBtnVaultSync")?.addEventListener("click", async () => {
+        if (!HAS_ANDROID || !window.GP200Android?.vaultSaveItem) {
+          return toast("Disponible en el APK nativo de Android", true);
+        }
+        const btn = $("mBtnVaultSync");
+        if (btn) { btn.disabled = true; btn.textContent = "Sincronizando..."; }
+        try {
+          if (M.transport === "usb") {
+            toast("Guardando presets, escenas y NAMs desde tu GP-200 por USB-C...");
+            const r = await api("/api/vault/sync", { method: "POST", body: { start: 0, count: 256, includeScenes: true, includeNams: true }, timeout: 240000 });
+            renderMobileVaultCard();
+            haptic();
+            toast(`✓ Guardados ${r.presetCount || 0} presets, ${r.scenesCount || 0} escenas y ${r.namCount || 0} NAMs en el teléfono`);
+          } else if (isPcConnected() && M.transport !== "demo") {
+            toast("Sincronizando tu Bóveda GP-200 desde la PC al teléfono...");
+            let vs = await api("/api/vault/status", { timeout: 8000 });
+            if (!vs.presetCount) {
+              vs = await api("/api/vault/sync", { method: "POST", body: { start: 0, count: 256, includeScenes: true, includeNams: true }, timeout: 240000 });
+            }
+            let savedP = 0, savedN = 0, savedI = 0;
+            for (const p of (vs.presets || [])) {
+              try {
+                const it = await api(`/api/vault/item?cat=presets&key=${p.slot}`, { timeout: 8000 });
+                if (it?.base64) { window.GP200Android.vaultSaveItem("presets", String(p.slot), p.name, it.base64); savedP++; }
+                if (p.hasScene) {
+                  const sc = await api(`/api/vault/item?cat=scenes&key=${p.slot}`, { timeout: 8000 }).catch(() => null);
+                  if (sc?.base64) window.GP200Android.vaultSaveItem("scenes", String(p.slot), p.name, sc.base64);
+                }
+              } catch (_) {}
+            }
+            for (const n of (vs.nams || [])) {
+              try {
+                const it = await api(`/api/vault/item?cat=nams&key=${n.slot}`, { timeout: 8000 });
+                if (it?.base64) { window.GP200Android.vaultSaveItem("nams", String(n.slot), n.name, it.base64); savedN++; }
+              } catch (_) {}
+            }
+            const irLib = await api("/api/ir/library", { timeout: 8000 }).catch(() => ({ files: [] }));
+            for (const f of (irLib.files || []).slice(0, 60)) {
+              try {
+                const it = await api(`/api/vault/item?cat=irs&key=${encodeURIComponent(f.filename)}`, { timeout: 8000 });
+                if (it?.base64) { window.GP200Android.vaultSaveItem("irs", f.filename, f.suggestedName || f.filename, it.base64); savedI++; }
+              } catch (_) {}
+            }
+            renderMobileVaultCard();
+            haptic();
+            toast(`✓ Guardado en teléfono: ${savedP} presets · ${savedN} NAMs · ${savedI} IRs`);
+          } else {
+            toast("Conectá tu GP-200 por USB-C o a tu PC por Wi-Fi para sincronizar la Bóveda", true);
+          }
+        } catch (err) {
+          toast(err.message || "Error sincronizando Bóveda", true);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "↻ Sincronizar mi GP-200"; }
+        }
+      });
+      setTimeout(renderMobileVaultCard, 900);
     })();
 
     $("mBtnGigView")?.addEventListener("click", openGigView);

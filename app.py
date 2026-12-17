@@ -615,6 +615,30 @@ class Handler(BaseHTTPRequestHandler):
                             "suggestedName": os.path.splitext(fn)[0][:15],
                         })
                 return self._send_json({"files": st_files, "dir": SNAPTONE_LIB_DIR})
+            if path == "/api/vault/status":
+                return self._send_json(DEVICE.get_vault_status())
+            if path == "/api/vault/item":
+                from gp200.paths import VAULT_DIR
+                cat = qs.get("cat", [""])[0].strip().lower()
+                key = qs.get("key", [""])[0].strip()
+                if cat == "presets":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "presets"), f"{int(key):03d}.prst")
+                elif cat == "scenes":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "scenes"), f"{int(key):03d}.gpscene")
+                elif cat == "nams":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "nams"), f"{int(key):02d}.bin")
+                elif cat == "irs":
+                    ir_dir = T3K.status().get("irLibraryDir") or os.path.join(os.path.dirname(T3K.status()["libraryDir"]), "ir-library")
+                    fp = self._safe_join(ir_dir, key)
+                elif cat == "namlib":
+                    fp = self._safe_join(T3K.status()["libraryDir"], key)
+                else:
+                    return self._send_json({"error": "Categoría inválida"}, 400)
+                if not fp or not os.path.isfile(fp):
+                    return self._send_json({"error": "Elemento no encontrado en la Bóveda"}, 404)
+                with open(fp, "rb") as vf:
+                    raw = vf.read()
+                return self._send_json({"ok": True, "filename": os.path.basename(fp), "size": len(raw), "base64": base64.b64encode(raw).decode("ascii")})
             if path == "/api/tone3000/status":
                 return self._send_json(T3K.status())
             if path == "/api/tone3000/callback":
@@ -1015,6 +1039,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.rename_snaptone(int(body["slot"]), str(body.get("name") or "")))
             if path == "/api/snaptone/clear":
                 return self._send_json(DEVICE.clear_snaptone(int(body["slot"])))
+            if path == "/api/vault/sync":
+                start = int(body.get("start", 0))
+                count = int(body.get("count", 256))
+                inc_sc = bool(body.get("includeScenes", True))
+                inc_nam = bool(body.get("includeNams", True))
+                return self._send_json(DEVICE.sync_vault_from_device(start=start, count=count, include_scenes=inc_sc, include_nams=inc_nam))
+            if path == "/api/vault/open-preset":
+                return self._send_json(DEVICE.open_vault_preset_offline(int(body["slot"])))
             if path == "/api/share/bundle":
                 import io
                 import zipfile

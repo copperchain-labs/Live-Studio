@@ -4470,3 +4470,180 @@ body.light-theme .pc-sh-pill-count { color: #9a5313; }
 }
 .pc-sh-cta:disabled { opacity: 0.42; cursor: not-allowed; }
 
+/* ==================== COPPERCHAIN STUDIO UNIFIED AESTHETIC (PC DARK + LIGHT) ==================== */
+body:not(.light-theme) .glass-card,
+body:not(.light-theme) .modal.glass-card {
+  background: linear-gradient(180deg, rgba(24, 26, 31, 0.92) 0%, rgba(16, 18, 22, 0.95) 100%);
+  border: 1px solid rgba(227, 168, 87, 0.17);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+body:not(.light-theme) .modal.glass-card {
+  border-color: rgba(227, 168, 87, 0.3);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.64);
+}
+body.light-theme .glass-card,
+body.light-theme .modal.glass-card {
+  background: linear-gradient(180deg, rgba(255, 253, 248, 0.96) 0%, rgba(247, 240, 226, 0.96) 100%);
+  border: 1px solid rgba(180, 105, 36, 0.22);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(82, 54, 22, 0.08);
+}
+
+/* Segmented controls across top nav, library sub-tabs, NAM/IR sub-tabs & organizer modes */
+.tabs,
+.lib-ctabs,
+.nam-subtabs,
+.pro-pill-group {
+  padding: 4px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+body.light-theme .tabs,
+body.light-theme .lib-ctabs,
+body.light-theme .nam-subtabs,
+body.light-theme .pro-pill-group {
+  background: rgba(110, 82, 46, 0.06);
+  border-color: rgba(180, 105, 36, 0.18);
+}
+.tabs .tab.active,
+.lib-ctabs .lib-ctab.active,
+.nam-subtabs .nam-subtab.active {
+  background: linear-gradient(145deg, #e3a857, #b46924) !important;
+  color: #140d05 !important;
+  border-color: rgba(253, 230, 138, 0.65) !important;
+  font-weight: 800;
+  box-shadow: 0 3px 12px rgba(180, 105, 36, 0.32);
+}
+
+/* Unified CopperChain primary CTA & subtle obsidian ghost buttons (high specificity so it unifies the entire PC app!) */
+body .btn.btn-accent,
+body .btn.btn-primary,
+body .tabs .tab.active,
+body .lib-ctabs .lib-ctab.active,
+body .nam-subtabs .nam-subtab.active,
+body .lib-org-mode.active {
+  background: linear-gradient(145deg, #e3a857, #b46924) !important;
+  color: #140d05 !important;
+  border: 1px solid rgba(253, 230, 138, 0.58) !important;
+  font-weight: 800 !important;
+  box-shadow: 0 3px 12px rgba(180, 105, 36, 0.28) !important;
+}
+body .btn.btn-accent,
+body .btn.btn-primary {
+  border-radius: 11px !important;
+  transition: transform 110ms ease, filter 130ms ease, box-shadow 130ms ease;
+}
+body .btn.btn-accent:hover:not(:disabled),
+body .btn.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 5px 16px rgba(227, 168, 87, 0.36) !important;
+}
+body .btn.btn-ghost {
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.035);
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+body .btn.btn-ghost:hover:not(:disabled) {
+  border-color: rgba(227, 168, 87, 0.52);
+  background: rgba(227, 168, 87, 0.1);
+}
+body.light-theme .btn.btn-ghost {
+  border-color: rgba(110, 82, 46, 0.2);
+  background: rgba(255, 255, 255, 0.72);
+}
+body.light-theme .btn.btn-ghost:hover:not(:disabled) {
+  border-color: rgba(180, 105, 36, 0.55);
+  background: rgba(180, 105, 36, 0.1);
+}
+
+/* Vault card spans full width cleanly above Library's 2-column layout */
+#tab-library #pcVaultCard {
+  grid-column: 1 / -1 !important;
+  border-color: rgba(227, 168, 87, 0.28) !important;
+}
+#tab-library .pc-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 7px;
+  max-height: 190px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+/* Inputs, selects & badges matching the Share Center look */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="url"],
+select {
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 130ms ease, box-shadow 130ms ease;
+}
+body.light-theme input[type="text"],
+body.light-theme input[type="search"],
+body.light-theme input[type="number"],
+body.light-theme input[type="url"],
+body.light-theme select {
+  border-color: rgba(110, 82, 46, 0.22);
+}
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus,
+input[type="url"]:focus,
+select:focus {
+  outline: none;
+  border-color: #e3a857 !important;
+  box-shadow: 0 0 0 2px rgba(227, 168, 87, 0.22);
+}
+.badge,
+.badge-v08 {
+  background: rgba(227, 168, 87, 0.14);
+  border: 1px solid rgba(227, 168, 87, 0.34);
+  color: #e3a857;
+  border-radius: 999px;
+}
+body.light-theme .badge,
+body.light-theme .badge-v08 {
+  color: #9a5313;
+  background: rgba(180, 105, 36, 0.12);
+  border-color: rgba(180, 105, 36, 0.32);
+}
+
+/* Vault card styling (PC) */
+.pc-vault-card {
+  border-color: rgba(227, 168, 87, 0.28) !important;
+}
+.pc-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 7px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+.pc-vault-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+.pc-vault-slot:hover {
+  border-color: #e3a857;
+  background: rgba(227, 168, 87, 0.1);
+}
+body.light-theme .pc-vault-slot {
+  border-color: rgba(110, 82, 46, 0.14);
+  background: rgba(255, 255, 255, 0.65);
+}
+

@@ -2294,6 +2294,305 @@ class MainActivity : Activity() {
             }
         }
 
+        /* ---------- PERSISTENT OFFLINE GP-200 VAULT ("MI GP-200 GUARDADA EN EL TELÉFONO") ---------- */
+        private fun vaultDir(sub: String = ""): File {
+            val base = File(filesDir, "gp200_vault")
+            val dir = if (sub.isNotBlank()) File(base, sub) else base
+            if (!dir.exists()) dir.mkdirs()
+            return dir
+        }
+
+        private fun vaultLoadMeta(): JSONObject {
+            val f = File(vaultDir(), "vault-meta.json")
+            return try {
+                if (f.isFile) JSONObject(f.readText(Charsets.UTF_8)) else JSONObject()
+            } catch (_: Exception) {
+                JSONObject()
+            }
+        }
+
+        private fun vaultSaveMeta(meta: JSONObject) {
+            val f = File(vaultDir(), "vault-meta.json")
+            val tmp = File(vaultDir(), "vault-meta.json.tmp")
+            tmp.writeText(meta.toString(2), Charsets.UTF_8)
+            if (f.exists()) f.delete()
+            tmp.renameTo(f)
+        }
+
+        private fun vaultSlotLabel(s: Int): String = "%02d-%c".format((s / 4) + 1, 'A' + (s % 4))
+
+        @JavascriptInterface
+        fun vaultSaveItem(category: String, key: String, name: String, base64Data: String): Boolean {
+            return try {
+                val cat = category.trim().lowercase()
+                val raw = Base64.decode(base64Data, Base64.DEFAULT)
+                if (raw.isEmpty() || raw.size > 16 * 1024 * 1024) return false
+                val meta = vaultLoadMeta()
+                when (cat) {
+                    "presets" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 255) ?: return false
+                        File(vaultDir("presets"), "%03d.prst".format(s)).writeBytes(raw)
+                        val names = meta.optJSONObject("names") ?: JSONObject().also { meta.put("names", it) }
+                        names.put(s.toString(), name.trim().ifEmpty { "Preset %03d".format(s + 1) })
+                    }
+                    "scenes" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 255) ?: return false
+                        File(vaultDir("scenes"), "%03d.gpscene".format(s)).writeBytes(raw)
+                    }
+                    "nams" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 31) ?: return false
+                        File(vaultDir("nams"), "%02d.bin".format(s)).writeBytes(raw)
+                        val nams = meta.optJSONObject("nams") ?: JSONObject().also { meta.put("nams", it) }
+                        nams.put(s.toString(), name.trim().ifEmpty { "NAM %02d".format(s + 1) })
+                    }
+                    "irs" -> {
+                        val safe = key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "User_IR.wav" }
+                        File(vaultDir("irs"), safe).writeBytes(raw)
+                    }
+                    "namlib" -> {
+                        val safe = key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "Capture.nam" }
+                        File(vaultDir("namlib"), safe).writeBytes(raw)
+                    }
+                    else -> return false
+                }
+                meta.put("syncedAt", System.currentTimeMillis())
+                vaultSaveMeta(meta)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultSummary(): String {
+            return try {
+                val meta = vaultLoadMeta()
+                val names = meta.optJSONObject("names") ?: JSONObject()
+                val namNames = meta.optJSONObject("nams") ?: JSONObject()
+                val pDir = vaultDir("presets")
+                val sDir = vaultDir("scenes")
+                val nDir = vaultDir("nams")
+                val nlDir = vaultDir("namlib")
+                val iDir = vaultDir("irs")
+
+                val pArr = JSONArray()
+                var scCnt = 0
+                (pDir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                    if (f.isFile && f.name.endsWith(".prst") && f.name.length >= 8) {
+                        val s = f.name.substring(0, 3).toIntOrNull()
+                        if (s != null && s in 0..255) {
+                            val hasSc = File(sDir, "%03d.gpscene".format(s)).isFile
+                            if (hasSc) scCnt++
+                            pArr.put(JSONObject().apply {
+                                put("slot", s)
+                                put("position", vaultSlotLabel(s))
+                                put("name", names.optString(s.toString(), "").ifEmpty { "Preset %03d".format(s + 1) })
+                                put("hasScene", hasSc)
+                            })
+                        }
+                    }
+                }
+                val nArr = JSONArray()
+                (nDir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                    if (f.isFile && f.name.endsWith(".bin") && f.name.length >= 6) {
+                        val s = f.name.substring(0, 2).toIntOrNull()
+                        if (s != null && s in 0..31) {
+                            nArr.put(JSONObject().apply {
+                                put("slot", s)
+                                put("name", namNames.optString(s.toString(), "").ifEmpty { "NAM %02d".format(s + 1) })
+                            })
+                        }
+                    }
+                }
+                val nlArr = JSONArray()
+                (nlDir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                    if (f.isFile) {
+                        nlArr.put(JSONObject().apply {
+                            put("filename", f.name)
+                            put("name", f.nameWithoutExtension)
+                            put("size", f.length())
+                        })
+                    }
+                }
+                val iArr = JSONArray()
+                (iDir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                    if (f.isFile) {
+                        iArr.put(JSONObject().apply {
+                            put("filename", f.name)
+                            put("name", f.nameWithoutExtension)
+                            put("size", f.length())
+                        })
+                    }
+                }
+                JSONObject().apply {
+                    put("ok", true)
+                    put("syncedAt", meta.optLong("syncedAt", 0L))
+                    put("presetCount", pArr.length())
+                    put("scenesCount", scCnt)
+                    put("namCount", nArr.length() + nlArr.length())
+                    put("irCount", iArr.length())
+                    put("presets", pArr)
+                    put("nams", nArr)
+                    put("namLib", nlArr)
+                    put("irs", iArr)
+                    put("names", names)
+                }.toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error leyendo bóveda").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultReadBase64(category: String, key: String): String {
+            return try {
+                val f = when (category.trim().lowercase()) {
+                    "presets" -> File(vaultDir("presets"), "%03d.prst".format(key.toInt()))
+                    "scenes" -> File(vaultDir("scenes"), "%03d.gpscene".format(key.toInt()))
+                    "nams" -> File(vaultDir("nams"), "%02d.bin".format(key.toInt()))
+                    "irs" -> File(vaultDir("irs"), key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim())
+                    "namlib" -> File(vaultDir("namlib"), key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim())
+                    else -> return ""
+                }
+                if (!f.isFile) "" else Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultShareBundle(specJson: String): String {
+            return try {
+                val body = JSONObject(specJson)
+                val kind = body.optString("kind", "presets").trim().lowercase()
+                val meta = vaultLoadMeta()
+                val names = meta.optJSONObject("names") ?: JSONObject()
+                val namNames = meta.optJSONObject("nams") ?: JSONObject()
+                val pDir = vaultDir("presets")
+                val sDir = vaultDir("scenes")
+                val nDir = vaultDir("nams")
+                val nlDir = vaultDir("namlib")
+                val iDir = vaultDir("irs")
+
+                if (kind == "irs") {
+                    val files = body.optJSONArray("files") ?: JSONArray()
+                    val picked = mutableListOf<Pair<String, ByteArray>>()
+                    for (i in 0 until files.length()) {
+                        val safe = files.optString(i, "").replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim()
+                        val f = File(iDir, safe)
+                        if (f.isFile) picked.add(f.name to f.readBytes())
+                    }
+                    if (picked.isEmpty()) throw IllegalStateException("No se encontraron IRs guardados en el teléfono.")
+                    if (picked.size == 1) {
+                        val (fn, raw) = picked[0]
+                        return JSONObject().put("ok", true).put("filename", fn).put("mime", "audio/wav").put("count", 1)
+                            .put("base64", Base64.encodeToString(raw, Base64.NO_WRAP)).toString()
+                    }
+                    val bos = java.io.ByteArrayOutputStream()
+                    java.util.zip.ZipOutputStream(bos).use { zos ->
+                        for ((fn, raw) in picked) { zos.putNextEntry(java.util.zip.ZipEntry(fn)); zos.write(raw); zos.closeEntry() }
+                    }
+                    return JSONObject().put("ok", true).put("filename", "GP200_IRs_${picked.size}.zip").put("mime", "application/zip")
+                        .put("count", picked.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)).toString()
+                }
+
+                if (kind == "captures" || kind == "nams" || kind == "nam") {
+                    val picked = mutableListOf<Pair<String, ByteArray>>()
+                    val sArr = body.optJSONArray("slots")
+                    if (sArr != null) {
+                        for (i in 0 until sArr.length()) {
+                            val s = sArr.optInt(i, -1)
+                            if (s in 0..31) {
+                                val f = File(nDir, "%02d.bin".format(s))
+                                if (f.isFile) {
+                                    val nm = namNames.optString(s.toString(), "NAM_${s + 1}").replace(Regex("[^A-Za-z0-9._\\-]"), "_")
+                                    picked.add("NAM%02d_%s.bin".format(s + 1, nm) to f.readBytes())
+                                }
+                            }
+                        }
+                    }
+                    val fArr = body.optJSONArray("files")
+                    if (fArr != null) {
+                        for (i in 0 until fArr.length()) {
+                            val safe = fArr.optString(i, "").replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim()
+                            val f = File(nlDir, safe)
+                            if (f.isFile) picked.add(f.name to f.readBytes())
+                        }
+                    }
+                    if (picked.isEmpty()) throw IllegalStateException("No hay capturas guardadas en tu Bóveda para los slots elegidos.")
+                    if (picked.size == 1) {
+                        val (fn, raw) = picked[0]
+                        return JSONObject().put("ok", true).put("filename", fn).put("mime", "application/octet-stream").put("count", 1)
+                            .put("base64", Base64.encodeToString(raw, Base64.NO_WRAP)).toString()
+                    }
+                    val bos = java.io.ByteArrayOutputStream()
+                    java.util.zip.ZipOutputStream(bos).use { zos ->
+                        for ((fn, raw) in picked) { zos.putNextEntry(java.util.zip.ZipEntry(fn)); zos.write(raw); zos.closeEntry() }
+                    }
+                    return JSONObject().put("ok", true).put("filename", "GP200_Capturas_${picked.size}.zip").put("mime", "application/zip")
+                        .put("count", picked.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)).toString()
+                }
+
+                // Presets / Banks from phone Vault
+                val targetSlots = mutableListOf<Int>()
+                val seen = LinkedHashSet<Int>()
+                val bArr = body.optJSONArray("banks")
+                if (bArr != null) {
+                    for (i in 0 until bArr.length()) {
+                        val b = bArr.optInt(i, -1)
+                        if (b in 0..63) for (k in 0 until 4) { val s = b * 4 + k; if (seen.add(s)) targetSlots.add(s) }
+                    }
+                }
+                val sArr = body.optJSONArray("slots")
+                if (sArr != null) {
+                    for (i in 0 until sArr.length()) {
+                        val s = sArr.optInt(i, -1)
+                        if (s in 0..255 && seen.add(s)) targetSlots.add(s)
+                    }
+                }
+                val incSc = body.optBoolean("includeScenes", true)
+                val existing = targetSlots.filter { File(pDir, "%03d.prst".format(it)).isFile }
+                if (existing.isEmpty()) throw IllegalStateException("No tenés esos presets guardados en el teléfono. Sincronizá tu GP-200 una vez.")
+                if (existing.size == 1 && !incSc) {
+                    val s = existing[0]
+                    val nm = names.optString(s.toString(), "Preset").replace(Regex("[^A-Za-z0-9._\\-]"), "_")
+                    val raw = File(pDir, "%03d.prst".format(s)).readBytes()
+                    return JSONObject().put("ok", true).put("filename", "${vaultSlotLabel(s)}_${nm}.prst")
+                        .put("mime", "application/octet-stream").put("count", 1)
+                        .put("base64", Base64.encodeToString(raw, Base64.NO_WRAP)).toString()
+                }
+                val bos = java.io.ByteArrayOutputStream()
+                var scCnt = 0
+                java.util.zip.ZipOutputStream(bos).use { zos ->
+                    for (s in existing) {
+                        val nm = names.optString(s.toString(), "Preset").replace(Regex("[^A-Za-z0-9._\\-]"), "_")
+                        val pos = vaultSlotLabel(s)
+                        zos.putNextEntry(java.util.zip.ZipEntry("${pos}_${nm}.prst"))
+                        zos.write(File(pDir, "%03d.prst".format(s)).readBytes())
+                        zos.closeEntry()
+                        if (incSc) {
+                            val sf = File(sDir, "%03d.gpscene".format(s))
+                            if (sf.isFile) {
+                                zos.putNextEntry(java.util.zip.ZipEntry("${pos}_${nm}.gpscene"))
+                                zos.write(sf.readBytes())
+                                zos.closeEntry()
+                                scCnt++
+                            }
+                        }
+                    }
+                    zos.putNextEntry(java.util.zip.ZipEntry("manifest.json"))
+                    zos.write(JSONObject().put("format", "live-studio-share-bundle-v1").put("source", "android-vault").put("count", existing.size).put("scenesCount", scCnt).toString(2).toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+                }
+                val zipName = if (existing.size == 1) "${vaultSlotLabel(existing[0])}.gp200pack.zip"
+                    else if (bArr != null && bArr.length() == 1 && (sArr == null || sArr.length() == 0)) "GP200_Banco_%02d.zip".format(bArr.optInt(0) + 1)
+                    else "GP200_${existing.size}_Presets.zip"
+                JSONObject().put("ok", true).put("filename", zipName).put("mime", "application/zip")
+                    .put("count", existing.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error empaquetando Bóveda").toString()
+            }
+        }
+
         /* ---------- NATIVE BINARY DOWNLOAD (TONE3000 / CLOUD DIRECT FOR USB-OTG) ---------- */
         @JavascriptInterface
         fun httpGetBase64(reqId: Int, urlStr: String) {
