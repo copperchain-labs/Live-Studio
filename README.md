@@ -5,8 +5,8 @@
 <h1 align="center">Live Studio</h1>
 
 <p align="center">
-  <strong>Editor profesional de escritorio (Windows y Linux) + App Android nativa para la pedalera Valeton GP-200.</strong><br/>
-  Compatible con <strong>Firmware Original (Stock)</strong> y mods comunitarios <strong>Goaltoday MX42 / MX43</strong>, <strong>GP Forge</strong> y <strong>GP-Snap</strong> (NAM A2 Lite, Dual Chain, Escenas y Drum Live).
+  <strong>Editor de escritorio (Windows y Linux) + App Android nativa para la pedalera Valeton GP-200.</strong><br/>
+  Compatible con <strong>Firmware Original (Stock)</strong> y los mods comunitarios <strong>Goaltoday (MX42 / MX43)</strong>, <strong>GP Forge</strong>, <strong>GP-Snap (Groove Gurus)</strong>, <strong>tntexplosivesltd</strong> y <strong>dkzT</strong>.
 </p>
 
 <p align="center">
@@ -86,17 +86,20 @@
 - **TONE3000, NAM, Snaptone e IRs**: buscador integrado de capturas e impulsos (con filtro para **NAM A2 Lite**) e importación directa de archivos `.prst`, `.gpscene`, `.nam`, `.wav`/`.ir` y Snaptone desde WhatsApp, Telegram o tu gestor de archivos hacia su librería correspondiente.
 - **Actualizador de Firmware y Backups**: instalación de firmware original (**Stock V1.8.2**), mods comunitarios (**Goaltoday MX42/MX43**, **GP Forge**, **GP-Snap**) o archivos `.bin` propios con verificación de integridad, además de copias de seguridad completas de los 256 presets y Escenas en `.zip`.
 
-### Compatibilidad: Firmware Stock vs Mods Comunitarios
+### Firmwares y mods soportados
 
-| Función | Firmware Stock | Goaltoday MX42 / MX43 |
-|---|:---:|:---:|
-| Edición en vivo de los 11 bloques de efectos (+360 modelos) | Sí | Sí |
-| Modo Offline, archivos `.prst`, librería en la nube y Backups completos | Sí | Sí |
-| Organizador de Presets y Bancos (`01–64`) | Sí | Sí |
-| Control Android por Wi-Fi / Hotspot y por cable USB-C OTG | Sí | Sí |
-| Ajustes globales, Global EQ, Footswitches, User IRs y Actualizador de Firmware | Sí | Sí |
-| Escenas (`BASE / A / B / C / D`), archivos `.gpscene` y reordenamiento de Escenas | — | Sí |
-| Capturas **NAM A2 Lite** (32 slots), **Dual Chain** y **Drum Live** | — | Sí |
+Live Studio funciona tanto con el firmware oficial de Valeton como con los principales mods comunitarios de la GP-200:
+
+| Función | Stock (Original) | Goaltoday (MX42/MX43) | GP Forge | GP-Snap (Groove Gurus) | Otros mods (`tntexplosivesltd`, `dkzT`) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Edición en vivo de los 11 bloques de efectos (+360 modelos) | Sí | Sí | Sí (+72 extra) | Sí | Sí |
+| Modo Offline, archivos `.prst`, librería en la nube y Backups | Sí | Sí | Sí | Sí | Sí |
+| Organizador de Presets y Bancos (`01–64`) | Sí | Sí | Sí | Sí | Sí |
+| Control Android (Wi-Fi / Hotspot y cable USB-C OTG) | Sí | Sí | Sí | Sí | Sí |
+| Ajustes globales, Global EQ, Footswitches, User IRs y Flasher | Sí | Sí | Sí | Sí | Sí |
+| Escenas (`A / B / C / D`) y reordenamiento de Escenas | — | Sí | Sí | Sí | — |
+| Capturas **NAM A2 Lite** (32 slots), **Dual Chain** y **Drum Live** | — | Sí | Sí | — | — |
+| Instalación desde el Actualizador de Live Studio | 1 clic | 1 clic | Desde `.bin` local | 1 clic | Desde `.bin` local |
 
 ---
 
@@ -166,7 +169,7 @@ launch_windows.bat   # Windows
 
 - **Reportar errores o sugerir funciones:** [Abrir Issue en GitHub](https://github.com/copperchain-labs/Live-Studio/issues/new/choose) · [Ver Issues activos](https://github.com/copperchain-labs/Live-Studio/issues)
 - **Apoyar el proyecto (100% gratuito y Open Source):** [Gumroad (USD)](https://copperchain.gumroad.com/l/Live-Studio) · [Cafecito (ARS)](https://cafecito.app/copperchain)
-- **Créditos:** basado en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday MX42/MX43**, **GP-Snap**, **Neural Amp Modeler (NAM)** y **TONE3000**.
+- **Créditos:** basado en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday (MX42/MX43)**, **GP Forge**, **GP-Snap (Groove Gurus)**, **tntexplosivesltd / dkzT**, **Neural Amp Modeler (NAM)** y **TONE3000**.
 - **Licencia:** software libre bajo **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. *Proyecto independiente, no afiliado ni respaldado por Valeton / Hotone.*
 
 ---
