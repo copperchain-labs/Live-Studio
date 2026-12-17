@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_79-f59e0b?style=for-the-badge" alt="Build DEV 79" />
+    <img src="https://img.shields.io/badge/DEV-build_80-f59e0b?style=for-the-badge" alt="Build DEV 80" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,6 +138,10 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 80 *(canal `dev`)*
+- **Cambio de presets súper fluido en toda la app Android (USB-C OTG y Wi-Fi)**: ahora al tocar rápido `◀ / ▶`, los botones `A / B / C / D` o el cajón de presets (tanto en el Editor como en Modo Escenario), la app salta directo al preset final sin trabarse ni perder toques, con cola ordenada y verificación de respuesta en la GP-200.
+- **Corrección completa de estabilidad y funciones en Android**: solucionado el compartir copias de seguridad `.zip` y packs `.gp200pack.zip` por USB-C OTG, compatibilidad para abrir `.gp200pack.zip` desde WhatsApp/Archivos, preservación de capturas NAM al compartir o importar `.prst`, botón Atrás respetando el Candado de Escenario y ventanas abiertas, Nivelador de Banco sin borrar ajustes al audicionar presets, guardado estable en Modo Demo, Deshacer / Rehacer y A/B precisos, auto-scroll en el Organizador y mejoras internas de conexión USB-C, afinador y servicio Wi-Fi en segundo plano.
+
 ### v1.9.0 · build 79 *(canal `dev`)*
 - **Cambio de Escenas y Presets mucho más rápido en Modo Escenario (Android)**: optimizamos la comunicación al cambiar entre `BASE`, `A / B / C / D` y presets en Modo Escenario (tanto por cable USB-C OTG como por Wi-Fi), reduciendo notablemente la demora en vivo.
 - **TONE3000, renombrado NAM, Escenas en Organizador y Backups directo por cable USB-C OTG (sin PC)**: en Android conectado directo a la GP-200 por cable ya podés buscar e instalar amplis NAM A2 Lite e IRs desde TONE3000, renombrar slots NAM, mover Escenas junto con tus presets/bancos al reorganizar y crear copias de seguridad `.zip` del banco actual o de los 256 presets.
@@ -192,7 +196,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 79)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 80)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

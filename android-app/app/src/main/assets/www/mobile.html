@@ -4858,7 +4858,7 @@
   </div>
 
   <!-- THEMED DROPDOWN BOTTOM SHEET (REPLACES NATIVE ANDROID WHITE DIALOG) -->
-  <div class="select-sheet-backdrop hidden" id="mSelectSheet" style="z-index:200;">
+  <div class="select-sheet-backdrop hidden" id="mSelectSheet" style="z-index:10030;">
     <div class="select-sheet">
       <div class="row" style="justify-content:space-between;">
         <span class="eyebrow" id="mSelectTitle">SELECCIONAR OPCIÓN</span>
@@ -4983,7 +4983,7 @@
   </div>
 
   <!-- LIQUID GLASS CONFIRMATION MODAL (MOBILE) -->
-  <div class="overlay hidden" id="mConfirmModal" style="z-index:260;align-items:center;justify-content:center;">
+  <div class="overlay hidden" id="mConfirmModal" style="z-index:10040;align-items:center;justify-content:center;">
     <div class="sheet m-confirm-sheet">
       <div class="m-confirm-head">
         <div class="m-confirm-ico" aria-hidden="true">
@@ -5134,6 +5134,9 @@
 
     window.__onOtaStatus = function (kind, msg) {
       $("mOtaStatusText").textContent = msg || "";
+      if (kind === "error" || kind === "apk_ready" || kind === "perm_needed" || kind === "ui_done") {
+        if (M._otaBusyTimer) { clearTimeout(M._otaBusyTimer); M._otaBusyTimer = null; }
+      }
       if (kind === "error") {
         M.otaBusy = false;
         if (M.otaAutoSilent && M.remoteVer?.uiHash) M.otaFailedHash = M.remoteVer.uiHash;
@@ -5312,8 +5315,10 @@
           if ($("mUpdOtaStatus")) $("mUpdOtaStatus").textContent = msg;
           if ($("mOtaStatusText")) $("mOtaStatusText").textContent = msg;
           if (typeof window.GP200Android.otaInstallApkFromUrl === "function") {
+            M.cloudVer = { apkUrl, apkHash: String(rv.sha256 || ""), apkVersionCode: remoteVc, version: rv.version || "" };
             M.otaBusy = true;
-            setTimeout(() => { M.otaBusy = false; }, 25000);
+            if (M._otaBusyTimer) clearTimeout(M._otaBusyTimer);
+            M._otaBusyTimer = setTimeout(() => { M.otaBusy = false; M._otaBusyTimer = null; }, 90000);
             toast(msg);
             window.GP200Android.otaInstallApkFromUrl(apkUrl, String(rv.sha256 || rv.version || remoteVc));
           }
@@ -5437,15 +5442,11 @@
         if (repoInp) localStorage.setItem("gp200_cloud_ota_repo", repoInp.value.trim());
         checkCloudOtaUpdates(true);
       });
-      // Always sync cloud worship pack + check cloud OTA when PC isn't connected
+      // Always sync cloud worship pack (cloud OTA already runs via checkSilentCloudOta)
       setTimeout(() => {
-        if (!isPcConnected()) {
-          checkCloudOtaUpdates(false);
-        } else {
-          const repo = (localStorage.getItem("gp200_cloud_ota_repo") || DEFAULT_CLOUD_OTA_REPO).trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
-          if (window.LiveStageCloud && repo && repo.includes("/")) syncCloudWorshipPack(`https://raw.githubusercontent.com/${repo}/main`, "").catch(() => {});
-        }
-      }, 2200);
+        const repo = (localStorage.getItem("gp200_cloud_ota_repo") || DEFAULT_CLOUD_OTA_REPO).trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
+        if (window.LiveStageCloud && repo && repo.includes("/")) syncCloudWorshipPack(`https://raw.githubusercontent.com/${repo}/main`, "").catch(() => {});
+      }, 2400);
     }
     setTimeout(initMobileFsColorsAndCloudOta, 0);
 
@@ -5564,7 +5565,7 @@
       }
       if (LEGACY_MOBILE_THEME_MAP[M.prefs.theme]) M.prefs.theme = LEGACY_MOBILE_THEME_MAP[M.prefs.theme];
       if (!THEMES.some((t) => t.id === M.prefs.theme)) M.prefs.theme = "pergamino-vintage";
-      M.prefs.theme = "pergamino-vintage";
+      if (!IS_EMBEDDED_RIG) M.prefs.theme = "pergamino-vintage";
       M.prefs.pedalStyle = "realistic";
       if (!["hw", "classic"].includes(M.prefs.knobStyle)) M.prefs.knobStyle = "hw";
       if (typeof M.prefs.darkMode !== "boolean") M.prefs.darkMode = true;
@@ -5577,7 +5578,7 @@
     }
 
     function applyPrefs() {
-      const validAcc = "pergamino-vintage";
+      const validAcc = (IS_EMBEDDED_RIG && THEMES.some((t) => t.id === M.prefs.theme)) ? M.prefs.theme : "pergamino-vintage";
       M.prefs.theme = validAcc;
       M.prefs.pedalStyle = "realistic";
       if (!["hw", "classic"].includes(M.prefs.knobStyle)) M.prefs.knobStyle = "hw";
@@ -5712,6 +5713,7 @@
         }
         // Apply live loaded User IR names from USB-OTG (TLV 0x1009)
         if (Array.isArray(devState?.usbUserIrs)) {
+          M.irSlots = devState.usbUserIrs;
           const cabFam = M.cat.families.find((f) => f.id === 5);
           if (cabFam) {
             const byCode = new Map();
@@ -5731,6 +5733,7 @@
         }
         // Apply live loaded NAM names from USB-OTG (MXE1 3/0)
         if (Array.isArray(devState?.usbNamSlots)) {
+          M.namSlots = devState.usbNamSlots;
           const namFam = M.cat.families.find((f) => f.id === 11);
           if (namFam) {
             devState.usbNamSlots.forEach((ns) => {
@@ -5744,6 +5747,9 @@
           }
         }
       }
+      if (!devState.presetNames && M.dev?.presetNames) devState.presetNames = M.dev.presetNames;
+      if (devState.namCount == null && M.dev?.namCount != null) devState.namCount = M.dev.namCount;
+      if (devState.irCount == null && M.dev?.irCount != null) devState.irCount = M.dev.irCount;
       if (!devState?.preset?.effects) return devState;
       devState.preset.effects = devState.preset.effects.map((ef, idx) => {
         const mod = ef.module ?? idx;
@@ -5839,7 +5845,29 @@
 
     window.__onAndroidBack = function () {
       if (_mConfirmCancelFn) { _mConfirmCancelFn(); return true; }
+      const selSheet = $("mSelectSheet");
+      if (selSheet && !selSheet.classList.contains("hidden")) { selSheet.classList.add("hidden"); return true; }
+      const smartSheet = $("mSmartDestSheet");
+      if (smartSheet) { smartSheet.remove(); return true; }
+      const drawer = $("mPresetDrawer");
+      if (drawer && !drawer.classList.contains("hidden")) { drawer.classList.add("hidden"); return true; }
+      const gigParam = $("mGigParamSheet");
+      if (gigParam && !gigParam.classList.contains("hidden")) {
+        if (typeof closeGigParamSheet === "function") closeGigParamSheet();
+        else gigParam.classList.add("hidden");
+        return true;
+      }
+      const bankMix = $("mBankMixerSheet");
+      if (bankMix && !bankMix.classList.contains("hidden")) {
+        if (typeof closeMobileBankMixer === "function") closeMobileBankMixer();
+        else bankMix.classList.add("hidden");
+        return true;
+      }
       if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+        if (typeof _gigStageLocked !== "undefined" && _gigStageLocked) {
+          toast("Desbloqueá el candado 🔒 para salir", true);
+          return true;
+        }
         closeGigView();
         return true;
       }
@@ -5847,7 +5875,7 @@
         closeMobileEqFullscreen();
         return true;
       }
-      for (const id of ["mSelectSheet", "mNewSetlistSheet", "mSlPickSheet", "mSvKeySheet", "mSvViewSheet", "mSongAddSheet", "mSongMenuSheet", "mSongEditorOverlay", "mSongViewer", "mStyleOverlay", "mConnOverlay", "mPresetDrawer"]) {
+      for (const id of ["mNewSetlistSheet", "mSlPickSheet", "mSvKeySheet", "mSvViewSheet", "mSongAddSheet", "mSongMenuSheet", "mSongEditorOverlay", "mSongViewer", "mStyleOverlay", "mConnOverlay"]) {
         const el = $(id);
         if (el && !el.classList.contains("hidden")) {
           if (id === "mTunerOverlay" && typeof closeTuner === "function") { closeTuner(); return true; }
@@ -6553,8 +6581,40 @@
         const s = Math.max(0, Math.min(255, Number(body.slot || 0)));
         const vol = Math.max(0, Math.min(100, Number(body.volume ?? 50)));
         if (s === d.slot) d.preset.volume = vol;
-        if (d.presets[s]) d.presets[s].volume = vol;
+        if (!d.presets[s]) {
+          const bp = createBlankOfflinePreset(d.names[String(s)] || slotLabel(s));
+          bp.index = s; bp.position = slotLabel(s);
+          d.presets[s] = bp;
+        }
+        d.presets[s].volume = vol;
         return { ok: true, slot: s, volume: vol, saved: !!body.save, state: s === d.slot ? buildMobileDemoState() : undefined };
+      }
+      if (path === "/api/preset/save") {
+        const s = Math.max(0, Math.min(255, Number(body.slot ?? d.slot)));
+        const nm = sanitizeName(body.name || d.preset.name || slotLabel(s));
+        d.slot = s;
+        d.preset.index = s;
+        d.preset.position = slotLabel(s);
+        d.preset.name = nm;
+        d.names[String(s)] = nm;
+        d.presets[s] = JSON.parse(JSON.stringify(d.preset));
+        return buildMobileDemoState();
+      }
+      if (path === "/api/settings/footswitch-reset") {
+        const tpl = Math.max(0, Math.min(2, Number(body.template ?? 0)));
+        if (d.settings?.footswitchTemplates?.[tpl]) {
+          d.settings.footswitchTemplates[tpl] = tpl === 0
+            ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 0, 0, 0]
+            : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 0, 0, 0, 0];
+        }
+        return d.settings;
+      }
+      if (path === "/api/scenes/footswitch") {
+        const slot = Number(body.slot ?? -1);
+        const act = Number(body.action ?? 0);
+        if (!Array.isArray(d.settings.sceneFootswitches)) d.settings.sceneFootswitches = [27, 28, 29, 30, 1, 2, 3, 4];
+        if (slot >= 0 && slot < d.settings.sceneFootswitches.length) d.settings.sceneFootswitches[slot] = act;
+        return { supported: true, slots: d.settings.sceneFootswitches };
       }
       if (path === "/api/effect/bypass") { d.preset.effects[Number(body.module)].enabled = !!body.enabled; return buildMobileDemoState(); }
       if (path === "/api/effect/param") { d.preset.effects[Number(body.module)].parameters[Number(body.slot)] = Number(body.value); return { ok: true }; }
@@ -6633,25 +6693,28 @@
 
     async function api(path, opts = {}) {
       const method = (opts.method || "GET").toUpperCase();
+      const transport = opts.forceTransport || M.transport;
       // 0. Standalone Android Demo Mode (Virtual GP-200 MX42 in memory!)
-      if (M.transport === "demo") {
+      if (transport === "demo") {
         return handleMobileDemoApi(path, opts.body || {});
       }
       // 1. Direct USB-OTG GP-200 (Android native MIDI!)
-      if (M.transport === "usb" && HAS_ANDROID && window.GP200Android.usbRequest) {
+      if (transport === "usb" && HAS_ANDROID && window.GP200Android.usbRequest) {
         const { status, data } = await callNative("usb", { path, body: opts.body }, opts.timeout || 9000);
         if (status >= 400 || data.error) throw new Error(data.error || "Error USB GP-200");
         return data.usbDirect ? hydrateUsbState(data) : data;
       }
       // 2. Direct Bluetooth RFCOMM SPP to Linux PC
-      if (M.transport === "bt" && HAS_ANDROID && window.GP200Android.btRequest) {
+      if (transport === "bt" && HAS_ANDROID && window.GP200Android.btRequest) {
         const { status, data } = await callNative("bt", { method, path, body: opts.body }, opts.timeout || 9000);
         if (status >= 400 || data.error) throw new Error(data.error || `BT ${status}`);
         return data;
       }
       // 3. Native Android HTTP proxy (LAN Wi-Fi, zero CORS issues)
       if (HAS_ANDROID && window.GP200Android.httpRequest) {
-        const { status, data } = await callNative("http", { url: apiUrl(path), method, body: opts.body }, opts.timeout || 7000);
+        const targetUrl = apiUrl(path);
+        if (!/^https?:\/\//i.test(targetUrl)) throw new Error("Configurá primero la IP/URL de tu PC en Conectar.");
+        const { status, data } = await callNative("http", { url: targetUrl, method, body: opts.body }, opts.timeout || 7000);
         if (status >= 400 || data.error) throw new Error(data.error || `HTTP ${status}`);
         return data;
       }
@@ -6793,13 +6856,25 @@
     function isHardwareLive() { return isPcConnected() || M.transport === "usb"; }
     function activePreset() { return isOffline() ? M.offPreset : M.dev?.preset; }
 
+    function switchTransportToOfflineClean() {
+      const prev = M.transport;
+      M._usbManualDisconnect = true;
+      if (prev === "usb" && HAS_ANDROID && window.GP200Android?.usbDisconnect) {
+        try { window.GP200Android.usbDisconnect(); } catch (_) {}
+      } else if (prev === "bt" && HAS_ANDROID && window.GP200Android?.btDisconnect) {
+        try { window.GP200Android.btDisconnect(); } catch (_) {}
+      }
+      M.transport = "offline";
+      if (typeof updateNativeWifiKeepAlive === "function") updateNativeWifiKeepAlive();
+    }
+
     function openOfflinePreset(pr) {
       M.offPreset = {
         ...pr,
         effects: (pr.effects || []).map((ef, i) => hydrateEffect({ ...ef, module: ef.module ?? i, parameters: [...(ef.parameters || [])] })),
       };
       M.offDirty = false;
-      M.transport = "offline";
+      switchTransportToOfflineClean();
       renderAll();
     }
 
@@ -7442,9 +7517,12 @@
       const p = activePreset();
       const ef = p?.effects?.[modIdx];
       if (!ef) return;
+      if (typeof mPushUndoSnap === "function") mPushUndoSnap();
       haptic();
-      const next = !ef.enabled;
+      const prevEn = !!ef.enabled;
+      const next = !prevEn;
       ef.enabled = next;
+      if (typeof _gigMutLockUntil !== "undefined") _gigMutLockUntil = Date.now() + 1200;
       if (!isOffline() && typeof setMobileLiveDirty === "function") setMobileLiveDirty(true);
       const gigOpen = Boolean($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden"));
       if (gigOpen) {
@@ -7475,7 +7553,12 @@
           renderKnobDeck();
         }
       } catch (err) {
-        if (_gigPendingBypass.get(modIdx)?.seq === seq) _gigPendingBypass.delete(modIdx);
+        if (_gigPendingBypass.get(modIdx)?.seq === seq) {
+          _gigPendingBypass.delete(modIdx);
+          ef.enabled = prevEn;
+          if (Boolean($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden"))) renderGigView();
+          else { renderChainAndHeader(); renderKnobDeck(); }
+        }
         toast(err.message, true);
       }
     }
@@ -7726,6 +7809,7 @@
           if (M.armedKnobKey === kkey) {
             mode = "drag";
             M.dragging = true;
+            if (typeof mPushUndoSnap === "function") mPushUndoSnap();
             cell.classList.add("dragging");
             cell.setPointerCapture(e.pointerId);
           } else {
@@ -8202,6 +8286,41 @@
       });
     }
 
+    function syncUsbSlotsToCatalog() {
+      if (!M.cat) return;
+      if (Array.isArray(M.irSlots)) {
+        const cabFam = M.cat.families.find((f) => f.id === 5);
+        if (cabFam) {
+          const byCode = new Map();
+          M.irSlots.forEach((ir) => {
+            const idx = Number(ir.slot ?? ir.index);
+            if (idx >= 0 && idx < 20) {
+              const nm = String(ir.name || "").trim();
+              const used = !!ir.used && !!nm;
+              byCode.set((0x0A100000 + idx) >>> 0, used ? `IR ${String(idx + 1).padStart(2, "0")} · ${nm}` : `IR ${String(idx + 1).padStart(2, "0")} · vacío`);
+            }
+          });
+          cabFam.algorithms.forEach((a) => {
+            const lbl = byCode.get(Number(a.nativeCode) >>> 0);
+            if (lbl) a.name = lbl;
+          });
+        }
+      }
+      if (Array.isArray(M.namSlots)) {
+        const namFam = M.cat.families.find((f) => f.id === 11);
+        if (namFam) {
+          M.namSlots.forEach((ns) => {
+            const idx = Number(ns.index ?? ns.slot);
+            const alg = namFam.algorithms.find((a) => a.ordinal === idx);
+            if (alg) {
+              const nm = String(ns.name || "").trim();
+              alg.name = (ns.used && nm) ? `NAM ${String(idx + 1).padStart(2, "0")} · ${nm}` : `NAM ${String(idx + 1).padStart(2, "0")} · vacío`;
+            }
+          });
+        }
+      }
+    }
+
     async function loadLoadedIrSlots(refreshCat = false) {
       if (isPcConnected() || M.transport === "usb") {
         try {
@@ -8210,6 +8329,8 @@
           if (refreshCat && isPcConnected()) {
             const cat = await api("/api/catalog", { timeout: 6000 });
             saveCachedCatalog(cat);
+          } else if (M.transport === "usb") {
+            syncUsbSlotsToCatalog();
           }
         } catch (_) {}
       }
@@ -8287,6 +8408,8 @@
           if (refreshCat && isPcConnected()) {
             const cat = await api("/api/catalog", { timeout: 6000 });
             saveCachedCatalog(cat);
+          } else if (M.transport === "usb") {
+            syncUsbSlotsToCatalog();
           }
         } catch (_) {}
       }
@@ -8311,7 +8434,11 @@
             },
             reject: (err) => { clearTimeout(timer); reject(err); },
           });
-          window.GP200Android.httpGetBase64(id, url);
+          if (typeof window.GP200Android.httpGetBase64WithPin === "function") {
+            window.GP200Android.httpGetBase64WithPin(id, url, M.pin || "");
+          } else {
+            window.GP200Android.httpGetBase64(id, url);
+          }
           return;
         }
         fetch(url).then((r) => {
@@ -8485,6 +8612,11 @@
                       await api("/api/nam/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
                     } else if (targetBlock === "ir") {
                       await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
+                    } else {
+                      haptic();
+                      toast(`✓ '${shortName}' guardado en librería de PC (.nam listo para SnapTone)`);
+                      initT3kSlots();
+                      return;
                     }
                   }
                   haptic();
@@ -8506,7 +8638,7 @@
       const bd = document.createElement("div");
       bd.id = "mSmartDestSheet";
       bd.className = "select-sheet-backdrop";
-      bd.style.zIndex = "135";
+      bd.style.zIndex = "10025";
       const choices = [];
       if (isIr) {
         choices.push({ id: "ir", title: "Bloque CAB · Slots IR (01–20)", desc: "Captura de cabina / IR: solo se permite en el apartado de IRs.", slots: 20, prefix: "IR" });
@@ -8611,8 +8743,14 @@
         const cx = lastX, cy = lastY;
         ghost.style.transform = `translate3d(${Math.round(cx - 48)}px, ${Math.round(cy - 34)}px, 0)`;
         const vh = window.innerHeight || 800;
-        if (cy < 95) window.scrollBy(0, -14);
-        else if (cy > vh - 110) window.scrollBy(0, 14);
+        const scroller = document.querySelector(".main");
+        if (scroller) {
+          if (cy < 95) scroller.scrollTop -= 14;
+          else if (cy > vh - 110) scroller.scrollTop += 14;
+        } else {
+          if (cy < 95) window.scrollBy(0, -14);
+          else if (cy > vh - 110) window.scrollBy(0, 14);
+        }
 
         const els = document.elementsFromPoint(cx, cy);
         let found = null;
@@ -9567,22 +9705,19 @@
     async function syncPresetsToPc(items, pushFirst = false) {
       if (!items.length) return toast("No hay presets para sincronizar");
       if (M.offPreset && M.offDirty) saveCurrentOfflinePreset(false);
-      const prev = M.transport;
-      if (!isPcConnected()) M.transport = "wifi";
+      const ft = isPcConnected() ? undefined : "wifi";
       try {
         const res = await api("/api/offline/sync-mobile", {
-          method: "POST", body: { presets: items.map(stripForStorage), pushFirst }, timeout: 12000,
+          method: "POST", body: { presets: items.map(stripForStorage), pushFirst }, timeout: 12000, forceTransport: ft,
         });
         const byId = new Map((res.saved || []).map((s) => [s.id, s]));
         M.offlineLib.forEach((pr) => { const hit = byId.get(pr.id); if (hit) { pr.synced = true; pr.pcFilename = hit.filename; } });
         if (M.offPreset && byId.has(M.offPreset.id)) { M.offPreset.synced = true; M.offPreset.pcFilename = byId.get(M.offPreset.id).filename; }
         persistOfflineLib();
-        M.transport = prev;
         renderAll();
         haptic();
         toast(pushFirst && res.pushed ? "✓ Guardado en PC y cargado en tu GP-200!" : `✓ ${res.count} preset(s) sincronizado(s) como .prst en tu PC`);
       } catch (err) {
-        M.transport = prev;
         toast(`PC no accesible (${err.message}). Presets seguros en el celu.`, true);
       }
     }
@@ -9752,10 +9887,6 @@
     function mEqRedrawAll() {
       if (!M.settings?.eqMap) return;
       drawMobileEqSvg(M.settings.eqMap, "mEqSvg");
-      if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
-        closeGigView();
-        return true;
-      }
       if ($("mEqFullOverlay") && !$("mEqFullOverlay").classList.contains("hidden")) {
         drawMobileEqSvg(M.settings.eqMap, "mEqFullSvg");
         syncMobileEqFullControls();
@@ -10418,23 +10549,20 @@
       const names = M.dev?.presetNames || {};
       const cur = M.dev?.preset?.index ?? 0;
       const ql = q.trim().toLowerCase();
-      list.innerHTML = "";
+      const frag = document.createDocumentFragment();
       for (let i = 0; i < 256; i++) {
         const pos = slotLabel(i), nm = names[String(i)] || "";
         if (ql && !pos.toLowerCase().includes(ql) && !nm.toLowerCase().includes(ql)) continue;
         const b = document.createElement("button");
         b.className = "drawer-item" + (i === cur ? " active" : "");
         b.innerHTML = `<strong style="font-family:monospace;">${pos}</strong><span>${esc(nm || "—")}</span>`;
-        b.addEventListener("click", async () => {
-          $("mPresetDrawer").classList.add("hidden"); haptic();
-          try {
-            M.dev = await api("/api/preset/select", { method: "POST", body: { slot: i } });
-            if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) renderGigView();
-            else { renderChainAndHeader(); renderKnobDeck(); }
-          } catch (err) { toast(err.message, true); }
+        b.addEventListener("click", () => {
+          $("mPresetDrawer").classList.add("hidden");
+          selectLivePresetSlot(i);
         });
-        list.appendChild(b);
+        frag.appendChild(b);
       }
+      list.replaceChildren(frag);
     }
 
     async function init() {
@@ -10608,16 +10736,18 @@
     document.querySelectorAll("#mGlobalSubTabs .conn-tab").forEach((b) => b.addEventListener("click", () => setGlobalSubTab(b.dataset.gsub)));
     $("mBtnReloadGlobal").addEventListener("click", () => loadSettings().then(() => toast("Global actualizado")));
     $("mBtnReloadSys").addEventListener("click", () => loadSettings().then(() => toast("Global actualizado")));
-    $("mBtnEqFlat").addEventListener("click", async () => {
+    async function resetMobileGlobalEqFlat() {
       if (!isHardwareLive()) return toast("Conectá tu GP-200 primero", true);
       toast("Reseteando Global EQ a plano (0 dB)...");
       try {
         M.settings = await api("/api/settings/eq-reset", { method: "POST", body: {} });
         renderMobileGlobalEq(M.settings);
+        mEqRedrawAll();
         haptic();
         toast("Global EQ en plano (0 dB)");
       } catch (e) { toast(e.message, true); }
-    });
+    }
+    $("mBtnEqFlat").addEventListener("click", resetMobileGlobalEqFlat);
     $("mBtnEqToggle")?.addEventListener("click", async () => {
       if (!isHardwareLive()) return toast("Conectá tu GP-200 primero", true);
       const next = Number(M.settings?.globalsMap?.[30] ?? 0) === 1 ? 0 : 1;
@@ -10755,8 +10885,24 @@
       const dl = $("mBtnBackupScenesDl");
       if (dl) {
         dl.classList.toggle("hidden", !st.hasZip);
-        if (st.zipName) dl.href = apiUrl(`/api/backup/presets-scenes/download?name=${encodeURIComponent(st.zipName)}`);
+        if (st.zipName) dl.href = apiUrl(`/api/backup/presets-scenes/download?name=${encodeURIComponent(st.zipName)}${M.pin ? `&pin=${encodeURIComponent(M.pin)}` : ""}`);
       }
+    }
+    function shareOrDownloadBase64File(filename, mime, b64) {
+      if (HAS_ANDROID && typeof window.GP200Android?.shareBinaryFile === "function") {
+        const ok = window.GP200Android.shareBinaryFile(filename, mime, b64);
+        if (ok) return true;
+      }
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const blob = new Blob([u8], { type: mime });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 2000);
+      return true;
     }
     async function pollMobileBackupSt() {
       clearTimeout(_mBackupTimer);
@@ -10774,8 +10920,8 @@
       toast(`Respaldando Banco ${String(bankNum).padStart(2, "0")} por USB-C OTG...`);
       try {
         const res = await api("/api/usb/backup-slots", { method: "POST", body: { start, count: 4 }, timeout: 25000 });
-        if (res?.base64 && HAS_ANDROID && window.GP200Android?.shareBase64File) {
-          window.GP200Android.shareBase64File(res.filename || `GP200_Banco_${bankNum}.zip`, "application/zip", res.base64);
+        if (res?.base64) {
+          shareOrDownloadBase64File(res.filename || `GP200_Banco_${bankNum}.zip`, "application/zip", res.base64);
           toast(`✓ Backup listo (${res.count} presets en ${res.filename})`);
         }
       } catch (err) { toast(err.message, true); }
@@ -10791,8 +10937,8 @@
         toast("Leyendo 256 presets por USB-C OTG (~45 s)...");
         try {
           const res = await api("/api/usb/backup-slots", { method: "POST", body: { start: 0, count: 256 }, timeout: 95000 });
-          if (res?.base64 && HAS_ANDROID && window.GP200Android?.shareBase64File) {
-            window.GP200Android.shareBase64File(res.filename || "GP200_Backup_256_OTG.zip", "application/zip", res.base64);
+          if (res?.base64) {
+            shareOrDownloadBase64File(res.filename || "GP200_Backup_256_OTG.zip", "application/zip", res.base64);
             toast(`✓ Backup completo listo (${res.count} presets)`);
           }
         } catch (err) { toast(err.message, true); }
@@ -10815,6 +10961,7 @@
     $("mFsModeSel").addEventListener("change", async (e) => {
       try {
         M.settings = await api("/api/settings/footswitch-mode", { method: "POST", body: { mode: Number(e.target.value) } });
+        renderMobileGlobalSys(M.settings);
         haptic();
         toast("Modo de footswitches actualizado");
       } catch (err) { toast(err.message, true); }
@@ -10848,10 +10995,7 @@
       $("mBtnEqExpand")?.addEventListener("click", (e) => { e.stopPropagation(); openMobileEqFullscreen(); });
       $("mEqFullClose")?.addEventListener("click", closeMobileEqFullscreen);
       $("mEqFullToggle")?.addEventListener("click", () => $("mBtnEqToggle")?.click());
-      $("mEqFullFlat")?.addEventListener("click", async () => {
-        await $("mBtnEqFlat")?.click();
-        setTimeout(mEqRedrawAll, 140);
-      });
+      $("mEqFullFlat")?.addEventListener("click", resetMobileGlobalEqFlat);
       document.querySelectorAll("#mEqFullPresets .m-eq-pre-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const pre = M_EQ_PRESETS[btn.dataset.eqpre];
@@ -10966,16 +11110,14 @@
       await connectCurrentTransport(false);
     });
 
-    /* Preset & Scenes */
-    $("mPrev").addEventListener("click", async () => {
-      haptic();
+    /* Preset & Scenes (Unified instant optimistic UI + serialized coalescing queue!) */
+    $("mPrev").addEventListener("click", () => {
       const s = Math.max(0, (M.dev?.preset?.index ?? 0) - 1);
-      try { M.dev = await api("/api/preset/select", { method: "POST", body: { slot: s } }); renderChainAndHeader(); renderKnobDeck(); } catch (e) { toast(e.message, true); }
+      selectLivePresetSlot(s);
     });
-    $("mNext").addEventListener("click", async () => {
-      haptic();
+    $("mNext").addEventListener("click", () => {
       const s = Math.min(255, (M.dev?.preset?.index ?? 0) + 1);
-      try { M.dev = await api("/api/preset/select", { method: "POST", body: { slot: s } }); renderChainAndHeader(); renderKnobDeck(); } catch (e) { toast(e.message, true); }
+      selectLivePresetSlot(s);
     });
     $("mOpenPresets").addEventListener("click", () => { $("mPresetDrawer").classList.remove("hidden"); $("mPresetSearch").value = ""; renderPresetDrawer(); });
     $("mCloseDrawer").addEventListener("click", () => $("mPresetDrawer").classList.add("hidden"));
@@ -11052,7 +11194,7 @@
         M.selMod = _mMissingDepMod;
         renderChainAndHeader();
         renderKnobDeck();
-        $("mAlgoSel")?.click();
+        openThemedSelect($("mAlgoSel"));
       }
     });
 
@@ -11083,17 +11225,26 @@
         toast("✓ Guardado en GP-200");
       } catch (e) { toast(e.message, true); }
     });
-    $("mBtnModePreset")?.addEventListener("click", async () => {
+    $("mBtnModePreset")?.addEventListener("click", () => {
+      if (isOffline()) return;
       haptic();
-      try { M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "off" } }); renderChainAndHeader(); renderKnobDeck(); toast("Modo Preset"); } catch (e) { toast(e.message, true); }
+      if (M.dev?.scenes) { M.dev.scenes.enabled = false; M.dev.scenes.activeScene = "BASE"; }
+      renderChainAndHeader();
+      enqueueGigOp({ kind: "scene", body: { action: "off" }, msg: "Modo Preset" });
     });
-    $("mBtnModeScenes")?.addEventListener("click", async () => {
+    $("mBtnModeScenes")?.addEventListener("click", () => {
+      if (isOffline()) return;
       haptic();
-      try { M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "on" } }); renderChainAndHeader(); renderKnobDeck(); toast("Modo Escenas activado"); } catch (e) { toast(e.message, true); }
+      if (M.dev?.scenes) { M.dev.scenes.enabled = true; if (M.dev.scenes.activeScene == null) M.dev.scenes.activeScene = "BASE"; }
+      renderChainAndHeader();
+      enqueueGigOp({ kind: "scene", body: { action: "on" }, msg: "Modo Escenas activado" });
     });
-    $("mScBase").addEventListener("click", async () => {
+    $("mScBase").addEventListener("click", () => {
+      if (isOffline()) return;
       haptic();
-      try { M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "base" } }); renderChainAndHeader(); renderKnobDeck(); toast("BASE"); } catch (e) { toast(e.message, true); }
+      if (M.dev?.scenes) { M.dev.scenes.enabled = true; M.dev.scenes.activeScene = "BASE"; }
+      renderChainAndHeader();
+      enqueueGigOp({ kind: "scene", body: { action: "base" }, msg: "BASE" });
     });
     document.querySelectorAll(".sc-btn[data-sc]").forEach((b) => {
       // Short tap: recall scene (or select bank preset in Preset Mode);
@@ -11122,23 +11273,19 @@
       b.addEventListener("pointercancel", cancelScLp);
       b.addEventListener("pointerleave", cancelScLp);
       b.addEventListener("contextmenu", (e) => e.preventDefault());
-      b.addEventListener("click", async () => {
-        if (Date.now() < scSuppressUntil) return;
-        haptic();
+      b.addEventListener("click", () => {
+        if (Date.now() < scSuppressUntil || isOffline()) return;
         const idx = Number(b.dataset.sc);
         if (!M.dev?.scenes?.enabled) {
           const bankBase = Math.floor((M.dev?.preset?.index ?? 0) / 4) * 4;
           const targetSlot = Math.max(0, Math.min(255, bankBase + idx));
-          try {
-            M.dev = await api("/api/preset/select", { method: "POST", body: { slot: targetSlot } });
-            setMobileLiveDirty(false);
-            renderChainAndHeader();
-            renderKnobDeck();
-            toast(`Preset ${slotLabel(targetSlot)}`);
-          } catch (e) { toast(e.message, true); }
+          selectLivePresetSlot(targetSlot, `Preset ${slotLabel(targetSlot)}`);
           return;
         }
-        try { M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "recall", scene: idx } }); renderChainAndHeader(); renderKnobDeck(); toast(`Escena ${"ABCD"[idx]}`); } catch (e) { toast(e.message, true); }
+        haptic();
+        if (M.dev?.scenes) { M.dev.scenes.enabled = true; M.dev.scenes.activeScene = idx; }
+        renderChainAndHeader();
+        enqueueGigOp({ kind: "scene", body: { action: "recall", scene: idx }, msg: `Escena ${"ABCD"[idx]}` });
       });
     });
 
@@ -11155,6 +11302,7 @@
       renderKnobDeck();
       try {
         M.dev = await api("/api/chain/order", { method: "POST", body: { order: nextOrder } });
+        setMobileLiveDirty(true);
         renderChainAndHeader();
       } catch (e) { toast(e.message, true); }
     }
@@ -11246,12 +11394,14 @@
         return;
       }
       try {
+        if (typeof mPushUndoSnap === "function") mPushUndoSnap();
         const famObj = M.cat?.families?.find((f) => f.id === family);
         const algObj = famObj?.algorithms?.find((a) => a.ordinal === ordinal);
         const body = { module: M.selMod, family, ordinal };
         if (algObj && !algObj.isNone && algObj.nativeCode) body.nativeCode = Number(algObj.nativeCode) >>> 0;
         if (M.transport === "usb") body.code = computeWireCode(M.selMod, family, ordinal);
         M.dev = await api("/api/effect/algorithm", { method: "POST", body });
+        setMobileLiveDirty(true);
         renderChainAndHeader(); renderKnobDeck();
       } catch (err) { toast(err.message, true); }
     }
@@ -11476,6 +11626,10 @@
     });
 
     async function mApplyChainFx(overrideMode = null) {
+      if (M.transport === "usb") {
+        toast("El ruteo avanzado CHAIN + FX Loop solo está disponible conectado a la PC por Wi-Fi.", true);
+        return;
+      }
       const btn = $("mBtnApplyChainFx");
       const mode = overrideMode ?? $("mDcFxMode").value;
       btn.disabled = true;
@@ -11508,7 +11662,8 @@
     $("mBtnApplyChainFx")?.addEventListener("click", () => mApplyChainFx());
 
     /* IO / TAP / SAVE */
-    async function handleMobileTapTempo() {
+    let _mTapSendTimer = null;
+    function handleMobileTapTempo() {
       haptic();
       const sBtn = $("mStudioTapBtn");
       if (sBtn) { sBtn.classList.add("active"); clearTimeout(sBtn._fl); sBtn._fl = setTimeout(() => sBtn.classList.remove("active"), 150); }
@@ -11521,7 +11676,12 @@
       if ($("mBpmVal")) $("mBpmVal").textContent = bpm;
       if ($("mStudioTapBpm")) $("mStudioTapBpm").textContent = bpm;
       if (isOffline()) { if (M.offPreset) { M.offPreset.tempo = bpm; M.offDirty = true; } return; }
-      try { M.dev = await api("/api/preset/general", { method: "POST", body: { tempo: bpm } }); } catch (e) { toast(e.message, true); }
+      if (M.dev?.preset) M.dev.preset.tempo = bpm;
+      setMobileLiveDirty(true);
+      clearTimeout(_mTapSendTimer);
+      _mTapSendTimer = setTimeout(async () => {
+        try { M.dev = await api("/api/preset/general", { method: "POST", body: { tempo: bpm } }); } catch (e) { toast(e.message, true); }
+      }, 120);
     }
     $("mTapBtn")?.addEventListener("click", handleMobileTapTempo);
     $("mStudioTapBtn")?.addEventListener("click", handleMobileTapTempo);
@@ -11622,10 +11782,19 @@
       if (isOffline()) { saveCurrentOfflinePreset(true); return; }
       const p = M.dev?.preset; if (!p) return;
       haptic();
-      try { M.dev = await api("/api/preset/save", { method: "POST", body: { slot: p.index, name: p.name } }); toast("Guardado en GP-200"); } catch (e) { toast(e.message, true); }
+      try {
+        M.dev = await api("/api/preset/save", { method: "POST", body: { slot: p.index, name: p.name } });
+        setMobileLiveDirty(false);
+        toast("✓ Guardado en GP-200");
+      } catch (e) { toast(e.message, true); }
     });
     $("mPresetVol").addEventListener("input", (e) => { $("mPresetVolV").textContent = e.target.value; if (isOffline() && M.offPreset) { M.offPreset.volume = Number(e.target.value); M.offDirty = true; } });
-    $("mPresetVol").addEventListener("change", async (e) => { if (!isOffline()) try { M.dev = await api("/api/preset/general", { method: "POST", body: { volume: Number(e.target.value) } }); } catch (err) { toast(err.message, true); } });
+    $("mPresetVol").addEventListener("change", async (e) => {
+      if (!isOffline()) try {
+        M.dev = await api("/api/preset/general", { method: "POST", body: { volume: Number(e.target.value) } });
+        setMobileLiveDirty(true);
+      } catch (err) { toast(err.message, true); }
+    });
     $("mMasterVol").addEventListener("input", (e) => ($("mMasterVolV").textContent = `${e.target.value}%`));
     $("mMasterVol").addEventListener("change", async (e) => { try { M.settings = await api("/api/settings/eq", { method: "POST", body: { selector: 30, value: Number(e.target.value) } }); } catch (err) { toast(err.message, true); } });
     $("mInLvl").addEventListener("input", (e) => { const v = Number(e.target.value); $("mInLvlV").textContent = `${v > 0 ? "+" : ""}${v} dB`; });
@@ -11735,31 +11904,30 @@
       } catch (err) { toast(err.message, true); }
     });
     $("mOffSearchInput").addEventListener("input", debounce(() => renderOfflineLibrary(), 60));
-    $("mBtnNewOffline").addEventListener("click", () => { M.offPreset = createBlankOfflinePreset(`Preset ${M.offlineLib.length + 1}`); M.offDirty = true; M.transport = "offline"; renderAll(); switchPage("studio"); toast("Preset nuevo listo"); });
-    $("mBtnCloneCurrent").addEventListener("click", () => { const pr = clonePresetToOffline(activePreset(), " Off"); M.offPreset = pr; M.offlineLib.unshift(stripForStorage(pr)); persistOfflineLib(); M.transport = "offline"; M.offDirty = false; renderAll(); switchPage("studio"); toast(`Clonado: ${pr.name}`); });
+    $("mBtnNewOffline").addEventListener("click", () => { M.offPreset = createBlankOfflinePreset(`Preset ${M.offlineLib.length + 1}`); M.offDirty = true; switchTransportToOfflineClean(); renderAll(); switchPage("studio"); toast("Preset nuevo listo"); });
+    $("mBtnCloneCurrent").addEventListener("click", () => { const pr = clonePresetToOffline(activePreset(), " Off"); M.offPreset = pr; M.offlineLib.unshift(stripForStorage(pr)); persistOfflineLib(); M.offDirty = false; switchTransportToOfflineClean(); renderAll(); switchPage("studio"); toast(`Clonado: ${pr.name}`); });
     $("mBtnSyncAllPc").addEventListener("click", () => { const pend = M.offlineLib.filter((x) => !x.synced); syncPresetsToPc(pend.length ? pend : M.offlineLib, false); });
     $("mBtnFetchPcLib").addEventListener("click", async () => {
       const box = $("mPcLibList"); box.classList.remove("hidden"); box.innerHTML = `<div class="hint">Leyendo presets de la PC...</div>`;
-      const prev = M.transport; if (!isPcConnected()) M.transport = "wifi";
+      const ft = isPcConnected() ? undefined : "wifi";
       try {
-        const res = await api("/api/offline/list");
+        const res = await api("/api/offline/list", { forceTransport: ft });
         const items = res.presets || [];
         box.innerHTML = "";
-        if (!items.length) { box.innerHTML = `<div class="hint">No hay .prst en tu carpeta offline de la PC.</div>`; M.transport = prev; return; }
+        if (!items.length) { box.innerHTML = `<div class="hint">No hay .prst en tu carpeta offline de la PC.</div>`; return; }
         items.forEach((it) => {
           const row = document.createElement("div"); row.className = "off-item";
           row.innerHTML = `<div class="off-item-top"><div><div class="off-item-name">${esc(it.name)}</div><div class="off-item-meta">${esc(it.amp || "—")} · ${it.tempo} BPM</div></div><button type="button" class="btn btn-primary btn-sm">⬇ Traer</button></div>`;
           row.querySelector("button").addEventListener("click", async () => {
-            const p2 = M.transport; if (!isPcConnected()) M.transport = "wifi";
             try {
-              const full = await api(`/api/offline/read?filename=${encodeURIComponent(it.filename)}`);
+              const full = await api(`/api/offline/read?filename=${encodeURIComponent(it.filename)}`, { forceTransport: isPcConnected() ? undefined : "wifi" });
               const cl = clonePresetToOffline(full.preset, ""); cl.synced = true; cl.pcFilename = full.filename;
               M.offlineLib.unshift(stripForStorage(cl)); persistOfflineLib(); openOfflinePreset(cl); toast(`Traído: ${cl.name}`);
-            } catch (err) { M.transport = p2; toast(err.message, true); }
+            } catch (err) { toast(err.message, true); }
           });
           box.appendChild(row);
         });
-      } catch (err) { box.innerHTML = `<div class="hint">PC no disponible (${esc(err.message)}).</div>`; } finally { M.transport = prev; }
+      } catch (err) { box.innerHTML = `<div class="hint">PC no disponible (${esc(err.message)}).</div>`; }
     });
     $("mBtnDownloadApk").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/apk${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando GP200-Mod-Studio.apk..."); });
     $("mBtnDownloadStandalone").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/offline-app${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando GP200-Studio-Offline.html..."); });
@@ -11834,7 +12002,9 @@
     let _resizeTimer = null;
     window.addEventListener("resize", () => {
       clearTimeout(_resizeTimer);
-      _resizeTimer = setTimeout(() => renderKnobDeck(), 120);
+      _resizeTimer = setTimeout(() => {
+        if (!M.dragging) renderKnobDeck();
+      }, 120);
     });
 
 
@@ -11932,6 +12102,9 @@
         r20[0] = m;
         r20[1] = ef.enabled ? 1 : 0;
         let code = Number(ef.code || 0) >>> 0;
+        if (!code && typeof computeWireCode === "function") {
+          code = computeWireCode(m, Number(ef.family ?? m), Number(ef.ordinal ?? 0)) >>> 0;
+        }
         if (!code && M.cat) {
           const fam = M.cat.families.find((f) => f.id === Number(ef.family));
           const alg = fam?.algorithms?.find((a) => a.ordinal === Number(ef.ordinal)) || fam?.algorithms?.[0];
@@ -12017,7 +12190,10 @@
               const params = [];
               for (let s = 0; s < 15; s++) params.push(dv.getFloat32(voff + 8 + s * 4, true));
               let famId = m, ord = 0;
-              if (M.cat) {
+              if (typeof resolveCodeFromCatalog === "function") {
+                const res = resolveCodeFromCatalog(m, code);
+                if (res && res.ordinal >= 0) { famId = res.family; ord = res.ordinal; }
+              } else if (M.cat) {
                 for (const f of M.cat.families) {
                   const found = f.algorithms.find((a) => !a.isNone && (Number(a.nativeCode) >>> 0) === code);
                   if (found) { famId = f.id; ord = found.ordinal; break; }
@@ -12069,6 +12245,8 @@
 
     window.__onAndroidIncomingPrst = function (filename, b64) {
       try {
+        const wasPc = isPcConnected();
+        const pcTransport = M.transport;
         const bin = atob(b64 || "");
         const u8 = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -12082,8 +12260,12 @@
         if (HAS_ANDROID && window.GP200Android?.saveImportedAsset) {
           try { window.GP200Android.saveImportedAsset("prst", filename || `${pr.name}.prst`, b64); } catch (_) {}
         }
-        if (isPcConnected()) {
-          void api("/api/offline/import", { method: "POST", body: { filename: filename || `${pr.name}.prst`, contentBase64: b64, openNow: false } }).catch(() => {});
+        if (wasPc && pcTransport !== "demo") {
+          void api("/api/offline/import", {
+            method: "POST",
+            body: { filename: filename || `${pr.name}.prst`, contentBase64: b64, openNow: false },
+            forceTransport: pcTransport,
+          }).catch(() => {});
         }
         toast(`✓ Preset "${pr.name}" guardado en Librería Offline y abierto`);
       } catch (err) {
@@ -12106,15 +12288,15 @@
       }
       // 2. If connected to PC by Wi-Fi / BT, ALSO send directly to the PC's designated library folder!
       const destMap = {
-        nam: { ep: "/api/nam/library/save", label: "Librería NAM (nam-library)", page: "nam", sub: "amps" },
-        wav: { ep: "/api/ir/library/save", label: "Librería IR (ir-library)", page: "nam", sub: "cabs" },
-        ir: { ep: "/api/ir/library/save", label: "Librería IR (ir-library)", page: "nam", sub: "cabs" },
-        snaptone: { ep: "/api/snaptone/library/save", label: "Librería Snaptone (snaptone-library)", page: "nam", sub: "amps" },
+        nam: { ep: "/api/nam/library/save", label: "Librería NAM (nam-library)", page: "t3k", sub: "amps" },
+        wav: { ep: "/api/ir/library/save", label: "Librería IR (ir-library)", page: "t3k", sub: "cabs" },
+        ir: { ep: "/api/ir/library/save", label: "Librería IR (ir-library)", page: "t3k", sub: "cabs" },
+        snaptone: { ep: "/api/snaptone/library/save", label: "Librería Snaptone (snaptone-library)", page: "t3k", sub: "amps" },
         gpscene: { ep: "/api/scenes/library/save", label: "Carpeta Escenas (scenes)", page: "studio", sub: null },
       };
       const cfg = destMap[k] || destMap.nam;
       let syncedPc = false;
-      if (isPcConnected()) {
+      if (isPcConnected() && M.transport !== "demo") {
         try {
           await api(cfg.ep, { method: "POST", body: { filename: fname, contentBase64: b64 }, timeout: 25000 });
           syncedPc = true;
@@ -12125,8 +12307,8 @@
       if (cfg.page) {
         try { switchPage(cfg.page); } catch (_) {}
       }
-      if (cfg.sub && typeof setNamSubTab === "function") {
-        try { setNamSubTab(cfg.sub); } catch (_) {}
+      if (cfg.sub && typeof setGearSubTab === "function") {
+        try { setGearSubTab(cfg.sub); } catch (_) {}
       }
       if (k === "nam" && typeof loadMobileNamLibrary === "function") {
         setTimeout(() => void loadMobileNamLibrary(), 250);
@@ -12143,6 +12325,14 @@
     M._redoStack = [];
     M._abSlots = { A: null, B: null };
     M._abActive = "A";
+
+    function mResetUndoAndAB() {
+      M._undoStack = [];
+      M._redoStack = [];
+      M._abSlots = { A: null, B: null };
+      M._abActive = "A";
+      mUpdateToolButtons();
+    }
 
     function mCapturePresetSnap() {
       const p = activePreset();
@@ -12199,18 +12389,20 @@
       }
       for (const sEf of changed) {
         try {
-          const updated = await api("/api/effect/paste", {
-            method: "POST",
-            body: {
-              module: sEf.module,
-              family: sEf.family,
-              ordinal: sEf.ordinal,
-              nativeCode: sEf.code || 0,
-              code: sEf.code || 0,
-              enabled: sEf.enabled,
-              parameters: sEf.parameters,
-            },
-          });
+          const wireCode = (Number(sEf.code || 0) >>> 0) ||
+            (typeof computeWireCode === "function" ? (computeWireCode(sEf.module, sEf.family, sEf.ordinal) >>> 0) : 0);
+          const pasteBody = {
+            module: sEf.module,
+            family: sEf.family,
+            ordinal: sEf.ordinal,
+            enabled: sEf.enabled,
+            parameters: sEf.parameters,
+          };
+          if (wireCode) {
+            pasteBody.nativeCode = wireCode;
+            pasteBody.code = wireCode;
+          }
+          const updated = await api("/api/effect/paste", { method: "POST", body: pasteBody });
           if (updated && updated.preset) M.dev = updated;
         } catch (_) {}
       }
@@ -12219,13 +12411,7 @@
       if (label) toast(label);
     }
 
-    // Auto-record undo snapshot before user interacts with bypass, algorithm selects, or knobs
-    ["mDeckBypass", "mFamSel", "mAlgoSel"].forEach((id) => {
-      $(id)?.addEventListener("pointerdown", mPushUndoSnap, { passive: true });
-    });
-    $("mKnobsGrid")?.addEventListener("pointerdown", (e) => {
-      if (e.target && e.target.closest(".kcell, .knob-card, input, button")) mPushUndoSnap();
-    }, { passive: true });
+    // Undo snapshots are now recorded directly inside real mutation entry points (toggleModuleBypass, applyModelChange, knob drag start).
 
     $("mBtnUndo")?.addEventListener("click", async () => {
       if (!M._undoStack.length) return;
@@ -12658,20 +12844,32 @@
             } else if (op.kind === "scene") {
               updated = await api("/api/scenes/action", { method: "POST", body: { ...op.body, fast: true } });
             }
+            if (updated?.superseded) continue;
             // Only apply hardware state to UI if no newer tap arrived while this call was in flight!
-            if (updated && !_gigPendingOp && op.seq === _gigOpSeq) {
+            if (updated && updated.preset && !_gigPendingOp && op.seq === _gigOpSeq) {
               M.dev = updated;
-              renderGigView();
+              if (op.kind === "preset") {
+                setMobileLiveDirty(false);
+                if (typeof mResetUndoAndAB === "function") mResetUndoAndAB();
+              }
+              const gigOpen = Boolean($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden"));
+              if (gigOpen) {
+                renderGigView();
+              } else {
+                renderChainAndHeader();
+                renderKnobDeck();
+                if (typeof renderMobileDualV08 === "function") renderMobileDualV08();
+              }
               if (op.msg) toast(op.msg);
             }
           } catch (err) {
             if (!_gigPendingOp && op.seq === _gigOpSeq) {
-              // Silent resync so UI matches real GP-200 state after any transient hardware error
               try {
                 const fresh = await api("/api/state", { timeout: 3000 });
-                if (fresh && !_gigPendingOp && op.seq === _gigOpSeq) {
+                if (fresh && fresh.preset && !_gigPendingOp && op.seq === _gigOpSeq) {
                   M.dev = fresh;
-                  renderGigView();
+                  if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) renderGigView();
+                  else { renderChainAndHeader(); renderKnobDeck(); }
                 }
               } catch (_) {}
               toast(err.message || "Error cambiando en la GP-200", true);
@@ -12684,10 +12882,12 @@
       }
     }
 
-    function gigSelectPresetSlot(targetSlot) {
+    function selectLivePresetSlot(targetSlot, msg = "") {
       if (isOffline()) return;
       const s = Math.max(0, Math.min(255, Number(targetSlot || 0)));
       haptic();
+      setMobileLiveDirty(false);
+      if (typeof mResetUndoAndAB === "function") mResetUndoAndAB();
       // Instant optimistic slot/name feedback (0ms!)
       if (M.dev?.preset) {
         M.dev.preset.index = s;
@@ -12695,8 +12895,16 @@
         const cachedName = M.dev?.presetNames?.[String(s)];
         if (cachedName) M.dev.preset.name = cachedName;
       }
-      renderGigView();
-      enqueueGigOp({ kind: "preset", slot: s });
+      if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+        renderGigView();
+      } else {
+        renderChainAndHeader();
+      }
+      enqueueGigOp({ kind: "preset", slot: s, msg });
+    }
+
+    function gigSelectPresetSlot(targetSlot) {
+      selectLivePresetSlot(targetSlot);
     }
 
     /* ==================== MOBILE BANK LEVEL MIXER (A/B/C/D) & PACK SHARE ==================== */
@@ -12752,10 +12960,19 @@
           row.querySelector(".bm-play").addEventListener("click", async () => {
             haptic();
             try {
-              M.dev = await api("/api/preset/select", { method: "POST", body: { slot: s.slot } });
-              renderChainAndHeader();
-              renderKnobDeck();
-              void loadMobileBankMixer(_mBankMixIdx);
+              const upd = await api("/api/preset/select", { method: "POST", body: { slot: s.slot, fast: true } });
+              if (upd && upd.preset) {
+                M.dev = upd;
+                setMobileLiveDirty(false);
+                renderChainAndHeader();
+                renderKnobDeck();
+                body.querySelectorAll(".m-gig-param-row").forEach((rEl) => { rEl.style.borderColor = ""; });
+                row.style.borderColor = "rgba(227,168,87,0.75)";
+                // Re-apply unsaved slider value to live audition if user already moved this slot's slider
+                if (_mBankMixDirty.has(s.slot)) {
+                  void api("/api/bank/level", { method: "POST", body: { slot: s.slot, volume: _mBankMixDirty.get(s.slot), save: false } }).catch(() => {});
+                }
+              }
             } catch (e) { toast(e.message, true); }
           });
           frag.appendChild(row);
@@ -12796,21 +13013,22 @@
 
     $("mBtnSharePack")?.addEventListener("click", async () => {
       if (isOffline()) return toast("En Modo Offline usá '↗ .prst' para compartir el borrador.", true);
+      if (M.transport === "demo") return toast("En Modo Demo usá '↗ .prst' (exportar Pack completo requiere GP-200 conectada).", true);
       haptic();
       toast("Preparando Pack completo (.prst + Escenas)...");
       try {
         if (M.transport === "usb") {
           const res = await api("/api/preset/export-pack", { method: "POST", body: {} });
-          if (res?.base64 && HAS_ANDROID && window.GP200Android?.shareBase64File) {
-            window.GP200Android.shareBase64File(res.filename || "GP200_Pack.gp200pack.zip", "application/zip", res.base64);
+          if (res?.base64) {
+            shareOrDownloadBase64File(res.filename || "GP200_Pack.gp200pack.zip", "application/zip", res.base64);
             toast(res.hasScenes ? "✓ Pack (.prst + Escenas) listo para compartir" : "✓ Pack (.prst) listo para compartir");
           }
         } else {
-          const url = apiUrl("/api/preset/export-pack");
-          if (HAS_ANDROID && window.GP200Android?.shareBase64File) {
+          const url = apiUrl(`/api/preset/export-pack${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`);
+          if (HAS_ANDROID && typeof window.GP200Android?.shareBinaryFile === "function") {
             const b64 = await downloadUrlBase64Native(url);
             const nm = sanitizeName(M.dev?.preset?.name || "GP200_Preset").replace(/\s+/g, "_");
-            window.GP200Android.shareBase64File(`${nm}.gp200pack.zip`, "application/zip", b64);
+            shareOrDownloadBase64File(`${nm}.gp200pack.zip`, "application/zip", b64);
             toast("✓ Pack (.prst + Escenas) listo para compartir");
           } else {
             window.open(url, "_blank");

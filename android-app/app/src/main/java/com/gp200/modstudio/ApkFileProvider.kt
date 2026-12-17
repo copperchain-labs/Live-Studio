@@ -43,10 +43,16 @@ class ApkFileProvider : ContentProvider() {
 
     override fun getType(uri: Uri): String {
         val name = uri.lastPathSegment?.lowercase() ?: ""
+        val isExport = uri.pathSegments.firstOrNull() == "exports"
         return when {
-            name.endsWith(".prst") -> "application/octet-stream"
-            name.endsWith(".json") -> "application/json"
+            name.endsWith(".apk") -> "application/vnd.android.package-archive"
+            name.endsWith(".zip") -> "application/zip"
+            name.endsWith(".json") || name.endsWith(".gpscene") -> "application/json"
+            name.endsWith(".wav") -> "audio/wav"
+            name.endsWith(".prst") || name.endsWith(".nam") || name.endsWith(".ir") ||
+                name.endsWith(".clo") || name.endsWith(".snt") || name.endsWith(".snaptone") -> "application/octet-stream"
             name.endsWith(".cho") || name.endsWith(".txt") -> "text/plain"
+            isExport -> "application/octet-stream"
             else -> "application/vnd.android.package-archive"
         }
     }

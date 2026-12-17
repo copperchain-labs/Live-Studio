@@ -85,12 +85,14 @@ class WifiKeepAliveService : Service() {
                 startForeground(NOTIF_ID, notif)
             }
         } catch (_: Exception) {
-            // Even if foreground promotion is blocked by OEM policy, continue holding locks safely
+            // Android 12+ throws ForegroundServiceDidNotStartInTimeException 5s later if startForeground fails
+            stopSelf()
+            return START_NOT_STICKY
         }
 
         acquireLocks()
         startHeartbeat()
-        return START_STICKY
+        return START_REDELIVER_INTENT
     }
 
     private fun ensureChannel() {

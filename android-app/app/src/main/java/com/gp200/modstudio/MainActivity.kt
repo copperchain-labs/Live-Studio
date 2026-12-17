@@ -87,7 +87,8 @@ class MainActivity : Activity() {
     private var splashShownAtMs: Long = 0L
     private var splashDismissed: Boolean = false
     @Volatile private var webPageReady: Boolean = false
-    private var pendingIncomingFile: Triple<String, String, String>? = null
+    @Volatile private var activityDestroyed: Boolean = false
+    @Volatile private var pendingIncomingFile: Triple<String, String, String>? = null
     @Volatile private var pendingApkInstallAfterPerm: Boolean = false
     private var pkgInstallReceiver: BroadcastReceiver? = null
     private val ACTION_PKG_INSTALL_RESULT = "com.gp200.modstudio.PACKAGE_INSTALL_RESULT"
@@ -103,9 +104,14 @@ class MainActivity : Activity() {
     private lateinit var usbMidi: Gp200UsbMidi
     private var usbAttachReceiver: BroadcastReceiver? = null
     private var midiDeviceCallback: MidiManager.DeviceCallback? = null
+    private var pendingUsbAttachCb: Runnable? = null
+    private var pendingUsbDetachCb: Runnable? = null
     @Volatile private var pendingUsbAttach: Boolean = false
     @Volatile private var launchedByUsb: Boolean = false
     private val ioPool = Executors.newCachedThreadPool()
+    private val usbApiExec = Executors.newSingleThreadExecutor()
+    private val tunerExec = Executors.newSingleThreadExecutor()
+    private val btConnectGen = java.util.concurrent.atomic.AtomicLong(0L)
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
     @Volatile private var btSocket: BluetoothSocket? = null
@@ -136,8 +142,7 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMidi = Gp200UsbMidi(this)
         usbMidi.onConnectionLost = { reason ->
-            ioPool.execute { usbMidi.disconnect() }
-            evalJs("window.__onUsbDetached && window.__onUsbDetached(${JSONObject.quote(reason)});")
+            scheduleUsbDetached(reason)
         }
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             launchedByUsb = true
@@ -764,9 +769,11 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (activityDestroyed || isDestroyed || isFinishing) return
         webView.evaluateJavascript("window.__onAndroidBack ? window.__onAndroidBack() : false") { res ->
-            if (res != "true") {
+            if (res != "true" && !activityDestroyed && !isDestroyed && !isFinishing) {
                 runOnUiThread {
+                    if (activityDestroyed || isDestroyed || isFinishing) return@runOnUiThread
                     if (webView.canGoBack()) {
                         webView.goBack()
                     } else {
@@ -790,19 +797,40 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    private fun scheduleUsbAttached() {
+        pendingUsbAttachCb?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable {
+            pendingUsbAttachCb = null
+            evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+        }
+        pendingUsbAttachCb = r
+        mainHandler.postDelayed(r, 240L)
+    }
+
+    private fun scheduleUsbDetached(reason: String) {
+        pendingUsbDetachCb?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable {
+            pendingUsbDetachCb = null
+            ioPool.execute { usbMidi.disconnect() }
+            evalJs("window.__onUsbDetached && window.__onUsbDetached(${JSONObject.quote(reason)});")
+        }
+        pendingUsbDetachCb = r
+        mainHandler.postDelayed(r, 120L)
+    }
+
     private fun registerUsbHotplugMonitors() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
                 when (intent?.action) {
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-                        mainHandler.postDelayed({
-                            evalJs("window.__onUsbAttached && window.__onUsbAttached();")
-                        }, 260L)
+                        usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
+                        scheduleUsbAttached()
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                        if (usbMidi.isConnected && !usbMidi.hasGp200Connected()) {
-                            ioPool.execute { usbMidi.disconnect() }
-                            evalJs("window.__onUsbDetached && window.__onUsbDetached('GP-200 USB desconectada');")
+                        val detDev = extractUsbDevice(intent)
+                        val isValeton = detDev == null || detDev.vendorId == 0x84EF
+                        if (usbMidi.isConnected && (isValeton || !usbMidi.hasGp200Connected())) {
+                            scheduleUsbDetached("GP-200 USB desconectada")
                         } else {
                             evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
                         }
@@ -828,15 +856,12 @@ class MainActivity : Activity() {
         if (mm != null) {
             val cb = object : MidiManager.DeviceCallback() {
                 override fun onDeviceAdded(device: MidiDeviceInfo?) {
-                    mainHandler.postDelayed({
-                        evalJs("window.__onUsbAttached && window.__onUsbAttached();")
-                    }, 220L)
+                    scheduleUsbAttached()
                 }
 
                 override fun onDeviceRemoved(device: MidiDeviceInfo?) {
-                    if (usbMidi.isConnected && !usbMidi.hasGp200Connected()) {
-                        ioPool.execute { usbMidi.disconnect() }
-                        evalJs("window.__onUsbDetached && window.__onUsbDetached('GP-200 USB desconectada');")
+                    if (usbMidi.isConnected && (usbMidi.connectedEngine == "midi-mgr" || !usbMidi.hasGp200Connected())) {
+                        scheduleUsbDetached("GP-200 USB desconectada")
                     } else {
                         evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
                     }
@@ -1183,6 +1208,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
         mainHandler.removeCallbacksAndMessages(null)
         pkgInstallReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         pkgInstallReceiver = null
@@ -1192,8 +1218,10 @@ class MainActivity : Activity() {
         fileChooserCallback = null
         stopNativeTunerInternal()
         closeBluetooth()
-        usbMidi.disconnect()
         ioPool.shutdownNow()
+        usbApiExec.shutdownNow()
+        tunerExec.shutdownNow()
+        usbMidi.disconnectNow()
         try { webView.destroy() } catch (_: Exception) {}
         try { browserWebView?.destroy() } catch (_: Exception) {}
         super.onDestroy()
@@ -1221,7 +1249,7 @@ class MainActivity : Activity() {
         val sid = tunerSessionId.incrementAndGet()
         tunerRunning = true
 
-        ioPool.execute {
+        tunerExec.execute {
             val sr = 44100
             val winSize = 4096
             val hopSize = 1024
@@ -1256,9 +1284,16 @@ class MainActivity : Activity() {
             }
 
             tunerRecord = rec
+            if (!tunerRunning || tunerSessionId.get() != sid) {
+                try { rec.release() } catch (_: Exception) {}
+                if (tunerRecord === rec) tunerRecord = null
+                return@execute
+            }
             try {
                 rec.startRecording()
-                evalJs("window.__onNativeTunerStatus && window.__onNativeTunerStatus('started', '');")
+                if (tunerRunning && tunerSessionId.get() == sid) {
+                    evalJs("window.__onNativeTunerStatus && window.__onNativeTunerStatus('started', '');")
+                }
 
                 val ring = FloatArray(winSize)
                 val centered = FloatArray(winSize)
@@ -1270,10 +1305,12 @@ class MainActivity : Activity() {
                 val cmndf = FloatArray(maxTau + 2)
                 var filled = 0
                 var silentHops = 0
+                var lastPitchEmitMs = 0L
 
                 while (tunerRunning && tunerSessionId.get() == sid) {
                     val read = rec.read(pcm, 0, hopSize)
-                    if (read <= 0) continue
+                    if (read < 0) break
+                    if (read == 0) continue
 
                     // Shift ring buffer and append normalized PCM samples
                     System.arraycopy(ring, read, ring, 0, winSize - read)
@@ -1360,7 +1397,11 @@ class MainActivity : Activity() {
 
                     val freq = sr.toDouble() / betterTau
                     val clarity = (1f - cmndf[tauEst]).coerceIn(0f, 1f)
-                    evalJs(String.format(Locale.US, "window.__onNativeTunerPitch && window.__onNativeTunerPitch(%.3f, %.3f, %.5f);", freq, clarity, rms))
+                    val nowEmit = android.os.SystemClock.elapsedRealtime()
+                    if (nowEmit - lastPitchEmitMs >= 50L) {
+                        lastPitchEmitMs = nowEmit
+                        evalJs(String.format(Locale.US, "window.__onNativeTunerPitch && window.__onNativeTunerPitch(%.3f, %.3f, %.5f);", freq, clarity, rms))
+                    }
                 }
             } catch (e: Exception) {
                 if (tunerRunning && tunerSessionId.get() == sid) {
@@ -1377,8 +1418,12 @@ class MainActivity : Activity() {
     }
 
     private fun evalJs(script: String) {
+        if (activityDestroyed || isDestroyed || isFinishing) return
         runOnUiThread {
-            webView.evaluateJavascript(script, null)
+            if (activityDestroyed || isDestroyed || isFinishing) return@runOnUiThread
+            try {
+                webView.evaluateJavascript(script, null)
+            } catch (_: Exception) {}
         }
     }
 
@@ -1565,13 +1610,18 @@ class MainActivity : Activity() {
                         while (ifaces != null && ifaces.hasMoreElements()) {
                             val nif = ifaces.nextElement()
                             if (!nif.isUp || nif.isLoopback) continue
+                            val nName = (nif.name ?: "").lowercase(Locale.US)
+                            val isVpnOrCell = nName.startsWith("tun") || nName.startsWith("ppp") || nName.startsWith("rmnet") || nName.startsWith("ccmni")
                             for (ia in nif.interfaceAddresses) {
                                 val bcast = ia.broadcast
-                                if (bcast != null) targets.add(bcast)
+                                if (bcast != null && !isVpnOrCell) targets.add(bcast)
                                 val addr = ia.address?.hostAddress ?: ""
-                                if (addr.count { it == '.' } == 3 && !addr.startsWith("127.")) {
+                                if (!isVpnOrCell && addr.count { it == '.' } == 3 && !addr.startsWith("127.")) {
                                     val parts = addr.split(".")
-                                    localPrefixes.add("${parts[0]}.${parts[1]}.${parts[2]}")
+                                    val p0 = parts[0].toIntOrNull() ?: 0
+                                    val p1 = parts[1].toIntOrNull() ?: 0
+                                    val isLan = p0 == 192 && p1 == 168 || p0 == 10 || (p0 == 172 && p1 in 16..31)
+                                    if (isLan) localPrefixes.add("${parts[0]}.${parts[1]}.${parts[2]}")
                                 }
                             }
                         }
@@ -1611,15 +1661,18 @@ class MainActivity : Activity() {
                         for (host in 1..254) {
                             val ip = "$prefix.$host"
                             scanPool.execute {
+                                var s: java.net.Socket? = null
+                                var conn: HttpURLConnection? = null
                                 try {
-                                    val s = java.net.Socket()
+                                    s = java.net.Socket()
                                     s.connect(java.net.InetSocketAddress(ip, 18420), 220)
                                     s.close()
-                                    val conn = URL("http://$ip:18420/api/mobile/version").openConnection() as HttpURLConnection
+                                    s = null
+                                    conn = URL("http://$ip:18420/api/mobile/version").openConnection() as HttpURLConnection
                                     conn.connectTimeout = 500
                                     conn.readTimeout = 600
                                     if (conn.responseCode == 200) {
-                                        val body = conn.inputStream.bufferedReader().readText()
+                                        val body = conn.inputStream.bufferedReader().use { it.readText() }
                                         if (body.contains("uiHash") || body.contains("version")) {
                                             synchronized(seen) {
                                                 if (seen.add(ip)) {
@@ -1633,9 +1686,10 @@ class MainActivity : Activity() {
                                             }
                                         }
                                     }
-                                    conn.disconnect()
                                 } catch (_: Exception) {
                                 } finally {
+                                    try { s?.close() } catch (_: Exception) {}
+                                    try { conn?.disconnect() } catch (_: Exception) {}
                                     latch.countDown()
                                 }
                             }
@@ -1688,6 +1742,7 @@ class MainActivity : Activity() {
         @SuppressLint("MissingPermission")
         @JavascriptInterface
         fun btConnectAsync(mac: String, name: String) {
+            val gen = btConnectGen.incrementAndGet()
             ioPool.execute {
                 closeBluetooth()
                 try {
@@ -1701,6 +1756,10 @@ class MainActivity : Activity() {
                     if (!adapter.isEnabled) throw IllegalStateException("Activá el Bluetooth del teléfono.")
                     val device = adapter.getRemoteDevice(mac.trim().uppercase())
                     val socket = openRfcommWithFallback(adapter, device)
+                    if (btConnectGen.get() != gen) {
+                        try { socket.close() } catch (_: Exception) {}
+                        return@execute
+                    }
                     btSocket = socket
                     btOut = socket.outputStream
 
@@ -1819,15 +1878,17 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun usbDisconnect() {
-            usbMidi.disconnect()
+            ioPool.execute { usbMidi.disconnect() }
         }
 
         @JavascriptInterface
         fun usbRequest(reqId: Int, path: String, bodyJson: String) {
-            ioPool.execute {
+            val preSeq = if (path == "/api/preset/select") usbMidi.markPresetSelectQueued() else -1
+            val exec = if (path == "/api/midi/cc" || path == "/api/poll" || path == "/api/usb/meta") ioPool else usbApiExec
+            exec.execute {
                 try {
                     val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
-                    val res = usbMidi.handleApi(path, body)
+                    val res = usbMidi.handleApi(path, body, preSeq)
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
                 } catch (e: Exception) {
                     val err = JSONObject().put("error", e.message ?: "Error USB-MIDI GP-200").toString()
@@ -2231,6 +2292,11 @@ class MainActivity : Activity() {
         /* ---------- NATIVE BINARY DOWNLOAD (TONE3000 / CLOUD DIRECT FOR USB-OTG) ---------- */
         @JavascriptInterface
         fun httpGetBase64(reqId: Int, urlStr: String) {
+            httpGetBase64WithPin(reqId, urlStr, "")
+        }
+
+        @JavascriptInterface
+        fun httpGetBase64WithPin(reqId: Int, urlStr: String, pin: String) {
             ioPool.execute {
                 var conn: HttpURLConnection? = null
                 try {
@@ -2244,6 +2310,7 @@ class MainActivity : Activity() {
                         connectTimeout = 8000
                         readTimeout = 25000
                         setRequestProperty("User-Agent", "LiveStudio-Android/1.9")
+                        if (pin.isNotBlank()) setRequestProperty("X-GP200-Pin", pin.trim())
                     }
                     val code = conn.responseCode
                     if (code !in 200..299) {

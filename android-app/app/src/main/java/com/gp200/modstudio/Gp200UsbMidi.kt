@@ -20,6 +20,7 @@ import android.media.midi.MidiReceiver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,8 +56,10 @@ class Gp200UsbMidi(private val context: Context) {
     private val usbManager: UsbManager? = context.getSystemService(Context.USB_SERVICE) as? UsbManager
     private val midiManager: MidiManager? = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val ioLock = java.util.concurrent.locks.ReentrantLock()
+    private val ioLock = java.util.concurrent.locks.ReentrantLock(true)
     private val txLock = Any()
+    private val interactivePending = AtomicInteger(0)
+    private val latestPresetSelectSeq = AtomicInteger(0)
     private var lastPollSig: String = ""
 
     // Engine 1: Android MidiManager state (proven v1.7.0 path)
@@ -129,7 +132,9 @@ class Gp200UsbMidi(private val context: Context) {
     private val rxValidFrameCount = AtomicInteger(0)
     @Volatile private var lastTraceNote: String = "sin intentos aún"
 
-    // SysEx RX stream & chunk reassembler (thread-safe!)
+    private data class CompletedSysex(val cmd: Int, val payload: ByteArray, val wasPartial: Boolean)
+
+    // SysEx RX stream & chunk reassembler (thread-safe FIFO queue!)
     private val sysexLock = Any()
     private val rxLock = Object()
     private var inSysex = false
@@ -138,9 +143,7 @@ class Gp200UsbMidi(private val context: Context) {
     private var asmTotal = 0
     private var asmBuf: ByteArray? = null
     private var asmReceived = 0
-    private var lastCompletedCmd = -1
-    private var lastCompletedPayload: ByteArray? = null
-    private var lastCompletedWasPartial = false
+    private val rxQueue = ArrayDeque<CompletedSysex>(32)
     private var initialPresetRaw: ByteArray? = null
 
     // Cached active preset mirror for fast writes
@@ -393,8 +396,8 @@ class Gp200UsbMidi(private val context: Context) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             val pi = PendingIntent.getBroadcast(context, dev.deviceId and 0x7FFF, permIntent, flags)
             mgr.requestPermission(dev, pi)
-            val deadline = System.currentTimeMillis() + 20_000L
-            while (System.currentTimeMillis() < deadline) {
+            val deadline = SystemClock.elapsedRealtime() + 20_000L
+            while (SystemClock.elapsedRealtime() < deadline) {
                 if (mgr.hasPermission(dev)) { granted = true; break }
                 if (latch.await(200, TimeUnit.MILLISECONDS)) break
             }
@@ -408,10 +411,15 @@ class Gp200UsbMidi(private val context: Context) {
     private fun connectMidiManagerLocked(target: MidiDeviceInfo): Pair<Boolean, String> {
         val mgr = midiManager ?: return false to "Este Android no soporta MIDI por USB."
         val latch = CountDownLatch(1)
-        var opened: MidiDevice? = null
+        val timedOut = AtomicBoolean(false)
+        val openedRef = java.util.concurrent.atomic.AtomicReference<MidiDevice?>(null)
         try {
             mgr.openDevice(target, { dev ->
-                opened = dev
+                if (timedOut.get()) {
+                    try { dev?.close() } catch (_: Exception) {}
+                } else {
+                    openedRef.set(dev)
+                }
                 latch.countDown()
             }, mainHandler)
         } catch (e: Exception) {
@@ -419,11 +427,14 @@ class Gp200UsbMidi(private val context: Context) {
             return false to "No se pudo abrir Android MIDI (${e.message})."
         }
 
-        if (!latch.await(3, TimeUnit.SECONDS) || opened == null) {
+        if (!latch.await(3, TimeUnit.SECONDS) || openedRef.get() == null) {
+            timedOut.set(true)
+            val late = openedRef.getAndSet(null)
+            if (late != null) try { late.close() } catch (_: Exception) {}
             lastTraceNote = "MidiManager openDevice timeout/null (#${target.id})"
             return false to "No se pudo abrir el puerto USB-MIDI de la GP-200."
         }
-        val dev = opened!!
+        val dev = openedRef.get()!!
         val inPortNum = target.ports.firstOrNull { it.type == MidiDeviceInfo.PortInfo.TYPE_INPUT }?.portNumber ?: 0
         val outPortNum = target.ports.firstOrNull { it.type == MidiDeviceInfo.PortInfo.TYPE_OUTPUT }?.portNumber ?: 0
         val inp = dev.openInputPort(inPortNum)
@@ -513,7 +524,9 @@ class Gp200UsbMidi(private val context: Context) {
         val pktSz = maxOf(64, epIn.maxPacketSize)
         val t = Thread({
             val buf = ByteArray(pktSz)
+            val midiBatch = ByteArray(pktSz)
             var consecutiveErrors = 0
+            var lastPresenceCheckMs = SystemClock.elapsedRealtime()
             while (usbRxRunning.get()) {
                 val n = try {
                     conn.bulkTransfer(epIn, buf, buf.size, 150)
@@ -521,40 +534,50 @@ class Gp200UsbMidi(private val context: Context) {
                     -2
                 }
                 if (n < 0) {
-                    val stillPresent = try {
-                        usbManager?.deviceList?.values?.any { it.deviceId == devId } == true
-                    } catch (_: Exception) { false }
-                    if (!stillPresent || n == -2) {
-                        consecutiveErrors++
-                    } else {
-                        // -1 on Android UsbDeviceConnection.bulkTransfer is normal timeout when idle!
-                        consecutiveErrors = 0
-                    }
-                    if (!stillPresent && consecutiveErrors >= 2) {
-                        usbRxRunning.set(false)
-                        if (usbConnectedDeviceId == devId) {
-                            lastTraceNote = "Cable USB desconectado"
-                            mainHandler.post { onConnectionLost?.invoke("GP-200 desconectada del puerto USB-C") }
+                    val nowMs = SystemClock.elapsedRealtime()
+                    if (n == -2 || nowMs - lastPresenceCheckMs >= 1500L) {
+                        lastPresenceCheckMs = nowMs
+                        val stillPresent = try {
+                            usbManager?.deviceList?.values?.any { it.deviceId == devId } == true
+                        } catch (_: Exception) { false }
+                        if (!stillPresent || n == -2) {
+                            consecutiveErrors++
+                        } else {
+                            consecutiveErrors = 0
                         }
-                        break
-                    }
-                    if (consecutiveErrors > 0) {
-                        try { Thread.sleep(25) } catch (_: Exception) {}
+                        if (!stillPresent && consecutiveErrors >= 2) {
+                            usbRxRunning.set(false)
+                            if (usbConnectedDeviceId == devId) {
+                                lastTraceNote = "Cable USB desconectado"
+                                mainHandler.post { onConnectionLost?.invoke("GP-200 desconectada del puerto USB-C") }
+                            }
+                            break
+                        }
+                        if (consecutiveErrors > 0) {
+                            try { Thread.sleep(25) } catch (_: Exception) {}
+                        }
                     }
                     continue
                 }
                 consecutiveErrors = 0
                 if (n == 0) continue
+                var outLen = 0
                 var i = 0
                 while (i + 4 <= n) {
                     val cin = buf[i].toInt() and 0x0F
-                    when (cin) {
-                        0x04, 0x07 -> feedMidiBytes(buf, i + 1, 3)
-                        0x06 -> feedMidiBytes(buf, i + 1, 2)
-                        0x05, 0x0F -> feedMidiBytes(buf, i + 1, 1)
+                    val cnt = when (cin) {
+                        0x04, 0x07 -> 3
+                        0x06 -> 2
+                        0x05, 0x0F -> 1
+                        else -> 0
+                    }
+                    if (cnt > 0 && outLen + cnt <= midiBatch.size) {
+                        System.arraycopy(buf, i + 1, midiBatch, outLen, cnt)
+                        outLen += cnt
                     }
                     i += 4
                 }
+                if (outLen > 0) feedMidiBytes(midiBatch, 0, outLen)
             }
         }, "GP200-USB-RX")
         t.isDaemon = true
@@ -580,27 +603,23 @@ class Gp200UsbMidi(private val context: Context) {
         // 2. Fallback: request active preset directly (also warms cache for immediate /api/state!)
         try {
             synchronized(rxLock) {
-                lastCompletedPayload = null
-                lastCompletedCmd = -1
-                lastCompletedWasPartial = false
+                asmBuf = null
+                rxQueue.clear()
             }
             sendRawSysex(buildActivePresetReqFrame())
-            val deadline = System.currentTimeMillis() + 950L
+            val deadline = SystemClock.elapsedRealtime() + 950L
             synchronized(rxLock) {
                 while (true) {
-                    val p = lastCompletedPayload
-                    if (p != null && lastCompletedCmd == 0x12 && p.size >= 100) {
-                        if (!lastCompletedWasPartial) initialPresetRaw = p
-                        lastCompletedPayload = null
-                        lastCompletedCmd = -1
-                        lastTraceNote = "Handshake preset OK ($connectedEngine, ${p.size}B)"
-                        return true
+                    val frame = rxQueue.removeFirstOrNull()
+                    if (frame != null) {
+                        if (frame.cmd == 0x12 && frame.payload.size >= 100) {
+                            if (!frame.wasPartial) initialPresetRaw = frame.payload
+                            lastTraceNote = "Handshake preset OK ($connectedEngine, ${frame.payload.size}B)"
+                            return true
+                        }
+                        continue
                     }
-                    if (p != null) {
-                        lastCompletedPayload = null
-                        lastCompletedCmd = -1
-                    }
-                    val rem = deadline - System.currentTimeMillis()
+                    val rem = deadline - SystemClock.elapsedRealtime()
                     if (rem <= 0) break
                     rxLock.wait(rem)
                 }
@@ -611,6 +630,22 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     fun connect(preferredId: Int = -1): Pair<Boolean, String> {
+        // Request USB permission BEFORE acquiring ioLock so the 20s Android dialog never blocks disconnect/ANR!
+        val mgr = usbManager
+        if (mgr != null) {
+            val preDevs = mgr.deviceList?.values?.filter {
+                it.vendorId == VALETON_VID || findUsbMidiEndpoints(it) != null
+            } ?: emptyList()
+            val preTarget = if (preferredId >= USB_ID_OFFSET) {
+                preDevs.firstOrNull { USB_ID_OFFSET + it.deviceId == preferredId }
+            } else if (preferredId < 0) {
+                preDevs.firstOrNull { it.vendorId == VALETON_VID && it.productId != GP200_PID_BOOT }
+                    ?: preDevs.firstOrNull { findUsbMidiEndpoints(it) != null }
+            } else null
+            if (preTarget != null && !mgr.hasPermission(preTarget) && listMidiManagerDevices().none { isGp200MidiInfo(it) }) {
+                requestUsbPermissionSync(mgr, preTarget)
+            }
+        }
         ioLock.lock()
         try {
             disconnectLocked()
@@ -724,6 +759,28 @@ class Gp200UsbMidi(private val context: Context) {
         }
     }
 
+    /** Non-blocking fast teardown for Activity.onDestroy() so the Main UI thread never ANRs on ioLock. */
+    fun disconnectNow() {
+        usbRxRunning.set(false)
+        usbConnectedDeviceId = -1
+        if (ioLock.tryLock()) {
+            try {
+                disconnectLocked()
+            } finally {
+                ioLock.unlock()
+            }
+            return
+        }
+        // Fallback: force-close open handles without blocking the UI thread
+        try { usbConn?.close() } catch (_: Exception) {}
+        try { outPort?.close() } catch (_: Exception) {}
+        try { inPort?.close() } catch (_: Exception) {}
+        try { midiDevice?.close() } catch (_: Exception) {}
+        usbConn = null; usbIntf = null; usbEpOut = null; usbEpIn = null
+        outPort = null; inPort = null; midiDevice = null
+        synchronized(rxLock) { rxLock.notifyAll() }
+    }
+
     private fun disconnectLocked() {
         usbRxRunning.set(false)
         usbConnectedDeviceId = -1
@@ -777,8 +834,7 @@ class Gp200UsbMidi(private val context: Context) {
             asmCmd = -1
             asmTotal = 0
             asmReceived = 0
-            lastCompletedPayload = null
-            lastCompletedWasPartial = false
+            rxQueue.clear()
             rxLock.notifyAll()
         }
     }
@@ -845,9 +901,8 @@ class Gp200UsbMidi(private val context: Context) {
             System.arraycopy(chunk, 0, asmBuf!!, off, byteLen)
             asmReceived += byteLen
             if (off + byteLen >= total) {
-                lastCompletedCmd = cmd
-                lastCompletedPayload = asmBuf!!.copyOf()
-                lastCompletedWasPartial = asmReceived < total
+                if (rxQueue.size >= 32) rxQueue.removeFirst()
+                rxQueue.addLast(CompletedSysex(cmd, asmBuf!!.copyOf(), asmReceived < total))
                 asmBuf = null
                 rxLock.notifyAll()
             }
@@ -971,7 +1026,8 @@ class Gp200UsbMidi(private val context: Context) {
             val epOut = usbEpOut
             if (conn != null && epOut != null) {
                 val pkt = byteArrayOf(0x0B, status, (cc and 0x7F).toByte(), (value and 0x7F).toByte())
-                conn.bulkTransfer(epOut, pkt, 4, 800)
+                val written = conn.bulkTransfer(epOut, pkt, 4, 800)
+                if (written < 0) throw IllegalStateException("Error enviando MIDI CC por USB (desconectado).")
                 return
             }
             throw IllegalStateException("GP-200 USB no conectada.")
@@ -1079,7 +1135,7 @@ class Gp200UsbMidi(private val context: Context) {
 
     private fun commitMx42SceneSnapshotLocked(snap: ByteArray) {
         val (_, liveRev) = readMx42SceneSnapshotLocked()
-        val chunk = 1024
+        val chunk = maxOf(64, usbMaxChunk)
         val b0 = mxeRequest(2, 2, revision = liveRev, arg0 = snap.size, timeoutMs = 2000L)
             ?: throw RuntimeException("Timeout iniciando commit de Escenas.")
         if (b0.status != 0 || b0.arg1 == 0) {
@@ -1144,6 +1200,7 @@ class Gp200UsbMidi(private val context: Context) {
                     val patchedSc = scSrc.copyOf()
                     val scBb = ByteBuffer.wrap(patchedSc).order(ByteOrder.LITTLE_ENDIAN)
                     scBb.putInt(16, dst)
+                    if (patchedSc.size >= 66) scBb.putShort(64, dst.toShort())
                     scBb.putInt(36, sceneSnapshotCrc(patchedSc))
                     commitMx42SceneSnapshotLocked(patchedSc)
                     scenesMoved++
@@ -1232,14 +1289,26 @@ class Gp200UsbMidi(private val context: Context) {
         val lbl = lastOrgUndoLabel
         if (kind == "slots") {
             val map = lastOrgUndoSlots ?: throw RuntimeException("Sin respaldo en memoria para deshacer.")
+            val scMap = lastOrgUndoSlotScenes
+            val canMx42Scenes = (usbCapabilities and 48) == 48
             for ((s, recs) in map) {
                 writeSavedSlotRecordsLocked(s, recs)
+                val prevSc = scMap?.get(s)
+                if (canMx42Scenes && prevSc != null) {
+                    try {
+                        val selS = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(s.toShort()).array()
+                        writeRecords(listOf(0x1008 to selS))
+                        Thread.sleep(90)
+                        commitMx42SceneSnapshotLocked(prevSc)
+                    } catch (_: Exception) {}
+                }
             }
             val sel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(lastOrgUndoSelectSlot.coerceIn(0, 255).toShort()).array()
             writeRecords(listOf(0x1008 to sel))
             Thread.sleep(120)
             lastOrgUndoKind = null
             lastOrgUndoSlots = null
+            lastOrgUndoSlotScenes = emptyMap()
             val st = readFullStateLocked()
             return JSONObject().apply {
                 put("ok", true)
@@ -1284,42 +1353,37 @@ class Gp200UsbMidi(private val context: Context) {
         return frame
     }
 
-    private fun readActivePresetRaw(): ByteArray {
+    private fun readActivePresetRaw(maxAttempts: Int = 3, firstTimeoutMs: Long = 1600L): ByteArray {
         val frame = buildActivePresetReqFrame()
         var bestPartial: ByteArray? = null
 
-        for (attempt in 0 until 3) {
+        for (attempt in 0 until maxAttempts) {
             if (attempt >= 1) {
                 // On retry, poke identity 0x2001 briefly to wake SysEx if silent
-                try { sendFrames(encodeFrames(0x11, listOf(0x2001 to ByteArray(0)))); Thread.sleep(60) } catch (_: Exception) {}
+                try { sendFrames(encodeFrames(0x11, listOf(0x2001 to ByteArray(0)))); Thread.sleep(50) } catch (_: Exception) {}
             }
             synchronized(rxLock) {
-                lastCompletedPayload = null
-                lastCompletedCmd = -1
-                lastCompletedWasPartial = false
+                asmBuf = null
+                rxQueue.clear()
             }
             sendRawSysex(frame)
 
-            val deadline = System.currentTimeMillis() + if (attempt == 0) 2000L else 2200L
+            val deadline = SystemClock.elapsedRealtime() + if (attempt == 0) firstTimeoutMs else 2000L
             synchronized(rxLock) {
                 while (true) {
-                    val p = lastCompletedPayload
-                    if (p != null && lastCompletedCmd == 0x12 && p.size >= 100) {
-                        if (!lastCompletedWasPartial) {
-                            lastTraceNote = "Preset leído OK (${p.size}B, $connectedEngine)"
-                            return p
+                    val f = rxQueue.removeFirstOrNull()
+                    if (f != null) {
+                        if (f.cmd == 0x12 && f.payload.size >= 100) {
+                            if (!f.wasPartial) {
+                                lastTraceNote = "Preset leído OK (${f.payload.size}B, $connectedEngine)"
+                                return f.payload
+                            }
+                            bestPartial = f.payload
+                            break
                         }
-                        // Received a partial snapshot (dropped middle chunk): discard and retry cleanly!
-                        bestPartial = p
-                        lastCompletedPayload = null
-                        lastCompletedCmd = -1
-                        break
+                        continue
                     }
-                    if (p != null) {
-                        lastCompletedPayload = null
-                        lastCompletedCmd = -1
-                    }
-                    val rem = deadline - System.currentTimeMillis()
+                    val rem = deadline - SystemClock.elapsedRealtime()
                     if (rem <= 0) break
                     rxLock.wait(rem)
                 }
@@ -1395,21 +1459,21 @@ class Gp200UsbMidi(private val context: Context) {
         matcher: (List<Pair<Int, ByteArray>>) -> Boolean
     ): List<Pair<Int, ByteArray>>? {
         synchronized(rxLock) {
-            lastCompletedPayload = null
-            lastCompletedCmd = -1
+            asmBuf = null
+            rxQueue.clear()
         }
         sendFrames(encodeFrames(cmd, records))
-        val deadline = System.currentTimeMillis() + timeoutMs
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
         synchronized(rxLock) {
             while (true) {
-                val p = lastCompletedPayload
-                if (p != null) {
-                    lastCompletedPayload = null
-                    lastCompletedCmd = -1
-                    val recs = parseRecords(p)
+                val f = rxQueue.removeFirstOrNull()
+                if (f != null) {
+                    if (f.wasPartial) continue
+                    val recs = parseRecords(f.payload)
                     if (matcher(recs)) return recs
+                    continue
                 }
-                val rem = deadline - System.currentTimeMillis()
+                val rem = deadline - SystemClock.elapsedRealtime()
                 if (rem <= 0) return null
                 rxLock.wait(rem)
             }
@@ -1748,7 +1812,7 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun sceneCooldownLocked(minGapMs: Long = 460L) {
-        val wait = (lastSceneCmdAtMs + minGapMs) - System.currentTimeMillis()
+        val wait = (lastSceneCmdAtMs + minGapMs) - SystemClock.elapsedRealtime()
         if (wait > 0) try { Thread.sleep(wait) } catch (_: Exception) {}
     }
 
@@ -1769,7 +1833,7 @@ class Gp200UsbMidi(private val context: Context) {
                     (rv[8].toInt() and 0xFF) <= 5
             }
         } ?: return null
-        if (cmd != 0) lastSceneCmdAtMs = System.currentTimeMillis()
+        if (cmd != 0) lastSceneCmdAtMs = SystemClock.elapsedRealtime()
         val rv = recs.lastOrNull { (t, r) ->
             t == 5 && r.size == 12 && (r[0].toInt() and 0xFF) == 10 && (r[1].toInt() and 0xFF) == 15
         }?.second ?: return null
@@ -1887,9 +1951,13 @@ class Gp200UsbMidi(private val context: Context) {
             ioLock.unlock()
         }
 
-        // User IR names (20 slots), yielding lock every 2 slots so interactive taps stay instant
+        // User IR names (20 slots), pausing whenever interactive user commands are waiting
         var irMisses = 0
         for (slot in 0 until 20) {
+            if (!isConnected) break
+            while (interactivePending.get() > 0 && isConnected) {
+                try { Thread.sleep(30) } catch (_: Exception) { break }
+            }
             if (!isConnected) break
             ioLock.lock()
             try {
@@ -1928,10 +1996,14 @@ class Gp200UsbMidi(private val context: Context) {
             Thread.yield()
         }
 
-        // NAM names (32 slots, only if firmware supports NamNames bit 128), yielding lock between slots
+        // NAM names (32 slots, only if firmware supports NamNames bit 128), pausing whenever user commands wait
         if ((usbCapabilities and 128) != 0) {
             var namMisses = 0
             for (s in 0 until 32) {
+                if (!isConnected) break
+                while (interactivePending.get() > 0 && isConnected) {
+                    try { Thread.sleep(30) } catch (_: Exception) { break }
+                }
                 if (!isConnected) break
                 ioLock.lock()
                 try {
@@ -2051,7 +2123,20 @@ class Gp200UsbMidi(private val context: Context) {
         }
     }
 
-    fun currentStateJson(): JSONObject {
+    private fun computePollSigLocked(): String = buildString {
+        append(activeSlot).append(':')
+        for (m in 0 until 11) {
+            append(if (activeEnabled[m]) '1' else '0')
+            append(activeCodes[m]).append(',')
+        }
+        append(usbSceneStatus ?: usbGpSnapActiveScene ?: "none")
+    }
+
+    private fun refreshPollSigLocked() {
+        lastPollSig = computePollSigLocked()
+    }
+
+    fun currentStateJson(includeCatalog: Boolean = true): JSONObject {
         val chainArr = JSONArray()
         for (i in 0 until 11) chainArr.put(activeChainRaw[4 + i].toInt() and 0xFF)
         val effectsArr = JSONArray()
@@ -2065,33 +2150,6 @@ class Gp200UsbMidi(private val context: Context) {
                 put("code", code.toLong() and 0xFFFFFFFFL)
                 put("parameters", pArr)
             })
-        }
-        val irArr = JSONArray()
-        var irCount = 0
-        for (i in 0 until 20) {
-            val (slot, stateVal, nm) = usbUserIrs[i]
-            val used = stateVal == 0 && nm.isNotEmpty()
-            if (used) irCount++
-            irArr.put(JSONObject().apply {
-                put("slot", slot); put("state", stateVal); put("name", nm); put("used", used)
-            })
-        }
-        val namArr = JSONArray()
-        var namCount = 0
-        for (s in 0 until 32) {
-            val (used, nm) = usbNamSlots[s]
-            if (used) namCount++
-            namArr.put(JSONObject().apply {
-                put("index", s); put("name", nm); put("used", used)
-            })
-        }
-        val cabMapArr = JSONArray()
-        usbCabMap?.forEach { cabMapArr.put(it.toLong() and 0xFFFFFFFFL) }
-        val guestsObj = JSONObject()
-        for ((blk, ids) in usbGpSnapGuestsByBlock) {
-            val a = JSONArray()
-            ids.forEach { a.put(it.toLong() and 0xFFFFFFFFL) }
-            guestsObj.put(blk.toString(), a)
         }
         val prof = fwProfileName()
         return JSONObject().apply {
@@ -2124,16 +2182,47 @@ class Gp200UsbMidi(private val context: Context) {
             if (usbGpSnapInfo != null) {
                 put("gpsnap", usbGpSnapInfo)
                 put("gpsnapSettings", JSONObject().put("tapTempo", usbGpSnapTapTempo))
-                put("gpsnapGuestsByBlock", guestsObj)
+                if (includeCatalog) {
+                    val guestsObj = JSONObject()
+                    for ((blk, ids) in usbGpSnapGuestsByBlock) {
+                        val a = JSONArray()
+                        ids.forEach { a.put(it.toLong() and 0xFFFFFFFFL) }
+                        guestsObj.put(blk.toString(), a)
+                    }
+                    put("gpsnapGuestsByBlock", guestsObj)
+                }
             }
             if (usbDualChain != null) {
                 put("dualChain", usbDualChain)
             }
-            put("namCount", namCount)
-            put("irCount", irCount)
-            put("usbUserIrs", irArr)
-            put("usbNamSlots", namArr)
-            if (cabMapArr.length() > 0) put("usbCabMap", cabMapArr)
+            if (includeCatalog) {
+                val irArr = JSONArray()
+                var irCount = 0
+                for (i in 0 until 20) {
+                    val (slot, stateVal, nm) = usbUserIrs[i]
+                    val used = stateVal == 0 && nm.isNotEmpty()
+                    if (used) irCount++
+                    irArr.put(JSONObject().apply {
+                        put("slot", slot); put("state", stateVal); put("name", nm); put("used", used)
+                    })
+                }
+                val namArr = JSONArray()
+                var namCount = 0
+                for (s in 0 until 32) {
+                    val (used, nm) = usbNamSlots[s]
+                    if (used) namCount++
+                    namArr.put(JSONObject().apply {
+                        put("index", s); put("name", nm); put("used", used)
+                    })
+                }
+                val cabMapArr = JSONArray()
+                usbCabMap?.forEach { cabMapArr.put(it.toLong() and 0xFFFFFFFFL) }
+                put("namCount", namCount)
+                put("irCount", irCount)
+                put("usbUserIrs", irArr)
+                put("usbNamSlots", namArr)
+                if (cabMapArr.length() > 0) put("usbCabMap", cabMapArr)
+            }
             put("preset", JSONObject().apply {
                 put("index", activeSlot)
                 put("position", slotLabel(activeSlot))
@@ -2326,7 +2415,9 @@ class Gp200UsbMidi(private val context: Context) {
             put("eq", eqArr)
             put("eqMap", eqMap)
             put("footswitchTemplates", tplArr)
-            put("activeFootswitchMode", globalsMap.optInt("24", 0).coerceIn(0, 2))
+            val fsRawMode = globalsMap.optInt("24", 0).coerceIn(0, 2)
+            val scenesActiveNow = ((usbCapabilities and 16) != 0 && (usbSceneStatus ?: 4) != 4) || usbGpSnapSceneMode
+            put("activeFootswitchMode", if (scenesActiveNow) 3 else fsRawMode)
             put("standardActions", JSONArray(stdActions))
             put("sceneActions", JSONArray(stdActions + listOf("Scene A", "Scene B", "Scene C", "Scene D", "Capture")))
             put("comboNames", JSONArray(listOf("FS1 + FS5", "FS5 + FS6", "FS6 + FS7", "FS7 + FS8")))
@@ -2403,10 +2494,13 @@ class Gp200UsbMidi(private val context: Context) {
             }
             Thread.sleep(if (fast) 75L else 140L)
             if (fast) {
-                parseAndBuildState(readActivePresetRaw())
-                return currentStateJson()
+                parseAndBuildState(readActivePresetRaw(maxAttempts = 2, firstTimeoutMs = 900L))
+                refreshPollSigLocked()
+                return currentStateJson(includeCatalog = false)
             }
-            return readFullStateLocked()
+            val st = readFullStateLocked()
+            refreshPollSigLocked()
+            return st
         }
 
         // 2. Goaltoday / GP Forge MX42 scene mailbox
@@ -2505,7 +2599,7 @@ class Gp200UsbMidi(private val context: Context) {
                     } else if (r1.status != 0) {
                         throw IllegalStateException("Recall BASE rechazado (status=${r1.status}).")
                     } else {
-                        lastSceneCmdAtMs = System.currentTimeMillis()
+                        lastSceneCmdAtMs = SystemClock.elapsedRealtime()
                         Thread.sleep(settleMs)
                         if (fast) {
                             usbSceneStatus = 5
@@ -2519,10 +2613,13 @@ class Gp200UsbMidi(private val context: Context) {
         }
         if (fast) {
             // Only read active preset blocks/bypass (skips redundant Dual Chain, Scene re-check & DSP reads!)
-            parseAndBuildState(readActivePresetRaw())
-            return currentStateJson()
+            parseAndBuildState(readActivePresetRaw(maxAttempts = 2, firstTimeoutMs = 900L))
+            refreshPollSigLocked()
+            return currentStateJson(includeCatalog = false)
         }
-        return readFullStateLocked()
+        val st = readFullStateLocked()
+        refreshPollSigLocked()
+        return st
     }
 
     private fun writeDualChainLocked(
@@ -2561,7 +2658,9 @@ class Gp200UsbMidi(private val context: Context) {
         Thread.sleep(80)
     }
 
-    fun handleApi(path: String, body: JSONObject): JSONObject {
+    fun markPresetSelectQueued(): Int = latestPresetSelectSeq.incrementAndGet()
+
+    fun handleApi(path: String, body: JSONObject, preSeq: Int = -1): JSONObject {
         // Fast-path MIDI CC (Tuner CC 58, Looper, Tap, CTRL): 3-byte channel message does not touch
         // SysEx state or queues, so never wait behind slow SysEx polls or metadata scans!
         if (path == "/api/midi/cc") {
@@ -2576,22 +2675,15 @@ class Gp200UsbMidi(private val context: Context) {
         // Lightweight non-blocking live hardware poll so physical GP-200 footswitches sync to Android over USB-OTG!
         if (path == "/api/poll") {
             if (!isConnected) return JSONObject().put("changed", false).put("connected", false)
-            if (!ioLock.tryLock()) return JSONObject().put("changed", false).put("busy", true)
+            if (interactivePending.get() > 0 || !ioLock.tryLock()) return JSONObject().put("changed", false).put("busy", true)
             try {
-                val raw = readActivePresetRaw()
+                val raw = readActivePresetRaw(maxAttempts = 1, firstTimeoutMs = 450L)
                 parseAndBuildState(raw)
-                val sig = buildString {
-                    append(activeSlot).append(':')
-                    for (m in 0 until 11) {
-                        append(if (activeEnabled[m]) '1' else '0')
-                        append(activeCodes[m]).append(',')
-                    }
-                    append(usbSceneStatus ?: usbGpSnapActiveScene ?: "none")
-                }
+                val sig = computePollSigLocked()
                 val changed = lastPollSig.isNotEmpty() && sig != lastPollSig
                 lastPollSig = sig
                 val res = JSONObject().put("changed", changed)
-                if (changed) res.put("state", currentStateJson())
+                if (changed) res.put("state", currentStateJson(includeCatalog = false))
                 return res
             } catch (e: Exception) {
                 return JSONObject().put("changed", false).put("error", e.message ?: "poll error")
@@ -2599,11 +2691,27 @@ class Gp200UsbMidi(private val context: Context) {
                 ioLock.unlock()
             }
         }
-        ioLock.lock()
+        // Coalesce queued /api/preset/select calls BEFORE waiting on ioLock so rapid taps jump directly to the final slot!
+        val presetSelectSeq = if (path == "/api/preset/select") {
+            if (preSeq > 0) preSeq else latestPresetSelectSeq.incrementAndGet()
+        } else -1
+        if (presetSelectSeq > 0 && presetSelectSeq != latestPresetSelectSeq.get()) {
+            return JSONObject().put("ok", true).put("superseded", true)
+        }
+        interactivePending.incrementAndGet()
         try {
+            ioLock.lock()
+            try {
             if (!isConnected) throw IllegalStateException("GP-200 USB no conectada.")
+            if (presetSelectSeq > 0 && presetSelectSeq != latestPresetSelectSeq.get()) {
+                return JSONObject().put("ok", true).put("superseded", true)
+            }
             return when (path) {
-                "/api/state" -> readFullStateLocked(useCachedInitial = true)
+                "/api/state" -> {
+                    val st = readFullStateLocked(useCachedInitial = true)
+                    refreshPollSigLocked()
+                    st
+                }
                 "/api/settings" -> readSettingsLocked()
                 "/api/ir/slots" -> {
                     refreshUserIrsLocked()
@@ -2619,14 +2727,31 @@ class Gp200UsbMidi(private val context: Context) {
                     val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(slot.toShort()).array()
                     writeRecords(listOf(0x1008 to v))
                     usbGpSnapActiveScene = null
-                    usbGpSnapCachedSlot = -1
-                    Thread.sleep(if (fast) 65L else 140L)
-                    if (fast) {
-                        parseAndBuildState(readActivePresetRaw())
-                        try { readSceneStateLocked() } catch (_: Exception) {}
-                        currentStateJson()
+                    if (!fast && usbGpSnapCachedSlot != slot) usbGpSnapCachedSlot = -1
+                    Thread.sleep(if (fast) 28L else 75L)
+                    // If another tap arrived during the brief settle window, let that newer call take over immediately!
+                    if (presetSelectSeq != latestPresetSelectSeq.get()) {
+                        JSONObject().put("ok", true).put("superseded", true)
+                    } else if (fast) {
+                        parseAndBuildState(readActivePresetRaw(maxAttempts = 2, firstTimeoutMs = 900L))
+                        // Verify hardware actually landed on the requested slot (heavy NAM/IR presets may take ~40ms more)
+                        if (activeSlot != slot && presetSelectSeq == latestPresetSelectSeq.get()) {
+                            Thread.sleep(45L)
+                            parseAndBuildState(readActivePresetRaw(maxAttempts = 2, firstTimeoutMs = 900L))
+                        }
+                        refreshPollSigLocked()
+                        currentStateJson(includeCatalog = false)
                     } else {
-                        readFullStateLocked()
+                        parseAndBuildState(readActivePresetRaw(maxAttempts = 2, firstTimeoutMs = 1200L))
+                        if (activeSlot != slot) {
+                            Thread.sleep(50L)
+                            parseAndBuildState(readActivePresetRaw(maxAttempts = 2, firstTimeoutMs = 1200L))
+                        }
+                        try { readDualChainLocked() } catch (_: Exception) {}
+                        try { readSceneStateLocked() } catch (_: Exception) {}
+                        try { refreshGpForgeDspLocked() } catch (_: Exception) {}
+                        refreshPollSigLocked()
+                        currentStateJson(includeCatalog = false)
                     }
                 }
                 "/api/effect/bypass" -> {
@@ -2635,8 +2760,9 @@ class Gp200UsbMidi(private val context: Context) {
                     val v = byteArrayOf(mod.toByte(), if (en) 1 else 0, 0, 0)
                     writeRecords(listOf(0 to ByteArray(4), 0x15 to v))
                     activeEnabled[mod] = en
-                    try { refreshGpForgeDspLocked() } catch (_: Exception) {}
-                    currentStateJson()
+                    if (usbGpForgeActive) try { refreshGpForgeDspLocked() } catch (_: Exception) {}
+                    refreshPollSigLocked()
+                    currentStateJson(includeCatalog = false)
                 }
                 "/api/effect/param" -> {
                     val mod = body.getInt("module").coerceIn(0, 10)
@@ -2679,6 +2805,21 @@ class Gp200UsbMidi(private val context: Context) {
                         else if (body.has("code") && !body.isNull("code")) body.getLong("code").toInt()
                         else activeCodes[mod]
                     val en = body.optBoolean("enabled", activeEnabled[mod])
+                    val isNamCode = (code and 0xFFFF0000.toInt()) == 0xEA0B0000.toInt() && (code and 0xFFFF) < 32
+                    if (isNamCode) {
+                        for (m in 0 until 11) {
+                            if (m == mod) continue
+                            val oldC = activeCodes[m]
+                            if ((oldC and 0xFFFF0000.toInt()) == 0xEA0B0000.toInt() && (oldC and 0xFFFF) < 32) {
+                                val clearCode = 0xEA0B0020.toInt()
+                                val clr = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+                                    .put(m.toByte()).put(0).putShort(0).putInt(clearCode).array()
+                                writeRecords(listOf(0 to ByteArray(4), 0x16 to clr))
+                                activeCodes[m] = clearCode
+                                Thread.sleep(50)
+                            }
+                        }
+                    }
                     val cv = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
                         .put(mod.toByte()).put(0).putShort(0).putInt(code).array()
                     writeRecords(listOf(0 to ByteArray(4), 0x16 to cv))
@@ -2700,7 +2841,8 @@ class Gp200UsbMidi(private val context: Context) {
                     val bv = byteArrayOf(mod.toByte(), if (en) 1 else 0, 0, 0)
                     writeRecords(listOf(0 to ByteArray(4), 0x15 to bv))
                     activeEnabled[mod] = en
-                    currentStateJson()
+                    refreshPollSigLocked()
+                    currentStateJson(includeCatalog = false)
                 }
                 "/api/nam/upload" -> {
                     val slot = body.getInt("slot").coerceIn(0, 31)
@@ -2965,9 +3107,31 @@ class Gp200UsbMidi(private val context: Context) {
                 }
                 "/api/settings/footswitch-mode" -> {
                     val mode = body.getInt("mode").coerceIn(0, 3)
-                    val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(24).putShort(mode.toShort()).array()
-                    writeRecords(listOf(0x1008 to v))
-                    Thread.sleep(80)
+                    if (mode == 3) {
+                        if ((usbCapabilities and 16) != 0) {
+                            sceneMailboxLocked(activeSlot, activeCodes[10], 2)
+                            Thread.sleep(80)
+                        } else if (usbGpSnapInfo != null) {
+                            sendMidiCcRaw(84, 127)
+                            usbGpSnapSceneMode = true
+                            Thread.sleep(80)
+                        } else {
+                            throw UnsupportedOperationException("Este firmware no soporta Modo Escenas.")
+                        }
+                    } else {
+                        if ((usbCapabilities and 16) != 0 && (usbSceneStatus ?: 4) != 4) {
+                            try { sceneMailboxLocked(activeSlot, activeCodes[10], 1) } catch (_: Exception) {}
+                            Thread.sleep(60)
+                        } else if (usbGpSnapInfo != null && usbGpSnapSceneMode) {
+                            try { sendMidiCcRaw(84, 0) } catch (_: Exception) {}
+                            usbGpSnapSceneMode = false
+                            usbGpSnapActiveScene = null
+                            Thread.sleep(60)
+                        }
+                        val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(24).putShort(mode.toShort()).array()
+                        writeRecords(listOf(0x1008 to v))
+                        Thread.sleep(80)
+                    }
                     readSettingsLocked()
                 }
                 "/api/settings/footswitch" -> {
@@ -3012,8 +3176,11 @@ class Gp200UsbMidi(private val context: Context) {
                 }
                 else -> throw UnsupportedOperationException("Función disponible solo conectado al PC ($path)")
             }
+            } finally {
+                ioLock.unlock()
+            }
         } finally {
-            ioLock.unlock()
+            interactivePending.decrementAndGet()
         }
     }
 
@@ -3168,7 +3335,7 @@ class Gp200UsbMidi(private val context: Context) {
         }
         val wbb = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
         val declared = wbb.getInt(4).toLong() and 0xFFFFFFFFL
-        val end = minOf(wav.size, (declared + 8L).toInt())
+        val end = minOf(wav.size.toLong(), declared + 8L).toInt()
         var pos = 12
         var fmt = 0; var channels = 0; var rate = 0; var align = 0; var bits = 0
         var dataStart = -1; var dataLen = 0
@@ -3254,16 +3421,33 @@ class Gp200UsbMidi(private val context: Context) {
         pbb.putInt(4, (sum and 0xFFFFFFFFL).toInt())
 
         writeRecords(listOf(0x100A to payload))
-        val deadline = System.currentTimeMillis() + 3000L
+        val deadline = SystemClock.elapsedRealtime() + 3000L
         var confirmed = false
-        while (System.currentTimeMillis() < deadline) {
-            Thread.sleep(180)
-            refreshUserIrsLocked()
-            val (_, stVal, curNameRaw) = usbUserIrs[slot]
-            val curName = curNameRaw.trimEnd()
-            if (stVal == 0 && curName == cleanName.trimEnd()) {
-                confirmed = true
-                break
+        while (SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(150)
+            val q = ByteArray(24)
+            ByteBuffer.wrap(q).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
+            q[2] = 1
+            val recs = exchangeRecords(0x11, listOf(0x1009 to q), 180) { list ->
+                list.any { (rt, rv) ->
+                    rt == 0x1009 && rv.size == 24 &&
+                        (ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+                }
+            }
+            val rv = recs?.firstOrNull { (rt, v) ->
+                rt == 0x1009 && v.size == 24 &&
+                    (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+            }?.second
+            if (rv != null) {
+                val stVal = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(2).toInt() and 0xFFFF
+                val rawNm = rv.copyOfRange(8, 24)
+                val z = rawNm.indexOf(0.toByte())
+                val curName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
+                usbUserIrs[slot] = Triple(slot, stVal, curName)
+                if (stVal == 0 && curName.trimEnd() == cleanName.trimEnd()) {
+                    confirmed = true
+                    break
+                }
             }
         }
         return JSONObject().apply {
@@ -3476,7 +3660,7 @@ class Gp200UsbMidi(private val context: Context) {
                         put("format", "gp200-mx42-scene-v1")
                         put("presetName", activeName)
                         put("slot", activeSlot)
-                        put("snapshotBase64", Base64.encodeToString(scBuf, Base64.NO_WRAP))
+                        put("sceneSnapshotBase64", Base64.encodeToString(scBuf, Base64.NO_WRAP))
                     }
                     sceneJson = obj.toString(2).toByteArray(Charsets.UTF_8)
                 }
