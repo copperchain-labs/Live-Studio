@@ -4262,12 +4262,16 @@ class Gp200Device:
         gpsnap_raw: bytes | None = None
         if include_scenes and self.supports(16) and self.supports(32):
             try:
-                self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
-                self._wait_idle()
-                raw_snap, _ = self._read_full_scene_snapshot_bytes()
-                presence = struct.unpack_from("<I", raw_snap, 24)[0] if len(raw_snap) >= 28 else 0
-                if presence != 0:
-                    snap_bytes = raw_snap
+                # Fast pre-check via scene mailbox before reading full 4144B snapshot
+                vol_code = doc.get_effect(10)["code"]
+                mb_code = self._scene_mailbox(slot, vol_code, 0)
+                if mb_code != 0:
+                    self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
+                    self._wait_idle()
+                    raw_snap, _ = self._read_full_scene_snapshot_bytes()
+                    presence = struct.unpack_from("<I", raw_snap, 24)[0] if len(raw_snap) >= 28 else 0
+                    if presence != 0:
+                        snap_bytes = raw_snap
             except Exception:
                 snap_bytes = None
         elif include_scenes and self.gpsnap_info is not None:
@@ -4290,14 +4294,14 @@ class Gp200Device:
                 self.midi.write_records(repl)
                 if self.supports(16):
                     self._wait_idle(timeout=2.5)
-                    time.sleep(0.03)
+                    time.sleep(0.015)
                 else:
-                    time.sleep(0.14)
+                    time.sleep(0.10)
                 last_err = None
                 break
             except Exception as e:
                 last_err = e
-                time.sleep(0.12)
+                time.sleep(0.10)
         if last_err is not None:
             raise last_err
         self._remember_preset_name(target_slot, doc.name, flush=False)

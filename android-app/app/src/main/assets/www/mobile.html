@@ -2660,6 +2660,11 @@
       box-shadow: 0 0 20px rgba(61, 220, 132, 0.45);
     }
 
+    /* Native mobile app feel: disable accidental text selection everywhere except inputs */
+    html, body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    input, textarea, [contenteditable="true"] { user-select: text !important; -webkit-user-select: text !important; }
+    img, svg { -webkit-user-drag: none; }
+
     /* Mobile Touch Drag & Drop Organizer (Presets, Banks & Scenes) */
     .m-org-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .m-org-mode-btn { height: 36px; border-radius: 12px; font-size: 11.5px; font-weight: 800; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: var(--fg); cursor: pointer; }
@@ -4242,6 +4247,7 @@
                 <option value="160">Bancos 41–48</option>
                 <option value="192">Bancos 49–56</option>
                 <option value="224">Bancos 57–64</option>
+                <option value="all">Todos (01–64)</option>
               </select>
             </div>
             <div class="m-org-banks-list" id="mOrgBanksList"></div>
@@ -4801,6 +4807,21 @@
           const vn = M.remoteVer?.apkVersionName ? ` v${M.remoteVer.apkVersionName}` : "";
           $("mOtaBannerText").textContent = `APK${vn} lista · 1 toque para instalar`;
         }
+        return;
+      }
+      if (kind === "apk_ready" || kind === "perm_needed") {
+        M.otaBusy = false;
+        const ban = $("mOtaBanner");
+        const go = $("mBtnOtaBannerGo");
+        if (ban && go) {
+          ban.classList.remove("hidden");
+          $("mOtaBannerText").textContent = kind === "perm_needed"
+            ? "Activá permisos de instalación y tocá Instalar"
+            : "APK descargada · Tocá para abrir instalador";
+          go.dataset.otaKind = "install_cached";
+          go.innerHTML = `${mIco("bolt")} Instalar ahora`;
+        }
+        if (!M.otaAutoSilent && msg) toast(msg, false);
         return;
       }
       if (kind === "ui_done") {
@@ -8111,15 +8132,18 @@
 
       let hoveredEl = null;
       let hoveredVal = null;
+      let lastX = e.clientX, lastY = e.clientY;
+      let rafId = 0;
       const selAttr = kind === "slot" ? "data-oslot" : kind === "bank" ? "data-obank" : "data-osc";
       const clsMatch = kind === "slot" ? ".m-org-slot" : kind === "bank" ? ".m-org-bank" : ".m-org-sc";
 
-      const moveGhost = (cx, cy) => {
+      const flushFrame = () => {
+        rafId = 0;
+        const cx = lastX, cy = lastY;
         ghost.style.transform = `translate3d(${Math.round(cx - 48)}px, ${Math.round(cy - 34)}px, 0)`;
-        // Gentle auto-scroll near top/bottom edge while dragging
         const vh = window.innerHeight || 800;
-        if (cy < 95) window.scrollBy(0, -10);
-        else if (cy > vh - 110) window.scrollBy(0, 10);
+        if (cy < 95) window.scrollBy(0, -14);
+        else if (cy > vh - 110) window.scrollBy(0, 14);
 
         const els = document.elementsFromPoint(cx, cy);
         let found = null;
@@ -8139,13 +8163,16 @@
         }
       };
 
-      moveGhost(e.clientX, e.clientY);
+      flushFrame();
 
       const onMove = (ev) => {
         ev.preventDefault();
-        moveGhost(ev.clientX, ev.clientY);
+        lastX = ev.clientX;
+        lastY = ev.clientY;
+        if (!rafId) rafId = requestAnimationFrame(flushFrame);
       };
       const finish = (commit) => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         window.removeEventListener("pointermove", onMove, { passive: false });
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
@@ -8184,16 +8211,19 @@
         }
       }
 
-      // 2. Draggable Bank Cards + Preset Rows (8 banks = 32 slots)
+      // 2. Draggable Bank Cards + Preset Rows (8 banks or all 64)
       const list = $("mOrgBanksList");
       if (!list) return;
-      const start = Number($("mOrgBankRange")?.value || 0);
+      const rawRange = $("mOrgBankRange")?.value || "0";
+      const isAll = rawRange === "all";
+      const start = isAll ? 0 : Number(rawRange);
+      const bankCount = isAll ? 64 : 8;
       const names = M.dev?.presetNames || {};
       const curSlot = M.dev?.preset?.index ?? -1;
       const firstBank = Math.floor(start / 4) + 1;
       const frag = document.createDocumentFragment();
 
-      for (let b = firstBank; b < firstBank + 8; b++) {
+      for (let b = firstBank; b < firstBank + bankCount; b++) {
         const card = document.createElement("div");
         card.className = "m-org-bank";
         card.setAttribute("data-obank", String(b));
@@ -8277,6 +8307,37 @@
       fb.value = prevFB; tb.value = prevTB;
     }
 
+    function applyMobileOptimisticNames(kind, action, a, b) {
+      if (!M.dev) return null;
+      const names = M.dev.presetNames || (M.dev.presetNames = {});
+      const backup = { ...names };
+      if (kind === "slot" || kind === "preset") {
+        if (action === "swap") { [names[String(a)], names[String(b)]] = [names[String(b)], names[String(a)]]; }
+        else if (action === "copy") { names[String(b)] = names[String(a)]; }
+        else if (action === "move") {
+          const mv = names[String(a)];
+          if (a < b) { for (let s = a; s < b; s++) names[String(s)] = names[String(s + 1)]; }
+          else { for (let s = a; s > b; s--) names[String(s)] = names[String(s - 1)]; }
+          names[String(b)] = mv;
+        }
+      } else if (kind === "bank") {
+        const bs = (bk) => [(bk - 1) * 4, (bk - 1) * 4 + 1, (bk - 1) * 4 + 2, (bk - 1) * 4 + 3];
+        if (action === "swap") {
+          const sa = bs(a), sb = bs(b);
+          for (let k = 0; k < 4; k++) [names[String(sa[k])], names[String(sb[k])]] = [names[String(sb[k])], names[String(sa[k])]];
+        } else if (action === "copy") {
+          const sa = bs(a), sb = bs(b);
+          for (let k = 0; k < 4; k++) names[String(sb[k])] = names[String(sa[k])];
+        } else if (action === "move") {
+          const mv = bs(a).map((s) => names[String(s)]);
+          if (a < b) { for (let bk = a; bk < b; bk++) { const d = bs(bk), s = bs(bk + 1); for (let k = 0; k < 4; k++) names[String(d[k])] = names[String(s[k])]; } }
+          else { for (let bk = a; bk > b; bk--) { const d = bs(bk), s = bs(bk - 1); for (let k = 0; k < 4; k++) names[String(d[k])] = names[String(s[k])]; } }
+          const d = bs(b); for (let k = 0; k < 4; k++) names[String(d[k])] = mv[k];
+        }
+      }
+      return backup;
+    }
+
     async function executeMobileOrgOp(kind, action, fromVal, toVal) {
       if (_mOrgBusy) return;
       if (M.transport === "offline") {
@@ -8284,6 +8345,11 @@
         return;
       }
       const hint = $("mOrgHint");
+      // 0ms optimistic reorder for instant fluidity!
+      const optBackup = (kind === "slot" || kind === "preset" || kind === "bank")
+        ? applyMobileOptimisticNames(kind, action, fromVal, toVal)
+        : null;
+      if (optBackup) renderMobileOrganizerBoard();
       setMobileOrgBusy(true);
       try {
         if (kind === "undo") {
@@ -8311,7 +8377,7 @@
           if (hint) hint.textContent = `✓ Escena ${L[fromVal]} → ${L[toVal]} lista`;
           toast(`✓ Escenas actualizadas (${L[fromVal]} → ${L[toVal]})`);
         } else if (kind === "slot" || kind === "preset") {
-          if (hint) hint.textContent = `Aplicando ${slotLabel(fromVal)} → ${slotLabel(toVal)}...`;
+          if (hint) hint.textContent = `Sincronizando ${slotLabel(fromVal)} → ${slotLabel(toVal)}...`;
           const res = await api("/api/presets/organize", {
             method: "POST",
             body: { action, fromSlot: fromVal, toSlot: toVal, includeScenes: true },
@@ -8326,7 +8392,7 @@
           toast(`✓ Presets organizados (${slotLabel(fromVal)} → ${slotLabel(toVal)})`);
         } else {
           const bStr = (n) => String(n).padStart(2, "0");
-          if (hint) hint.textContent = `Organizando Banco ${bStr(fromVal)} → Banco ${bStr(toVal)}...`;
+          if (hint) hint.textContent = `Sincronizando Banco ${bStr(fromVal)} → Banco ${bStr(toVal)}...`;
           const res = await api("/api/banks/organize", {
             method: "POST",
             body: { action, fromBank: fromVal, toBank: toVal, includeScenes: true },
@@ -8341,6 +8407,7 @@
           toast(`✓ Bancos organizados (${res.movedCount || 4} presets)`);
         }
       } catch (e) {
+        if (optBackup && M.dev) { M.dev.presetNames = optBackup; renderMobileOrganizerBoard(); }
         if (hint) hint.textContent = "Error: " + e.message;
         toast(e.message, true);
       } finally {
@@ -10921,9 +10988,19 @@
       } catch (e) { toast(`Conectate a tu PC primero (${e.message})`, true); }
     }
     $("mBtnOtaUi").addEventListener("click", () => triggerOta("ui"));
-    $("mBtnOtaApk").addEventListener("click", () => triggerOta("apk"));
+    $("mBtnOtaApk").addEventListener("click", () => {
+      if (M.cloudVer?.apkUrl && typeof window.GP200Android?.otaInstallApkFromUrl === "function" && !isPcConnected()) {
+        window.GP200Android.otaInstallApkFromUrl(M.cloudVer.apkUrl, M.cloudVer.apkHash || String(M.cloudVer.apkVersionCode || ""));
+        return;
+      }
+      triggerOta("apk");
+    });
     $("mBtnOtaBannerGo").addEventListener("click", (e) => {
       const k = e.currentTarget.dataset.otaKind || "ui";
+      if (k === "install_cached" && typeof window.GP200Android?.otaLaunchCachedApk === "function") {
+        window.GP200Android.otaLaunchCachedApk();
+        return;
+      }
       if (k === "cloud_apk" && M.cloudVer?.apkUrl && typeof window.GP200Android?.otaInstallApkFromUrl === "function") {
         window.GP200Android.otaInstallApkFromUrl(M.cloudVer.apkUrl, M.cloudVer.apkHash || String(M.cloudVer.apkVersionCode || ""));
         return;

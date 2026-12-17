@@ -6215,6 +6215,7 @@ function renderLibOrgScenes() {
       document.body.classList.add("org-is-dragging");
       pill.classList.add("org-dragging");
       try { e.dataTransfer.setData("text/plain", `scene:${i}`); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+      makePcDragGhost(e, `Escena ${letters[i]}`);
     });
     pill.addEventListener("dragend", cleanupOrgDragState);
     pill.addEventListener("dragover", (e) => {
@@ -6256,42 +6257,77 @@ function renderLibOrgScenes() {
   }
 }
 
-function populateLibOrganizerSelects() {
-  const fromS = $("libOrgFromSlot");
-  const toS = $("libOrgToSlot");
-  const fromB = $("libOrgFromBank");
-  const toB = $("libOrgToBank");
-  renderLibOrgScenes();
-  if (!fromS || !toS || !fromB || !toB) return;
+function makePcDragGhost(e, text) {
+  try {
+    const el = document.createElement("div");
+    el.className = "pc-org-drag-ghost";
+    const actIcon = libOrg.mode === "copy" ? "⧉" : libOrg.mode === "move" ? "↕" : "⇄";
+    el.textContent = `${actIcon} ${text}`;
+    document.body.appendChild(el);
+    e.dataTransfer.setDragImage(el, 24, 18);
+    setTimeout(() => el.remove(), 0);
+  } catch (_) {}
+}
 
-  const prevFS = fromS.value || "0";
-  const prevTS = toS.value || "1";
-  const prevFB = fromB.value || "1";
-  const prevTB = toB.value || "2";
+function applyOptimisticNames(kind, action, a, b) {
   const names = state.presetNames || {};
-
-  const slotOpts = [];
-  for (let s = 0; s < 256; s++) {
-    const nm = names[String(s)] ? ` · ${names[String(s)]}` : "";
-    slotOpts.push(`<option value="${s}">${slotLabel(s)}${escHtml(nm)}</option>`);
+  const backup = { ...names };
+  const affected = [];
+  if (kind === "preset") {
+    if (action === "swap") {
+      const t = names[String(a)];
+      names[String(a)] = names[String(b)];
+      names[String(b)] = t;
+      affected.push(a, b);
+    } else if (action === "copy") {
+      names[String(b)] = names[String(a)];
+      affected.push(b);
+    } else if (action === "move") {
+      const moved = names[String(a)];
+      if (a < b) {
+        for (let s = a; s < b; s++) { names[String(s)] = names[String(s + 1)]; affected.push(s); }
+      } else {
+        for (let s = a; s > b; s--) { names[String(s)] = names[String(s - 1)]; affected.push(s); }
+      }
+      names[String(b)] = moved;
+      affected.push(b);
+    }
+  } else if (kind === "bank") {
+    const bSlots = (bk) => [(bk - 1) * 4, (bk - 1) * 4 + 1, (bk - 1) * 4 + 2, (bk - 1) * 4 + 3];
+    if (action === "swap") {
+      const sa = bSlots(a), sb = bSlots(b);
+      for (let k = 0; k < 4; k++) {
+        const t = names[String(sa[k])];
+        names[String(sa[k])] = names[String(sb[k])];
+        names[String(sb[k])] = t;
+        affected.push(sa[k], sb[k]);
+      }
+    } else if (action === "copy") {
+      const sa = bSlots(a), sb = bSlots(b);
+      for (let k = 0; k < 4; k++) { names[String(sb[k])] = names[String(sa[k])]; affected.push(sb[k]); }
+    } else if (action === "move") {
+      const moved = bSlots(a).map((s) => names[String(s)]);
+      if (a < b) {
+        for (let bk = a; bk < b; bk++) {
+          const d = bSlots(bk), src = bSlots(bk + 1);
+          for (let k = 0; k < 4; k++) { names[String(d[k])] = names[String(src[k])]; affected.push(d[k]); }
+        }
+      } else {
+        for (let bk = a; bk > b; bk--) {
+          const d = bSlots(bk), src = bSlots(bk - 1);
+          for (let k = 0; k < 4; k++) { names[String(d[k])] = names[String(src[k])]; affected.push(d[k]); }
+        }
+      }
+      const dest = bSlots(b);
+      for (let k = 0; k < 4; k++) { names[String(dest[k])] = moved[k]; affected.push(dest[k]); }
+    }
   }
-  const slotHtml = slotOpts.join("");
-  fromS.innerHTML = slotHtml;
-  toS.innerHTML = slotHtml;
-  fromS.value = prevFS;
-  toS.value = prevTS;
+  state.presetNames = names;
+  return { backup, affected };
+}
 
-  const bankOpts = [];
-  for (let b = 1; b <= 64; b++) {
-    const s0 = (b - 1) * 4;
-    const firstNm = names[String(s0)] ? ` (${names[String(s0)]}…)` : "";
-    bankOpts.push(`<option value="${b}">Banco ${String(b).padStart(2, "0")} [${slotLabel(s0)}–${slotLabel(s0 + 3)}]${escHtml(firstNm)}</option>`);
-  }
-  const bankHtml = bankOpts.join("");
-  fromB.innerHTML = bankHtml;
-  toB.innerHTML = bankHtml;
-  fromB.value = prevFB;
-  toB.value = prevTB;
+function populateLibOrganizerSelects() {
+  renderLibOrgScenes();
 }
 
 function setLibOrgHint(msg) {
@@ -6321,6 +6357,10 @@ async function executePresetOrganize(action, fromSlot, toSlot) {
   libOrg.selectedSlot = null;
   libOrg.selectedBank = null;
   libOrg.selectedScene = null;
+  // 0ms optimistic visual reorder before MIDI round-trip!
+  const opt = applyOptimisticNames("preset", action, fs, ts);
+  flashMovedSlots(opt.affected);
+  renderLibraryFromCacheOrLoad();
   const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
   setLibOrgBusy(true, `${actLabel} ${slotLabel(fs)} → ${slotLabel(ts)} en la GP-200...`);
   try {
@@ -6333,15 +6373,16 @@ async function executePresetOrganize(action, fromSlot, toSlot) {
     if (res.state) state.device = res.state;
     libOrg.canUndo = Boolean(res.canUndo);
     updateLibOrgUndoBtn();
-    flashMovedSlots(res.affectedSlots || [fs, ts]);
     renderAll();
-    populateLibOrganizerSelects();
+    renderLibOrgScenes();
     renderLibraryFromCacheOrLoad();
     const scTxt = res.scenesMoved ? ` · ${res.scenesMoved} con Escenas` : "";
     const verb = action === "copy" ? "Copiado" : action === "move" ? "Movido" : "Intercambiados";
     toast(`${verb}: ${slotLabel(fs)} → ${slotLabel(ts)} (${res.movedCount} slot${res.movedCount === 1 ? "" : "s"}${scTxt})`, "ok");
     setLibOrgHint("Listo · Respaldo automático guardado. Podés usar ↶ Deshacer si querés revertir.");
   } catch (err) {
+    state.presetNames = opt.backup;
+    renderLibraryFromCacheOrLoad();
     toast(err.message, "error");
     setLibOrgHint("Error: " + err.message);
   } finally {
@@ -6362,6 +6403,10 @@ async function executeBankOrganize(action, fromBank, toBank) {
   libOrg.selectedSlot = null;
   libOrg.selectedBank = null;
   libOrg.selectedScene = null;
+  // 0ms optimistic visual reorder before MIDI round-trip!
+  const opt = applyOptimisticNames("bank", action, fb, tb);
+  flashMovedSlots(opt.affected);
+  renderLibraryFromCacheOrLoad();
   const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
   setLibOrgBusy(true, `${actLabel} Banco ${bStr(fb)} → Banco ${bStr(tb)} (4 presets por banco)...`);
   try {
@@ -6374,15 +6419,16 @@ async function executeBankOrganize(action, fromBank, toBank) {
     if (res.state) state.device = res.state;
     libOrg.canUndo = Boolean(res.canUndo);
     updateLibOrgUndoBtn();
-    flashMovedSlots(res.affectedSlots || []);
     renderAll();
-    populateLibOrganizerSelects();
+    renderLibOrgScenes();
     renderLibraryFromCacheOrLoad();
     const scTxt = res.scenesMoved ? ` · ${res.scenesMoved} con Escenas` : "";
     const verb = action === "copy" ? "Banco copiado" : action === "move" ? "Banco movido" : "Bancos intercambiados";
     toast(`${verb}: Banco ${bStr(fb)} → Banco ${bStr(tb)} (${res.movedCount} presets${scTxt})`, "ok");
     setLibOrgHint("Listo · Respaldo automático guardado. Podés usar ↶ Deshacer si querés revertir.");
   } catch (err) {
+    state.presetNames = opt.backup;
+    renderLibraryFromCacheOrLoad();
     toast(err.message, "error");
     setLibOrgHint("Error: " + err.message);
   } finally {
@@ -6400,6 +6446,8 @@ async function executeSceneOrganize(action, fromScene, toScene) {
   }
   const L = ["A", "B", "C", "D"];
   libOrg.selectedScene = null;
+  flashMovedScenes([fs, ts]);
+  renderLibOrgScenes();
   const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
   setLibOrgBusy(true, `${actLabel} Escena ${L[fs]} → Escena ${L[ts]} en la GP-200...`);
   try {
@@ -6410,7 +6458,6 @@ async function executeSceneOrganize(action, fromScene, toScene) {
     if (res.state) state.device = res.state;
     libOrg.canUndo = Boolean(res.canUndo);
     updateLibOrgUndoBtn();
-    flashMovedScenes([fs, ts]);
     renderAll();
     renderLibOrgScenes();
     const verb = action === "copy" ? "Escena copiada" : action === "move" ? "Escena movida" : "Escenas intercambiadas";
@@ -6477,10 +6524,11 @@ function renderLibraryItems(presets, start) {
     return;
   }
 
-  // Organizer mode: group 32 slots into 8 visual Bank cards (4 presets each) with zero-flicker Drag & Drop
+  // Organizer mode: group visible slots into visual Bank cards (8 banks or all 64) with zero-flicker Drag & Drop
   const bySlot = new Map(presets.map((p) => [p.slot, p]));
+  const bankCount = Math.max(1, Math.ceil(presets.length / 4));
   const firstBank = Math.floor(start / 4) + 1;
-  for (let b = firstBank; b < firstBank + 8; b++) {
+  for (let b = firstBank; b < firstBank + bankCount; b++) {
     const card = document.createElement("div");
     card.className = "lib-bank-card" + (libOrg.selectedBank === b ? " org-selected" : "");
     card.dataset.bank = String(b);
@@ -6489,7 +6537,7 @@ function renderLibraryItems(presets, start) {
     head.className = "lib-bank-head";
     head.draggable = true;
     const bLabel = `BANCO ${String(b).padStart(2, "0")}`;
-    head.innerHTML = `<span class="lib-bank-title"><span class="lib-drag-grip">⋮⋮</span>${bLabel}</span><span class="lib-bank-badge">${libOrg.selectedBank === b ? "ORIGEN · elegí destino" : "Arrastrá o clic"}</span>`;
+    head.innerHTML = `<span class="lib-bank-title"><span class="lib-drag-grip">⋮⋮</span>${bLabel}</span><span class="lib-bank-badge">Arrastrá ⋮⋮</span>`;
 
     head.addEventListener("dragstart", (e) => {
       if (libOrg.busy) { e.preventDefault(); return; }
@@ -6498,6 +6546,7 @@ function renderLibraryItems(presets, start) {
       document.body.classList.add("org-is-dragging");
       card.classList.add("org-dragging");
       try { e.dataTransfer.setData("text/plain", `bank:${b}`); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+      makePcDragGhost(e, bLabel);
     });
     head.addEventListener("dragend", cleanupOrgDragState);
     head.addEventListener("click", () => {
@@ -6556,6 +6605,7 @@ function renderLibraryItems(presets, start) {
         document.body.classList.add("org-is-dragging");
         item.classList.add("org-dragging");
         try { e.dataTransfer.setData("text/plain", `slot:${s}`); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+        makePcDragGhost(e, `${pr.position} · ${pr.name}`);
       });
       item.addEventListener("dragend", cleanupOrgDragState);
       item.addEventListener("dragover", (e) => {
@@ -6616,13 +6666,16 @@ function renderLibraryItems(presets, start) {
 function renderLibraryFromCacheOrLoad() {
   const grid = $("libraryGrid");
   if (!grid) return;
-  const start = Number($("libBankRange")?.value || 0);
+  const rawRange = $("libBankRange")?.value || "0";
+  const isAll = rawRange === "all";
+  const start = isAll ? 0 : Number(rawRange);
+  const count = isAll ? 256 : 32;
   const names = state.presetNames || {};
-  const hasRangeNames = Object.keys(names).some((k) => Number(k) >= start && Number(k) < start + 32);
+  const hasRangeNames = Object.keys(names).some((k) => Number(k) >= start && Number(k) < start + count);
   if (libOrg.active) populateLibOrganizerSelects();
-  if (hasRangeNames) {
+  if (hasRangeNames || isAll) {
     const presets = [];
-    for (let s = start; s < start + 32; s++) {
+    for (let s = start; s < start + count; s++) {
       presets.push({ slot: s, position: slotLabel(s), name: names[String(s)] || "—" });
     }
     renderLibraryItems(presets, start);
@@ -6634,11 +6687,14 @@ function renderLibraryFromCacheOrLoad() {
 }
 
 async function loadLibraryRange() {
-  const start = Number($("libBankRange").value);
+  const rawRange = $("libBankRange").value;
+  const isAll = rawRange === "all";
+  const start = isAll ? 0 : Number(rawRange);
+  const count = isAll ? 256 : 32;
   const grid = $("libraryGrid");
-  grid.innerHTML = `<div class="hint">Leyendo 32 presets desde la GP-200...</div>`;
+  grid.innerHTML = `<div class="hint">Leyendo ${count} presets desde la GP-200...</div>`;
   try {
-    const res = await api(`/api/library?start=${start}&count=32`);
+    const res = await api(`/api/library?start=${start}&count=${count}`);
     if (res.presets) {
       res.presets.forEach((pr) => { state.presetNames[String(pr.slot)] = pr.name; });
       if (libOrg.active) populateLibOrganizerSelects();

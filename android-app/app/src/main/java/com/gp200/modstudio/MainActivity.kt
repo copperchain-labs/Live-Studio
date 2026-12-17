@@ -3,6 +3,7 @@ package com.gp200.modstudio
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -13,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Outline
@@ -86,6 +88,9 @@ class MainActivity : Activity() {
     private var splashDismissed: Boolean = false
     @Volatile private var webPageReady: Boolean = false
     private var pendingIncomingFile: Triple<String, String, String>? = null
+    @Volatile private var pendingApkInstallAfterPerm: Boolean = false
+    private var pkgInstallReceiver: BroadcastReceiver? = null
+    private val ACTION_PKG_INSTALL_RESULT = "com.gp200.modstudio.PACKAGE_INSTALL_RESULT"
     private var browserPanel: LinearLayout? = null
     private var browserWebView: WebView? = null
     private var browserTitleView: TextView? = null
@@ -1025,6 +1030,147 @@ class MainActivity : Activity() {
         if (pendingIncomingFile != null && webPageReady) {
             mainHandler.postDelayed({ deliverPendingIncomingFile() }, 250L)
         }
+        if (pendingApkInstallAfterPerm && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())) {
+            pendingApkInstallAfterPerm = false
+            val cachedApk = File(cacheDir, "update.apk")
+            if (cachedApk.exists() && cachedApk.length() >= 100_000L) {
+                mainHandler.postDelayed({ launchPackageInstallerSession(cachedApk) }, 280L)
+            }
+        }
+    }
+
+    private fun ensurePkgInstallReceiver() {
+        if (pkgInstallReceiver != null) return
+        val rcv = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent == null) return
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                when (status) {
+                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        @Suppress("DEPRECATION")
+                        val confirmIntent: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+                            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                        } else {
+                            intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                        }
+                        if (confirmIntent != null) {
+                            try {
+                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                startActivity(confirmIntent)
+                                evalJs("window.__onOtaStatus && window.__onOtaStatus('apk_ready', 'Instalador del sistema abierto · Tocá Actualizar.');")
+                            } catch (e: Exception) {
+                                // Fallback to classic ACTION_VIEW if confirmIntent fails
+                                fallbackViewInstallApk()
+                            }
+                        } else {
+                            fallbackViewInstallApk()
+                        }
+                    }
+                    PackageInstaller.STATUS_SUCCESS -> {
+                        evalJs("window.__onOtaStatus && window.__onOtaStatus('ui_done', '¡Live Studio actualizado!');")
+                    }
+                    PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                        evalJs("window.__onOtaStatus && window.__onOtaStatus('apk_ready', 'Instalación cancelada · Tocá Instalar APK cuando quieras.');")
+                    }
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> {
+                        evalJs("window.__onOtaStatus && window.__onOtaStatus('error', 'Firma distinta a la instalada. Desinstalá la versión anterior o instalá el APK manualmente.');")
+                    }
+                    else -> {
+                        val detail = if (msg.isNotBlank()) " ($msg)" else ""
+                        evalJs("window.__onOtaStatus && window.__onOtaStatus('error', ${JSONObject.quote("Android no pudo instalar el APK$detail")});")
+                    }
+                }
+            }
+        }
+        pkgInstallReceiver = rcv
+        val filter = IntentFilter(ACTION_PKG_INSTALL_RESULT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(rcv, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(rcv, filter)
+        }
+    }
+
+    private fun fallbackViewInstallApk() {
+        try {
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(ApkFileProvider.UPDATE_URI, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(installIntent)
+            evalJs("window.__onOtaStatus && window.__onOtaStatus('apk_ready', 'Instalador abierto. Tocá Actualizar.');")
+        } catch (e: Exception) {
+            evalJs("window.__onOtaStatus && window.__onOtaStatus('error', ${JSONObject.quote("No se pudo abrir el instalador: ${e.message}")});")
+        }
+    }
+
+    private fun launchPackageInstallerSession(apkFile: File) {
+        if (!apkFile.exists() || apkFile.length() < 100_000L) {
+            evalJs("window.__onOtaStatus && window.__onOtaStatus('error', 'El APK descargado está incompleto. Reintentá.');")
+            return
+        }
+        val magic = ByteArray(2)
+        try {
+            apkFile.inputStream().use { it.read(magic) }
+        } catch (_: Exception) {}
+        if (magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) {
+            evalJs("window.__onOtaStatus && window.__onOtaStatus('error', 'El archivo descargado no es un APK válido. Reintentá en un momento.');")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingApkInstallAfterPerm = true
+            evalJs("window.__onOtaStatus && window.__onOtaStatus('perm_needed', 'Activá \"Instalar apps desconocidas\" para Live Studio; al volver se abrirá el instalador.');")
+            try {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (e: Exception) {
+                evalJs("window.__onOtaStatus && window.__onOtaStatus('error', 'Activá el permiso de fuentes desconocidas en Ajustes de Android.');")
+            }
+            return
+        }
+
+        ensurePkgInstallReceiver()
+        ioPool.execute {
+            var session: PackageInstaller.Session? = null
+            try {
+                val pi = packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(packageName)
+                val sessionId = pi.createSession(params)
+                session = pi.openSession(sessionId)
+                apkFile.inputStream().use { inp ->
+                    session.openWrite("live_studio_update.apk", 0, apkFile.length()).use { out ->
+                        val buf = ByteArray(32768)
+                        while (true) {
+                            val r = inp.read(buf)
+                            if (r <= 0) break
+                            out.write(buf, 0, r)
+                        }
+                        session.fsync(out)
+                    }
+                }
+                val callbackIntent = Intent(ACTION_PKG_INSTALL_RESULT).apply {
+                    setPackage(packageName)
+                }
+                val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val pending = PendingIntent.getBroadcast(this@MainActivity, sessionId, callbackIntent, piFlags)
+                session.commit(pending.intentSender)
+                session.close()
+                session = null
+            } catch (e: Exception) {
+                try { session?.abandon() } catch (_: Exception) {}
+                try { session?.close() } catch (_: Exception) {}
+                runOnUiThread { fallbackViewInstallApk() }
+            }
+        }
     }
 
     override fun onPause() {
@@ -1038,6 +1184,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        pkgInstallReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+        pkgInstallReceiver = null
         WifiKeepAliveService.stop(this)
         unregisterUsbHotplugMonitors()
         fileChooserCallback?.onReceiveValue(null)
@@ -1852,22 +2000,7 @@ class MainActivity : Activity() {
                     prefs.edit().putString("apk_hash", newApkHash).apply()
 
                     runOnUiThread {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-                            evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Activá permiso para instalar actualizaciones y volvé a tocar Actualizar APK.');")
-                            val permIntent = Intent(
-                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:$packageName")
-                            )
-                            startActivity(permIntent)
-                            return@runOnUiThread
-                        }
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(ApkFileProvider.UPDATE_URI, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(installIntent)
-                        evalJs("window.__onOtaStatus && window.__onOtaStatus('apk_ready', 'Instalador abierto. Tocá Actualizar.');")
+                        launchPackageInstallerSession(outFile)
                     }
                 } catch (e: Exception) {
                     val msg = e.message ?: "Error descargando APK"
@@ -1998,18 +2131,7 @@ class MainActivity : Activity() {
                         .putString("apk_hash", newApkHash)
                         .apply()
                     runOnUiThread {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-                            evalJs("window.__onOtaStatus && window.__onOtaStatus('progress', 'Activá permiso para instalar actualizaciones y volvé a tocar Actualizar APK.');")
-                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                            return@runOnUiThread
-                        }
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(ApkFileProvider.UPDATE_URI, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(installIntent)
-                        evalJs("window.__onOtaStatus && window.__onOtaStatus('apk_ready', 'Instalador abierto. Tocá Actualizar.');")
+                        launchPackageInstallerSession(outFile)
                     }
                 } catch (e: Exception) {
                     val msg = e.message ?: "Error descargando APK desde la nube"
@@ -2017,6 +2139,14 @@ class MainActivity : Activity() {
                 } finally {
                     conn?.disconnect()
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun otaLaunchCachedApk() {
+            runOnUiThread {
+                val outFile = File(cacheDir, "update.apk")
+                launchPackageInstallerSession(outFile)
             }
         }
 
