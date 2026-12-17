@@ -160,8 +160,11 @@ class Gp200UsbMidi(private val context: Context) {
     private val activeParams = Array(11) { FloatArray(15) }
 
     // Firmware & Mod runtime state (Stock / Goaltoday MX42-43 / GP Forge GPF1 / GP-Snap 0x200C)
+    private var usbIdentityHex = ""
+    private var usbFormatCode = 0
     private var usbCapabilities = 0
     private var usbMaxChunk = 160
+    private var usbMxeInfo: JSONObject? = null
     private var usbGpForgeActive = false
     private var usbGpForgeVer = 0
     private var usbGpForgeDspPermille = -1
@@ -222,6 +225,13 @@ class Gp200UsbMidi(private val context: Context) {
         return out
     }
 
+    private fun inferGoaltodayVersion(mask: Int): String = when {
+        (mask and 8192) != 0 -> "0.8.1+"
+        (mask and 4096) != 0 -> "0.8.0"
+        (mask and 512) != 0 -> "0.7.x"
+        else -> "MX42"
+    }
+
     private fun fwProfileName(): String = when {
         usbGpForgeActive -> "gpforge"
         usbCapabilities != 0 -> "goaltoday"
@@ -229,10 +239,25 @@ class Gp200UsbMidi(private val context: Context) {
         else -> "stock"
     }
 
+    private fun fwModVersion(): String = when {
+        usbGpForgeActive -> {
+            if (usbGpForgeVer >= 100) "g0.${usbGpForgeVer / 100}.${usbGpForgeVer % 100}"
+            else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v4"
+        }
+        usbCapabilities != 0 -> inferGoaltodayVersion(usbCapabilities)
+        usbGpSnapInfo != null -> usbGpSnapInfo?.optString("version", "1.0.0") ?: "1.0.0"
+        usbFormatCode >= 0x0200 -> "V1.8.x"
+        else -> ""
+    }
+
     private fun fwModeLabel(): String = when {
-        usbGpForgeActive -> "GP Forge (GPF1 · 72 modelos)"
-        usbCapabilities != 0 -> "Mod Goaltoday (MX42)"
-        usbGpSnapInfo != null -> "GP-Snap (Groove Gurus)"
+        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 72 modelos)"
+        usbCapabilities != 0 -> {
+            val gv = inferGoaltodayVersion(usbCapabilities)
+            if (gv != "MX42") "Mod Goaltoday v$gv (MX42)" else "Mod Goaltoday (MX42)"
+        }
+        usbGpSnapInfo != null -> "GP-Snap v${usbGpSnapInfo?.optString("version", "1.0.0") ?: "1.0.0"} (Groove Gurus)"
+        usbFormatCode >= 0x0200 -> "Valeton GP-200 Stock (V1.8.x)"
         else -> "Valeton GP-200 Stock"
     }
 
@@ -589,12 +614,17 @@ class Gp200UsbMidi(private val context: Context) {
     /** Fast bidirectional handshake to verify SysEx actually flows on the opened transport. */
     private fun probeAliveLocked(): Boolean {
         initialPresetRaw = null
-        // 1. Fast identity query (0x2001)
+        // 1. Fast identity query (0x2001) — also capture 4-byte hardware/fw identity tag
+        usbIdentityHex = ""
         try {
             val idRecs = exchangeRecords(0x11, listOf(0x2001 to ByteArray(0)), 480) { list ->
                 list.any { it.first == 0x2001 }
             }
             if (idRecs != null) {
+                val idBytes = idRecs.firstOrNull { it.first == 0x2001 }?.second
+                if (idBytes != null && idBytes.isNotEmpty()) {
+                    usbIdentityHex = idBytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+                }
                 lastTraceNote = "Handshake OK ($connectedEngine)"
                 return true
             }
@@ -1577,42 +1607,91 @@ class Gp200UsbMidi(private val context: Context) {
         return String(clean, Charsets.US_ASCII).trim()
     }
 
-    /** Fast mod detection on connect (<80ms total): Goaltoday MX42/MX43, GP Forge GPF1, GP-Snap 0x200C, or Stock. */
+    /** Reliable multi-attempt mod detection on connect: Goaltoday MX42/MX43, GP Forge GPF1, GP-Snap 0x200C, or Stock. */
     private fun probeModProfileLocked() {
         usbCapabilities = 0
+        usbMxeInfo = null
         usbGpForgeActive = false
         usbGpForgeVer = 0
         usbGpForgeDspPermille = -1
         usbGpSnapInfo = null
+        usbGpSnapTapTempo = "preset"
         usbGpSnapGuestsByBlock.clear()
+        usbGpSnapSceneMode = false
+        usbGpSnapActiveScene = null
+        usbGpSnapCachedSlot = -1
+        usbGpSnapSavedMask = 0
+        for (k in 0 until 4) usbGpSnapSceneNames[k] = null
+        usbDualChain = null
+        usbSceneStatus = null
 
-        // 1. Goaltoday MXE1 probe
-        val mxe = mxeRequest(0, 0, timeoutMs = 160)
-        if (mxe != null && mxe.status == 0 && mxe.payload.size >= 32) {
-            val pb = ByteBuffer.wrap(mxe.payload).order(ByteOrder.LITTLE_ENDIAN)
-            val ver = pb.getInt(0)
-            val flags = pb.getInt(4)
-            val chunk = pb.getInt(20)
-            val layoutId = pb.getInt(28)
-            if (ver == 1 && layoutId == 0x3149584D) {
-                usbCapabilities = flags
-                usbMaxChunk = if (chunk in 64..512) chunk else 160
-                // 1a. GP Forge GPF1 service 0x47 probe
-                val gpf = mxeRequest(0x47, 0, timeoutMs = 130)
-                if (gpf != null && gpf.status == 0 && gpf.payload.size >= 20) {
-                    val gb = ByteBuffer.wrap(gpf.payload).order(ByteOrder.LITTLE_ENDIAN)
-                    if (gb.getInt(0) == 0x31465047) { // "GPF1"
-                        usbGpForgeActive = true
-                        usbGpForgeVer = gb.getInt(4)
-                        usbGpForgeDspPermille = gb.getInt(16)
-                    }
-                }
-                return
+        // 0. Quick global state (0x1006 -> 0x1007) to capture formatCode (0x0200 = V1.8.x)
+        try {
+            val gsRecs = exchangeRecords(0x11, listOf(0x1006 to ByteArray(0)), 320) { list ->
+                list.any { it.first == 0x1007 && it.second.size >= 4 }
             }
+            val g07 = gsRecs?.firstOrNull { it.first == 0x1007 && it.second.size >= 4 }?.second
+            if (g07 != null) {
+                usbFormatCode = ByteBuffer.wrap(g07, 0, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
+            }
+        } catch (_: Exception) {}
+
+        // 1. Goaltoday MXE1 probe (2 attempts on timeout or BUSY=4)
+        for (tMs in longArrayOf(240L, 340L)) {
+            val mxe = mxeRequest(0, 0, timeoutMs = tMs)
+            if (mxe != null && mxe.status == 0 && mxe.payload.size >= 32) {
+                val pb = ByteBuffer.wrap(mxe.payload).order(ByteOrder.LITTLE_ENDIAN)
+                val ver = pb.getInt(0)
+                val flags = pb.getInt(4)
+                val namSlots = pb.getInt(8)
+                val fsw = pb.getInt(12)
+                val sceneBytes = pb.getInt(16)
+                val chunk = pb.getInt(20)
+                val families = pb.getInt(24)
+                val layoutId = pb.getInt(28)
+                if (ver == 1 && layoutId == 0x3149584D) {
+                    usbCapabilities = flags
+                    usbMaxChunk = if (chunk in 64..512) chunk else 160
+                    usbMxeInfo = JSONObject().apply {
+                        put("version", ver)
+                        put("namSlots", namSlots)
+                        put("footswitches", fsw)
+                        put("sceneBytes", sceneBytes)
+                        put("maxChunk", usbMaxChunk)
+                        put("families", families)
+                        put("modVersion", inferGoaltodayVersion(flags))
+                    }
+                    // 1a. GP Forge GPF1 service 0x47 probe (2 attempts on timeout or BUSY=4)
+                    for (gMs in longArrayOf(180L, 280L)) {
+                        val gpf = mxeRequest(0x47, 0, timeoutMs = gMs)
+                        if (gpf != null && gpf.status == 0 && gpf.payload.size >= 20) {
+                            val gb = ByteBuffer.wrap(gpf.payload).order(ByteOrder.LITTLE_ENDIAN)
+                            if (gb.getInt(0) == 0x31465047) { // "GPF1"
+                                usbGpForgeActive = true
+                                usbGpForgeVer = gb.getInt(4)
+                                usbGpForgeDspPermille = gb.getInt(16)
+                            }
+                            break
+                        } else if (gpf != null && gpf.status != 4) {
+                            break
+                        }
+                        try { Thread.sleep(40) } catch (_: Exception) {}
+                    }
+                    return
+                }
+            } else if (mxe != null && mxe.status != 4) {
+                break
+            }
+            try { Thread.sleep(50) } catch (_: Exception) {}
         }
 
-        // 2. GP-Snap (Groove Gurus 0x200C) probe — only if not MXE1
-        val gs = gpSnapRequest(0x00, timeoutMs = 180)
+        // 2. GP-Snap (Groove Gurus 0x200C) probe — only if not MXE1 (2 attempts on timeout)
+        var gs: Pair<Int, ByteArray>? = null
+        for (tMs in longArrayOf(240L, 340L)) {
+            gs = gpSnapRequest(0x00, timeoutMs = tMs)
+            if (gs != null) break
+            try { Thread.sleep(50) } catch (_: Exception) {}
+        }
         if (gs != null && gs.first == 0 && gs.second.size >= 28) {
             val p = gs.second
             val pb = ByteBuffer.wrap(p).order(ByteOrder.LITTLE_ENDIAN)
@@ -2165,6 +2244,10 @@ class Gp200UsbMidi(private val context: Context) {
             put("capabilitiesMask", usbCapabilities)
             put("capabilities", JSONArray(capNamesList(usbCapabilities)))
             put("fwProfile", prof)
+            put("fwModVersion", fwModVersion())
+            put("formatCode", usbFormatCode)
+            put("identityHex", usbIdentityHex)
+            if (usbMxeInfo != null) put("mxeInfo", usbMxeInfo)
             put("firmwareMode", fwModeLabel())
             put("isCustomFirmware", usbCapabilities != 0 || usbGpSnapInfo != null)
             put("activeModProfile", if (usbGpForgeActive) "gpforge" else "")
@@ -2433,6 +2516,10 @@ class Gp200UsbMidi(private val context: Context) {
             put("system", JSONObject().apply {
                 put("devPath", "USB-C OTG ($connectedEngine)")
                 put("fwProfile", fwProfileName())
+                put("fwModVersion", fwModVersion())
+                put("formatCode", usbFormatCode)
+                put("identityHex", usbIdentityHex)
+                if (usbMxeInfo != null) put("mxeInfo", usbMxeInfo)
                 put("firmwareMode", fwModeLabel())
                 put("capsMask", usbCapabilities)
                 put("capabilities", JSONArray(capNamesList(usbCapabilities)))
@@ -2465,22 +2552,28 @@ class Gp200UsbMidi(private val context: Context) {
         val sceneIdx = body.optInt("scene", -1)
         val fast = body.optBoolean("fast", false)
 
-        // 1. GP-Snap (Groove Gurus) scene actions via MIDI CC 80..84
+        // 1. GP-Snap (Groove Gurus) scene actions via MIDI CC 80..84 (CC 84 = toggle with val 127)
         if (usbGpSnapInfo != null && (usbCapabilities and 16) == 0) {
             when (action) {
                 "off" -> {
-                    sendMidiCcRaw(84, 0)
+                    if (usbGpSnapSceneMode) {
+                        sendMidiCcRaw(84, 127)
+                    }
                     usbGpSnapSceneMode = false
                     usbGpSnapActiveScene = null
                 }
                 "on" -> {
-                    sendMidiCcRaw(84, 127)
+                    if (!usbGpSnapSceneMode) {
+                        sendMidiCcRaw(84, 127)
+                    }
                     usbGpSnapSceneMode = true
                     usbGpSnapActiveScene = null
                 }
                 "base" -> {
-                    sendMidiCcRaw(84, 0)
-                    Thread.sleep(45)
+                    if (usbGpSnapSceneMode) {
+                        sendMidiCcRaw(84, 127)
+                        Thread.sleep(60)
+                    }
                     sendMidiCcRaw(84, 127)
                     usbGpSnapSceneMode = true
                     usbGpSnapActiveScene = null
@@ -2489,7 +2582,7 @@ class Gp200UsbMidi(private val context: Context) {
                     if (sceneIdx !in 0..3) throw IllegalArgumentException("Escena inválida (0..3).")
                     if (!usbGpSnapSceneMode) {
                         sendMidiCcRaw(84, 127)
-                        Thread.sleep(40)
+                        Thread.sleep(50)
                     }
                     sendMidiCcRaw(80 + sceneIdx, 127)
                     usbGpSnapSceneMode = true
@@ -4041,6 +4134,26 @@ class Gp200UsbMidi(private val context: Context) {
                             }
                             java.io.File(sDir, "%03d.gpscene".format(s)).writeText(scObj.toString(2), Charsets.UTF_8)
                             scCount++
+                        } else {
+                            val staleSc = java.io.File(sDir, "%03d.gpscene".format(s))
+                            if (staleSc.exists()) staleSc.delete()
+                        }
+                    } catch (_: Exception) {}
+                } else if (includeScenes && usbGpSnapInfo != null) {
+                    try {
+                        val gsRaw = gpSnapRequest(0x11, arg = s, timeoutMs = 300)
+                        if (gsRaw != null && gsRaw.first == 0 && gsRaw.second.size >= 16) {
+                            val scObj = JSONObject().apply {
+                                put("format", "gp200-gpsnap-scene-v1")
+                                put("presetName", nm)
+                                put("slot", s)
+                                put("gpsnapRecordBase64", Base64.encodeToString(gsRaw.second, Base64.NO_WRAP))
+                            }
+                            java.io.File(sDir, "%03d.gpscene".format(s)).writeText(scObj.toString(2), Charsets.UTF_8)
+                            scCount++
+                        } else {
+                            val staleSc = java.io.File(sDir, "%03d.gpscene".format(s))
+                            if (staleSc.exists()) staleSc.delete()
                         }
                     } catch (_: Exception) {}
                 }
@@ -4048,10 +4161,16 @@ class Gp200UsbMidi(private val context: Context) {
             if (includeNams && (usbCapabilities and 512) != 0) {
                 for (ns in 0 until 32) {
                     try {
-                        val hit = readNamRecordRawLocked(ns) ?: continue
-                        java.io.File(nDir, "%02d.bin".format(ns)).writeBytes(hit.second)
-                        namNames.put(ns.toString(), hit.first)
-                        namCount++
+                        val hit = readNamRecordRawLocked(ns)
+                        if (hit != null) {
+                            java.io.File(nDir, "%02d.bin".format(ns)).writeBytes(hit.second)
+                            namNames.put(ns.toString(), hit.first)
+                            namCount++
+                        } else {
+                            val staleN = java.io.File(nDir, "%02d.bin".format(ns))
+                            if (staleN.exists()) staleN.delete()
+                            namNames.remove(ns.toString())
+                        }
                     } catch (_: Exception) {}
                 }
             }

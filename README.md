@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_88-f59e0b?style=for-the-badge" alt="Build DEV 88" />
+    <img src="https://img.shields.io/badge/DEV-build_89-f59e0b?style=for-the-badge" alt="Build DEV 89" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,6 +138,12 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 89 *(canal `dev`)*
+- **Reconocimiento de firmware mejorado y compatibilidad total con todos los mods (PC y Android USB-C OTG / Wi-Fi)**: detección con reintento inteligente al conectar la GP-200 para no caer nunca en falso «Stock» si el pedal está ocupado, identificación exacta de generación de **Goaltoday (`v0.8.1+` con Drum Live / `v0.8.0` / `v0.7.x`)**, **GP Forge**, **GP-Snap** (corrigiendo el toggle de escenas por cable USB-C OTG) y **Stock / mods comunitarios** (manteniendo accesibles **SnapTone**, **Conversor NAM → SnapTone** y **TONE3000**).
+- **Actualizador de Mod Goaltoday corregido (`v0.8.1` con Drum Live 1/16 siempre disponible)**: reparado el error que podía instalar la versión anterior (`v0.8.0` sin Drum Live) cuando GitHub limitaba las consultas automáticas. Ahora Live Studio detecta e instala siempre la versión más reciente (`Custom0.8.1.html`) preservando tus capturas NAM.
+- **Sincronización de Bóveda por tramos + Backup NAM por USB-C OTG + calibración A2 Lite**: «Mi GP-200 Guardada» ahora sincroniza en bloques con barra de progreso real, botón **Cancelar** y limpieza automática de escenas o NAMs borrados; en Android por cable USB-C ya podés respaldar todos tus NAMs en `.zip` y cargar archivos `.nam`, `.clo` y `.wav` guardados en el teléfono en 1 toque; además corregimos la nivelación de ganancia 1:1 al convertir capturas a **NAM A2 Lite**.
+- **Modo Claro con acento Negro restaurado + capturas actualizadas**: recuperado el acento **negro sólido** en botones activos y pestañas del Modo Claro en PC y Android (manteniendo **plata cepillado** en Modo Oscuro y los acentos **cobre** y **verde esmeralda**), y renovadas todas las capturas del repositorio y del portal oficial.
+
 ### v1.9.0 · build 88 *(canal `dev`)*
 - **Editor limpio y Ritmos completo en Global → Ritmos (Android USB-C OTG, Wi-Fi y PC)**: quitado el botón superpuesto de Ritmos de la barra del Editor en Android (recuperando el diseño limpio sin solapes incluso en pantallas angostas y ocultando controles exclusivos de hardware en Modo Offline), corregido el guardado de golpes en el editor **Drum Live 1/16**, agregado selector de **compás y cantidad de compases** en Android (en paridad total con PC) y sumado soporte nativo de **Drum Live 1/16** por cable **USB-C OTG**.
 - **Estética Plata con acentos Cobre y Verde esmeralda + chequeo de skins (PC y Android)**: toda la interfaz adopta un acabado **plata cepillado** limpio en modo oscuro y claro, reservando **cobre** para Guardar, posición del preset, Escenario, insignias y Rama B, y **verde esmeralda** para estados vivos (bloques activos, DSP OK, conectado, sincronizado y reproducción), además de corregir los rieles de perillas en skins oscuras bajo modo claro y reparar las reglas de modo claro en PC.
@@ -231,7 +237,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 88)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 89)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

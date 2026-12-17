@@ -1906,7 +1906,11 @@
     body[data-fw-profile="stock"] #mDualCard,
     body[data-fw-profile="gpsnap"] #mDualCard,
     body[data-fw-profile="stock"] #mSceneModeBar,
-    body[data-fw-profile="stock"] #mScenesRow { display: none !important; }
+    body[data-fw-profile="stock"] #mScenesRow,
+    body[data-fw-profile="stock"] #mNam32Card,
+    body[data-fw-profile="gpsnap"] #mNam32Card,
+    body[data-fw-profile="stock"] [data-cmode="a2lite"],
+    body[data-fw-profile="gpsnap"] [data-cmode="a2lite"] { display: none !important; }
     .scenes-row.is-gpsnap .sc-btn[data-sc="0"].active { background: #22d3ee !important; color: #051319 !important; border-color: #22d3ee !important; }
     .scenes-row.is-gpsnap .sc-btn[data-sc="1"].active { background: #f472b6 !important; color: #1f0612 !important; border-color: #f472b6 !important; }
     .scenes-row.is-gpsnap .sc-btn[data-sc="2"].active { background: #fbbf24 !important; color: #1c1202 !important; border-color: #fbbf24 !important; }
@@ -3845,13 +3849,16 @@
       --em-glow: rgba(16, 185, 129, 0.24);
     }
     body.light-mode {
-      --cc-a: #64748b;
-      --cc-b: #475569;
-      --cc-hi: rgba(226, 232, 240, 0.72);
-      --cc-ink: #f8fafc;
-      --cc-border: rgba(71, 85, 105, 0.2);
-      --cc-border-strong: rgba(71, 85, 105, 0.38);
-      --cc-soft: rgba(100, 116, 139, 0.12);
+      --cc-a: #27272a;
+      --cc-b: #09090b;
+      --cc-hi: rgba(255, 255, 255, 0.16);
+      --cc-ink: #ffffff;
+      --cc-txt: #18181b;
+      --cc-txt-light: #18181b;
+      --cc-border: rgba(24, 24, 27, 0.14);
+      --cc-border-strong: rgba(24, 24, 27, 0.28);
+      --cc-soft: rgba(24, 24, 27, 0.08);
+      --cc-glow: rgba(9, 9, 11, 0.22);
     }
     body:not(.light-mode) .card {
       background: linear-gradient(180deg, rgba(24, 26, 31, 0.94) 0%, rgba(16, 18, 22, 0.96) 100%);
@@ -4485,9 +4492,9 @@
           <button type="button" class="conn-tab" data-tsub="t3k"><span><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></span>TONE3K</button>
         </div>
 
-        <!-- SUBTAB 1: MIS AMPS CARGADOS (NAM A2 LITE 01-32 + BIBLIOTECA LOCAL .NAM) -->
+        <!-- SUBTAB 1: MIS AMPS CARGADOS (NAM A2 LITE 01-32 + BIBLIOTECA LOCAL .NAM/.CLO) -->
         <div class="conn-pane active" id="tsub-amps">
-          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="card" id="mNam32Card" style="display:flex;flex-direction:column;gap:8px;">
             <div class="row" style="justify-content:space-between;align-items:center;">
               <div>
                 <span class="eyebrow">MIS AMPLIS NAM EN GP-200 (01–32)</span>
@@ -4514,8 +4521,8 @@
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
             <div class="row" style="justify-content:space-between;align-items:center;">
               <div>
-                <span class="eyebrow">BIBLIOTECA .NAM EN TU PC</span>
-                <div class="hint" id="mNamLibHint">Capturas descargadas listas para cargar en tu GP-200.</div>
+                <span class="eyebrow" id="mNamLibTitle">BIBLIOTECA LOCAL (.NAM / .CLO)</span>
+                <div class="hint" id="mNamLibHint">Capturas descargadas o importadas listas para cargar en tu GP-200.</div>
               </div>
               <button type="button" class="btn btn-sm" id="mBtnNamLibRefresh">↻</button>
             </div>
@@ -5038,7 +5045,14 @@
             </div>
             <div class="row" style="gap:7px;">
               <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1.35;height:38px;">↻ Sincronizar GP-200</button>
+              <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:38px;">✕ Cancelar</button>
               <button type="button" class="btn btn-sm" id="mBtnVaultShare" style="flex:0.85;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+            </div>
+            <div id="mVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+              <div style="height:7px;border-radius:999px;background:var(--bg);border:1px solid var(--s2);overflow:hidden;">
+                <div id="mVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--green,#10b981));transition:width .2s;"></div>
+              </div>
+              <div class="hint" id="mVaultProgText" style="font-size:11px;font-weight:700;">Preparando sincronización...</div>
             </div>
             <div class="m-sh-search hidden" id="mVaultSearchWrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -7707,19 +7721,20 @@
         }).catch(() => {}).finally(() => { _mCatSyncBusy = false; });
       }
 
+      const fwVer = String(M.dev?.fwModVersion || "");
       if (M.transport === "usb") {
         if (prof === "gpforge") {
           pill.className = "conn-pill gpforge";
-          txt.textContent = "USB · GP FORGE";
+          txt.textContent = `USB · GPF ${fwVer || "v4"}`;
         } else if (prof === "gpsnap") {
           pill.className = "conn-pill gpsnap";
-          txt.textContent = "USB · GP-SNAP";
+          txt.textContent = `USB · GP-SNAP`;
         } else if (prof === "goaltoday") {
           pill.className = "conn-pill usb";
-          txt.textContent = "USB · GOALTODAY";
+          txt.textContent = fwVer && fwVer !== "MX42" ? `USB · GT ${fwVer}` : "USB · GOALTODAY";
         } else {
           pill.className = "conn-pill usb";
-          txt.textContent = "USB · GP-200";
+          txt.textContent = M.dev?.formatCode >= 0x200 ? "USB · STOCK 1.8" : "USB · GP-200";
         }
       } else if (M.transport === "bt") {
         pill.className = "conn-pill bt";
@@ -7727,16 +7742,16 @@
       } else if (M.transport === "wifi" || M.transport === "demo") {
         if (M.dev?.connected && prof === "gpforge") {
           pill.className = "conn-pill gpforge";
-          txt.textContent = "GP FORGE";
+          txt.textContent = `GP FORGE ${fwVer || ""}`.trim();
         } else if (M.dev?.connected && prof === "gpsnap") {
           pill.className = "conn-pill gpsnap";
-          txt.textContent = "GP-SNAP";
+          txt.textContent = `GP-SNAP ${fwVer ? "v" + fwVer : ""}`.trim();
         } else if (M.dev?.connected && prof === "goaltoday") {
           pill.className = "conn-pill live";
-          txt.textContent = "GOALTODAY";
+          txt.textContent = fwVer && fwVer !== "MX42" ? `GOALTODAY ${fwVer}` : "GOALTODAY";
         } else if (M.dev?.connected && prof === "stock") {
           pill.className = "conn-pill live";
-          txt.textContent = "GP-200 STOCK";
+          txt.textContent = M.dev?.formatCode >= 0x200 ? "STOCK 1.8" : "GP-200 STOCK";
         } else {
           pill.className = "conn-pill live";
           txt.textContent = M.dev?.connected ? "PC WI-FI" : "PC (SIN GP)";
@@ -7744,6 +7759,10 @@
       } else {
         pill.className = "conn-pill offline";
         txt.textContent = "OFFLINE";
+      }
+      // On Stock / GP-Snap, ensure converter stays on SnapTone mode (A2 Lite 32-slot option is hidden)
+      if ((prof === "stock" || prof === "gpsnap") && document.querySelector('#mConvModeBar [data-cmode="a2lite"].active')) {
+        document.querySelector('#mConvModeBar [data-cmode="snaptone"]')?.click();
       }
 
       const off = isOffline();
@@ -8869,40 +8888,63 @@
     }
 
     async function loadMobileNamLibrary() {
-      const box = $("mNamLibList"), hint = $("mNamLibHint");
+      const box = $("mNamLibList"), hint = $("mNamLibHint"), title = $("mNamLibTitle");
       if (!box) return;
-      if (!isPcConnected()) {
-        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Conectate a tu PC por Wi-Fi para ver tus archivos <code>.nam</code> locales.</div>`;
-        return;
-      }
-      try {
-        const res = await api("/api/nam/library", { timeout: 6000 });
-        const files = res.files || [];
-        if (hint) hint.textContent = files.length ? `${files.length} captura(s) .nam en tu PC listas para cargar.` : "Carpeta nam-library vacía. Descargá amplis desde TONE3000.";
-        box.innerHTML = "";
-        if (!files.length) {
-          box.innerHTML = `<div class="hint" style="padding:6px 2px;">Sin archivos .nam locales todavía.</div>`;
+      const items = [];
+      if (isPcConnected()) {
+        if (title) title.textContent = "BIBLIOTECA .NAM EN TU PC";
+        try {
+          const res = await api("/api/nam/library", { timeout: 6000 });
+          (res.files || []).forEach((f) => items.push({ ...f, source: "pc", kind: "nam" }));
+        } catch (e) {
+          box.innerHTML = `<div class="hint">No se pudo leer biblioteca NAM (${esc(e.message)}).</div>`;
           return;
         }
-        files.forEach((f) => {
-          const item = document.createElement("div");
-          item.className = "off-item";
-          item.innerHTML = `
-            <div class="off-item-top">
-              <div style="min-width:0;flex:1;">
-                <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
-                <div class="off-item-meta">${esc(f.detail || f.architecture || "NAM")} · ${(Math.round((f.size || 0) / 1024))} KB</div>
-              </div>
-              <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} GP-200</button>
+      } else if (HAS_ANDROID && window.GP200Android?.listImportedAssets) {
+        if (title) title.textContent = "BIBLIOTECA EN ESTE TELÉFONO (.NAM / .CLO)";
+        try {
+          const nams = JSON.parse(window.GP200Android.listImportedAssets("nam") || "[]");
+          nams.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", kind: "nam", detail: "NAM local" }));
+          const sts = JSON.parse(window.GP200Android.listImportedAssets("snaptone") || "[]");
+          sts.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", kind: "snaptone", detail: "SnapTone .clo" }));
+        } catch (_) {}
+      } else {
+        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Conectate a tu PC por Wi-Fi o abrí archivos <code>.nam</code> / <code>.clo</code> en Android para ver tu biblioteca local.</div>`;
+        return;
+      }
+
+      if (hint) {
+        hint.textContent = items.length
+          ? `${items.length} captura(s) listas para flashear en 1 toque.`
+          : "Sin capturas locales todavía. Importá un .nam/.clo desde WhatsApp/Archivos o bajá desde TONE3000.";
+      }
+      box.innerHTML = "";
+      if (!items.length) {
+        box.innerHTML = `<div class="hint" style="padding:6px 2px;">Sin archivos locales todavía.</div>`;
+        return;
+      }
+      items.forEach((f) => {
+        const item = document.createElement("div");
+        item.className = "off-item";
+        const isSt = f.kind === "snaptone" || /\.(clo|snt|snaptone)$/i.test(f.filename || "");
+        item.innerHTML = `
+          <div class="off-item-top">
+            <div style="min-width:0;flex:1;">
+              <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
+              <div class="off-item-meta">${esc(f.detail || f.architecture || (isSt ? "SnapTone" : "NAM"))} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
             </div>
-          `;
-          item.querySelector("button").addEventListener("click", async () => {
+            <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} ${isSt ? "SnapTone" : "GP-200"}</button>
+          </div>
+        `;
+        item.querySelector("button").addEventListener("click", async () => {
+          if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para cargar esta captura.", true);
+          const nm = sanitizeName(f.suggestedName || f.filename).slice(0, isSt ? 15 : 16);
+          if (f.source === "pc") {
             const freeSlot = (M.namSlots || []).find((s) => !s.used);
             const defSlot = freeSlot ? (freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
             const pick = prompt(`¿En qué slot NAM (1–32) querés cargar "${f.suggestedName || f.filename}"?`, String(defSlot + 1));
             if (pick === null) return;
             const slotIdx = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
-            const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
             toast(`Subiendo '${nm}' a NAM ${String(slotIdx + 1).padStart(2, "0")}...`);
             try {
               await api("/api/nam/library/upload-to-device", { method: "POST", body: { filename: f.filename, slot: slotIdx, name: nm }, timeout: 35000 });
@@ -8910,12 +8952,44 @@
               toast(`✓ '${nm}' cargado en NAM ${String(slotIdx + 1).padStart(2, "0")}!`);
               await initT3kSlots(true);
             } catch (e) { toast(e.message, true); }
-          });
-          box.appendChild(item);
+            return;
+          }
+          // Phone-local asset over USB-C OTG
+          const b64 = window.GP200Android.readImportedAssetBase64(isSt ? "snaptone" : "nam", f.filename);
+          if (!b64) return toast("No se pudo leer el archivo local.", true);
+          if (isSt) {
+            const pick = prompt(`¿En qué slot SnapTone (1–5 AMP, 6–10 DST) cargar "${nm}"?`, "1");
+            if (pick === null) return;
+            const slotIdx = Math.max(0, Math.min(9, (parseInt(pick, 10) || 1) - 1));
+            toast(`Subiendo SnapTone '${nm}' al slot ${slotIdx + 1}...`);
+            try {
+              await api("/api/snaptone/upload", { method: "POST", body: { slot: slotIdx, name: nm, blobBase64: b64 }, timeout: 45000 });
+              haptic();
+              toast(`✓ SnapTone '${nm}' cargado en slot ${slotIdx + 1}!`);
+            } catch (e) { toast(e.message, true); }
+          } else {
+            const prof = getMobileFwProfile();
+            if (prof === "stock" || prof === "gpsnap") {
+              toast("Tu firmware no tiene 32 slots NAM A2 Lite: abrí la pestaña Conversor para pasarlo a SnapTone (.clo).");
+              document.querySelector('#mGearSubTabs [data-tsub="conv"]')?.click();
+              return;
+            }
+            const freeSlot = (M.namSlots || []).find((s) => !s.used);
+            const defSlot = freeSlot ? (freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
+            const pick = prompt(`¿En qué slot NAM (1–32) querés cargar "${nm}"?`, String(defSlot + 1));
+            if (pick === null) return;
+            const slotIdx = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
+            toast(`Subiendo '${nm}' a NAM ${String(slotIdx + 1).padStart(2, "0")}...`);
+            try {
+              await api("/api/nam/upload", { method: "POST", body: { slot: slotIdx, name: nm, contentBase64: b64 }, timeout: 45000 });
+              haptic();
+              toast(`✓ '${nm}' cargado en NAM ${String(slotIdx + 1).padStart(2, "0")}!`);
+              await initT3kSlots(true);
+            } catch (e) { toast(e.message, true); }
+          }
         });
-      } catch (e) {
-        box.innerHTML = `<div class="hint">No se pudo leer biblioteca NAM (${esc(e.message)}).</div>`;
-      }
+        box.appendChild(item);
+      });
     }
 
     function renderLoadedIrGrid() {
@@ -9053,51 +9127,73 @@
     async function loadMobileIrLibrary() {
       const box = $("mIrLibList"), hint = $("mIrLibHint");
       if (!box) return;
-      if (!isPcConnected()) {
-        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Conectate a tu PC por Wi-Fi para ver tus impulsos <code>.wav</code> locales.</div>`;
-        return;
-      }
-      try {
-        const res = await api("/api/ir/library", { timeout: 6000 });
-        const files = res.files || [];
-        if (hint) hint.textContent = files.length ? `${files.length} archivo(s) IR .wav en tu PC.` : "Sin archivos .wav en ir-library todavía. Podés subir desde el celu arriba.";
-        box.innerHTML = "";
-        if (!files.length) {
-          box.innerHTML = `<div class="hint" style="padding:6px 2px;">Carpeta ir-library vacía.</div>`;
+      let files = [];
+      let source = "pc";
+      if (isPcConnected()) {
+        try {
+          const res = await api("/api/ir/library", { timeout: 6000 });
+          files = res.files || [];
+        } catch (e) {
+          box.innerHTML = `<div class="hint">No se pudo leer biblioteca IR (${esc(e.message)}).</div>`;
           return;
         }
-        files.forEach((f) => {
-          const item = document.createElement("div");
-          item.className = "off-item";
-          item.innerHTML = `
-            <div class="off-item-top">
-              <div style="min-width:0;flex:1;">
-                <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
-                <div class="off-item-meta">IR .wav · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
-              </div>
-              <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} GP-200</button>
-            </div>
-          `;
-          item.querySelector("button").addEventListener("click", async () => {
-            const freeSlot = (M.irSlots || []).find((s) => !s.used);
-            const defSlot = freeSlot ? Number(freeSlot.slot ?? 0) : 0;
-            const pick = prompt(`¿En qué slot User IR (1–20) querés cargar "${f.suggestedName || f.filename}"?`, String(defSlot + 1));
-            if (pick === null) return;
-            const slotIdx = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
-            const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
-            toast(`Subiendo IR '${nm}' a IR ${String(slotIdx + 1).padStart(2, "0")}...`);
-            try {
-              await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: f.filename, slot: slotIdx, name: nm }, timeout: 25000 });
-              haptic();
-              toast(`✓ '${nm}' cargado en IR ${String(slotIdx + 1).padStart(2, "0")}!`);
-              await loadLoadedIrSlots(true);
-            } catch (e) { toast(e.message, true); }
-          });
-          box.appendChild(item);
-        });
-      } catch (e) {
-        box.innerHTML = `<div class="hint">No se pudo leer biblioteca IR (${esc(e.message)}).</div>`;
+      } else if (HAS_ANDROID && window.GP200Android?.listImportedAssets) {
+        source = "phone";
+        try {
+          const rawList = JSON.parse(window.GP200Android.listImportedAssets("ir") || "[]");
+          files = rawList.map((f) => ({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size }));
+        } catch (_) {}
+      } else {
+        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Conectate a tu PC por Wi-Fi o importá impulsos <code>.wav</code> en Android para ver tu biblioteca local.</div>`;
+        return;
       }
+
+      if (hint) {
+        hint.textContent = files.length
+          ? `${files.length} archivo(s) IR .wav en ${source === "phone" ? "este teléfono" : "tu PC"}.`
+          : "Sin archivos .wav locales todavía. Importá desde Archivos/WhatsApp o bajá desde TONE3000.";
+      }
+      box.innerHTML = "";
+      if (!files.length) {
+        box.innerHTML = `<div class="hint" style="padding:6px 2px;">Carpeta ir-library vacía.</div>`;
+        return;
+      }
+      files.forEach((f) => {
+        const item = document.createElement("div");
+        item.className = "off-item";
+        item.innerHTML = `
+          <div class="off-item-top">
+            <div style="min-width:0;flex:1;">
+              <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
+              <div class="off-item-meta">IR .wav · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
+            </div>
+            <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} GP-200</button>
+          </div>
+        `;
+        item.querySelector("button").addEventListener("click", async () => {
+          if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para cargar este IR.", true);
+          const freeSlot = (M.irSlots || []).find((s) => !s.used);
+          const defSlot = freeSlot ? Number(freeSlot.slot ?? 0) : 0;
+          const pick = prompt(`¿En qué slot User IR (1–20) querés cargar "${f.suggestedName || f.filename}"?`, String(defSlot + 1));
+          if (pick === null) return;
+          const slotIdx = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
+          const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
+          toast(`Subiendo IR '${nm}' a IR ${String(slotIdx + 1).padStart(2, "0")}...`);
+          try {
+            if (source === "pc") {
+              await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: f.filename, slot: slotIdx, name: nm }, timeout: 25000 });
+            } else {
+              const b64 = window.GP200Android.readImportedAssetBase64("ir", f.filename);
+              if (!b64) throw new Error("No se pudo leer el archivo IR local.");
+              await api("/api/ir/upload", { method: "POST", body: { slot: slotIdx, name: nm, contentBase64: b64 }, timeout: 30000 });
+            }
+            haptic();
+            toast(`✓ '${nm}' cargado en IR ${String(slotIdx + 1).padStart(2, "0")}!`);
+            await loadLoadedIrSlots(true);
+          } catch (e) { toast(e.message, true); }
+        });
+        box.appendChild(item);
+      });
     }
 
     async function initT3kSlots(refreshCat = false) {
@@ -12366,10 +12462,32 @@
       } catch (err) { toast(err.message, true); }
     });
     $("mBtnNamBackupAll")?.addEventListener("click", async () => {
-      if (!isPcConnected()) return toast("Conectate a tu PC con la GP-200 para respaldar los NAM.", true);
+      if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para respaldar los NAM.", true);
       const btn = $("mBtnNamBackupAll");
       btn.disabled = true;
       try {
+        if (M.transport === "usb") {
+          if (!Array.isArray(M.namSlots) || !M.namSlots.length) {
+            const r = await api("/api/nam/slots", { timeout: 12000 });
+            M.namSlots = r.slots || [];
+          }
+          const usedSlots = (M.namSlots || []).filter((s) => s.used).map((s) => Number(s.index ?? s.slot));
+          if (!usedSlots.length) return toast("No hay capturas NAM instaladas en la GP-200.", true);
+          toast(`Leyendo y empaquetando ${usedSlots.length} NAM(s) desde tu GP-200 por USB-C...`);
+          const res = await api("/api/share/bundle", {
+            method: "POST",
+            body: { kind: "captures", slots: usedSlots, files: [], snaptoneFiles: [] },
+            timeout: 120000,
+          });
+          if (res?.base64 && HAS_ANDROID && window.GP200Android?.shareFileBase64) {
+            window.GP200Android.shareFileBase64(res.filename || "GP200-NAM-Backup.zip", res.mime || "application/zip", res.base64);
+            haptic();
+            toast(`✓ Backup de ${usedSlots.length} NAMs listo (${res.filename || "ZIP"})`);
+          } else {
+            throw new Error("No se pudo generar el archivo ZIP de respaldo.");
+          }
+          return;
+        }
         toast("Leyendo y respaldando todos los NAM de la GP-200...");
         const res = await api("/api/nam/backup-all", { method: "POST", body: {}, timeout: 60000 });
         if (!res.count) return toast("No hay NAMs instalados en la GP-200.", true);
@@ -14399,27 +14517,78 @@
       }
       $("mVaultSearch")?.addEventListener("input", renderMobileVaultCard);
       $("mBtnVaultShare")?.addEventListener("click", () => { haptic(); openMultiShare("universal"); });
+      let _mVaultCancel = false;
+      $("mBtnVaultCancel")?.addEventListener("click", () => {
+        _mVaultCancel = true;
+        const pt = $("mVaultProgText");
+        if (pt) pt.textContent = "Cancelando al terminar el bloque actual...";
+      });
       $("mBtnVaultSync")?.addEventListener("click", async () => {
         if (!HAS_ANDROID || !window.GP200Android?.vaultSaveItem) {
           return toast("Disponible en el APK nativo de Android", true);
         }
         const btn = $("mBtnVaultSync");
+        const cBtn = $("mBtnVaultCancel");
+        const pWrap = $("mVaultProgWrap");
+        const pFill = $("mVaultProgFill");
+        const pText = $("mVaultProgText");
+        _mVaultCancel = false;
         if (btn) { btn.disabled = true; btn.textContent = "Sincronizando..."; }
+        cBtn?.classList.remove("hidden");
+        pWrap?.classList.remove("hidden");
+        const setProg = (pct, txt) => {
+          if (pFill) pFill.style.width = `${Math.max(3, Math.min(100, Math.round(pct)))}%`;
+          if (pText) pText.textContent = txt;
+        };
         try {
           if (M.transport === "usb") {
-            toast("Guardando presets, escenas y NAMs desde tu GP-200 por USB-C...");
-            const r = await api("/api/vault/sync", { method: "POST", body: { start: 0, count: 256, includeScenes: true, includeNams: true }, timeout: 240000 });
-            renderMobileVaultCard();
+            const CHUNK = 16;
+            const TOTAL = 256;
+            let doneP = 0, totalSc = 0, totalN = 0;
+            for (let start = 0; start < TOTAL; start += CHUNK) {
+              if (_mVaultCancel) break;
+              const count = Math.min(CHUNK, TOTAL - start);
+              const isLast = (start + count) >= TOTAL;
+              setProg((start / TOTAL) * 100, isLast
+                ? `USB-C · Presets ${start + 1}–${start + count}/${TOTAL} + NAMs...`
+                : `USB-C · Presets ${start + 1}–${start + count}/${TOTAL} (con escenas)...`);
+              const r = await api("/api/vault/sync", {
+                method: "POST",
+                body: { start, count, includeScenes: true, includeNams: isLast },
+                timeout: 90000,
+              });
+              doneP = start + count;
+              totalSc += Number(r.scenesCount || 0);
+              if (isLast) totalN = Number(r.namCount || 0);
+              setProg((doneP / TOTAL) * 100, `${doneP} / ${TOTAL} presets guardados`);
+              renderMobileVaultCard();
+            }
             haptic();
-            toast(`✓ Guardados ${r.presetCount || 0} presets, ${r.scenesCount || 0} escenas y ${r.namCount || 0} NAMs en el teléfono`);
+            if (_mVaultCancel) {
+              toast(`Sincronización detenida (${doneP}/${TOTAL} presets guardados)`);
+            } else {
+              setProg(100, `✓ Completo · ${doneP} presets · ${totalSc} escenas · ${totalN} NAMs`);
+              toast(`✓ Guardados ${doneP} presets, ${totalSc} escenas y ${totalN} NAMs en el teléfono`);
+            }
           } else if (isPcConnected() && M.transport !== "demo") {
-            toast("Sincronizando tu Bóveda GP-200 desde la PC al teléfono...");
+            setProg(4, "Consultando Bóveda de la PC...");
             let vs = await api("/api/vault/status", { timeout: 8000 });
             if (!vs.presetCount) {
-              vs = await api("/api/vault/sync", { method: "POST", body: { start: 0, count: 256, includeScenes: true, includeNams: true }, timeout: 240000 });
+              for (let start = 0; start < 256; start += 32) {
+                if (_mVaultCancel) break;
+                const isLast = (start + 32) >= 256;
+                setProg((start / 256) * 45, `PC leyendo GP-200: ${start + 1}–${start + 32}/256...`);
+                vs = await api("/api/vault/sync", { method: "POST", body: { start, count: 32, includeScenes: true, includeNams: isLast }, timeout: 90000 });
+              }
             }
-            let savedP = 0, savedN = 0, savedI = 0;
-            for (const p of (vs.presets || [])) {
+            const plist = vs.presets || [];
+            const nlist = vs.nams || [];
+            const irLib = await api("/api/ir/library", { timeout: 8000 }).catch(() => ({ files: [] }));
+            const irlist = (irLib.files || []).slice(0, 60);
+            const totalItems = Math.max(1, plist.length + nlist.length + irlist.length);
+            let doneItems = 0, savedP = 0, savedN = 0, savedI = 0;
+            for (const p of plist) {
+              if (_mVaultCancel) break;
               try {
                 const it = await api(`/api/vault/item?cat=presets&key=${p.slot}`, { timeout: 8000 });
                 if (it?.base64) { window.GP200Android.vaultSaveItem("presets", String(p.slot), p.name, it.base64); savedP++; }
@@ -14428,30 +14597,48 @@
                   if (sc?.base64) window.GP200Android.vaultSaveItem("scenes", String(p.slot), p.name, sc.base64);
                 }
               } catch (_) {}
+              doneItems++;
+              if (doneItems % 8 === 0 || doneItems === plist.length) {
+                setProg((doneItems / totalItems) * 100, `Copiando presets al teléfono: ${savedP}/${plist.length}...`);
+              }
             }
-            for (const n of (vs.nams || [])) {
+            for (const n of nlist) {
+              if (_mVaultCancel) break;
               try {
                 const it = await api(`/api/vault/item?cat=nams&key=${n.slot}`, { timeout: 8000 });
                 if (it?.base64) { window.GP200Android.vaultSaveItem("nams", String(n.slot), n.name, it.base64); savedN++; }
               } catch (_) {}
+              doneItems++;
+              setProg((doneItems / totalItems) * 100, `Copiando NAMs: ${savedN}/${nlist.length}...`);
             }
-            const irLib = await api("/api/ir/library", { timeout: 8000 }).catch(() => ({ files: [] }));
-            for (const f of (irLib.files || []).slice(0, 60)) {
+            for (const f of irlist) {
+              if (_mVaultCancel) break;
               try {
                 const it = await api(`/api/vault/item?cat=irs&key=${encodeURIComponent(f.filename)}`, { timeout: 8000 });
                 if (it?.base64) { window.GP200Android.vaultSaveItem("irs", f.filename, f.suggestedName || f.filename, it.base64); savedI++; }
               } catch (_) {}
+              doneItems++;
+              if (doneItems % 5 === 0 || doneItems === totalItems) {
+                setProg((doneItems / totalItems) * 100, `Copiando IRs: ${savedI}/${irlist.length}...`);
+              }
             }
             renderMobileVaultCard();
             haptic();
-            toast(`✓ Guardado en teléfono: ${savedP} presets · ${savedN} NAMs · ${savedI} IRs`);
+            if (_mVaultCancel) {
+              toast(`Sincronización detenida (${savedP} presets · ${savedN} NAMs · ${savedI} IRs)`);
+            } else {
+              setProg(100, `✓ Guardado: ${savedP} presets · ${savedN} NAMs · ${savedI} IRs`);
+              toast(`✓ Guardado en teléfono: ${savedP} presets · ${savedN} NAMs · ${savedI} IRs`);
+            }
           } else {
             toast("Conectá tu GP-200 por USB-C o a tu PC por Wi-Fi para sincronizar la Bóveda", true);
           }
         } catch (err) {
           toast(err.message || "Error sincronizando Bóveda", true);
         } finally {
-          if (btn) { btn.disabled = false; btn.textContent = "↻ Sincronizar mi GP-200"; }
+          if (btn) { btn.disabled = false; btn.textContent = "↻ Sincronizar GP-200"; }
+          cBtn?.classList.add("hidden");
+          setTimeout(() => pWrap?.classList.add("hidden"), 1800);
         }
       });
       setTimeout(renderMobileVaultCard, 900);

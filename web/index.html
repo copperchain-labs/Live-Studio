@@ -937,7 +937,7 @@
           </div>
         </div>
 
-        <div class="glass-card nam-section-card">
+        <div class="glass-card nam-section-card" id="pcNam32Card">
           <div class="card-head" style="margin-bottom:0;flex-wrap:wrap;gap:10px;">
             <div>
               <h2>Slots NAM en la GP-200 <span class="badge-v08">v0.8</span></h2>
@@ -1118,8 +1118,15 @@
           <div class="row-gap" style="flex-wrap:wrap;">
             <input type="text" id="pcVaultSearch" class="pp-search" placeholder="Buscar en tu GP-200 guardada..." style="width:210px;">
             <button type="button" class="btn btn-primary btn-sm" id="btnPcVaultSync">↻ Sincronizar mi GP-200</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcVaultCancel">✕ Cancelar</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btnPcVaultShare">Compartir guardados</button>
           </div>
+        </div>
+        <div id="pcVaultProgWrap" class="hidden" style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px;">
+          <div style="height:7px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
+            <div id="pcVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .22s;"></div>
+          </div>
+          <div class="hint" id="pcVaultProgText" style="font-size:12px;font-weight:700;">Preparando sincronización...</div>
         </div>
         <div class="pc-vault-grid" id="pcVaultGrid"></div>
       </div>

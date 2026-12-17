@@ -53,8 +53,10 @@ class Gp200Device:
         self.connected = False
         self.dev_path: str | None = None
         self.format_code: int = 0
+        self.identity_hex: str = ""
         self.capabilities: int = 0
         self.cap_list: list[str] = []
+        self.mxe_info: dict | None = None
         self.gpforge_info: dict | None = None
         self._tuner_until: float = 0.0
         self.gpsnap_info: dict | None = None
@@ -473,53 +475,91 @@ class Gp200Device:
     def connect(self) -> dict:
         with self.midi.lock:
             self.dev_path = self.midi.open(force=True)
-            # 1. Identity
+            # 1. Identity (0x2001) — capture 4-byte hardware/fw identity tag
+            self.identity_hex = ""
             id_frames = build_read_request("identity")
-            self.midi.exchange_frames(id_frames, match_fn=lambda rs: any(t == 0x2001 for t, _ in rs), timeout=2.0)
-            # 2. Global state
+            id_recs = self.midi.exchange_frames(id_frames, match_fn=lambda rs: any(t == 0x2001 for t, _ in rs), timeout=2.0)
+            for rt, rv in (id_recs or []):
+                if rt == 0x2001 and rv:
+                    self.identity_hex = rv.hex()
+                    break
+            # 2. Global state (format_code 0x0200 on V1.8.x, current slot, auto cab match)
             self.format_code, cur_slot, self.auto_cab_match = self._read_global_state()
-            # 3. MXE1 Probe (Goaltoday MX42/MX43 & GP Forge)
+            # 3. Clean reset of ALL mod states before multi-attempt probing
             self.capabilities = 0
             self.cap_list = []
+            self.mxe_info = None
             self.gpforge_info = None
             self.gpsnap_info = None
             self.gpsnap_settings = None
             self.gpsnap_guests = []
+            self.gpsnap_guests_by_block = {}
             self.gpsnap_scene_mode = False
             self.gpsnap_active_scene = None
-            try:
-                st, _, _, _, p = self.midi.mxe_request(0, 0, timeout=0.12)
-                if st == 0 and len(p) == 32:
-                    ver, flags, nam_slots, fsw, scene_bytes, chunk, families, layout_id = struct.unpack("<8I", p)
-                    if ver == 1 and layout_id == 0x3149584D:
-                        self.capabilities = flags
-                        self.max_chunk = chunk
-                        self.cap_list = [name for bit, name in CAP_FLAGS.items() if flags & bit]
-            except Exception:
-                pass
+            self.gpsnap_scenes_cache = None
+            self._gpsnap_dirty_scenes = False
+            self.nam_slots_cache = []
+            self.user_ir_cache = []
+            self.last_branch_pan = None
 
-            # 3a. GP Forge MXE1 service 0x47 ("GPF1") probe — replies in ~3ms on GP Forge or rejects immediately on Goaltoday
-            if self.capabilities:
+            # 3a. Goaltoday MXE1 / GP Forge probe (2 attempts on timeout or BUSY status=4)
+            for attempt_timeout in (0.22, 0.34):
                 try:
-                    st_gpf, _, _, _, p_gpf = self.midi.mxe_request(0x47, 0, timeout=0.10)
-                    if st_gpf == 0 and len(p_gpf) >= 20 and struct.unpack_from("<I", p_gpf, 0)[0] == 0x31465047:
-                        gpf_ver = int(struct.unpack_from("<I", p_gpf, 4)[0])
-                        gpf_dsp = int(struct.unpack_from("<I", p_gpf, 16)[0])
-                        self.gpforge_info = {"version": gpf_ver, "dspPermille": gpf_dsp}
-                        self.catalog.load_gpforge_overlay(True)
-                    else:
-                        self.catalog.load_gpforge_overlay(False)
+                    st, _, _, _, p = self.midi.mxe_request(0, 0, timeout=attempt_timeout)
+                    if st == 0 and len(p) >= 32:
+                        ver, flags, nam_slots, fsw, scene_bytes, chunk, families, layout_id = struct.unpack_from("<8I", p, 0)
+                        if ver == 1 and layout_id == 0x3149584D:
+                            self.capabilities = flags
+                            self.max_chunk = chunk if 64 <= chunk <= 1024 else 1024
+                            self.cap_list = [name for bit, name in CAP_FLAGS.items() if flags & bit]
+                            self.mxe_info = {
+                                "version": int(ver),
+                                "namSlots": int(nam_slots),
+                                "footswitches": int(fsw),
+                                "sceneBytes": int(scene_bytes),
+                                "maxChunk": int(self.max_chunk),
+                                "families": int(families),
+                                "modVersion": self._infer_goaltoday_version(flags),
+                            }
+                            break
+                    elif st is not None and st != 4:
+                        break
                 except Exception:
-                    self.catalog.load_gpforge_overlay(False)
+                    pass
+                time.sleep(0.05)
+
+            # 3b. GP Forge MXE1 service 0x47 ("GPF1") probe (2 attempts on timeout or BUSY)
+            if self.capabilities:
+                gpf_detected = False
+                for attempt_timeout in (0.18, 0.28):
+                    try:
+                        st_gpf, _, _, _, p_gpf = self.midi.mxe_request(0x47, 0, timeout=attempt_timeout)
+                        if st_gpf == 0 and len(p_gpf) >= 20 and struct.unpack_from("<I", p_gpf, 0)[0] == 0x31465047:
+                            gpf_ver = int(struct.unpack_from("<I", p_gpf, 4)[0])
+                            gpf_dsp = int(struct.unpack_from("<I", p_gpf, 16)[0])
+                            self.gpforge_info = {"version": gpf_ver, "dspPermille": gpf_dsp}
+                            gpf_detected = True
+                            break
+                        elif st_gpf is not None and st_gpf != 4:
+                            break
+                    except Exception:
+                        pass
+                    time.sleep(0.04)
+                self.catalog.load_gpforge_overlay(gpf_detected)
             else:
                 self.catalog.load_gpforge_overlay(False)
 
-            # 3b. GP-Snap (Groove Gurus 0x200C) probe — only if not Goaltoday MX42 (zero overhead on Goaltoday!)
+            # 3c. GP-Snap (Groove Gurus 0x200C) probe — only if not MXE1 (2 attempts on timeout)
             if not self.capabilities:
                 try:
                     from . import gpsnap as gpsnap_mod
 
-                    info = gpsnap_mod.probe_hello(self.midi, timeout=0.12)
+                    info = None
+                    for attempt_timeout in (0.22, 0.34):
+                        info = gpsnap_mod.probe_hello(self.midi, timeout=attempt_timeout)
+                        if info:
+                            break
+                        time.sleep(0.05)
                     if info:
                         self.gpsnap_info = info
                         self.gpsnap_settings = gpsnap_mod.read_settings(self.midi)
@@ -727,6 +767,16 @@ class Gp200Device:
         payload["uiRevision"] = self.ui_revision
         return payload
 
+    @staticmethod
+    def _infer_goaltoday_version(flags: int) -> str:
+        if flags & 8192:
+            return "0.8.1+"
+        if flags & 4096:
+            return "0.8.0"
+        if flags & 512:
+            return "0.7.x"
+        return "MX42"
+
     def _firmware_profile(self) -> str:
         if self.offline_mode:
             return "offline"
@@ -738,16 +788,30 @@ class Gp200Device:
             return "gpsnap"
         return "stock"
 
-    def _firmware_mode_label(self) -> str:
+    def _firmware_mod_version(self) -> str:
         if self.gpforge_info:
             v = int(self.gpforge_info.get("version") or 0)
-            vtxt = f"g0.{v // 100}.{v % 100}" if v >= 100 else (f"v{v}" if v else "v4")
+            return f"g0.{v // 100}.{v % 100}" if v >= 100 else (f"v{v}" if v else "v4")
+        if self.capabilities:
+            return self._infer_goaltoday_version(self.capabilities)
+        if self.gpsnap_info:
+            return str(self.gpsnap_info.get("version") or "1.0.0")
+        if self.format_code >= 0x0200:
+            return "V1.8.x"
+        return ""
+
+    def _firmware_mode_label(self) -> str:
+        if self.gpforge_info:
+            vtxt = self._firmware_mod_version()
             return f"GP Forge ({vtxt} · MX42)"
         if self.capabilities:
-            return "Mod Goaltoday (MX42)"
+            gv = self._infer_goaltoday_version(self.capabilities)
+            return f"Mod Goaltoday v{gv} (MX42)" if gv != "MX42" else "Mod Goaltoday (MX42)"
         if self.gpsnap_info:
             ver = self.gpsnap_info.get("version") or "1.0.0"
             return f"GP-Snap v{ver} (Groove Gurus)"
+        if self.format_code >= 0x0200:
+            return "Valeton GP-200 Stock (V1.8.x)"
         return "Stock Valeton"
 
     def _build_state_payload(
@@ -799,6 +863,10 @@ class Gp200Device:
             "offlineFilename": None,
             "devicePath": self.dev_path,
             "fwProfile": self._firmware_profile(),
+            "fwModVersion": self._firmware_mod_version(),
+            "formatCode": self.format_code,
+            "identityHex": self.identity_hex,
+            "mxeInfo": self.mxe_info,
             "isCustomFirmware": (self.capabilities != 0) or bool(self.gpsnap_info),
             "firmwareMode": self._firmware_mode_label(),
             "activeModProfile": self.catalog.active_mod_profile,
@@ -3122,6 +3190,10 @@ class Gp200Device:
             parsed["system"] = {
                 "devPath": self.dev_path or "",
                 "fwProfile": self._firmware_profile(),
+                "fwModVersion": self._firmware_mod_version(),
+                "formatCode": self.format_code,
+                "identityHex": self.identity_hex,
+                "mxeInfo": self.mxe_info,
                 "firmwareMode": self._firmware_mode_label(),
                 "gpsnap": self.gpsnap_info,
                 "gpsnapSettings": self.gpsnap_settings,
@@ -5344,6 +5416,14 @@ class Gp200Device:
                         with open(os.path.join(s_dir, f"{s:03d}.gpscene"), "wb") as sf:
                             sf.write(json.dumps(sc_obj, indent=2, ensure_ascii=False).encode("utf-8"))
                         sc_set.add(s)
+                    elif inc_sc:
+                        stale_sc = os.path.join(s_dir, f"{s:03d}.gpscene")
+                        if os.path.isfile(stale_sc):
+                            try:
+                                os.unlink(stale_sc)
+                            except OSError:
+                                pass
+                        sc_set.discard(s)
                 if include_nams and self.supports(512):
                     for ns in range(32):
                         try:
@@ -5352,6 +5432,14 @@ class Gp200Device:
                                 with open(os.path.join(n_dir, f"{ns:02d}.bin"), "wb") as nf:
                                     nf.write(raw)
                                 nam_map[str(ns)] = cur_name
+                            else:
+                                stale_n = os.path.join(n_dir, f"{ns:02d}.bin")
+                                if os.path.isfile(stale_n):
+                                    try:
+                                        os.unlink(stale_n)
+                                    except OSError:
+                                        pass
+                                nam_map.pop(str(ns), None)
                         except Exception:
                             continue
             finally:

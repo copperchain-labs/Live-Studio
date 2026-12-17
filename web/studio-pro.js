@@ -677,8 +677,7 @@
     const namTab = document.querySelector('.tab[data-tab="nam"]');
     namTab?.addEventListener("click", () => {
       setTimeout(() => {
-        const prof = document.body.dataset.fwProfile;
-        const cur = (prof === "stock" || prof === "gpsnap") ? "ir" : (document.getElementById("tab-nam")?.dataset.tonesView || "nam");
+        const cur = document.getElementById("tab-nam")?.dataset.tonesView || "nam";
         setTonesSection(cur, true);
       }, 120);
     });

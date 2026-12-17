@@ -814,24 +814,39 @@ function applyFirmwareProfile(d) {
     statusPill.classList.toggle("is-gpsnap", isLive && prof === "gpsnap");
     statusPill.classList.toggle("is-gpforge", isLive && prof === "gpforge");
     statusPill.classList.toggle("is-offline", isOff);
-    if (prof === "gpforge") statusPill.textContent = "● GP FORGE · MX42";
-    else if (prof === "goaltoday") statusPill.textContent = "● GOALTODAY MX42";
-    else if (prof === "gpsnap") statusPill.textContent = `● GP-SNAP v${d?.gpsnap?.version || "1.0.0"}`;
-    else if (prof === "stock") statusPill.textContent = "● GP-200 · STOCK";
+    if (prof === "gpforge") statusPill.textContent = `● GP FORGE ${d?.fwModVersion || "MX42"}`;
+    else if (prof === "goaltoday") {
+      const gv = d?.fwModVersion && d.fwModVersion !== "MX42" ? ` ${d.fwModVersion}` : " MX42";
+      statusPill.textContent = `● GOALTODAY${gv}`;
+    } else if (prof === "gpsnap") statusPill.textContent = `● GP-SNAP v${d?.gpsnap?.version || "1.0.0"}`;
+    else if (prof === "stock") statusPill.textContent = d?.formatCode >= 0x200 ? "● GP-200 STOCK 1.8" : "● GP-200 STOCK";
     else statusPill.textContent = isOff ? "MODO OFFLINE" : "USB · SIN CONEXIÓN";
   }
 
-  // Adapt left rail NAM/IRs button label & auto-select IRs on Stock / GP-Snap
+  // Adapt left rail NAM/IRs button label & converter options on Stock / GP-Snap (keep SnapTone + Converter + TONE3000!)
+  const isStockLike = prof === "stock" || prof === "gpsnap";
   const namTabSpan = document.querySelector('.tab[data-tab="nam"] > span:not(.tab-badge)');
   if (namTabSpan) {
-    namTabSpan.textContent = (prof === "stock" || prof === "gpsnap") ? "IRs" : "NAM";
+    namTabSpan.textContent = isStockLike ? "Tones" : "NAM";
   }
-  if (prof === "stock" || prof === "gpsnap") {
-    $("dualPanel")?.classList.add("hidden");
-    const tabNam = $("tab-nam");
-    if (tabNam && tabNam.dataset.tonesView !== "ir" && typeof window.setTonesSection === "function") {
-      window.setTonesSection("ir", false);
+  const namSubBtn = document.querySelector('[data-tones-tab="nam"]');
+  if (namSubBtn) {
+    const svg = namSubBtn.querySelector("svg")?.outerHTML || "";
+    namSubBtn.innerHTML = isStockLike
+      ? `${svg} SnapTone &amp; Conversor NAM`
+      : `${svg} NAM (Capturas TONE3000 &amp; 32 Slots)`;
+  }
+  const convModeSel = $("pcConvModeSel");
+  if (convModeSel) {
+    const a2Opt = convModeSel.querySelector('option[value="a2lite"]');
+    if (a2Opt) a2Opt.disabled = isStockLike;
+    if (isStockLike && convModeSel.value === "a2lite") {
+      convModeSel.value = "snaptone";
+      convModeSel.dispatchEvent(new Event("change"));
     }
+  }
+  if (isStockLike) {
+    $("dualPanel")?.classList.add("hidden");
   }
   return prof;
 }
@@ -9863,18 +9878,57 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     } catch (_) {}
   }
   $("pcVaultSearch")?.addEventListener("input", renderPcVaultGrid);
+  let _pcVaultCancel = false;
+  $("btnPcVaultCancel")?.addEventListener("click", () => {
+    _pcVaultCancel = true;
+    const pt = $("pcVaultProgText");
+    if (pt) pt.textContent = "Cancelando al terminar el bloque actual...";
+  });
   $("btnPcVaultSync")?.addEventListener("click", async () => {
     const btn = $("btnPcVaultSync");
-    if (btn) { btn.disabled = true; btn.textContent = "Sincronizando GP-200..."; }
-    toast("Guardando presets, escenas y NAMs de tu GP-200 en la Bóveda offline...", "ok");
+    const cBtn = $("btnPcVaultCancel");
+    const pWrap = $("pcVaultProgWrap");
+    const pFill = $("pcVaultProgFill");
+    const pText = $("pcVaultProgText");
+    _pcVaultCancel = false;
+    if (btn) { btn.disabled = true; btn.textContent = "Sincronizando..."; }
+    cBtn?.classList.remove("hidden");
+    pWrap?.classList.remove("hidden");
+    const CHUNK = 32;
+    const TOTAL = 256;
+    let syncedPresets = 0;
     try {
-      await api("/api/vault/sync", { method: "POST", body: { start: 0, count: 256, includeScenes: true, includeNams: true }, timeout: 240000 });
-      await loadPcVaultStatus();
-      toast("✓ Tu GP-200 quedó guardada para editar y compartir sin pedalera", "ok");
+      for (let start = 0; start < TOTAL; start += CHUNK) {
+        if (_pcVaultCancel) break;
+        const count = Math.min(CHUNK, TOTAL - start);
+        const isLast = (start + count) >= TOTAL;
+        const pct = Math.round((start / TOTAL) * 100);
+        if (pFill) pFill.style.width = `${Math.max(4, pct)}%`;
+        if (pText) pText.textContent = isLast
+          ? `Leyendo presets ${start + 1}–${start + count} de ${TOTAL} + capturas NAM...`
+          : `Leyendo presets ${start + 1}–${start + count} de ${TOTAL} (con escenas)...`;
+        await api("/api/vault/sync", {
+          method: "POST",
+          body: { start, count, includeScenes: true, includeNams: isLast },
+          timeout: 90000,
+        });
+        syncedPresets = start + count;
+        if (pFill) pFill.style.width = `${Math.round((syncedPresets / TOTAL) * 100)}%`;
+        await loadPcVaultStatus();
+      }
+      if (_pcVaultCancel) {
+        toast(`Sincronización detenida (${syncedPresets}/${TOTAL} presets guardados en Bóveda)`, "ok");
+      } else {
+        if (pFill) pFill.style.width = "100%";
+        if (pText) pText.textContent = "✓ Sincronización completa (256 presets + escenas + NAMs)";
+        toast("✓ Tu GP-200 quedó guardada para editar y compartir sin pedalera", "ok");
+      }
     } catch (err) {
       toast(err.message || "Error sincronizando Bóveda", "error");
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "↻ Sincronizar mi GP-200"; }
+      cBtn?.classList.add("hidden");
+      setTimeout(() => pWrap?.classList.add("hidden"), 1800);
     }
   });
   setTimeout(() => void loadPcVaultStatus(), 1100);

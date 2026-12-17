@@ -29,6 +29,8 @@ KNOWN_HASHES = {
 
 GOALTODAY_API = "https://api.github.com/repos/Goaltoday/GP-200-FIRMWARE-MODS/contents"
 GOALTODAY_RAW = "https://raw.githubusercontent.com/Goaltoday/GP-200-FIRMWARE-MODS/main"
+GOALTODAY_WEB = "https://github.com/Goaltoday/GP-200-FIRMWARE-MODS"
+_GOALTODAY_CACHE: tuple[float, dict] | None = None
 VALETON_WPFD_GP200 = (
     "https://www.valeton.net/wp-admin/admin-ajax.php"
     "?juwpfisadmin=false&action=wpfd&task=files.display&view=files&id=131"
@@ -142,8 +144,21 @@ def _http_get_bytes(url: str, timeout: int = 20) -> bytes:
         return out
 
 
-def check_goaltoday_updates() -> dict:
+def check_goaltoday_updates(force: bool = False) -> dict:
+    global _GOALTODAY_CACHE
+    import time
+
     ensure_dirs()
+    now = time.monotonic()
+    if not force and _GOALTODAY_CACHE and (now - _GOALTODAY_CACHE[0]) < 900:
+        cached = json.loads(json.dumps(_GOALTODAY_CACHE[1]))
+        local_names = set(os.listdir(PATCHER_DIR))
+        for p in cached.get("allHtmlTools") or []:
+            p["downloaded"] = p["name"] in local_names
+        if cached.get("latestPatcher"):
+            cached["latestPatcher"]["downloaded"] = cached["latestPatcher"]["name"] in local_names
+        return cached
+
     changelog = ""
     readme_txt = ""
     try:
@@ -165,24 +180,57 @@ def check_goaltoday_updates() -> dict:
                 if it.get("type") == "file" and it["name"].lower().endswith(".html")
             ]
     except Exception:
-        # Fallback if api.github.com is rate-limited (403): extract Custom0.x.x.html & tools from README.md
-        found = sorted(set(re.findall(r"\b(?:Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
-        for name in found:
-            html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
+        # Fallback 1 (no GitHub API rate limit): parse real root file list from github.com repo page
+        try:
+            page_html = _http_get_bytes(GOALTODAY_WEB, timeout=15).decode("utf-8", errors="replace")
+            web_names = sorted(set(re.findall(r"/Goaltoday/GP-200-FIRMWARE-MODS/blob/main/(Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)", page_html)))
+            for name in web_names:
+                html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
+        except Exception:
+            pass
+
+        # Fallback 2: probe highest Custom0.x.y.html versions mentioned in README.md directly on raw.githubusercontent.com
+        if not html_files and readme_txt:
+            vers = sorted(set(re.findall(r"\b(0\.\d+(?:\.\d+)?)\b", readme_txt)), key=_version_tuple, reverse=True)
+            for v in vers[:4]:
+                cand = f"Custom{v}.html"
+                try:
+                    req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/1.9"})
+                    with urllib.request.urlopen(req, timeout=8) as r:
+                        if r.status == 200:
+                            cl = int(r.headers.get("Content-Length") or 0)
+                            html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
+                            break
+                except Exception:
+                    continue
+        if not html_files and readme_txt:
+            found = sorted(set(re.findall(r"\b(?:Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
+            for name in found:
+                html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
+
+    # Never downgrade below a newer Custom*.html already cached locally!
+    local_names = set(os.listdir(PATCHER_DIR))
+    seen_names = {f["name"] for f in html_files}
+    for lname in local_names:
+        if lname.lower().startswith("custom") and lname.lower().endswith(".html") and lname not in seen_names:
+            lp = os.path.join(PATCHER_DIR, lname)
+            html_files.append({"name": lname, "size": os.path.getsize(lp) if os.path.isfile(lp) else 0, "downloadUrl": f"{GOALTODAY_RAW}/{lname}"})
 
     custom_patchers = [f for f in html_files if f["name"].lower().startswith("custom")]
     custom_patchers.sort(
         key=lambda x: tuple(int(n) for n in re.findall(r"\d+", x["name"])) or (0,),
         reverse=True,
     )
-    local_names = set(os.listdir(PATCHER_DIR))
     for p in html_files:
         p["downloaded"] = p["name"] in local_names
-    return {
+    res = {
         "latestPatcher": custom_patchers[0] if custom_patchers else None,
         "allHtmlTools": html_files,
         "changelog": changelog,
     }
+    if custom_patchers:
+        _GOALTODAY_CACHE = (now, json.loads(json.dumps(res)))
+    return res
 
 
 def download_patcher(filename: str) -> dict:
