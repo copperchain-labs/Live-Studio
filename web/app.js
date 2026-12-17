@@ -9878,19 +9878,6 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     }
   });
   setTimeout(() => void loadPcVaultStatus(), 1100);
-  // Copper / Brushed Aluminum metallic finish switcher (PC)
-  function applyPcFinish(fin) {
-    const val = fin === "aluminum" ? "aluminum" : "copper";
-    document.body.classList.toggle("finish-aluminum", val === "aluminum");
-    try { localStorage.setItem("gp200_finish_v1", val); } catch (_) {}
-    document.querySelectorAll("#pcFinishRow [data-finish]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.finish === val);
-    });
-  }
-  applyPcFinish((() => { try { return localStorage.getItem("gp200_finish_v1") || "copper"; } catch (_) { return "copper"; } })());
-  document.querySelectorAll("#pcFinishRow [data-finish]").forEach((b) => {
-    b.addEventListener("click", () => applyPcFinish(b.dataset.finish));
-  });
   $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
 

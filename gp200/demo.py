@@ -169,6 +169,7 @@ class DemoDeviceProxy:
             "revision": 1,
             "stepTicks": 30,
             "bankEditable": True,
+            "lengthEditable": True,
             "voices": list(drum_mod.VOICES),
             "voiceNames": list(drum_mod.VOICE_NAMES),
             "pattern": {
@@ -928,17 +929,20 @@ class DemoDeviceProxy:
         if not target_slots:
             target_slots = [int(self._slot)]
 
+        def _safe_fn(nm: str, fallback: str = "Preset") -> str:
+            return "".join(c if c.isalnum() or c in "_-" else "_" for c in (nm or fallback)).strip("_") or fallback
+
         if k in ("nam", "nams"):
             nam_slots = [s for s in target_slots if 0 <= s < 32 and s in DEMO_NAMS]
             if not nam_slots:
                 raise ValueError("Seleccioná al menos un slot NAM ocupado.")
             if len(nam_slots) == 1:
                 s = nam_slots[0]
-                return f"NAM{s+1:02d}_{DEMO_NAMS[s].replace(' ', '_')}.bin", "application/octet-stream", b"NAM1" + bytes(60), 1
+                return f"NAM{s+1:02d}_{_safe_fn(DEMO_NAMS[s], 'NAM')}.bin", "application/octet-stream", b"NAM1" + bytes(60), 1
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for s in nam_slots:
-                    zf.writestr(f"NAM{s+1:02d}_{DEMO_NAMS[s].replace(' ', '_')}.bin", b"NAM1" + bytes(60))
+                    zf.writestr(f"NAM{s+1:02d}_{_safe_fn(DEMO_NAMS[s], 'NAM')}.bin", b"NAM1" + bytes(60))
             return f"GP200_NAM_{len(nam_slots)}_Capturas.zip", "application/zip", buf.getvalue(), len(nam_slots)
 
         if k in ("scene", "scenes"):
@@ -946,31 +950,56 @@ class DemoDeviceProxy:
                 s = target_slots[0]
                 d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
                 obj = {"format": "gp200-mx42-scene-v1", "presetName": d.name, "slot": s, "demo": True}
-                return f"{slot_label(s)}_{d.name.replace(' ', '_')}.gpscene", "application/json", json.dumps(obj, indent=2).encode("utf-8"), 1
+                return f"{slot_label(s)}_{_safe_fn(d.name)}.gpscene", "application/json", json.dumps(obj, indent=2).encode("utf-8"), 1
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for s in target_slots:
                     d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
                     obj = {"format": "gp200-mx42-scene-v1", "presetName": d.name, "slot": s, "demo": True}
-                    zf.writestr(f"{slot_label(s)}_{d.name.replace(' ', '_')}.gpscene", json.dumps(obj, indent=2).encode("utf-8"))
+                    zf.writestr(f"{slot_label(s)}_{_safe_fn(d.name)}.gpscene", json.dumps(obj, indent=2).encode("utf-8"))
             return f"GP200_Escenas_{len(target_slots)}.zip", "application/zip", buf.getvalue(), len(target_slots)
 
         if len(target_slots) == 1 and not include_scenes:
             s = target_slots[0]
             d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
-            return f"{slot_label(s)}_{d.name.replace(' ', '_')}.prst", "application/octet-stream", d.to_bytes(), 1
+            return f"{slot_label(s)}_{_safe_fn(d.name)}.prst", "application/octet-stream", d.to_bytes(), 1
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for s in target_slots:
                 d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
                 pos = slot_label(s)
-                safe = d.name.replace(" ", "_")
+                safe = _safe_fn(d.name)
                 zf.writestr(f"{pos}_{safe}.prst", d.to_bytes())
                 if include_scenes:
                     zf.writestr(f"{pos}_{safe}.gpscene", json.dumps({"format": "gp200-mx42-scene-v1", "presetName": d.name, "slot": s, "demo": True}).encode("utf-8"))
         zip_name = f"GP200_Banco_{int(banks[0])+1:02d}.zip" if (banks and len(banks) == 1 and not slots) else f"GP200_{len(target_slots)}_Presets.zip"
         return zip_name, "application/zip", buf.getvalue(), len(target_slots)
+
+    def export_scene_bundle(self) -> tuple[str, bytes]:
+        if not self.demo_enabled:
+            return self._real.export_scene_bundle()
+        safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in (self._doc.name or "Preset")).strip("_") or "Preset"
+        obj = {"format": "gp200-mx42-scene-v1", "presetName": self._doc.name, "slot": int(self._slot), "demo": True}
+        return f"{slot_label(int(self._slot))}_{safe}.gpscene", json.dumps(obj, indent=2).encode("utf-8")
+
+    def import_scene_bundle(self, raw: bytes) -> dict:
+        if not self.demo_enabled:
+            return self._real.import_scene_bundle(raw)
+        return {"ok": True, "demo": True, "state": self._build_state()}
+
+    def backup_all_nams(self) -> dict:
+        if not self.demo_enabled:
+            return self._real.backup_all_nams()
+        return {"ok": True, "demo": True, "count": len(DEMO_NAMS), "filename": "GP200_NAM_Demo_Backup.zip"}
+
+    def export_nam_slot(self, slot: int) -> tuple[str, bytes]:
+        if not self.demo_enabled:
+            return self._real.export_nam_slot(slot)
+        idx = int(slot)
+        nm = DEMO_NAMS.get(idx, f"NAM_{idx + 1:02d}")
+        safe = "".join(c if c.isalnum() or c in "_-" else "_" for c in nm).strip("_") or f"NAM_{idx + 1:02d}"
+        return f"NAM{idx + 1:02d}_{safe}.bin", b"NAM1" + bytes(60)
 
     def get_vault_status(self) -> dict:
         if not self.demo_enabled:

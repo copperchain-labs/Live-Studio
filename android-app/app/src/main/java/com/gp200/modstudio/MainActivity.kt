@@ -80,6 +80,9 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 class MainActivity : Activity() {
+    companion object {
+        val vaultMetaLock = Any()
+    }
 
     private lateinit var webView: WebView
     private lateinit var rootContainer: FrameLayout
@@ -2302,18 +2305,18 @@ class MainActivity : Activity() {
             return dir
         }
 
-        private fun vaultLoadMeta(): JSONObject {
+        private fun vaultLoadMeta(): JSONObject = synchronized(vaultMetaLock) {
             val f = File(vaultDir(), "vault-meta.json")
-            return try {
+            try {
                 if (f.isFile) JSONObject(f.readText(Charsets.UTF_8)) else JSONObject()
             } catch (_: Exception) {
                 JSONObject()
             }
         }
 
-        private fun vaultSaveMeta(meta: JSONObject) {
+        private fun vaultSaveMeta(meta: JSONObject) = synchronized(vaultMetaLock) {
             val f = File(vaultDir(), "vault-meta.json")
-            val tmp = File(vaultDir(), "vault-meta.json.tmp")
+            val tmp = File(vaultDir(), "vault-meta.${Thread.currentThread().id}.tmp")
             tmp.writeText(meta.toString(2), Charsets.UTF_8)
             if (f.exists()) f.delete()
             tmp.renameTo(f)
@@ -2449,8 +2452,16 @@ class MainActivity : Activity() {
                     "presets" -> File(vaultDir("presets"), "%03d.prst".format(key.toInt()))
                     "scenes" -> File(vaultDir("scenes"), "%03d.gpscene".format(key.toInt()))
                     "nams" -> File(vaultDir("nams"), "%02d.bin".format(key.toInt()))
-                    "irs" -> File(vaultDir("irs"), key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim())
-                    "namlib" -> File(vaultDir("namlib"), key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim())
+                    "irs" -> {
+                        val safe = File(key).name.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim()
+                        if (safe.isEmpty() || safe == "." || safe == "..") return ""
+                        File(vaultDir("irs"), safe)
+                    }
+                    "namlib" -> {
+                        val safe = File(key).name.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim()
+                        if (safe.isEmpty() || safe == "." || safe == "..") return ""
+                        File(vaultDir("namlib"), safe)
+                    }
                     else -> return ""
                 }
                 if (!f.isFile) "" else Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
@@ -2530,6 +2541,45 @@ class MainActivity : Activity() {
                     }
                     return JSONObject().put("ok", true).put("filename", "GP200_Capturas_${picked.size}.zip").put("mime", "application/zip")
                         .put("count", picked.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)).toString()
+                }
+
+                if (kind == "scene" || kind == "scenes") {
+                    val scSlots = mutableListOf<Int>()
+                    val scSeen = LinkedHashSet<Int>()
+                    val bArr = body.optJSONArray("banks")
+                    if (bArr != null) {
+                        for (i in 0 until bArr.length()) {
+                            val b = bArr.optInt(i, -1)
+                            if (b in 0..63) for (k in 0 until 4) { val s = b * 4 + k; if (scSeen.add(s)) scSlots.add(s) }
+                        }
+                    }
+                    val sArr = body.optJSONArray("slots")
+                    if (sArr != null) {
+                        for (i in 0 until sArr.length()) {
+                            val s = sArr.optInt(i, -1)
+                            if (s in 0..255 && scSeen.add(s)) scSlots.add(s)
+                        }
+                    }
+                    val pickedSc = mutableListOf<Pair<String, ByteArray>>()
+                    for (s in scSlots) {
+                        val sf = File(sDir, "%03d.gpscene".format(s))
+                        if (sf.isFile) {
+                            val nm = names.optString(s.toString(), "Preset").replace(Regex("[^A-Za-z0-9._\\-]"), "_")
+                            pickedSc.add("${vaultSlotLabel(s)}_${nm}.gpscene" to sf.readBytes())
+                        }
+                    }
+                    if (pickedSc.isEmpty()) throw IllegalStateException("No hay escenas guardadas en la Bóveda para los slots elegidos.")
+                    if (pickedSc.size == 1) {
+                        val (fn, raw) = pickedSc[0]
+                        return JSONObject().put("ok", true).put("filename", fn).put("mime", "application/json").put("count", 1)
+                            .put("base64", Base64.encodeToString(raw, Base64.NO_WRAP)).toString()
+                    }
+                    val bos = java.io.ByteArrayOutputStream()
+                    java.util.zip.ZipOutputStream(bos).use { zos ->
+                        for ((fn, raw) in pickedSc) { zos.putNextEntry(java.util.zip.ZipEntry(fn)); zos.write(raw); zos.closeEntry() }
+                    }
+                    return JSONObject().put("ok", true).put("filename", "GP200_Escenas_${pickedSc.size}.zip").put("mime", "application/zip")
+                        .put("count", pickedSc.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)).toString()
                 }
 
                 // Presets / Banks from phone Vault

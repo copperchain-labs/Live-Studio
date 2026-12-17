@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_87-f59e0b?style=for-the-badge" alt="Build DEV 87" />
+    <img src="https://img.shields.io/badge/DEV-build_88-f59e0b?style=for-the-badge" alt="Build DEV 88" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,6 +138,11 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 88 *(canal `dev`)*
+- **Editor limpio y Ritmos completo en Global → Ritmos (Android USB-C OTG, Wi-Fi y PC)**: quitado el botón superpuesto de Ritmos de la barra del Editor en Android (recuperando el diseño limpio sin solapes incluso en pantallas angostas y ocultando controles exclusivos de hardware en Modo Offline), corregido el guardado de golpes en el editor **Drum Live 1/16**, agregado selector de **compás y cantidad de compases** en Android (en paridad total con PC) y sumado soporte nativo de **Drum Live 1/16** por cable **USB-C OTG**.
+- **Estética Plata con acentos Cobre y Verde esmeralda + chequeo de skins (PC y Android)**: toda la interfaz adopta un acabado **plata cepillado** limpio en modo oscuro y claro, reservando **cobre** para Guardar, posición del preset, Escenario, insignias y Rama B, y **verde esmeralda** para estados vivos (bloques activos, DSP OK, conectado, sincronizado y reproducción), además de corregir los rieles de perillas en skins oscuras bajo modo claro y reparar las reglas de modo claro en PC.
+- **Correcciones clave de estabilidad en PC y Android**: reparado el respaldo automático del conversor offline de capturas NAM en celulares Android estrictos, corregido el compartir escenas desde la Bóveda offline en Android, protegido el archivo de la Bóveda contra escrituras simultáneas, limpiados los nombres con `/` o `:` al exportar packs `.zip`, restaurado el slot original al exportar escenas de otros presets y evitado el rebote visual al mover perillas por cable USB-C OTG.
+
 ### v1.9.0 · build 87 *(canal `dev`)*
 - **Corrección al volver a `BASE` en Escenas (PC y Android USB-C OTG / Wi-Fi)**: ahora volver a `BASE` desde cualquier escena (`A / B / C / D`) reintenta automáticamente si la GP-200 está ocupada y cuenta con respaldo garantizado para que nunca falle en vivo ni en Modo Escenario.
 - **Nuevo acabado metálico Aluminio (PC y Android)**: desde Personalización ahora podés alternar al instante entre **Cobre** y **Aluminio** en toda la aplicación (tanto en modo oscuro como en modo claro).
@@ -226,7 +231,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 87)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 88)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

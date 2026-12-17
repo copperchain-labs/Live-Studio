@@ -2789,6 +2789,7 @@ class Gp200UsbMidi(private val context: Context) {
                         .put(mod.toByte()).put(slot.toByte()).putShort(0).putInt(code).putFloat(value).array()
                     writeRecords(listOf(0 to ByteArray(4), 5 to v))
                     activeParams[mod][slot] = value
+                    refreshPollSigLocked()
                     JSONObject().put("ok", true)
                 }
                 "/api/effect/algorithm" -> {
@@ -3036,6 +3037,7 @@ class Gp200UsbMidi(private val context: Context) {
                         writeRecords(listOf(0 to ByteArray(4), 6 to v))
                         activeTempo = bpm
                     }
+                    refreshPollSigLocked()
                     currentStateJson()
                 }
                 "/api/preset/save" -> {
@@ -3223,6 +3225,18 @@ class Gp200UsbMidi(private val context: Context) {
                     }
                     Thread.sleep(60)
                     readSettingsLocked()
+                }
+                "/api/drum/live" -> drumLiveReadLocked()
+                "/api/drum/live/write" -> {
+                    val slot = body.getInt("slot").coerceIn(0, 99)
+                    val rev = body.optInt("revision", 0)
+                    val pat = body.getJSONObject("pattern")
+                    drumLiveWriteLocked(slot, rev, pat)
+                }
+                "/api/drum/bank/save" -> {
+                    val slot = body.getInt("slot").coerceIn(0, 99)
+                    val pat = body.getJSONObject("pattern")
+                    drumBankSaveSlotLocked(slot, pat)
                 }
                 "/api/midi/cc" -> {
                     sendMidiCcRaw(body.getInt("cc"), body.getInt("value"), body.optInt("channel", 1) - 1)
@@ -4052,12 +4066,183 @@ class Gp200UsbMidi(private val context: Context) {
             }
         }
 
-        meta.put("syncedAt", System.currentTimeMillis())
-        val tmp = java.io.File(baseDir, "vault-meta.json.tmp")
-        tmp.writeText(meta.toString(2), Charsets.UTF_8)
-        if (metaFile.exists()) metaFile.delete()
-        tmp.renameTo(metaFile)
+        synchronized(MainActivity.vaultMetaLock) {
+            meta.put("syncedAt", System.currentTimeMillis())
+            val tmp = java.io.File(baseDir, "vault-meta.${Thread.currentThread().id}.tmp")
+            tmp.writeText(meta.toString(2), Charsets.UTF_8)
+            if (metaFile.exists()) metaFile.delete()
+            tmp.renameTo(metaFile)
+        }
         return JSONObject().put("ok", true).put("presetCount", pCount).put("scenesCount", scCount).put("namCount", namCount)
+    }
+
+    // ==================== DIRECT USB-OTG DRUM LIVE 1/16 (MXE_SVC_DRUM = 0x44, MOD 0.8.1+) ====================
+    private val drumVoices = intArrayOf(0, 1, 2, 3, 4, 5, 6, 8, 9)
+    private val drumVoiceNames = arrayOf("E-Kick", "Kick", "Rim / Snare", "E-Snare", "Clap", "Snare", "Hi-Hat cerrado", "Hi-Hat abierto", "Ride")
+
+    private fun decodeDrumPattern(raw: ByteArray): JSONObject {
+        var len = raw.size
+        var meterObj: JSONObject? = null
+        if (len >= 6 && (raw[len - 1].toInt() and 0xFF) == 0xDA && ((raw[len - 2].toInt() and 0xE0) == 0)) {
+            val b = raw[len - 2].toInt() and 0xFF
+            meterObj = JSONObject().put("beats", b and 15).put("unit", if ((b and 16) != 0) 8 else 4)
+            len -= 2
+        }
+        if (len < 4 || (len and 1) != 0) throw IllegalArgumentException("Patrón de batería inválido.")
+        val endWord = (raw[len - 2].toInt() and 0xFF) or ((raw[len - 1].toInt() and 0xFF) shl 8)
+        if (endWord != 0xFFFF) throw IllegalArgumentException("Patrón de batería inválido.")
+        val hits = JSONArray()
+        var tick = 0
+        var pos = 0
+        while (pos < len - 2) {
+            val w = (raw[pos].toInt() and 0xFF) or ((raw[pos + 1].toInt() and 0xFF) shl 8)
+            pos += 2
+            if (w < 0x8000) {
+                if (w == 0 || tick + w > 32767) throw IllegalArgumentException("Patrón de batería inválido.")
+                tick += w
+            } else {
+                val voice = (w shr 8) and 0x7F
+                val value = w and 0xFF
+                if (voice !in drumVoices || value > 127) throw IllegalArgumentException("Patrón de batería inválido.")
+                hits.put(JSONObject().put("tick", tick).put("voice", voice).put("value", value))
+            }
+        }
+        if (tick == 0) throw IllegalArgumentException("Patrón de batería inválido.")
+        return JSONObject().apply {
+            put("duration", tick)
+            put("hits", hits)
+            if (meterObj != null) put("meter", meterObj) else put("meter", JSONObject.NULL)
+        }
+    }
+
+    private fun encodeDrumPattern(pat: JSONObject): ByteArray {
+        val duration = pat.getInt("duration")
+        if (duration !in 1..32767) throw IllegalArgumentException("Duración de patrón inválida.")
+        val hitsArr = pat.optJSONArray("hits") ?: JSONArray()
+        val hits = mutableListOf<Triple<Int, Int, Int>>()
+        for (i in 0 until hitsArr.length()) {
+            val h = hitsArr.getJSONObject(i)
+            hits.add(Triple(h.getInt("tick"), h.getInt("voice"), h.getInt("value")))
+        }
+        hits.sortBy { it.first }
+        val perTick = HashMap<Int, Int>()
+        val bos = java.io.ByteArrayOutputStream()
+        fun putU16(v: Int) { bos.write(v and 0xFF); bos.write((v shr 8) and 0xFF) }
+        var prev = 0
+        for ((tk, voice, value) in hits) {
+            if (tk !in 0 until duration || voice !in drumVoices || value !in 0..127) {
+                throw IllegalArgumentException("Golpe fuera de rango.")
+            }
+            val c = (perTick[tk] ?: 0) + 1
+            if (c > 4) throw IllegalArgumentException("Máximo 4 golpes simultáneos por tick.")
+            perTick[tk] = c
+            if (tk > prev) putU16(tk - prev)
+            putU16(0x8000 or (voice shl 8) or value)
+            prev = tk
+        }
+        putU16(duration - prev)
+        putU16(0xFFFF)
+        val meter = pat.optJSONObject("meter")
+        if (meter != null) {
+            val beats = meter.getInt("beats")
+            val unit = meter.getInt("unit")
+            putU16(0xDA00 or (if (unit == 8) 16 else 0) or (beats and 15))
+        }
+        val out = bos.toByteArray()
+        if (out.size > 400) throw IllegalArgumentException("El patrón excede 400 bytes.")
+        return out
+    }
+
+    private fun drumLiveReadLocked(expectedSlot: Int? = null): JSONObject {
+        if ((usbCapabilities and 8192) == 0) {
+            throw UnsupportedOperationException("Tu firmware no incluye Drum Live (requiere Goaltoday Mod 0.8.1+).")
+        }
+        for (attempt in 0 until 8) {
+            val r = mxeRequest(0x44, 0, timeoutMs = 450)
+            if (r == null) continue
+            if (r.status == 4) { Thread.sleep(15); continue }
+            if (r.status != 0 || r.arg0 >= 100 || r.arg1 > 1 || r.revision == 0 || r.payload.size > 400) {
+                throw IllegalStateException("Respuesta Drum Live inválida (status=${r.status}).")
+            }
+            if (expectedSlot != null && r.arg0 != expectedSlot) {
+                throw IllegalStateException("Cambió el patrón activo. Volvé a leer.")
+            }
+            val pat = decodeDrumPattern(r.payload)
+            return JSONObject().apply {
+                put("slot", r.arg0)
+                put("revision", r.revision)
+                put("playing", r.arg1 == 1)
+                put("bytes", r.payload.size)
+                put("pattern", pat)
+                put("voices", JSONArray().apply { drumVoices.forEach { put(it) } })
+                put("voiceNames", JSONArray().apply { drumVoiceNames.forEach { put(it) } })
+                put("stepTicks", 30)
+                put("lengthEditable", (usbCapabilities and 32768) != 0)
+                put("bankEditable", (usbCapabilities and 16384) != 0)
+            }
+        }
+        throw IllegalStateException("Secuenciador ocupado. Volvé a leer.")
+    }
+
+    private fun drumLiveWriteLocked(slot: Int, revision: Int, pat: JSONObject): JSONObject {
+        if ((usbCapabilities and 8192) == 0) {
+            throw UnsupportedOperationException("Tu firmware no incluye Drum Live (requiere Goaltoday Mod 0.8.1+).")
+        }
+        val desired = encodeDrumPattern(pat)
+        val before = drumLiveReadLocked(slot)
+        val curRev = before.getInt("revision")
+        val useRev = if (revision != 0) revision else curRev
+        if (curRev != useRev) throw IllegalStateException("El patrón cambió en la pedalera. Volvé a leer.")
+        val r = mxeRequest(0x44, 1, arg0 = slot, revision = useRev, payload = desired, timeoutMs = 600)
+            ?: throw IllegalStateException("Sin respuesta de Drum Live.")
+        if (r.status == 4) throw IllegalStateException("Pedalera ocupada. Detené el looper antes de cambiar la duración.")
+        if (r.status != 0 || r.arg0 != slot || r.revision != useRev || r.arg1 != 0 || r.payload.isNotEmpty()) {
+            throw IllegalStateException("Edición rechazada (status=${r.status}). Volvé a leer la GP-200.")
+        }
+        return drumLiveReadLocked(slot)
+    }
+
+    private fun drumBankSaveSlotLocked(slot: Int, pat: JSONObject): JSONObject {
+        if ((usbCapabilities and 16384) == 0) {
+            throw UnsupportedOperationException("Tu firmware no incluye Drum Bank (requiere Goaltoday Mod 0.8.1+).")
+        }
+        val desired = encodeDrumPattern(pat)
+        val padded = ByteArray(400)
+        System.arraycopy(desired, 0, padded, 0, desired.size)
+        val info = mxeRequest(0x44, 2, timeoutMs = 500) ?: throw IllegalStateException("Error consultando banco de batería.")
+        if (info.status == 4 || info.arg1 != 1) throw IllegalStateException("Detené primero la batería y el looper antes de guardar en Flash.")
+        if (info.status != 0) throw IllegalStateException("Error del banco de batería (status=${info.status}).")
+        val g = info.revision
+        val old = ByteArray(100 * 400)
+        var i = 0
+        while (i < 100) {
+            val rd = mxeRequest(0x44, 3, arg0 = i, revision = g, timeoutMs = 700)
+                ?: throw IllegalStateException("Error leyendo banco de batería en slot $i.")
+            if (rd.status == 4) throw IllegalStateException("Detené primero la batería y el looper.")
+            if (rd.status != 0 || rd.payload.size != 800) throw IllegalStateException("Error leyendo slot $i (status=${rd.status}).")
+            System.arraycopy(rd.payload, 0, old, i * 400, 800)
+            i += 2
+        }
+        val wanted = old.copyOf()
+        System.arraycopy(padded, 0, wanted, slot * 400, 400)
+        if (wanted.contentEquals(old)) return JSONObject().put("ok", true).put("changed", false).put("slot", slot).put("revision", g)
+        val crc32 = java.util.zip.CRC32().apply { update(wanted) }.value.toInt()
+        val beg = mxeRequest(0x44, 4, arg0 = crc32, revision = g, timeoutMs = 700)
+            ?: throw IllegalStateException("No se pudo iniciar la grabación del banco.")
+        if (beg.status != 0 || beg.arg1 == 0) throw IllegalStateException("Grabación rechazada (status=${beg.status}).")
+        val token = beg.arg1
+        i = 0
+        while (i < 100) {
+            val chunk = wanted.copyOfRange(i * 400, (i + 2) * 400)
+            val wr = mxeRequest(0x44, 5, arg0 = i, arg1 = token, revision = g, payload = chunk, timeoutMs = 800)
+                ?: throw IllegalStateException("Error enviando bloque $i del banco.")
+            if (wr.status != 0 || wr.arg0 != i + 2) throw IllegalStateException("Error en bloque $i (status=${wr.status}).")
+            i += 2
+        }
+        val fin = mxeRequest(0x44, 6, arg0 = 100, arg1 = token, revision = g, timeoutMs = 4500)
+            ?: throw IllegalStateException("Sin confirmación al grabar el banco en Flash.")
+        if (fin.status != 0) throw IllegalStateException("Commit Flash rechazado (status=${fin.status}).")
+        return JSONObject().put("ok", true).put("changed", true).put("slot", slot).put("revision", fin.revision)
     }
 
     // ==================== DIRECT USB-OTG GP-200 SNAPTONE SLOTS (0x1012 - 0x1015) ====================

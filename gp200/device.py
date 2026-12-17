@@ -5082,7 +5082,7 @@ class Gp200Device:
                             }
                             items_sc.append((f"{pos}_{safe}.gpscene", json.dumps(bundle, indent=2, ensure_ascii=False).encode("utf-8")))
                 finally:
-                    if orig_slot is not None and len(target_slots) > 1:
+                    if orig_slot is not None and (len(target_slots) > 1 or (target_slots and target_slots[0] != orig_slot)):
                         try:
                             self.midi.write_records([(0x1008, struct.pack("<HH", 0, orig_slot))])
                             self._wait_idle(timeout=3.0)
@@ -5164,7 +5164,8 @@ class Gp200Device:
         elif banks and not slots:
             zip_name = f"GP200_{len(banks)}_Bancos.zip"
         elif len(target_slots) == 1:
-            zip_name = f"{manifest_items[0]['position']}_{manifest_items[0]['name'].replace(' ', '_')}.gp200pack.zip"
+            safe0 = "".join(c if c.isalnum() or c in "_-" else "_" for c in (manifest_items[0]["name"] or "Preset")).strip("_") or "Preset"
+            zip_name = f"{manifest_items[0]['position']}_{safe0}.gp200pack.zip"
         else:
             zip_name = f"GP200_{len(target_slots)}_Presets.zip"
         return zip_name, "application/zip", buf.getvalue(), len(target_slots)
@@ -5196,14 +5197,17 @@ class Gp200Device:
             pass
         return {"names": {}, "scenes": [], "nams": {}, "syncedAt": None}
 
+    _vault_lock = threading.Lock()
+
     @classmethod
     def _vault_save_meta(cls, meta: dict) -> None:
-        cls._vault_dirs()
-        fp = cls._vault_meta_path()
-        tmp = fp + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(meta, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, fp)
+        with cls._vault_lock:
+            cls._vault_dirs()
+            fp = cls._vault_meta_path()
+            tmp = f"{fp}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=2, ensure_ascii=False)
+            os.replace(tmp, fp)
 
     def _vault_save_preset_bytes(self, slot: int, name: str, prst_bytes: bytes, scene_bytes: bytes | None = None) -> None:
         try:
@@ -5460,7 +5464,8 @@ class Gp200Device:
         if banks and len(banks) == 1 and len(found_slots) <= 4:
             zip_name = f"GP200_Banco_{int(banks[0]) + 1:02d}.zip"
         elif len(found_slots) == 1:
-            zip_name = f"{manifest_items[0]['position']}_{manifest_items[0]['name'].replace(' ', '_')}.gp200pack.zip"
+            safe0 = "".join(c if c.isalnum() or c in "_-" else "_" for c in (manifest_items[0]["name"] or "Preset")).strip("_") or "Preset"
+            zip_name = f"{manifest_items[0]['position']}_{safe0}.gp200pack.zip"
         else:
             zip_name = f"GP200_{len(found_slots)}_Presets.zip"
         return zip_name, "application/zip", buf.getvalue(), len(found_slots)
