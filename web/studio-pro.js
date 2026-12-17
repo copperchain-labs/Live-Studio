@@ -1237,6 +1237,14 @@
       const isBackups = mode === "backups";
       head.classList.toggle("hidden", !isDev);
       grid.classList.toggle("hidden", !isDev);
+      const orgPanel = document.getElementById("libOrganizerPanel");
+      const orgToggle = document.getElementById("btnLibOrganizeToggle");
+      if (orgPanel) {
+        const orgOn = orgToggle ? orgToggle.classList.contains("active") : true;
+        orgPanel.classList.toggle("hidden", !isDev || !orgOn);
+      }
+      const libStatus = document.getElementById("libStatusBox");
+      if (libStatus && !isDev) libStatus.classList.add("hidden");
       cloudWrap.classList.toggle("hidden", !isCloud);
       cloudLocalWrap.classList.toggle("hidden", !isCloudLocal);
       backupsWrap.classList.toggle("hidden", !isBackups);
