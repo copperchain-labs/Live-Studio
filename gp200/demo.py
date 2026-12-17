@@ -749,6 +749,27 @@ class DemoDeviceProxy:
             for i in range(32)
         ]
 
+    def upload_nam(self, slot: int, name: str, raw: bytes) -> dict:
+        if not self.demo_enabled:
+            return self._real.upload_nam(slot, name, raw)
+        idx = int(slot)
+        if not (0 <= idx < 32):
+            raise ValueError("Slot NAM fuera de rango (0..31).")
+        self._real.catalog.parse_nam_a2_lite(raw)
+        clean = (name or f"NAM {idx + 1:02d}").strip()[:16] or f"NAM {idx + 1:02d}"
+        DEMO_NAMS[idx] = clean
+        return {"ok": True, "slot": idx, "name": clean, "demo": True}
+
+    def rename_nam_slot(self, slot: int, name: str) -> dict:
+        if not self.demo_enabled:
+            return self._real.rename_nam_slot(slot, name)
+        idx = int(slot)
+        if not (0 <= idx < 32):
+            raise ValueError("Slot NAM fuera de rango (0..31).")
+        clean = (name or f"NAM {idx + 1:02d}").strip()[:16] or f"NAM {idx + 1:02d}"
+        DEMO_NAMS[idx] = clean
+        return {"ok": True, "slot": idx, "name": clean, "demo": True}
+
     def list_user_irs(self):
         if not self.demo_enabled:
             return self._real.list_user_irs()
@@ -809,3 +830,48 @@ class DemoDeviceProxy:
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
             zf.writestr(prst_name, prst_bytes)
         return f"{base}.gp200pack.zip", buf.getvalue()
+
+    def list_snaptones(self) -> dict:
+        if not self.demo_enabled:
+            return self._real.list_snaptones()
+        st = getattr(self, "_demo_snaptones", None)
+        if st is None:
+            st = {0: "Deluxe 65 ST", 1: "JCM800 Crunch", 5: "Klon Gold ST"}
+            self._demo_snaptones = st
+        return {
+            "slots": [
+                {
+                    "slot": i,
+                    "block": "AMP" if i < 5 else "DST",
+                    "label": f"{'AMP' if i < 5 else 'DST'} SnapTone {(i % 5) + 1}",
+                    "name": st.get(i, ""),
+                    "used": i in st and bool(st[i]),
+                    "state": 0 if (i in st and st[i]) else 1,
+                }
+                for i in range(10)
+            ]
+        }
+
+    def upload_snaptone(self, slot: int, name: str, blob: bytes) -> dict:
+        if not self.demo_enabled:
+            return self._real.upload_snaptone(slot, name, blob)
+        s = max(0, min(9, int(slot)))
+        self.list_snaptones()
+        self._demo_snaptones[s] = str(name or f"SnapTone_{s + 1}").strip()[:15]
+        return {"ok": True, "confirmed": True, "slot": s, "name": self._demo_snaptones[s], "slots": self.list_snaptones()["slots"]}
+
+    def rename_snaptone(self, slot: int, name: str) -> dict:
+        if not self.demo_enabled:
+            return self._real.rename_snaptone(slot, name)
+        s = max(0, min(9, int(slot)))
+        self.list_snaptones()
+        self._demo_snaptones[s] = str(name or f"SnapTone_{s + 1}").strip()[:15]
+        return {"ok": True, "slot": s, "name": self._demo_snaptones[s], "slots": self.list_snaptones()["slots"]}
+
+    def clear_snaptone(self, slot: int) -> dict:
+        if not self.demo_enabled:
+            return self._real.clear_snaptone(slot)
+        s = max(0, min(9, int(slot)))
+        self.list_snaptones()
+        self._demo_snaptones.pop(s, None)
+        return {"ok": True, "slot": s, "slots": self.list_snaptones()["slots"]}

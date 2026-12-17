@@ -4151,6 +4151,119 @@ class Gp200Device:
             self._refresh_user_ir_names()
             return {"ok": True, "slot": slot, "irs": self.list_user_irs()["slots"]}
 
+    # --- GP-200 Native SnapTone Slots (10 slots: 0-4 AMP 1-5, 5-9 DST 1-5; records 0x1012-0x1015 & 0x1008 id 41) ---
+    @staticmethod
+    def _validate_snaptone_blob(blob: bytes) -> None:
+        if len(blob) != 0x1288 or blob[:4] != b"VTSI":
+            raise ValueError(f"Blob SnapTone GP-200 inválido ({len(blob)} bytes, esperado 4744 bytes VTSI).")
+        sz = struct.unpack_from("<I", blob, 4)[0]
+        if sz != 0x1288:
+            raise ValueError(f"Tamaño de cabecera SnapTone inválido ({sz}).")
+
+    def _query_snaptone_slot_locked(self, slot: int) -> dict:
+        q = bytearray(24)
+        struct.pack_into("<H", q, 0, slot)
+        q[2] = 1
+        recs = self.midi.query_records(
+            [(0x1012, bytes(q))],
+            match_fn=lambda rs: any(t == 0x1012 and len(v) >= 24 and struct.unpack_from("<H", v, 0)[0] == slot for t, v in rs),
+            timeout=0.35,
+        )
+        rv = next((v for t, v in recs if t == 0x1012 and len(v) >= 24 and struct.unpack_from("<H", v, 0)[0] == slot), None)
+        if rv is None:
+            return {"slot": slot, "state": 1, "name": ""}
+        st_val = struct.unpack_from("<H", rv, 2)[0]
+        nm = rv[8:24].split(b"\x00", 1)[0].decode("latin-1", errors="ignore").strip()
+        return {"slot": slot, "state": st_val, "name": nm}
+
+    def list_snaptones(self) -> dict:
+        out = []
+        if self.connected and not self.offline_mode:
+            with self.midi.lock:
+                misses = 0
+                for s in range(10):
+                    try:
+                        item = self._query_snaptone_slot_locked(s)
+                        misses = 0
+                    except Exception:
+                        item = {"slot": s, "state": 1, "name": ""}
+                        misses += 1
+                    block = "AMP" if s < 5 else "DST"
+                    num = (s % 5) + 1
+                    used = item["state"] == 0 and bool(item["name"])
+                    out.append({
+                        "slot": s,
+                        "block": block,
+                        "label": f"{block} SnapTone {num}",
+                        "name": item["name"],
+                        "used": used,
+                        "state": item["state"],
+                    })
+                    if misses >= 3:
+                        for rest in range(s + 1, 10):
+                            blk = "AMP" if rest < 5 else "DST"
+                            out.append({"slot": rest, "block": blk, "label": f"{blk} SnapTone {(rest % 5) + 1}", "name": "", "used": False, "state": 1})
+                        break
+        else:
+            for s in range(10):
+                blk = "AMP" if s < 5 else "DST"
+                out.append({"slot": s, "block": blk, "label": f"{blk} SnapTone {(s % 5) + 1}", "name": "", "used": False, "state": 1})
+        return {"slots": out}
+
+    def upload_snaptone(self, slot: int, name: str, blob: bytes) -> dict:
+        slot = int(slot)
+        if not (0 <= slot < 10):
+            raise ValueError("Slot SnapTone fuera de rango (0..9: 0-4 AMP, 5-9 DST).")
+        if not self.connected:
+            raise RuntimeError("Conectá la GP-200 por USB para subir un SnapTone.")
+        self._validate_snaptone_blob(blob)
+        clean = ir_mod.sanitize_ir_name(name or f"SnapTone_{slot + 1}")[:15].strip() or f"SnapTone_{slot + 1}"
+        field = bytearray(0x2000)
+        field[: len(blob)] = blob
+        byte_sum = sum(field) & 0xFFFFFFFF
+        payload = bytearray(24 + 0x2000)
+        struct.pack_into("<HHI", payload, 0, slot, 0, byte_sum)
+        nb = clean.encode("ascii", errors="ignore")[:15]
+        payload[8 : 8 + len(nb)] = nb
+        payload[24:] = field
+        with self.midi.lock:
+            self.midi.write_records([(0x1013, bytes(payload))])
+            deadline = time.monotonic() + 5.0
+            confirmed = False
+            while time.monotonic() < deadline:
+                time.sleep(0.22)
+                try:
+                    item = self._query_snaptone_slot_locked(slot)
+                    if item["state"] == 0 and item["name"].rstrip(" ") == clean.rstrip(" "):
+                        confirmed = True
+                        break
+                except Exception:
+                    pass
+        return {"ok": True, "confirmed": confirmed, "slot": slot, "name": clean, "slots": self.list_snaptones()["slots"]}
+
+    def rename_snaptone(self, slot: int, name: str) -> dict:
+        slot = int(slot)
+        if not (0 <= slot < 10):
+            raise ValueError("Slot SnapTone fuera de rango (0..9).")
+        clean = ir_mod.sanitize_ir_name(name or f"SnapTone_{slot + 1}")[:15].strip() or f"SnapTone_{slot + 1}"
+        val = bytearray(20)
+        struct.pack_into("<H", val, 0, slot)
+        nb = clean.encode("ascii", errors="ignore")[:15]
+        val[4 : 4 + len(nb)] = nb
+        with self.midi.lock:
+            self.midi.write_records([(0x1015, bytes(val))])
+            time.sleep(0.18)
+        return {"ok": True, "slot": slot, "name": clean, "slots": self.list_snaptones()["slots"]}
+
+    def clear_snaptone(self, slot: int) -> dict:
+        slot = int(slot)
+        if not (0 <= slot < 10):
+            raise ValueError("Slot SnapTone fuera de rango (0..9).")
+        with self.midi.lock:
+            self.midi.write_records([(0x1008, struct.pack("<HH", 41, slot))])
+            time.sleep(0.22)
+        return {"ok": True, "slot": slot, "slots": self.list_snaptones()["slots"]}
+
     # --- Scenes .gpscene Snapshot Export & Restore (MXE1 Service 2) ---
     @staticmethod
     def _scene_snapshot_crc(buf: bytes) -> int:

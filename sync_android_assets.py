@@ -12,7 +12,7 @@ WEB_DIR = os.path.join(BASE_DIR, "web")
 DATA_DIR = os.path.join(BASE_DIR, "refs", "data")
 ASSETS_WWW = os.path.join(BASE_DIR, "android-app", "app", "src", "main", "assets", "www")
 
-UI_HASH_FILES = ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "songbook.js", "cloud-sync.js", "icon.svg")
+UI_HASH_FILES = ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "nam-converter.js", "songbook.js", "cloud-sync.js", "icon.svg")
 
 
 def main():
@@ -21,12 +21,12 @@ def main():
     with open(os.path.join(WEB_DIR, "mobile.html"), "r", encoding="utf-8") as f:
         html = f.read()
     html = html.replace('src="/icon.svg"', 'src="icon.svg"').replace('href="/icon.svg"', 'href="icon.svg"')
-    html = re.sub(r'src="/?(pedal-art|gear-info|i18n|songbook|cloud-sync)\.js(?:\?[^"]*)?"', r'src="\1.js"', html)
+    html = re.sub(r'src="/?(pedal-art|gear-info|i18n|nam-converter|songbook|cloud-sync)\.js(?:\?[^"]*)?"', r'src="\1.js"', html)
     with open(os.path.join(ASSETS_WWW, "mobile.html"), "w", encoding="utf-8") as f:
         f.write(html)
 
     # 2. Copy icon.svg, pedal-art.js, gear-info.js, i18n.js and optional assets if present
-    for rel_f in ("icon.svg", "pedal-art.js", "gear-info.js", "i18n.js", "songbook.js", "cloud-sync.js", "worship-pack.json"):
+    for rel_f in ("icon.svg", "pedal-art.js", "gear-info.js", "i18n.js", "nam-converter.js", "songbook.js", "cloud-sync.js", "worship-pack.json"):
         src_p = os.path.join(WEB_DIR, rel_f)
         if os.path.isfile(src_p):
             shutil.copyfile(src_p, os.path.join(ASSETS_WWW, rel_f))

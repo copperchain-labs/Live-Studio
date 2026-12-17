@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_80-f59e0b?style=for-the-badge" alt="Build DEV 80" />
+    <img src="https://img.shields.io/badge/DEV-build_81-f59e0b?style=for-the-badge" alt="Build DEV 81" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -83,7 +83,7 @@
 - **Edición en tiempo real y cadena doble (Dual Chain)**: control de los 11 bloques de efectos (+360 modelos), rutas paralelas (`A / B` con mezcla, paneo y FX Loop), historial **Deshacer / Rehacer**, **Comparador A/B** y **Modo Escenario** en Android con acceso al afinador de la pedalera.
 - **Organizador de Presets, Bancos y Escenas**: reordená presets (`01-A`–`64-D`), bancos completos de 4 slots y Escenas (`A · B · C · D`) arrastrando y soltando, con respaldo automático previo y botón para deshacer.
 - **Global EQ, Footswitches y Ritmos**: ecualizador global de 4 bandas, configuración de footswitches (`FS1–FS8`), control de Looper, Afinador y pedal de expresión, y editor **Drum Live** con guardado directo en la pedalera.
-- **TONE3000, NAM, Snaptone e IRs**: buscador integrado de capturas e impulsos (con filtro para **NAM A2 Lite**) e importación directa de archivos `.prst`, `.gpscene`, `.nam`, `.wav`/`.ir` y Snaptone desde WhatsApp, Telegram o tu gestor de archivos hacia su librería correspondiente.
+- **TONE3000, Conversor NAM nativo, SnapTone e IRs**: buscador integrado de capturas e impulsos, **conversor offline integrado de archivos `.nam` a SnapTone GP-200 (`.clo`, con opción de sumar Cab IR `.wav`) y a NAM A2 Lite** con subida directa a la pedalera desde PC o Android (USB-C OTG / Wi-Fi), e importación directa de `.prst`, `.gpscene`, `.nam`, `.wav`/`.ir` y SnapTone desde WhatsApp, Telegram o tu gestor de archivos.
 - **Actualizador de Firmware y Backups**: instalación de firmware original (**Stock V1.8.2**), mods comunitarios (**Goaltoday MX42/MX43**, **GP Forge**, **GP-Snap**) o archivos `.bin` propios con verificación de integridad, además de copias de seguridad completas de los 256 presets y Escenas en `.zip`.
 
 ### Firmwares y mods soportados
@@ -138,6 +138,11 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 81 *(canal `dev`)*
+- **Conversor nativo offline NAM → SnapTone GP-200 (`.clo`) y NAM A2 Lite en Android y PC**: convertí cualquier captura `.nam` (estándar o A2) directo desde el celular o la computadora sin depender de internet ni herramientas externas, con opción de embeber un Cab IR `.wav` al crear SnapTone, guardar el archivo o subirlo al instante a los 10 slots **SnapTone** (`AMP 1–5` / `DST 1–5`) o a los 32 slots **NAM A2 Lite** de la GP-200 (por USB-C OTG, Wi-Fi o USB en PC).
+- **Instalación automática desde TONE3000**: al elegir una captura de TONE3000 en Android o PC, si elegís un slot SnapTone o bajás una captura estándar para un slot NAM, Live Studio la convierte automáticamente antes de cargarla en la pedalera.
+- **Pantalla de inicio más ordenada en Android**: barra de herramientas del Editor simplificada en una sola fila y menú limpio de Compartir (`.prst` / Pack `.zip`) junto al botón de guardar, además de unificar toda la app con íconos propios sin emojis sueltos.
+
 ### v1.9.0 · build 80 *(canal `dev`)*
 - **Cambio de presets súper fluido en toda la app Android (USB-C OTG y Wi-Fi)**: ahora al tocar rápido `◀ / ▶`, los botones `A / B / C / D` o el cajón de presets (tanto en el Editor como en Modo Escenario), la app salta directo al preset final sin trabarse ni perder toques, con cola ordenada y verificación de respuesta en la GP-200.
 - **Corrección completa de estabilidad y funciones en Android**: solucionado el compartir copias de seguridad `.zip` y packs `.gp200pack.zip` por USB-C OTG, compatibilidad para abrir `.gp200pack.zip` desde WhatsApp/Archivos, preservación de capturas NAM al compartir o importar `.prst`, botón Atrás respetando el Candado de Escenario y ventanas abiertas, Nivelador de Banco sin borrar ajustes al audicionar presets, guardado estable en Modo Demo, Deshacer / Rehacer y A/B precisos, auto-scroll en el Organizador y mejoras internas de conexión USB-C, afinador y servicio Wi-Fi en segundo plano.
@@ -186,7 +191,7 @@ launch_windows.bat   # Windows
 
 - **Reportar errores o sugerir funciones:** [Abrir Issue en GitHub](https://github.com/copperchain-labs/Live-Studio/issues/new/choose) · [Ver Issues activos](https://github.com/copperchain-labs/Live-Studio/issues)
 - **Apoyar el proyecto (100% gratuito y Open Source):** [Gumroad (USD)](https://copperchain.gumroad.com/l/Live-Studio) · [Cafecito (ARS)](https://cafecito.app/copperchain)
-- **Créditos:** basado en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday (MX42/MX43)**, **GP Forge**, **GP-Snap (Groove Gurus)**, **tntexplosivesltd / dkzT**, **Neural Amp Modeler (NAM)** y **TONE3000**.
+- **Créditos:** basado en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday (MX42/MX43)**, **GP Forge**, **GP-Snap (Groove Gurus)**, **tntexplosivesltd / dkzT**, **VLTN-Tone-Studio**, **Neural Amp Modeler (NAM)** y **TONE3000**.
 - **Licencia:** software libre bajo **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. *Proyecto independiente, no afiliado ni respaldado por Valeton / Hotone.*
 
 ---
@@ -196,7 +201,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 80)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 81)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

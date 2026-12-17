@@ -1946,6 +1946,7 @@ class MainActivity : Activity() {
                     val i18nBytes = try { downloadBytes("$base/i18n.js", pin) } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/songbook.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/cloud-sync.js", pin) } catch (_: Exception) { ByteArray(0) }
+                    val namConvBytes = try { downloadBytes("$base/nam-converter.js", pin) } catch (_: Exception) { ByteArray(0) }
                     val iconBytes = downloadBytes("$base/icon.svg", pin)
                     val catBytes = downloadBytes("$base/api/mobile/catalog.js", pin)
 
@@ -1966,6 +1967,7 @@ class MainActivity : Activity() {
                     if (i18nBytes.isNotEmpty()) writeToDir("i18n.js", i18nBytes)
                     if (songbookBytes.isNotEmpty()) writeToDir("songbook.js", songbookBytes)
                     if (cloudBytes.isNotEmpty()) writeToDir("cloud-sync.js", cloudBytes)
+                    if (namConvBytes.isNotEmpty()) writeToDir("nam-converter.js", namConvBytes)
                     writeToDir("catalog.js", catBytes)
                     writeToDir("mobile.html", htmlFixed)
 
@@ -2087,6 +2089,7 @@ class MainActivity : Activity() {
                     val i18nBytes = try { downloadBytes("$base/web/i18n.js", "") } catch (_: Exception) { assets.open("www/i18n.js").use { it.readBytes() } }
                     val songbookBytes = try { downloadBytes("$base/web/songbook.js", "") } catch (_: Exception) { ByteArray(0) }
                     val cloudBytes = try { downloadBytes("$base/web/cloud-sync.js", "") } catch (_: Exception) { ByteArray(0) }
+                    val namConvBytes = try { downloadBytes("$base/web/nam-converter.js", "") } catch (_: Exception) { ByteArray(0) }
                     val iconBytes = try { downloadBytes("$base/web/icon.svg", "") } catch (_: Exception) { ByteArray(0) }
                     val catBytes = try {
                         downloadBytes("$base/android-app/app/src/main/assets/www/catalog.js", "")
@@ -2111,6 +2114,7 @@ class MainActivity : Activity() {
                     if (i18nBytes.isNotEmpty()) writeToDir("i18n.js", i18nBytes)
                     if (songbookBytes.isNotEmpty()) writeToDir("songbook.js", songbookBytes)
                     if (cloudBytes.isNotEmpty()) writeToDir("cloud-sync.js", cloudBytes)
+                    if (namConvBytes.isNotEmpty()) writeToDir("nam-converter.js", namConvBytes)
                     writeToDir("catalog.js", catBytes)
                     writeToDir("mobile.html", htmlFixed)
 

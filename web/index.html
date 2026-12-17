@@ -136,10 +136,10 @@
             <button class="btn btn-ghost btn-sm" id="btnAbToggle">A/B·A</button>
             <button class="btn btn-ghost btn-sm" id="btnAbCopy" title="Copiar tono actual al otro banco">A→B</button>
           </div>
-          <button class="btn btn-ghost btn-sm" id="btnBankMixer" title="Nivelador rápido de volumen A/B/C/D del banco actual">🎚 Niveles</button>
-          <button class="btn btn-ghost btn-sm" id="btnPatchSettings" title="CTRL 1-8, EXP 1/2, Quick Knobs y FX Loop"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg></button>
+          <button class="btn btn-ghost btn-sm" id="btnBankMixer" title="Nivelador rápido de volumen A/B/C/D del banco actual"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Niveles</button>
+          <button class="btn btn-ghost btn-sm" id="btnPatchSettings" title="CTRL 1-8, EXP 1/2, Quick Knobs y FX Loop"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
           <a class="btn btn-ghost btn-sm" id="btnExportPrst" href="/api/preset/export" download title="Descargar preset .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg></a>
-          <a class="btn btn-ghost btn-sm" id="btnExportPack" href="/api/preset/export-pack" download title="Exportar Pack completo (.prst + Escenas en .zip)">📦 Pack</a>
+          <a class="btn btn-ghost btn-sm" id="btnExportPack" href="/api/preset/export-pack" download title="Exportar Pack completo (.prst + Escenas en .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Pack</a>
           <button class="btn btn-ghost btn-sm hidden" id="btnRevertPreset" title="Descartar cambios sin guardar y volver al preset guardado en la GP-200">↺ Revertir</button>
           <button class="btn btn-accent btn-sm" id="btnSavePreset"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
         </div>
@@ -148,7 +148,7 @@
       <!-- MISSING NAM / USER IR WARNING BANNER -->
       <div class="glass-card hidden" id="missingDepsBanner" style="margin-bottom:10px;padding:10px 14px;border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.10);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-          <span style="font-size:15px;">⚠️</span>
+          <svg class="ui-ico" viewBox="0 0 24 24" style="color:#f59e0b;flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           <span id="missingDepsText" style="font-size:12.5px;font-weight:700;"></span>
         </div>
         <div class="row-gap">
@@ -882,6 +882,60 @@
 
       <!-- APARTADO 1: SLOTS NAM EN GP-200 + BIBLIOTECA LOCAL .NAM -->
       <div class="nam-subsec" id="namsec-nam-slots">
+        <div class="glass-card nam-section-card" id="pcNamConvCard">
+          <div class="card-head" style="margin-bottom:10px;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2>Conversor Nativo NAM → SnapTone (.clo) &amp; NAM A2 Lite <span class="badge-v08">WASM</span></h2>
+              <div class="subtitle">Convertí cualquier archivo <code>.nam</code> offline directo en Live Studio (con opción de embeber Cab IR <code>.wav</code>) y subilo a los slots <strong>SnapTone (AMP/DST 1–5)</strong> o <strong>NAM A2 Lite (01–32)</strong>.</div>
+            </div>
+            <div class="row-gap" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="pcConvPickNam"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Elegir .nam</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="pcConvPickIr">+ Cab IR (.wav)</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="pcConvClearIr">✕ Quitar IR</button>
+              <input type="file" id="pcConvNamInput" accept=".nam,.json" class="hidden">
+              <input type="file" id="pcConvIrInput" accept=".wav,.ir,audio/wav" class="hidden">
+            </div>
+          </div>
+
+          <div class="status-box" id="pcConvInfoBox" style="margin-bottom:10px;">Seleccioná un archivo <code>.nam</code> (A1 WaveNet o A2) para convertirlo a SnapTone GP-200 o NAM A2 Lite.</div>
+
+          <div class="nam-v08-toolbar" style="flex-wrap:wrap;">
+            <label class="dc-fx-field" style="flex:1;min-width:170px;">
+              <span>FORMATO DESTINO</span>
+              <select id="pcConvModeSel">
+                <option value="snaptone">SnapTone GP-200 (.clo · AMP/DST)</option>
+                <option value="a2lite">NAM A2 Lite (.nam · 32 slots)</option>
+              </select>
+            </label>
+            <label class="dc-fx-field" style="flex:1;min-width:170px;">
+              <span>SLOT DESTINO EN GP-200</span>
+              <select id="pcConvSlotSel"></select>
+            </label>
+            <label class="dc-fx-field hidden" id="pcConvQualWrap" style="flex:0.9;min-width:160px;">
+              <span>CALIDAD A2 LITE</span>
+              <select id="pcConvQualSel">
+                <option value="fast">Rápido (~12 s)</option>
+                <option value="high">Alta Fidelidad (~30 s)</option>
+              </select>
+            </label>
+            <label class="dc-fx-field" style="flex:1;min-width:160px;">
+              <span>NOMBRE EN GP-200</span>
+              <input type="text" id="pcConvNameInput" maxlength="15" placeholder="Ej: JCM800_ST">
+            </label>
+            <div class="row-gap" style="align-self:flex-end;">
+              <button type="button" class="btn btn-accent btn-sm" id="pcConvRunUpload" disabled><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> Convertir y subir</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="pcConvRunDownload" disabled><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg> Descargar</button>
+            </div>
+          </div>
+
+          <div id="pcConvProgWrap" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:5px;">
+            <div style="height:8px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
+              <div id="pcConvProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#e3a857,#38bdf8);transition:width .18s;"></div>
+            </div>
+            <div class="hint" id="pcConvProgText" style="font-size:12px;font-weight:700;">Preparando...</div>
+          </div>
+        </div>
+
         <div class="glass-card nam-section-card">
           <div class="card-head" style="margin-bottom:0;flex-wrap:wrap;gap:10px;">
             <div>
@@ -1325,7 +1379,7 @@
             </div>
             <div class="row-gap" style="flex-wrap:wrap;">
               <a class="btn btn-primary btn-sm" href="https://copperchain.gumroad.com/l/Live-Studio" target="_blank" rel="noopener">★ Apoyar · Internacional (USD)</a>
-              <a class="btn btn-ghost btn-sm" href="https://cafecito.app/copperchain" target="_blank" rel="noopener">☕ Cafecito · Argentina (ARS)</a>
+              <a class="btn btn-ghost btn-sm" href="https://cafecito.app/copperchain" target="_blank" rel="noopener"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> Cafecito · Argentina (ARS)</a>
             </div>
           </div>
         </div>
@@ -2005,6 +2059,7 @@
   <script src="/pedal-art.js?v=205"></script>
   <script src="/i18n.js?v=177"></script>
   <script src="/gear-info.js?v=203"></script>
+  <script src="/nam-converter.js"></script>
   <script src="/app.js?v=251"></script>
   <script src="/pc-studio.js?v=177"></script>
   <script src="/studio-pro.js?v=241"></script>

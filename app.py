@@ -329,6 +329,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_bytes(zf.read(), "application/zip", filename=fn)
             if path == "/api/ir/slots":
                 return self._send_json(DEVICE.list_user_irs())
+            if path == "/api/snaptone/slots":
+                return self._send_json(DEVICE.list_snaptones())
             if path == "/api/scenes/export":
                 fname, data = DEVICE.export_scene_bundle()
                 return self._send_bytes(data, "application/json; charset=utf-8", filename=fname)
@@ -433,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
                     return h.hexdigest()[:12]
 
                 ui_h = hashlib.sha256()
-                for rel_f in ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "songbook.js", "cloud-sync.js", "icon.svg"):
+                for rel_f in ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "nam-converter.js", "songbook.js", "cloud-sync.js", "icon.svg"):
                     fp = os.path.join(WEB_DIR, rel_f)
                     if os.path.isfile(fp):
                         with open(fp, "rb") as f:
@@ -947,7 +949,7 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 )
             if path == "/api/nam/upload":
-                raw = base64.b64decode(body["contentBase64"])
+                raw = base64.b64decode(body["contentBase64"]) if body.get("contentBase64") else str(body.get("namText", "")).encode("utf-8")
                 res = DEVICE.upload_nam(int(body["slot"]), str(body["name"]), raw)
                 return self._send_json(res)
             if path == "/api/nam/rename":
@@ -982,6 +984,23 @@ class Handler(BaseHTTPRequestHandler):
                 with open(dest, "wb") as f:
                     f.write(raw)
                 return self._send_json({"ok": True, "filename": safe_st, "dir": SNAPTONE_LIB_DIR, "size": len(raw)})
+            if path == "/api/snaptone/upload":
+                blob = base64.b64decode(body["blobBase64"])
+                slot = int(body["slot"])
+                name = str(body.get("name") or f"SnapTone_{slot + 1}")
+                # Save a local backup .clo copy in snaptone-library too
+                try:
+                    os.makedirs(SNAPTONE_LIB_DIR, exist_ok=True)
+                    safe_fn = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_") or f"snaptone_{slot + 1}"
+                    with open(os.path.join(SNAPTONE_LIB_DIR, f"{safe_fn}.clo"), "wb") as sf:
+                        sf.write(blob)
+                except Exception:
+                    pass
+                return self._send_json(DEVICE.upload_snaptone(slot, name, blob))
+            if path == "/api/snaptone/rename":
+                return self._send_json(DEVICE.rename_snaptone(int(body["slot"]), str(body.get("name") or "")))
+            if path == "/api/snaptone/clear":
+                return self._send_json(DEVICE.clear_snaptone(int(body["slot"])))
             if path == "/api/bank/level":
                 return self._send_json(
                     DEVICE.set_bank_level(

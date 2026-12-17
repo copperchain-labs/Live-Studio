@@ -5146,9 +5146,25 @@ document.getElementById("quickCaptureInput")?.addEventListener("change", async (
       try {
         const shortName = f.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 _-]/g, "").slice(0, 16) || "CAPTURE";
         if (targetBlock === "nam") {
-          await api("/api/nam/upload", { method: "POST", body: { slot: slotIdx, name: shortName, namText: txt, filename: f.name } });
-          toast(`✓ Captura '${shortName}' cargada en NAM ${String(slotIdx + 1).padStart(2, "0")}`, "ok");
+          if (!isA2Lite && window.LiveStudioNamConverter) {
+            toast(`Destilando '${shortName}' a NAM A2 Lite (~12 s)...`, "ok");
+            const conv = await window.LiveStudioNamConverter.convertToA2Lite({ namText: txt, quality: "fast" });
+            await api("/api/nam/upload", { method: "POST", body: { slot: slotIdx, name: shortName, contentBase64: conv.namBase64, filename: f.name } });
+            toast(`✓ '${shortName}' destilado (ESR ${conv.valEsr.toFixed(3)}) y cargado en NAM ${String(slotIdx + 1).padStart(2, "0")}`, "ok");
+          } else {
+            const bytes = new TextEncoder().encode(txt);
+            let bin = "";
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            await api("/api/nam/upload", { method: "POST", body: { slot: slotIdx, name: shortName, contentBase64: btoa(bin), filename: f.name } });
+            toast(`✓ Captura '${shortName}' cargada en NAM ${String(slotIdx + 1).padStart(2, "0")}`, "ok");
+          }
           await loadNamSlots?.();
+        } else if (window.LiveStudioNamConverter) {
+          const stSlot = targetBlock === "dst" ? (5 + (slotIdx % 5)) : (slotIdx % 5);
+          toast(`Convirtiendo '${shortName}' a SnapTone GP-200...`, "ok");
+          const conv = await window.LiveStudioNamConverter.convertToSnapTone({ namText: txt });
+          await api("/api/snaptone/upload", { method: "POST", body: { slot: stSlot, name: shortName.slice(0, 15), blobBase64: conv.blobBase64 } });
+          toast(`✓ '${shortName}' convertido y cargado en ${targetBlock.toUpperCase()} SnapTone #${(slotIdx % 5) + 1}`, "ok");
         } else {
           toast(`✓ Captura '${shortName}' lista para ${targetBlock.toUpperCase()} SnapTone #${slotIdx + 1}`, "ok");
         }
@@ -7677,11 +7693,155 @@ function wireEvents() {
     }
   });
 
+  // Native WASM NAM -> SnapTone (.clo) & NAM A2 Lite Converter (PC)
+  (function initPcNamConverter() {
+    const modeSel = $("pcConvModeSel"), slotSel = $("pcConvSlotSel"), qualWrap = $("pcConvQualWrap"),
+      qualSel = $("pcConvQualSel"), nameInp = $("pcConvNameInput"), infoBox = $("pcConvInfoBox"),
+      btnUp = $("pcConvRunUpload"), btnDl = $("pcConvRunDownload"), progWrap = $("pcConvProgWrap"),
+      progFill = $("pcConvProgFill"), progText = $("pcConvProgText");
+    if (!modeSel || !slotSel) return;
+    const st = { namText: "", filename: "", cabIrBytes: null, cabIrName: "", busy: false };
+
+    const populateSlots = () => {
+      const m = modeSel.value;
+      qualWrap?.classList.toggle("hidden", m !== "a2lite");
+      if (m === "snaptone") {
+        slotSel.innerHTML = Array.from({ length: 10 }, (_, i) =>
+          `<option value="${i}">${i < 5 ? "AMP" : "DST"} SnapTone ${(i % 5) + 1}</option>`
+        ).join("");
+      } else {
+        slotSel.innerHTML = Array.from({ length: 32 }, (_, i) =>
+          `<option value="${i}">NAM ${String(i + 1).padStart(2, "0")}</option>`
+        ).join("");
+      }
+    };
+    const updateBtns = () => {
+      if (btnUp) btnUp.disabled = st.busy || !st.namText;
+      if (btnDl) btnDl.disabled = st.busy || !st.namText;
+    };
+    populateSlots();
+    modeSel.addEventListener("change", populateSlots);
+
+    $("pcConvPickNam")?.addEventListener("click", () => $("pcConvNamInput")?.click());
+    $("pcConvNamInput")?.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      const txt = await f.text();
+      st.namText = txt;
+      st.filename = f.name;
+      if (nameInp && !nameInp.value.trim()) nameInp.value = f.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 _-]/g, "").slice(0, 15);
+      if (window.LiveStudioNamConverter) {
+        const info = await window.LiveStudioNamConverter.inspectNam(txt).catch((err) => ({ ok: false, label: err.message }));
+        if (infoBox) {
+          infoBox.innerHTML = info.ok
+            ? `<strong>${escHtml(f.name)}</strong> · ${escHtml(info.label)}${st.cabIrName ? ` · Cab IR: <strong>${escHtml(st.cabIrName)}</strong>` : ""}`
+            : `<span style="color:#f87171;">${escHtml(info.label || "Archivo .nam inválido")}</span>`;
+        }
+        if (!info.ok) st.namText = "";
+      }
+      updateBtns();
+    });
+
+    $("pcConvPickIr")?.addEventListener("click", () => $("pcConvIrInput")?.click());
+    $("pcConvIrInput")?.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      st.cabIrBytes = new Uint8Array(await f.arrayBuffer());
+      st.cabIrName = f.name;
+      $("pcConvClearIr")?.classList.remove("hidden");
+      toast(`Cab IR '${f.name}' listo para embeber en SnapTone`, "ok");
+    });
+    $("pcConvClearIr")?.addEventListener("click", () => {
+      st.cabIrBytes = null; st.cabIrName = "";
+      $("pcConvClearIr")?.classList.add("hidden");
+    });
+
+    const downloadBytes = (bytes, filename, mime) => {
+      const blob = new Blob([bytes], { type: mime });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 2000);
+    };
+
+    async function runPcConv(upload) {
+      if (!st.namText || st.busy || !window.LiveStudioNamConverter) return;
+      st.busy = true;
+      updateBtns();
+      progWrap?.classList.remove("hidden");
+      const onProgress = (pct, label) => {
+        if (progFill) progFill.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+        if (progText) progText.textContent = `${pct}% · ${label}`;
+      };
+      const cleanName = (nameInp?.value || st.filename.replace(/\.[^.]+$/, "") || "Capture").replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 15) || "Capture";
+      try {
+        if (modeSel.value === "snaptone") {
+          const slot = Number(slotSel.value || 0);
+          const r = await window.LiveStudioNamConverter.convertToSnapTone({
+            namText: st.namText,
+            cabIrWavBytes: st.cabIrBytes,
+            onProgress,
+          });
+          const sec = (r.elapsedMs / 1000).toFixed(1);
+          if (upload) {
+            onProgress(98, "Subiendo SnapTone a la GP-200...");
+            await api("/api/snaptone/upload", { method: "POST", body: { slot, name: cleanName, blobBase64: r.blobBase64 } });
+            const lbl = slot < 5 ? `AMP SnapTone ${slot + 1}` : `DST SnapTone ${slot - 4}`;
+            onProgress(100, `Listo · ${lbl}`);
+            if (infoBox) infoBox.textContent = `✓ '${cleanName}' convertido en ${sec} s y cargado en ${lbl}`;
+            toast(`✓ SnapTone cargado en ${lbl}`, "ok");
+          } else {
+            const fn = `${cleanName.replace(/\s+/g, "_")}.clo`;
+            downloadBytes(r.blob, fn, "application/octet-stream");
+            onProgress(100, `Listo · ${fn}`);
+            if (infoBox) infoBox.textContent = `✓ ${fn} descargado (${sec} s · 4.744 B GP-200 VTSI)`;
+            toast(`✓ ${fn} descargado`, "ok");
+          }
+        } else {
+          const slot = Number(slotSel.value || 0);
+          const quality = qualSel?.value || "fast";
+          const r = await window.LiveStudioNamConverter.convertToA2Lite({
+            namText: st.namText,
+            quality,
+            onProgress,
+          });
+          const sec = (r.elapsedMs / 1000).toFixed(1);
+          const esrTxt = r.extractedDirect ? "100% Original" : `ESR ${r.valEsr.toFixed(3)} · ${r.qualityLabel}`;
+          if (upload) {
+            onProgress(98, `Subiendo a NAM ${String(slot + 1).padStart(2, "0")}...`);
+            await api("/api/nam/upload", { method: "POST", body: { slot, name: cleanName, contentBase64: r.namBase64, filename: `${cleanName}.nam` } });
+            onProgress(100, `Listo · NAM ${String(slot + 1).padStart(2, "0")}`);
+            if (infoBox) infoBox.textContent = `✓ '${cleanName}' (${esrTxt} · ${sec} s) cargado en NAM ${String(slot + 1).padStart(2, "0")}`;
+            toast(`✓ NAM A2 Lite cargado en NAM ${String(slot + 1).padStart(2, "0")}`, "ok");
+            await loadNamSlots?.();
+          } else {
+            const fn = `${cleanName.replace(/\s+/g, "_")}_A2Lite.nam`;
+            downloadBytes(new TextEncoder().encode(r.namText), fn, "application/json");
+            onProgress(100, `Listo · ${fn}`);
+            if (infoBox) infoBox.textContent = `✓ ${fn} descargado (${sec} s · ${esrTxt})`;
+            toast(`✓ ${fn} descargado`, "ok");
+          }
+        }
+      } catch (err) {
+        toast(err.message || "Error en la conversión", "error");
+        if (progText) progText.textContent = `Error: ${err.message || err}`;
+      } finally {
+        st.busy = false;
+        updateBtns();
+      }
+    }
+    btnUp?.addEventListener("click", () => void runPcConv(true));
+    btnDl?.addEventListener("click", () => void runPcConv(false));
+  })();
+
   $("remoteRequirePinToggle")?.addEventListener("change", async (e) => {
     try {
       const st = await api("/api/remote/config", { method: "POST", body: { requirePin: e.target.checked } });
       if ($("remoteRequirePinToggle")) $("remoteRequirePinToggle").checked = !!st.requirePin;
-      toast(st.requirePin ? "🔒 PIN Wi-Fi obligatorio activado" : "🔓 PIN Wi-Fi desactivado (acceso directo en red local)", "ok");
+      toast(st.requirePin ? "PIN Wi-Fi obligatorio activado" : "PIN Wi-Fi desactivado (acceso directo en red local)", "ok");
     } catch (err) { toast(err.message, "error"); }
   });
 
@@ -8265,7 +8425,7 @@ function wireEvents() {
         ).join("");
         const more = rows.length > 12 ? `<span class="gs-diff-chip">+${rows.length - 12} más</span>` : "";
         const warn = dropped.length
-          ? `<div class="gs-diff-warn">⚠ No se guarda en escena: ${dropped.map(escHtml).join(" · ")}</div>`
+          ? `<div class="gs-diff-warn">${uiIco("alert")} No se guarda en escena: ${dropped.map(escHtml).join(" · ")}</div>`
           : "";
         diffBox.innerHTML = `
           <div class="gs-diff-head"><span class="eyebrow">DIFERENCIAS EN VIVO VS BASE (${rows.length})</span><span class="hint">Esto se guardará al pulsar «● Capturar»</span></div>
@@ -8436,7 +8596,7 @@ function wireEvents() {
         const chips = rows.slice(0, 8).map((r) =>
           `<span class="gs-diff-chip"><b>${escHtml(r.block)}</b> ${escHtml(r.param)}: <i>${escHtml(r.base)}</i> → <strong>${escHtml(r.now)}</strong></span>`
         ).join("");
-        const warn = dropped.length ? `<div class="gs-diff-warn">⚠ ${dropped.map(escHtml).join(" · ")}</div>` : "";
+        const warn = dropped.length ? `<div class="gs-diff-warn">${uiIco("alert")} ${dropped.map(escHtml).join(" · ")}</div>` : "";
         diffBox.innerHTML = `
           <div class="gs-diff-head"><span class="eyebrow">CAMBIOS VS BASE (${rows.length})</span></div>
           ${rows.length ? `<div class="gs-diff-chips">${chips}</div>` : ""}

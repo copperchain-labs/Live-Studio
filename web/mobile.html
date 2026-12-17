@@ -2413,10 +2413,17 @@
     .m-studio-tools {
       display: flex;
       align-items: center;
-      gap: 5px;
-      flex-wrap: wrap;
-      padding: 4px 0 2px;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: nowrap;
+      padding: 5px 0 2px;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .m-tools-grp {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
     }
     body.light-mode .m-studio-tools { border-top-color: rgba(110, 92, 68, 0.14); }
     .m-tool-btn {
@@ -3748,7 +3755,8 @@
               <span class="p-name" id="mName">Conectando...</span>
             </button>
             <button class="p-nav" id="mNext">▶</button>
-            <button class="p-save-mini hidden" id="mQuickRevertLive" title="Descartar cambios sin guardar y volver al preset guardado">↺</button>
+            <button class="p-save-mini hidden" id="mQuickRevertLive" title="Descartar cambios sin guardar y volver al preset guardado"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <button class="p-save-mini" id="mQuickShareMenu" title="Compartir .prst o Pack completo"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             <button class="p-save-mini" id="mQuickSaveLive" title="Guardar preset en GP-200"><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
           </div>
           <div class="scene-mode-bar" id="mSceneModeBar" role="group" aria-label="Modo Preset o Modo Escenas">
@@ -3829,14 +3837,16 @@
             <button type="button" class="deck-bypass on" id="mDeckBypass">● ON</button>
           </div>
           <div class="m-studio-tools" id="mStudioToolsBar">
-            <button type="button" class="m-tool-btn" id="mBtnUndo" title="Deshacer cambio" disabled>↶</button>
-            <button type="button" class="m-tool-btn" id="mBtnRedo" title="Rehacer cambio" disabled>↷</button>
-            <button type="button" class="m-tool-btn" id="mBtnABToggle" title="Comparar versión A / B">A/B · A</button>
-            <button type="button" class="m-tool-btn" id="mBtnABCopy" title="Copiar actual al otro banco">A→B</button>
-            <button type="button" class="m-tool-btn" id="mBtnBankMixer" title="Nivelador de volumen A/B/C/D del banco">🎚 Niveles</button>
-            <button type="button" class="m-tool-btn" id="mBtnSharePrst" title="Compartir preset .prst (WhatsApp / Archivos)">↗ .prst</button>
-            <button type="button" class="m-tool-btn" id="mBtnSharePack" title="Compartir Pack completo (.prst + Escenas en .zip)">📦 Pack</button>
-            <button type="button" class="m-tool-btn gig-btn" id="mBtnGigView" title="Modo Escenario a pantalla completa">✦ Escenario</button>
+            <div class="m-tools-grp">
+              <button type="button" class="m-tool-btn" id="mBtnUndo" title="Deshacer cambio" disabled>↶</button>
+              <button type="button" class="m-tool-btn" id="mBtnRedo" title="Rehacer cambio" disabled>↷</button>
+              <button type="button" class="m-tool-btn" id="mBtnABToggle" title="Comparar versión A / B">A/B · A</button>
+              <button type="button" class="m-tool-btn" id="mBtnABCopy" title="Copiar actual al otro banco">A→B</button>
+            </div>
+            <div class="m-tools-grp">
+              <button type="button" class="m-tool-btn" id="mBtnBankMixer" title="Nivelador de volumen A/B/C/D del banco"><svg class="m-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Niveles</button>
+              <button type="button" class="m-tool-btn gig-btn" id="mBtnGigView" title="Modo Escenario a pantalla completa"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Escenario</button>
+            </div>
           </div>
           <div class="mknobs-pager" id="mKnobsPager">
             <button type="button" class="btn btn-sm" id="mBtnKnobPrev" title="Página anterior">◀</button>
@@ -3877,7 +3887,7 @@
                 <span class="hint" style="font-size:10px;">1 toque</span>
               </div>
               <div class="mdc-tpl-grid">
-                <button type="button" class="mdc-tpl-btn" id="mDcTplDualAmp" title="2 Amplis paralelos (3|6|9)"><span>⚡ 2 Amplis</span><small>3·6·9</small></button>
+                <button type="button" class="mdc-tpl-btn" id="mDcTplDualAmp" title="2 Amplis paralelos (3|6|9)"><span><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> 2 Amplis</span><small>3·6·9</small></button>
                 <button type="button" class="mdc-tpl-btn" id="mDcTplWetDry" title="Wet / Dry (5|8|11)"><span>〜 Wet/Dry</span><small>5·8·11</small></button>
                 <button type="button" class="mdc-tpl-btn" id="mDcTplStereoFx" title="Efectos estéreo paralelos (6|8|10)"><span>✦ Stereo FX</span><small>6·8·10</small></button>
                 <button type="button" class="mdc-tpl-btn" id="mDcTplFullSplit" title="Split total de punta a punta (0|5|11)"><span>⇄ Full Split</span><small>0·5·11</small></button>
@@ -4026,10 +4036,11 @@
 
       <!-- TAB 2: MIS AMPS (NAM), MIS CABS (USER IR) & TONE3000 -->
       <section class="page" id="pg-t3k">
-        <div class="conn-tabs" id="mGearSubTabs" style="margin-bottom:2px;">
-          <button type="button" class="conn-tab active" data-tsub="amps"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M2 12h3l2.5-6 3.5 12 3.5-9 2.5 3H22"/></svg></span>Mis Amps</button>
-          <button type="button" class="conn-tab" data-tsub="cabs"><span><svg class="m-ico" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1.5"/></svg></span>Mis Cabs</button>
-          <button type="button" class="conn-tab" data-tsub="t3k"><span><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></span>TONE3000</button>
+        <div class="conn-tabs" id="mGearSubTabs" style="margin-bottom:2px;grid-template-columns:repeat(4,1fr);">
+          <button type="button" class="conn-tab active" data-tsub="amps"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M2 12h3l2.5-6 3.5 12 3.5-9 2.5 3H22"/></svg></span>Amps</button>
+          <button type="button" class="conn-tab" data-tsub="cabs"><span><svg class="m-ico" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1.5"/></svg></span>Cabs</button>
+          <button type="button" class="conn-tab" data-tsub="conv"><span><svg class="m-ico" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></span>Conversor</button>
+          <button type="button" class="conn-tab" data-tsub="t3k"><span><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></span>TONE3K</button>
         </div>
 
         <!-- SUBTAB 1: MIS AMPS CARGADOS (NAM A2 LITE 01-32 + BIBLIOTECA LOCAL .NAM) -->
@@ -4149,6 +4160,77 @@
           <div class="card hidden" id="mT3kModelsCard" style="display:flex;flex-direction:column;gap:8px;"></div>
           <div class="off-list" id="mT3kResults">
             <div class="card hint">Tocá <strong>Trending</strong>, <strong>Últimos</strong> o buscá un ampli arriba (requiere estar conectado a tu PC con TONE3000 autorizado, o tocá <strong>Web</strong> para explorar directo en el navegador).</div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 4: CONVERSOR NATIVO NAM -> SNAPTONE (.CLO) & NAM A2 LITE (.NAM) -->
+        <div class="conn-pane" id="tsub-conv">
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <span class="eyebrow">CONVERSOR NATIVO OFFLINE · WASM SIMD</span>
+              <div class="hint" style="margin-top:3px;">Convertí cualquier captura <code>.nam</code> directo en tu celular (sin PC ni internet) a <strong>SnapTone GP-200 (.clo)</strong> o <strong>NAM A2 Lite (.nam)</strong> y subila por USB-C OTG o Wi-Fi.</div>
+            </div>
+
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" id="mConvNamPickBtn" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Elegir archivo .nam</button>
+              <input type="file" id="mConvNamFile" accept=".nam,.json" class="hidden">
+            </div>
+            <div class="hint" id="mConvNamInfo" style="padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">Ningún archivo .nam seleccionado todavía.</div>
+
+            <div class="scene-mode-bar" id="mConvModeBar" role="group" aria-label="Formato de destino">
+              <button type="button" class="sm-btn active" data-cmode="snaptone"><span class="sm-dot"></span>SnapTone (.clo)</button>
+              <button type="button" class="sm-btn" data-cmode="a2lite"><span class="sm-dot"></span>NAM A2 Lite</button>
+            </div>
+
+            <div class="row" style="gap:6px;">
+              <input type="text" id="mConvNameInp" maxlength="15" placeholder="Nombre en GP-200 (ej. JCM800)" style="flex:1;">
+            </div>
+
+            <!-- SnapTone options -->
+            <div id="mConvSnapOpts" style="display:flex;flex-direction:column;gap:8px;">
+              <select id="mConvSnapSlotSel" title="Slot SnapTone GP-200 (AMP 1-5 / DST 1-5)">
+                <option value="0">AMP SnapTone 1</option>
+                <option value="1">AMP SnapTone 2</option>
+                <option value="2">AMP SnapTone 3</option>
+                <option value="3">AMP SnapTone 4</option>
+                <option value="4">AMP SnapTone 5</option>
+                <option value="5">DST SnapTone 1</option>
+                <option value="6">DST SnapTone 2</option>
+                <option value="7">DST SnapTone 3</option>
+                <option value="8">DST SnapTone 4</option>
+                <option value="9">DST SnapTone 5</option>
+              </select>
+              <div class="row" style="justify-content:space-between;gap:6px;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
+                <span class="hint" id="mConvIrInfo" style="font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Opcional: embeber Cab IR (.wav)</span>
+                <button type="button" class="btn btn-sm" id="mConvIrPickBtn">+ Cab IR</button>
+                <button type="button" class="btn btn-sm hidden" id="mConvIrClearBtn">✕</button>
+                <input type="file" id="mConvIrFile" accept=".wav,.ir,audio/wav" class="hidden">
+              </div>
+            </div>
+
+            <!-- NAM A2 Lite options -->
+            <div id="mConvLiteOpts" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="row" style="gap:6px;">
+                <select id="mConvLiteQual" style="flex:1;" title="Calidad de destilación">
+                  <option value="fast">Modo Rápido (~15–25 s)</option>
+                  <option value="high">Alta Fidelidad (~45–60 s)</option>
+                </select>
+                <select id="mConvLiteSlotSel" style="flex:1;" title="Slot NAM destino (01–32)"></select>
+              </div>
+            </div>
+
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn btn-amber" id="mBtnConvAndFlash" style="flex:1.25;" disabled><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> Convertir y subir</button>
+              <button type="button" class="btn" id="mBtnConvSaveOnly" style="flex:1;" disabled><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar archivo</button>
+            </div>
+
+            <div id="mConvProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+              <div style="height:8px;border-radius:999px;background:var(--s2);overflow:hidden;">
+                <div id="mConvProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#e3a857,#38bdf8);transition:width .18s;"></div>
+              </div>
+              <div class="hint" id="mConvProgLbl" style="font-size:11.5px;font-weight:700;">Preparando...</div>
+            </div>
+            <div class="hint hidden" id="mConvResult" style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);color:var(--fg);font-weight:700;"></div>
           </div>
         </div>
       </section>
@@ -4578,7 +4660,7 @@
           <div class="card" style="display:flex;flex-direction:column;gap:9px;">
             <div class="row" style="justify-content:space-between;">
               <span class="eyebrow">NUBE DE PRESETS · COMUNIDAD</span>
-              <button type="button" class="btn btn-sm" id="mCloudUrlBtn">🔗 URL</button>
+              <button type="button" class="btn btn-sm" id="mCloudUrlBtn"><svg class="m-ico" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> URL</button>
             </div>
             <div class="row" style="gap:6px;">
               <input type="search" id="mCloudQ" placeholder="Buscar artista, canción o estilo..." style="flex:1;">
@@ -4632,7 +4714,7 @@
             <div class="row" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="mBtnBackupScenes" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Presets + Escenas</button>
               <button type="button" class="btn btn-sm" id="mBtnBackupQuick">Solo Presets</button>
-              <button type="button" class="btn btn-amber btn-sm" id="mBtnBackupOtgBank" title="Respaldar el banco actual (4 presets .prst en .zip) por USB-C OTG">📦 Banco OTG</button>
+              <button type="button" class="btn btn-amber btn-sm" id="mBtnBackupOtgBank" title="Respaldar el banco actual (4 presets .prst en .zip) por USB-C OTG"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Banco OTG</button>
               <button type="button" class="btn btn-sm hidden" id="mBtnBackupScenesCancel">Cancelar</button>
               <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download>⬇ .zip</a>
             </div>
@@ -4704,7 +4786,7 @@
           <div class="hint" style="font-size:12px;">Live Studio es 100% gratuito y de código abierto (GPL-3.0). Si te sirve en el ensayo o en vivo, podés dar una mano para seguir sumando funciones.</div>
           <div class="row" style="gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" id="mBtnSupportUsd" style="flex:1;min-height:42px;">★ Internacional (USD)</button>
-            <button type="button" class="btn btn-sm" id="mBtnSupportArs" style="flex:1;min-height:42px;">☕ Cafecito (ARS)</button>
+            <button type="button" class="btn btn-sm" id="mBtnSupportArs" style="flex:1;min-height:42px;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg> Cafecito (ARS)</button>
           </div>
         </div>
       </section>
@@ -4787,7 +4869,7 @@
 
         <div id="mUsbAutoCard" style="margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--s2);display:flex;flex-direction:column;gap:8px;">
           <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-            <strong style="font-size:12.5px;">⚡ Abrir Live Studio al enchufar GP-200</strong>
+            <strong style="font-size:12.5px;display:inline-flex;align-items:center;gap:5px;"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> Abrir Live Studio al enchufar GP-200</strong>
             <span id="mUsbDefaultBadge" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--s2);color:var(--grey);">Verificando...</span>
           </div>
           <label class="row" style="justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
@@ -4875,7 +4957,7 @@
     <div class="m-gig-top">
       <span class="eyebrow" style="letter-spacing:0.14em;color:#e3a857;">MODO ESCENARIO · LIVE STUDIO</span>
       <div class="row" style="gap:6px;">
-        <button type="button" class="btn btn-sm m-gig-lock-btn" id="mBtnGigLock" title="Bloquear salida y edición accidental en el escenario">🔓</button>
+        <button type="button" class="btn btn-sm m-gig-lock-btn" id="mBtnGigLock" title="Bloquear salida y edición accidental en el escenario"><svg class="m-ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></button>
         <button type="button" class="btn btn-sm" id="mBtnGigClose">✕ Salir</button>
       </div>
     </div>
@@ -5002,6 +5084,32 @@
     </div>
   </div>
 
+  <!-- SHARE PRESET / PACK ACTION SHEET -->
+  <div class="select-sheet-backdrop hidden" id="mSharePresetSheet" style="z-index:10025;">
+    <div class="select-sheet" style="gap:10px;">
+      <div class="row" style="justify-content:space-between;">
+        <span class="eyebrow">COMPARTIR PRESET ACTUAL</span>
+        <button type="button" class="btn btn-sm" id="mCloseSharePresetSheet">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="select-opt" id="mBtnSharePrst" style="justify-content:flex-start;gap:10px;padding:12px 14px;">
+          <svg class="m-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
+            <strong style="font-size:13px;">Compartir preset (.prst)</strong>
+            <span class="hint" style="font-size:11px;">Listo para enviar por WhatsApp, Telegram o Archivos</span>
+          </span>
+        </button>
+        <button type="button" class="select-opt" id="mBtnSharePack" style="justify-content:flex-start;gap:10px;padding:12px 14px;">
+          <svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
+            <strong style="font-size:13px;">Compartir Pack completo (.gp200pack.zip)</strong>
+            <span class="hint" style="font-size:11px;">Incluye preset .prst + todas sus Escenas en un solo .zip</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast hidden" id="mToast"></div>
 
   <!-- Baked-in catalog & unified pedal SVG art -->
@@ -5009,6 +5117,7 @@
   <script src="pedal-art.js?v=205" onerror="void 0"></script>
   <script src="gear-info.js?v=203" onerror="void 0"></script>
   <script src="i18n.js" onerror="void 0"></script>
+  <script src="nam-converter.js" onerror="void 0"></script>
 <script>
     const $ = (id) => document.getElementById(id);
     const M_ICONS = {
@@ -5026,6 +5135,11 @@
       pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
       list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
       note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+      lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      unlock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+      folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+      alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      pkg: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
     };
     function mIco(name) {
       return `<svg class="m-ico" viewBox="0 0 24 24">${M_ICONS[name] || ""}</svg>`;
@@ -5849,6 +5963,8 @@
       if (selSheet && !selSheet.classList.contains("hidden")) { selSheet.classList.add("hidden"); return true; }
       const smartSheet = $("mSmartDestSheet");
       if (smartSheet) { smartSheet.remove(); return true; }
+      const shareSheet = $("mSharePresetSheet");
+      if (shareSheet && !shareSheet.classList.contains("hidden")) { shareSheet.classList.add("hidden"); return true; }
       const drawer = $("mPresetDrawer");
       if (drawer && !drawer.classList.contains("hidden")) { drawer.classList.add("hidden"); return true; }
       const gigParam = $("mGigParamSheet");
@@ -5865,7 +5981,7 @@
       }
       if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
         if (typeof _gigStageLocked !== "undefined" && _gigStageLocked) {
-          toast("Desbloqueá el candado 🔒 para salir", true);
+          toast("Desbloqueá el candado de escenario para salir", true);
           return true;
         }
         closeGigView();
@@ -6615,6 +6731,33 @@
         if (!Array.isArray(d.settings.sceneFootswitches)) d.settings.sceneFootswitches = [27, 28, 29, 30, 1, 2, 3, 4];
         if (slot >= 0 && slot < d.settings.sceneFootswitches.length) d.settings.sceneFootswitches[slot] = act;
         return { supported: true, slots: d.settings.sceneFootswitches };
+      }
+      if (path === "/api/snaptone/slots") {
+        if (!d.snaptones) d.snaptones = { 0: "Deluxe 65 ST", 1: "JCM800 Crunch", 5: "Klon Gold ST" };
+        return {
+          slots: Array.from({ length: 10 }, (_, i) => ({
+            slot: i, block: i < 5 ? "AMP" : "DST",
+            label: `${i < 5 ? "AMP" : "DST"} SnapTone ${(i % 5) + 1}`,
+            name: d.snaptones[i] || "", used: Boolean(d.snaptones[i]), state: d.snaptones[i] ? 0 : 1,
+          })),
+        };
+      }
+      if (path === "/api/snaptone/upload") {
+        if (!d.snaptones) d.snaptones = {};
+        const s = Math.max(0, Math.min(9, Number(body.slot || 0)));
+        d.snaptones[s] = sanitizeName(body.name || `SnapTone_${s + 1}`).slice(0, 15);
+        return { ok: true, confirmed: true, slot: s, name: d.snaptones[s], slots: handleMobileDemoApi("/api/snaptone/slots", {}).slots };
+      }
+      if (path === "/api/snaptone/rename") {
+        if (!d.snaptones) d.snaptones = {};
+        const s = Math.max(0, Math.min(9, Number(body.slot || 0)));
+        d.snaptones[s] = sanitizeName(body.name || `SnapTone_${s + 1}`).slice(0, 15);
+        return { ok: true, slot: s, name: d.snaptones[s], slots: handleMobileDemoApi("/api/snaptone/slots", {}).slots };
+      }
+      if (path === "/api/snaptone/clear") {
+        if (!d.snaptones) d.snaptones = {};
+        delete d.snaptones[Math.max(0, Math.min(9, Number(body.slot || 0)))];
+        return { ok: true, slots: handleMobileDemoApi("/api/snaptone/slots", {}).slots };
       }
       if (path === "/api/effect/bypass") { d.preset.effects[Number(body.module)].enabled = !!body.enabled; return buildMobileDemoState(); }
       if (path === "/api/effect/param") { d.preset.effects[Number(body.module)].parameters[Number(body.slot)] = Number(body.value); return { ok: true }; }
@@ -8132,7 +8275,7 @@
             </div>
           </div>
           <div class="m-gear-slot-acts">
-            ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">⚡ Usar</button>` : ""}
+            ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">${mIco("bolt")} Usar</button>` : ""}
             ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
             ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ Subir aquí</button>` : ""}
           </div>
@@ -8180,7 +8323,7 @@
                 <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
                 <div class="off-item-meta">${esc(f.detail || f.architecture || "NAM")} · ${(Math.round((f.size || 0) / 1024))} KB</div>
               </div>
-              <button type="button" class="btn btn-amber btn-sm">⚡ GP-200</button>
+              <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} GP-200</button>
             </div>
           `;
           item.querySelector("button").addEventListener("click", async () => {
@@ -8254,7 +8397,7 @@
             </div>
           </div>
           <div class="m-gear-slot-acts">
-            ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">⚡ Usar</button>` : ""}
+            ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">${mIco("bolt")} Usar</button>` : ""}
             ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
             ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="clr">✕</button>` : ""}
             ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ .wav</button>` : ""}
@@ -8362,7 +8505,7 @@
                 <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
                 <div class="off-item-meta">IR .wav · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
               </div>
-              <button type="button" class="btn btn-amber btn-sm">⚡ GP-200</button>
+              <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} GP-200</button>
             </div>
           `;
           item.querySelector("button").addEventListener("click", async () => {
@@ -8600,11 +8743,24 @@
                     if (!url) throw new Error("Este modelo requiere descarga desde la web de TONE3000.");
                     const b64 = await downloadUrlBase64Native(url);
                     if (targetBlock === "nam") {
-                      await api("/api/nam/upload", { method: "POST", body: { slot, name: shortName, contentBase64: b64, filename: fn }, timeout: 45000 });
+                      if (!isA2Lite && window.LiveStudioNamConverter) {
+                        const rawTxt = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+                        toast("Destilando a NAM A2 Lite en tu celular (~15–25 s)...");
+                        const conv = await window.LiveStudioNamConverter.convertToA2Lite({ namText: rawTxt, quality: "fast" });
+                        await api("/api/nam/upload", { method: "POST", body: { slot, name: shortName, contentBase64: conv.namBase64, filename: fn }, timeout: 45000 });
+                      } else {
+                        await api("/api/nam/upload", { method: "POST", body: { slot, name: shortName, contentBase64: b64, filename: fn }, timeout: 45000 });
+                      }
                     } else if (targetBlock === "ir") {
                       await api("/api/ir/upload", { method: "POST", body: { slot, name: shortName, contentBase64: b64, filename: fn }, timeout: 35000 });
+                    } else if (window.LiveStudioNamConverter) {
+                      const rawTxt = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+                      const stSlot = targetBlock === "dst" ? (5 + (slot % 5)) : (slot % 5);
+                      toast(`Convirtiendo a SnapTone GP-200 (${tLbl})...`);
+                      const conv = await window.LiveStudioNamConverter.convertToSnapTone({ namText: rawTxt });
+                      await api("/api/snaptone/upload", { method: "POST", body: { slot: stSlot, name: shortName, blobBase64: conv.blobBase64 }, timeout: 45000 });
                     } else {
-                      throw new Error("La conversión automática a SnapTone requiere PC; elegí NAM A2 Lite o IR por USB-C OTG.");
+                      throw new Error("Conversor NAM no disponible.");
                     }
                   } else {
                     const r = await api("/api/tone3000/download", { method: "POST", body: { modelUrl: url, filename: fn, toneTitle: tone.title || "", targetBlock, slot }, timeout: 20000 });
@@ -8612,11 +8768,13 @@
                       await api("/api/nam/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
                     } else if (targetBlock === "ir") {
                       await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: r.filename, slot, name: shortName }, timeout: 30000 });
-                    } else {
-                      haptic();
-                      toast(`✓ '${shortName}' guardado en librería de PC (.nam listo para SnapTone)`);
-                      initT3kSlots();
-                      return;
+                    } else if (window.LiveStudioNamConverter) {
+                      const b64 = await downloadUrlBase64Native(url);
+                      const rawTxt = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+                      const stSlot = targetBlock === "dst" ? (5 + (slot % 5)) : (slot % 5);
+                      toast(`Convirtiendo a SnapTone GP-200 (${tLbl})...`);
+                      const conv = await window.LiveStudioNamConverter.convertToSnapTone({ namText: rawTxt });
+                      await api("/api/snaptone/upload", { method: "POST", body: { slot: stSlot, name: shortName, blobBase64: conv.blobBase64 }, timeout: 45000 });
                     }
                   }
                   haptic();
@@ -9194,7 +9352,7 @@
               <span class="m-folder-chip">${esc(bk.kindLabel)}</span>
             </div>
             <div class="row" style="gap:6px;">
-              <button type="button" class="btn btn-sm m-bk-view" style="flex:1;">📂 Ver presets</button>
+              <button type="button" class="btn btn-sm m-bk-view" style="flex:1;">${mIco("folder")} Ver presets</button>
               <a class="btn btn-primary btn-sm" href="${apiUrl(`/api/backups/download?id=${encodeURIComponent(bk.id)}`)}" download="${esc(bk.zipName || `${bk.id}.zip`)}">⬇ .zip</a>
             </div>
             <div class="m-bk-drawer hidden">
@@ -11181,7 +11339,7 @@
       _mMissingDepKey = key;
       bar.dataset.dismissed = "0";
       _mMissingDepMod = firstMod;
-      txt.textContent = `⚠️ ${missing.join(" y ")} en tu GP-200`;
+      txt.innerHTML = `${mIco("alert")} <span>${esc(missing.join(" y "))} en tu GP-200</span>`;
       bar.classList.remove("hidden");
     }
 
@@ -12460,7 +12618,7 @@
       if (ov) ov.classList.toggle("stage-locked", _gigStageLocked);
       if (btn) {
         btn.classList.toggle("locked", _gigStageLocked);
-        btn.textContent = _gigStageLocked ? "🔒" : "🔓";
+        btn.innerHTML = _gigStageLocked ? mIco("lock") : mIco("unlock");
         btn.title = _gigStageLocked ? "Escenario bloqueado · Tocá para desbloquear" : "Bloquear salida y edición accidental";
       }
     }
@@ -12469,7 +12627,7 @@
       if (_gigStageLocked) closeGigParamSheet();
       updateGigLockUi();
       haptic();
-      toast(_gigStageLocked ? "🔒 Escenario bloqueado (toques accidentales desactivados)" : "🔓 Escenario desbloqueado");
+      toast(_gigStageLocked ? "Escenario bloqueado (toques accidentales desactivados)" : "Escenario desbloqueado");
     });
 
     function updateGigTunerBtnUi() {
@@ -13037,9 +13195,152 @@
       } catch (err) { toast(err.message, true); }
     });
 
+    /* ==================== NATIVE MOBILE NAM -> SNAPTONE (.CLO) & A2 LITE CONVERTER ==================== */
+    (function initMobileNamConverter() {
+      const stateC = { namText: "", namFilename: "", cabIrBytes: null, mode: "snaptone", busy: false };
+      const liteSel = $("mConvLiteSlotSel");
+      if (liteSel && !liteSel.options.length) {
+        liteSel.innerHTML = Array.from({ length: 32 }, (_, i) => `<option value="${i}">NAM ${String(i + 1).padStart(2, "0")}</option>`).join("");
+      }
+      const setBusy = (b) => {
+        stateC.busy = b;
+        if ($("mBtnConvAndFlash")) $("mBtnConvAndFlash").disabled = b || !stateC.namText;
+        if ($("mBtnConvSaveOnly")) $("mBtnConvSaveOnly").disabled = b || !stateC.namText;
+      };
+      const setMode = (mode) => {
+        stateC.mode = mode;
+        document.querySelectorAll("#mConvModeBar .sm-btn").forEach((b) => b.classList.toggle("active", b.dataset.cmode === mode));
+        $("mConvSnapOpts")?.classList.toggle("hidden", mode !== "snaptone");
+        $("mConvLiteOpts")?.classList.toggle("hidden", mode !== "a2lite");
+      };
+      document.querySelectorAll("#mConvModeBar .sm-btn").forEach((b) => b.addEventListener("click", () => { haptic(); setMode(b.dataset.cmode); }));
+      $("mConvNamPickBtn")?.addEventListener("click", () => $("mConvNamFile")?.click());
+      $("mConvNamFile")?.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        const txt = await f.text();
+        stateC.namText = txt;
+        stateC.namFilename = f.name;
+        const base = sanitizeName(f.name.replace(/\.[^.]+$/, "")).slice(0, 15);
+        if ($("mConvNameInp") && !$("mConvNameInp").value.trim()) $("mConvNameInp").value = base;
+        if ($("mConvResult")) $("mConvResult").classList.add("hidden");
+        if (window.LiveStudioNamConverter) {
+          const info = await window.LiveStudioNamConverter.inspectNam(txt).catch((err) => ({ ok: false, label: err.message }));
+          if ($("mConvNamInfo")) {
+            $("mConvNamInfo").innerHTML = info.ok
+              ? `<strong>${esc(f.name)}</strong><br><span style="color:var(--ok);">${esc(info.label)}</span>`
+              : `<span style="color:#f87171;">${esc(info.label || "Archivo .nam no compatible")}</span>`;
+          }
+          if (!info.ok) stateC.namText = "";
+        } else if ($("mConvNamInfo")) {
+          $("mConvNamInfo").textContent = f.name;
+        }
+        setBusy(false);
+      });
+      $("mConvIrPickBtn")?.addEventListener("click", () => $("mConvIrFile")?.click());
+      $("mConvIrFile")?.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        stateC.cabIrBytes = new Uint8Array(await f.arrayBuffer());
+        if ($("mConvIrInfo")) $("mConvIrInfo").textContent = `Cab IR: ${f.name}`;
+        $("mConvIrClearBtn")?.classList.remove("hidden");
+      });
+      $("mConvIrClearBtn")?.addEventListener("click", () => {
+        stateC.cabIrBytes = null;
+        if ($("mConvIrInfo")) $("mConvIrInfo").textContent = "Opcional: embeber Cab IR (.wav)";
+        $("mConvIrClearBtn")?.classList.add("hidden");
+      });
+
+      async function runConversion(uploadToPedal) {
+        if (!stateC.namText || stateC.busy) return;
+        if (!window.LiveStudioNamConverter) return toast("Motor de conversión NAM no cargado.", true);
+        if (uploadToPedal && !isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para subir, o tocá 'Guardar archivo'.", true);
+        setBusy(true);
+        const pw = $("mConvProgWrap"), pf = $("mConvProgFill"), pl = $("mConvProgLbl"), resEl = $("mConvResult");
+        pw?.classList.remove("hidden");
+        resEl?.classList.add("hidden");
+        const onProgress = (pct, label) => {
+          if (pf) pf.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+          if (pl) pl.textContent = `${pct}% · ${label}`;
+        };
+        const cleanName = sanitizeName(($("mConvNameInp")?.value || stateC.namFilename.replace(/\.[^.]+$/, "") || "Capture")).slice(0, 15);
+        try {
+          if (stateC.mode === "snaptone") {
+            const slot = Number($("mConvSnapSlotSel")?.value || 0);
+            const r = await window.LiveStudioNamConverter.convertToSnapTone({
+              namText: stateC.namText,
+              cabIrWavBytes: stateC.cabIrBytes,
+              onProgress,
+            });
+            const sec = (r.elapsedMs / 1000).toFixed(1);
+            if (uploadToPedal) {
+              onProgress(98, "Subiendo SnapTone a la GP-200...");
+              await api("/api/snaptone/upload", { method: "POST", body: { slot, name: cleanName, blobBase64: r.blobBase64 }, timeout: 45000 });
+              haptic();
+              const slotLbl = slot < 5 ? `AMP SnapTone ${slot + 1}` : `DST SnapTone ${slot - 4}`;
+              onProgress(100, `Listo · ${slotLbl}`);
+              if (resEl) { resEl.textContent = `✓ '${cleanName}' convertido en ${sec} s y cargado en ${slotLbl}`; resEl.classList.remove("hidden"); }
+              toast(`✓ SnapTone cargado en ${slotLbl}`);
+            } else {
+              const fn = `${cleanName.replace(/\s+/g, "_")}.clo`;
+              shareOrDownloadBase64File(fn, "application/octet-stream", r.blobBase64);
+              haptic();
+              onProgress(100, `Listo · ${fn}`);
+              if (resEl) { resEl.textContent = `✓ ${fn} generado en ${sec} s (4.744 B GP-200 VTSI)`; resEl.classList.remove("hidden"); }
+              toast(`✓ ${fn} listo`);
+            }
+          } else {
+            const slot = Number($("mConvLiteSlotSel")?.value || 0);
+            const quality = $("mConvLiteQual")?.value || "fast";
+            const r = await window.LiveStudioNamConverter.convertToA2Lite({
+              namText: stateC.namText,
+              quality,
+              onProgress,
+            });
+            const sec = (r.elapsedMs / 1000).toFixed(1);
+            const esrTxt = r.extractedDirect ? "100% Original" : `ESR ${r.valEsr.toFixed(3)} · ${r.qualityLabel}`;
+            if (uploadToPedal) {
+              onProgress(98, `Subiendo a NAM ${String(slot + 1).padStart(2, "0")}...`);
+              await api("/api/nam/upload", { method: "POST", body: { slot, name: cleanName, contentBase64: r.namBase64, filename: `${cleanName}.nam` }, timeout: 45000 });
+              haptic();
+              onProgress(100, `Listo · NAM ${String(slot + 1).padStart(2, "0")}`);
+              if (resEl) { resEl.textContent = `✓ '${cleanName}' (${esrTxt} · ${sec} s) cargado en NAM ${String(slot + 1).padStart(2, "0")}`; resEl.classList.remove("hidden"); }
+              toast(`✓ NAM A2 Lite cargado en NAM ${String(slot + 1).padStart(2, "0")}`);
+              initT3kSlots(true);
+            } else {
+              const fn = `${cleanName.replace(/\s+/g, "_")}_A2Lite.nam`;
+              shareOrDownloadBase64File(fn, "application/json", r.namBase64);
+              haptic();
+              onProgress(100, `Listo · ${fn}`);
+              if (resEl) { resEl.textContent = `✓ ${fn} generado en ${sec} s (${esrTxt})`; resEl.classList.remove("hidden"); }
+              toast(`✓ ${fn} listo`);
+            }
+          }
+        } catch (err) {
+          toast(err.message || "Error en la conversión NAM", true);
+          if (pl) pl.textContent = `Error: ${err.message || err}`;
+        } finally {
+          setBusy(false);
+        }
+      }
+      $("mBtnConvAndFlash")?.addEventListener("click", () => void runConversion(true));
+      $("mBtnConvSaveOnly")?.addEventListener("click", () => void runConversion(false));
+    })();
+
+    $("mQuickShareMenu")?.addEventListener("click", () => {
+      haptic();
+      $("mSharePresetSheet")?.classList.remove("hidden");
+    });
+    $("mCloseSharePresetSheet")?.addEventListener("click", () => $("mSharePresetSheet")?.classList.add("hidden"));
+    $("mSharePresetSheet")?.addEventListener("click", (e) => { if (e.target === $("mSharePresetSheet")) $("mSharePresetSheet").classList.add("hidden"); });
+    $("mBtnSharePrst")?.addEventListener("click", () => $("mSharePresetSheet")?.classList.add("hidden"));
+    $("mBtnSharePack")?.addEventListener("click", () => $("mSharePresetSheet")?.classList.add("hidden"));
+
     $("mBtnGigView")?.addEventListener("click", openGigView);
     $("mBtnGigClose")?.addEventListener("click", () => {
-      if (_gigStageLocked) return toast("Desbloqueá el candado 🔒 para salir", true);
+      if (_gigStageLocked) return toast("Desbloqueá el candado de escenario para salir", true);
       closeGigView();
     });
     $("mGigPrev")?.addEventListener("click", () => {

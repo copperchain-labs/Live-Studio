@@ -2901,6 +2901,31 @@ class Gp200UsbMidi(private val context: Context) {
                     refreshUserIrsLocked()
                     JSONObject().put("ok", true).put("slot", slot).put("irs", userIrsJson().getJSONArray("slots"))
                 }
+                "/api/snaptone/slots" -> listSnapTonesLocked()
+                "/api/snaptone/upload" -> {
+                    val slot = body.getInt("slot").coerceIn(0, 9)
+                    val name = body.optString("name", "SnapTone_${slot + 1}")
+                    val blob = Base64.decode(body.getString("blobBase64"), Base64.DEFAULT)
+                    uploadSnapToneLocked(slot, name, blob)
+                }
+                "/api/snaptone/rename" -> {
+                    val slot = body.getInt("slot").coerceIn(0, 9)
+                    val clean = sanitizeAscii16(body.optString("name", "SnapTone_${slot + 1}"), "SnapTone").take(15)
+                    val v = ByteArray(20)
+                    ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
+                    val nb = clean.toByteArray(Charsets.US_ASCII)
+                    System.arraycopy(nb, 0, v, 4, minOf(15, nb.size))
+                    writeRecords(listOf(0x1015 to v))
+                    Thread.sleep(160)
+                    JSONObject().put("ok", true).put("slot", slot).put("name", clean).put("slots", listSnapTonesLocked().getJSONArray("slots"))
+                }
+                "/api/snaptone/clear" -> {
+                    val slot = body.getInt("slot").coerceIn(0, 9)
+                    val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(41).putShort(slot.toShort()).array()
+                    writeRecords(listOf(0x1008 to v))
+                    Thread.sleep(220)
+                    JSONObject().put("ok", true).put("slot", slot).put("slots", listSnapTonesLocked().getJSONArray("slots"))
+                }
                 "/api/chain/order" -> {
                     val arr = body.getJSONArray("order")
                     if (arr.length() == 11) {
@@ -3691,6 +3716,92 @@ class Gp200UsbMidi(private val context: Context) {
             put("filename", "$safeName.gp200pack.zip")
             put("hasScenes", sceneJson != null)
             put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
+        }
+    }
+
+    // ==================== DIRECT USB-OTG GP-200 SNAPTONE SLOTS (0x1012 - 0x1015) ====================
+    private fun querySnapToneSlotLocked(slot: Int): Pair<Int, String> {
+        val q = ByteArray(24)
+        ByteBuffer.wrap(q).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
+        q[2] = 1
+        val recs = exchangeRecords(0x11, listOf(0x1012 to q), 220) { list ->
+            list.any { (rt, rv) ->
+                rt == 0x1012 && rv.size >= 24 &&
+                    (ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+            }
+        }
+        val rv = recs?.firstOrNull { (rt, v) ->
+            rt == 0x1012 && v.size >= 24 &&
+                (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+        }?.second ?: return 1 to ""
+        val stVal = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(2).toInt() and 0xFFFF
+        val rawNm = rv.copyOfRange(8, 24)
+        val z = rawNm.indexOf(0.toByte())
+        val nm = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
+        return stVal to nm
+    }
+
+    private fun listSnapTonesLocked(): JSONObject {
+        val arr = JSONArray()
+        var misses = 0
+        for (s in 0 until 10) {
+            val (stVal, nm) = if (misses >= 3) (1 to "") else try {
+                val p = querySnapToneSlotLocked(s)
+                misses = 0
+                p
+            } catch (_: Exception) {
+                misses++
+                1 to ""
+            }
+            val blk = if (s < 5) "AMP" else "DST"
+            val used = stVal == 0 && nm.isNotEmpty()
+            arr.put(JSONObject().apply {
+                put("slot", s)
+                put("block", blk)
+                put("label", "$blk SnapTone ${(s % 5) + 1}")
+                put("name", nm)
+                put("used", used)
+                put("state", stVal)
+            })
+        }
+        return JSONObject().put("slots", arr)
+    }
+
+    private fun uploadSnapToneLocked(slot: Int, name: String, blob: ByteArray): JSONObject {
+        if (blob.size != 0x1288 || blob[0] != 'V'.code.toByte() || blob[1] != 'T'.code.toByte() ||
+            blob[2] != 'S'.code.toByte() || blob[3] != 'I'.code.toByte()
+        ) {
+            throw IllegalArgumentException("Blob SnapTone GP-200 inválido (${blob.size} B, esperado 4744 B VTSI).")
+        }
+        val clean = sanitizeAscii16(name, "SnapTone").take(15).ifEmpty { "SnapTone_${slot + 1}" }
+        val payload = ByteArray(24 + 0x2000)
+        System.arraycopy(blob, 0, payload, 24, blob.size)
+        var sum = 0L
+        for (i in 24 until payload.size) sum += (payload[i].toInt() and 0xFF)
+        val pbb = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN)
+        pbb.putShort(0, slot.toShort())
+        pbb.putShort(2, 0)
+        pbb.putInt(4, (sum and 0xFFFFFFFFL).toInt())
+        val nb = clean.toByteArray(Charsets.US_ASCII)
+        System.arraycopy(nb, 0, payload, 8, minOf(15, nb.size))
+
+        writeRecords(listOf(0x1013 to payload))
+        val deadline = SystemClock.elapsedRealtime() + 5000L
+        var confirmed = false
+        while (SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(200)
+            val (stVal, curName) = querySnapToneSlotLocked(slot)
+            if (stVal == 0 && curName.trimEnd() == clean.trimEnd()) {
+                confirmed = true
+                break
+            }
+        }
+        return JSONObject().apply {
+            put("ok", true)
+            put("confirmed", confirmed)
+            put("slot", slot)
+            put("name", clean)
+            put("slots", listSnapTonesLocked().getJSONArray("slots"))
         }
     }
 }
