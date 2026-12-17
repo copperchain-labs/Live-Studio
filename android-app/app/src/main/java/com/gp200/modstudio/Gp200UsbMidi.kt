@@ -1752,8 +1752,8 @@ class Gp200UsbMidi(private val context: Context) {
         if (wait > 0) try { Thread.sleep(wait) } catch (_: Exception) {}
     }
 
-    private fun sceneMailboxLocked(slot: Int, volCode: Int, cmd: Int): Int? {
-        if (cmd != 0) sceneCooldownLocked()
+    private fun sceneMailboxLocked(slot: Int, volCode: Int, cmd: Int, fast: Boolean = false): Int? {
+        if (cmd != 0) sceneCooldownLocked(if (fast && cmd in 3..6) 110L else 460L)
         val v = ByteArray(12)
         v[0] = 10; v[1] = 15
         val magic = 0x53430000 or ((slot and 0xFF) shl 8) or (cmd and 0xFF)
@@ -2367,6 +2367,7 @@ class Gp200UsbMidi(private val context: Context) {
     private fun handleSceneActionLocked(body: JSONObject): JSONObject {
         val action = body.optString("action", "")
         val sceneIdx = body.optInt("scene", -1)
+        val fast = body.optBoolean("fast", false)
 
         // 1. GP-Snap (Groove Gurus) scene actions via MIDI CC 80..84
         if (usbGpSnapInfo != null && (usbCapabilities and 16) == 0) {
@@ -2383,7 +2384,7 @@ class Gp200UsbMidi(private val context: Context) {
                 }
                 "base" -> {
                     sendMidiCcRaw(84, 0)
-                    Thread.sleep(60)
+                    Thread.sleep(45)
                     sendMidiCcRaw(84, 127)
                     usbGpSnapSceneMode = true
                     usbGpSnapActiveScene = null
@@ -2392,7 +2393,7 @@ class Gp200UsbMidi(private val context: Context) {
                     if (sceneIdx !in 0..3) throw IllegalArgumentException("Escena inválida (0..3).")
                     if (!usbGpSnapSceneMode) {
                         sendMidiCcRaw(84, 127)
-                        Thread.sleep(50)
+                        Thread.sleep(40)
                     }
                     sendMidiCcRaw(80 + sceneIdx, 127)
                     usbGpSnapSceneMode = true
@@ -2400,7 +2401,11 @@ class Gp200UsbMidi(private val context: Context) {
                 }
                 else -> throw UnsupportedOperationException("Acción de escena GP-Snap no soportada por USB ($action)")
             }
-            Thread.sleep(140)
+            Thread.sleep(if (fast) 75L else 140L)
+            if (fast) {
+                parseAndBuildState(readActivePresetRaw())
+                return currentStateJson()
+            }
             return readFullStateLocked()
         }
 
@@ -2408,14 +2413,18 @@ class Gp200UsbMidi(private val context: Context) {
         if ((usbCapabilities and 16) == 0) {
             throw UnsupportedOperationException("Este firmware no soporta Escenas por USB.")
         }
-        parseAndBuildState(readActivePresetRaw())
+        // In fast Gig Mode, reuse cached activeCodes[10] instead of doing a full extra 120ms preset read before switching!
+        if (!fast || activeCodes[10] == 0) {
+            parseAndBuildState(readActivePresetRaw())
+        }
         val volCode = activeCodes[10]
+        val settleMs = if (fast) 35L else 90L
 
         fun ensureEnabled(): Int {
             var cur = sceneMailboxLocked(activeSlot, volCode, 0) ?: 4
             if (cur == 4) {
                 cur = sceneMailboxLocked(activeSlot, volCode, 2) ?: 4
-                Thread.sleep(100)
+                Thread.sleep(settleMs)
                 if (cur == 4) throw IllegalStateException("La GP-200 no confirmó activar el Modo Escenas.")
             }
             return cur
@@ -2424,33 +2433,42 @@ class Gp200UsbMidi(private val context: Context) {
         when (action) {
             "off" -> {
                 var code = sceneMailboxLocked(activeSlot, volCode, 1)
-                Thread.sleep(100)
+                Thread.sleep(settleMs)
                 if (code != 4) {
                     sceneCooldownLocked(520)
                     code = sceneMailboxLocked(activeSlot, volCode, 1)
-                    Thread.sleep(100)
+                    Thread.sleep(settleMs)
                 }
                 if (code != 4) throw IllegalStateException("La GP-200 no confirmó apagar Escenas.")
             }
             "on" -> {
                 var code = sceneMailboxLocked(activeSlot, volCode, 2)
-                Thread.sleep(90)
+                Thread.sleep(settleMs)
                 if (code == null || code == 4) {
                     sceneCooldownLocked(420)
                     code = sceneMailboxLocked(activeSlot, volCode, 2)
-                    Thread.sleep(90)
+                    Thread.sleep(settleMs)
                 }
                 if (code == null || code == 4) throw IllegalStateException("La GP-200 no confirmó activar Escenas.")
             }
             "recall" -> {
                 if (sceneIdx !in 0..3) throw IllegalArgumentException("Escena inválida (0..3).")
-                ensureEnabled()
-                var code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx)
-                Thread.sleep(90)
+                // In fast Gig Mode, skip the extra pre-check SysEx round-trip if scenes are already active!
+                val curSt = usbSceneStatus ?: 4
+                if (!fast || curSt == 4) {
+                    ensureEnabled()
+                }
+                var code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx, fast = fast)
+                Thread.sleep(settleMs)
+                if (code == 4) {
+                    ensureEnabled()
+                    code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx, fast = fast)
+                    Thread.sleep(settleMs)
+                }
                 if (code != sceneIdx) {
                     sceneCooldownLocked(380)
-                    code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx)
-                    Thread.sleep(90)
+                    code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx, fast = false)
+                    Thread.sleep(settleMs)
                 }
                 if (code != sceneIdx) throw IllegalStateException("La GP-200 no confirmó el cambio a Escena ${'A' + sceneIdx}.")
             }
@@ -2463,15 +2481,16 @@ class Gp200UsbMidi(private val context: Context) {
             }
             "base" -> {
                 if ((usbCapabilities and 64) == 0) throw UnsupportedOperationException("Recall BASE no soportado por este firmware.")
-                val cur = ensureEnabled()
+                val curSt = usbSceneStatus ?: 4
+                val cur = if (fast && curSt != 4 && curSt != 5) curSt else ensureEnabled()
                 if (cur != 5) {
-                    sceneCooldownLocked()
+                    sceneCooldownLocked(if (fast) 120L else 460L)
                     var r0 = mxeRequest(2, 0, timeoutMs = 450)
                         ?: throw IllegalStateException("No se pudo leer revisión de escena.")
                     if (r0.status != 0) throw IllegalStateException("Error leyendo revisión de escena (status=${r0.status}).")
                     var r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
                     if (r1 == null || r1.status == 4) {
-                        Thread.sleep(120)
+                        Thread.sleep(100)
                         r0 = mxeRequest(2, 0, timeoutMs = 450) ?: r0
                         r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
                     }
@@ -2479,20 +2498,29 @@ class Gp200UsbMidi(private val context: Context) {
                         // Fallback: toggle scenes off/on to return cleanly to BASE
                         sceneCooldownLocked(520)
                         sceneMailboxLocked(activeSlot, volCode, 1)
-                        Thread.sleep(100)
+                        Thread.sleep(80)
                         sceneCooldownLocked(520)
                         sceneMailboxLocked(activeSlot, volCode, 2)
-                        Thread.sleep(100)
+                        Thread.sleep(80)
                     } else if (r1.status != 0) {
                         throw IllegalStateException("Recall BASE rechazado (status=${r1.status}).")
                     } else {
                         lastSceneCmdAtMs = System.currentTimeMillis()
-                        Thread.sleep(90)
-                        sceneMailboxLocked(activeSlot, volCode, 0)
+                        Thread.sleep(settleMs)
+                        if (fast) {
+                            usbSceneStatus = 5
+                        } else {
+                            sceneMailboxLocked(activeSlot, volCode, 0)
+                        }
                     }
                 }
             }
             else -> throw IllegalArgumentException("Acción de escena desconocida: $action")
+        }
+        if (fast) {
+            // Only read active preset blocks/bypass (skips redundant Dual Chain, Scene re-check & DSP reads!)
+            parseAndBuildState(readActivePresetRaw())
+            return currentStateJson()
         }
         return readFullStateLocked()
     }
@@ -2587,12 +2615,19 @@ class Gp200UsbMidi(private val context: Context) {
                 }
                 "/api/preset/select" -> {
                     val slot = body.getInt("slot").coerceIn(0, 255)
+                    val fast = body.optBoolean("fast", false)
                     val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(slot.toShort()).array()
                     writeRecords(listOf(0x1008 to v))
                     usbGpSnapActiveScene = null
                     usbGpSnapCachedSlot = -1
-                    Thread.sleep(160)
-                    readFullStateLocked()
+                    Thread.sleep(if (fast) 65L else 140L)
+                    if (fast) {
+                        parseAndBuildState(readActivePresetRaw())
+                        try { readSceneStateLocked() } catch (_: Exception) {}
+                        currentStateJson()
+                    } else {
+                        readFullStateLocked()
+                    }
                 }
                 "/api/effect/bypass" -> {
                     val mod = body.getInt("module").coerceIn(0, 10)

@@ -365,9 +365,9 @@ class Gp200Device:
         if wait > 0:
             time.sleep(wait)
 
-    def _scene_mailbox(self, slot: int, vol_code: int, cmd: int) -> int:
+    def _scene_mailbox(self, slot: int, vol_code: int, cmd: int, fast: bool = False) -> int:
         if cmd != 0:
-            self._scene_cooldown()
+            self._scene_cooldown(0.12 if (fast and cmd in (3, 4, 5, 6)) else 0.52)
         val = bytearray(12)
         val[0] = 10
         val[1] = 15
@@ -863,12 +863,13 @@ class Gp200Device:
             _, _, self.auto_cab_match = self._read_global_state()
             return {"autoCabMatch": self.auto_cab_match}
 
-    def select_preset(self, slot: int) -> dict:
+    def select_preset(self, slot: int, fast: bool = False) -> dict:
         if self.offline_mode:
             raise RuntimeError("Estás en Modo Offline Studio. Salí del Modo Offline para cambiar presets en la GP-200.")
         if not (0 <= slot <= 255):
             raise ValueError("Preset fuera de rango (0..255).")
         with self.midi.lock:
+            self._tuner_until = 0.0
             self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
             self._wait_idle()
             doc = self._read_active_doc()
@@ -876,14 +877,14 @@ class Gp200Device:
             if self.gpsnap_info:
                 self.gpsnap_active_scene = None
                 self._refresh_gpsnap_slot_cache(doc.index)
-            # Only read Dual Chain if extended routing mode is active on this preset (saves ~80ms on normal presets)
+            # In fast Gig Mode, skip Dual Chain / Pan reads (not shown in Gig View)
             pan = None
-            if self.supports(8) and doc.fx_loop_mode >= 0x80:
+            if (not fast) and self.supports(8) and doc.fx_loop_mode >= 0x80:
                 chain = self._read_chain_usb()
                 if chain and chain.get("enabled") and self.supports(4096):
                     pan = self._read_branch_pan_usb(doc.index)
             else:
-                chain = {
+                chain = self.last_chain if (fast and self.last_chain) else {
                     "enabled": False,
                     "start": 5,
                     "split": 7,
@@ -893,8 +894,9 @@ class Gp200Device:
                     "inverted": False,
                     "revision": self.last_chain["revision"] if self.last_chain else 0,
                 }
-                self.last_chain = chain
-                self.last_branch_pan = None
+                if not fast:
+                    self.last_chain = chain
+                    self.last_branch_pan = None
             scene = self._read_scene_state(doc)
             return self._build_state_payload(doc, chain, scene, pan=pan)
 
@@ -1898,6 +1900,7 @@ class Gp200Device:
         scene_index: int | None = None,
         name: str | None = None,
         ctrl: list[int] | None = None,
+        fast: bool = False,
     ) -> dict:
         if self.offline_mode:
             raise RuntimeError("Las Escenas solo están disponibles con la GP-200 conectada en vivo.")
@@ -1908,8 +1911,9 @@ class Gp200Device:
         if not self.supports(16):
             raise RuntimeError("El firmware no soporta Escenas por USB.")
         with self.midi.lock:
-            # Always read fresh active preset so slot & module-10 code match hardware even after footswitch changes
-            doc = self._read_active_doc()
+            self._tuner_until = 0.0
+            # In fast Gig Mode, reuse cached last_preset for module-10 vol_code (saves a full ~100ms SysEx read!)
+            doc = self.last_preset if (fast and self.last_preset is not None) else self._read_active_doc()
             self.last_preset = doc
             vol_code = doc.get_effect(10)["code"]
 
@@ -1967,12 +1971,17 @@ class Gp200Device:
             elif action == "recall":
                 if scene_index not in (0, 1, 2, 3):
                     raise ValueError("Escena debe ser 0..3 (A..D).")
-                ensure_scenes_enabled()
-                code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index)
+                if not (fast and self.last_scene_info and self.last_scene_info.get("enabled")):
+                    ensure_scenes_enabled()
+                code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index, fast=fast)
                 self._wait_idle()
+                if code == 4:
+                    ensure_scenes_enabled()
+                    code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index, fast=fast)
+                    self._wait_idle()
                 if code != scene_index:
                     self._scene_cooldown(0.38)
-                    code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index)
+                    code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index, fast=False)
                     self._wait_idle()
                 if code != scene_index:
                     raise IOError(f"La GP-200 no confirmó el cambio a Escena {'ABCD'[scene_index]} (status={code}).")
@@ -1984,13 +1993,16 @@ class Gp200Device:
             elif action == "base":
                 if not self.supports(64):
                     raise RuntimeError("Recall BASE no soportado por este firmware.")
-                cur_code = ensure_scenes_enabled()
+                if fast and self.last_scene_info and self.last_scene_info.get("enabled") and self.last_scene_info.get("activeScene") != "BASE":
+                    cur_code = self.last_scene_status if self.last_scene_status is not None else 0
+                else:
+                    cur_code = ensure_scenes_enabled()
                 if cur_code == 5:
                     # Already in BASE — avoid firmware status=6 rejection when BASE is already active
                     doc = self._read_active_doc()
                     self.last_preset = doc
                     return self._build_state_payload(doc, self.last_chain, self._scene_info_from_code(5))
-                self._scene_cooldown()
+                self._scene_cooldown(0.12 if fast else 0.52)
                 st, rev, _, _, _ = self.midi.mxe_request(2, 0)
                 if st != 0:
                     raise IOError(f"No se pudo leer revisión de escena (status={st}).")
@@ -2016,7 +2028,7 @@ class Gp200Device:
                     raise IOError(f"Recall BASE rechazado (status={st2}).")
                 self._last_scene_cmd_at = time.monotonic()
                 self._wait_idle()
-                code = self._scene_mailbox(doc.index, vol_code, 0)
+                code = 5 if fast else self._scene_mailbox(doc.index, vol_code, 0)
                 doc = self._read_active_doc()
                 self.last_preset = doc
                 scene_info = self._scene_info_from_code(code if code != 4 else 5)

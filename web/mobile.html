@@ -12654,9 +12654,9 @@
           try {
             let updated = null;
             if (op.kind === "preset") {
-              updated = await api("/api/preset/select", { method: "POST", body: { slot: op.slot } });
+              updated = await api("/api/preset/select", { method: "POST", body: { slot: op.slot, fast: true } });
             } else if (op.kind === "scene") {
-              updated = await api("/api/scenes/action", { method: "POST", body: op.body });
+              updated = await api("/api/scenes/action", { method: "POST", body: { ...op.body, fast: true } });
             }
             // Only apply hardware state to UI if no newer tap arrived while this call was in flight!
             if (updated && !_gigPendingOp && op.seq === _gigOpSeq) {

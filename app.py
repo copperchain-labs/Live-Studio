@@ -730,7 +730,7 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 return self._send_json({"ok": True, "style": snap})
             if path == "/api/preset/select":
-                return self._send_json(DEVICE.select_preset(int(body["slot"])))
+                return self._send_json(DEVICE.select_preset(int(body["slot"]), fast=bool(body.get("fast", False))))
             if path == "/api/preset/save":
                 return self._send_json(DEVICE.save_preset(int(body["slot"]), str(body["name"])))
             if path == "/api/presets/organize":
@@ -845,6 +845,7 @@ class Handler(BaseHTTPRequestHandler):
                         None if sc_idx is None else int(sc_idx),
                         name=body.get("name"),
                         ctrl=body.get("ctrl"),
+                        fast=bool(body.get("fast", False)),
                     )
                 )
             if path == "/api/scenes/footswitch":

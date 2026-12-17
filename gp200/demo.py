@@ -278,9 +278,9 @@ class DemoDeviceProxy:
             return self._real.read_library_range(start, count)
         return [{"slot": i, "position": slot_label(i), "name": self._names[str(i)]} for i in range(max(0, start), min(256, start + count))]
 
-    def select_preset(self, slot: int):
+    def select_preset(self, slot: int, fast: bool = False):
         if not self.demo_enabled:
-            return self._real.select_preset(slot)
+            return self._real.select_preset(slot, fast=fast)
         s = max(0, min(255, int(slot)))
         self._slot = s
         if s in self._presets:
@@ -627,9 +627,9 @@ class DemoDeviceProxy:
         self._settings["sceneFootswitches"] = slots
         return {"supported": True, "slots": slots}
 
-    def scene_action(self, action: str, scene=None, name=None, ctrl=None):
+    def scene_action(self, action: str, scene=None, name=None, ctrl=None, fast: bool = False):
         if not self.demo_enabled:
-            return self._real.scene_action(action, scene, name=name, ctrl=ctrl)
+            return self._real.scene_action(action, scene, name=name, ctrl=ctrl, fast=fast)
         if action == "on":
             self._scene_mode = True
             if self._active_scene is None:

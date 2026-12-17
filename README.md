@@ -139,6 +139,7 @@ launch_windows.bat   # Windows
 ## Historial de cambios
 
 ### v1.9.0 · build 79 *(canal `dev`)*
+- **Cambio de Escenas y Presets mucho más rápido en Modo Escenario (Android)**: optimizamos la comunicación al cambiar entre `BASE`, `A / B / C / D` y presets en Modo Escenario (tanto por cable USB-C OTG como por Wi-Fi), reduciendo notablemente la demora en vivo.
 - **TONE3000, renombrado NAM, Escenas en Organizador y Backups directo por cable USB-C OTG (sin PC)**: en Android conectado directo a la GP-200 por cable ya podés buscar e instalar amplis NAM A2 Lite e IRs desde TONE3000, renombrar slots NAM, mover Escenas junto con tus presets/bancos al reorganizar y crear copias de seguridad `.zip` del banco actual o de los 256 presets.
 - **Nivelador rápido de volumen por Banco (`A · B · C · D`) en PC y Android**: emparejá el volumen de salida de los 4 presets de cualquier banco en una sola pantalla, escuchando cada preset en vivo y guardando los cambios en un toque.
 - **Packs completos para compartir (`.gp200pack.zip`)**: exportá y compartí un preset junto con todas sus Escenas en un solo archivo `.zip` listo para pasar por WhatsApp e importar directo en PC o Android.
