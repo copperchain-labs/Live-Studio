@@ -241,8 +241,11 @@ class Gp200UsbMidi(private val context: Context) {
 
     private fun fwModVersion(): String = when {
         usbGpForgeActive -> {
-            if (usbGpForgeVer >= 100) "g0.${usbGpForgeVer / 100}.${usbGpForgeVer % 100}"
-            else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v4"
+            if (usbGpForgeVer >= 2000) "v${usbGpForgeVer - 2000}"
+            else if (usbGpForgeVer >= 100) {
+                val p = usbGpForgeVer % 100
+                if (p > 0) "g0.${usbGpForgeVer / 100}.$p" else "g0.${usbGpForgeVer / 100}"
+            } else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v12"
         }
         usbCapabilities != 0 -> inferGoaltodayVersion(usbCapabilities)
         usbGpSnapInfo != null -> usbGpSnapInfo?.optString("version", "1.0.0") ?: "1.0.0"
@@ -251,7 +254,7 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun fwModeLabel(): String = when {
-        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 72 modelos)"
+        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 80 modelos)"
         usbCapabilities != 0 -> {
             val gv = inferGoaltodayVersion(usbCapabilities)
             if (gv != "MX42") "Mod Goaltoday v$gv (MX42)" else "Mod Goaltoday (MX42)"

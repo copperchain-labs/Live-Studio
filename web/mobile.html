@@ -5280,7 +5280,7 @@
       <section class="page" id="pg-updates">
         <div class="card" style="display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;padding:24px 18px;">
           <span class="eyebrow">ACTUALIZACIONES · LIVE STUDIO</span>
-          <div style="font-size:32px;font-weight:900;letter-spacing:-0.02em;" id="mUpdVerBig">v1.9.0</div>
+          <div style="font-size:32px;font-weight:900;letter-spacing:-0.02em;" id="mUpdVerBig">v2.0.0</div>
           <div class="hint" id="mUpdChanPill" style="padding:4px 12px;border-radius:999px;border:1px solid var(--s3);background:var(--bg);">Canal: Estable (main)</div>
           <button type="button" class="btn btn-primary" id="mUpdOtaGoBtn" style="width:100%;min-height:52px;font-size:15px;border-radius:16px;">⬇ Buscar e instalar actualización (APK)</button>
           <div class="hint" id="mUpdOtaStatus">Cada actualización incluye la app y la interfaz completas en una sola APK.</div>
@@ -6024,7 +6024,7 @@
     function refreshUpdatesTabInfo() {
       try {
         const lv = HAS_ANDROID && window.GP200Android.getAppVersionInfo ? JSON.parse(window.GP200Android.getAppVersionInfo() || "{}") : {};
-        if ($("mUpdVerBig")) $("mUpdVerBig").textContent = `v${lv.versionName || "1.9.0"}`;
+        if ($("mUpdVerBig")) $("mUpdVerBig").textContent = `v${lv.versionName || "2.0.0"}`;
         const ch = getOtaChannel();
         if ($("mUpdChanPill")) $("mUpdChanPill").textContent = ch === "dev" ? "Canal: Desarrollador (dev)" : "Canal: Estable (main)";
       } catch (_) {}
@@ -6352,15 +6352,39 @@
           const cid = Number(rawCode) >>> 0;
           if (cid && spec && typeof spec === "object") byCode.set(cid, spec);
         });
+        const usedCodes = new Set();
         fresh.families.forEach((fam) => {
           (fam.algorithms || []).forEach((alg) => {
-            const ov = byCode.get(Number(alg.nativeCode) >>> 0);
+            const nc = Number(alg.nativeCode) >>> 0;
+            const ov = byCode.get(nc);
             if (!ov) return;
+            usedCodes.add(nc);
             if (ov.name) alg.name = String(ov.name);
             if (Array.isArray(ov.parameters) && ov.parameters.length) alg.parameters = ov.parameters;
             if (ov.replaces) alg.replaces = String(ov.replaces);
             alg.customModFx = true;
           });
+          // Append brand-new mod ordinals beyond Stock counts (e.g. GP Forge v12 GP MORELLO)
+          const extras = [];
+          byCode.forEach((ov, cid) => {
+            if (usedCodes.has(cid)) return;
+            if (Number(ov.family) === fam.id && Number.isInteger(Number(ov.ordinal))) {
+              extras.push({
+                ordinal: Number(ov.ordinal),
+                name: String(ov.name || `Mod FX ${cid}`),
+                nativeCode: cid,
+                parameters: Array.isArray(ov.parameters) ? ov.parameters : [],
+                customModFx: true,
+                replaces: String(ov.replaces || ""),
+              });
+            }
+          });
+          if (extras.length) {
+            extras.sort((a, b) => a.ordinal - b.ordinal);
+            const noneIdx = (fam.algorithms || []).findIndex((a) => a.isNone);
+            if (noneIdx >= 0) fam.algorithms.splice(noneIdx, 0, ...extras);
+            else fam.algorithms.push(...extras);
+          }
         });
         fresh.activeModProfile = "gpforge";
       } else {

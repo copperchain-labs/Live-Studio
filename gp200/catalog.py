@@ -54,6 +54,7 @@ class Mx42Catalog:
         self.has_device_cab_map = False
         self.active_mod_profile: str = ""
         self.mod_overrides: dict[int, dict] = {}
+        self.mod_extra_by_fam_ord: dict[tuple[int, int], tuple[int, dict]] = {}
         self.nam_labels: list[str] = [f"NAM {i+1:02d} · vacío" for i in range(32)]
         self.nam_names_raw: list[str] = ["" for _ in range(32)]
 
@@ -182,16 +183,32 @@ class Mx42Catalog:
         if 0xE5 <= prefix <= 0xE9:
             fam = (code >> 16) & 0x0F
             ordinal = code & 0xFFFF
-            ok = (code & 0x00F00000) == 0 and fam < 12 and ordinal <= self.counts[fam]
+            has_ext = (fam, ordinal) in self.mod_extra_by_fam_ord
+            ok = (code & 0x00F00000) == 0 and fam < 12 and (ordinal <= self.counts[fam] or has_ext)
             return {
                 "slot": physical_slot,
                 "family": fam,
                 "familyName": FAMILIES[fam] if fam < 12 else "UNKNOWN",
                 "ordinal": ordinal,
                 "code": code,
-                "isNone": ok and ordinal == self.counts[fam],
+                "isNone": ok and ordinal == self.counts[fam] and not has_ext,
                 "known": ok,
             }
+        # Direct match against mod_overrides extended ordinals (e.g. GP Forge v12 GP MORELLO)
+        ov_direct = self.mod_overrides.get(code)
+        if ov_direct and isinstance(ov_direct.get("family"), int) and isinstance(ov_direct.get("ordinal"), int):
+            ofam = int(ov_direct["family"])
+            oord = int(ov_direct["ordinal"])
+            if 0 <= ofam < len(FAMILIES) and (ofam, oord) not in self.algorithms:
+                return {
+                    "slot": physical_slot,
+                    "family": ofam,
+                    "familyName": FAMILIES[ofam],
+                    "ordinal": oord,
+                    "code": code,
+                    "isNone": False,
+                    "known": True,
+                }
         for (fam, ord_idx), alg in self.algorithms.items():
             if fam == physical_slot and alg["nativeCode"] == code:
                 return {
@@ -228,6 +245,11 @@ class Mx42Catalog:
     def wire_code(self, physical_slot: int, family: int, ordinal: int) -> int:
         if not (0 <= physical_slot <= 10 and 0 <= family <= 11):
             raise ValueError("Slot o familia fuera de rango")
+        ext_entry = self.mod_extra_by_fam_ord.get((family, ordinal))
+        if ext_entry is not None:
+            if family == physical_slot:
+                return int(ext_entry[0])
+            return 0xE9000000 | (family << 16) | ordinal
         if not (0 <= ordinal <= self.counts[family]):
             raise ValueError("Ordinal fuera de rango")
         if family == 11:
@@ -237,7 +259,7 @@ class Mx42Catalog:
         return 0xE9000000 | (family << 16) | ordinal
 
     def load_gpforge_overlay(self, enabled: bool):
-        """Enable or disable the GP Forge 72-effect catalog overlay (refs/data/gpforge-catalog.json)."""
+        """Enable or disable the GP Forge catalog overlay (refs/data/gpforge-catalog.json, up to v12 / 80 models)."""
         if not enabled:
             if self.active_mod_profile == "gpforge":
                 self.apply_mod_profile("", None)
@@ -249,9 +271,10 @@ class Mx42Catalog:
             self.apply_mod_profile("gpforge", data)
 
     def apply_mod_profile(self, name: str, profile: dict | None):
-        """Apply an optional third-party mod JSON effect/parameter overlay (e.g. GP Forge / custom mods)."""
+        """Apply an optional third-party mod JSON effect/parameter overlay (e.g. GP Forge v12 / custom mods)."""
         self.active_mod_profile = str(name or "").strip() if profile else ""
         self.mod_overrides = {}
+        self.mod_extra_by_fam_ord = {}
         if not isinstance(profile, dict):
             return
         for raw_code, spec in (profile.get("effects") or {}).items():
@@ -261,6 +284,10 @@ class Mx42Catalog:
                 continue
             if isinstance(spec, dict):
                 self.mod_overrides[cid] = spec
+                fam = spec.get("family")
+                ord_i = spec.get("ordinal")
+                if isinstance(fam, int) and isinstance(ord_i, int) and (fam, ord_i) not in self.algorithms:
+                    self.mod_extra_by_fam_ord[(fam, ord_i)] = (cid, spec)
 
     def find_algorithm(self, physical_slot: int, code: int) -> dict | None:
         ident = self.identity(physical_slot, code)
@@ -297,6 +324,21 @@ class Mx42Catalog:
                 "name": "NONE",
                 "isNone": True,
                 "parameters": [],
+            }
+        ext_entry = self.mod_extra_by_fam_ord.get((fam, ord_idx))
+        if ext_entry is not None and (fam, ord_idx) not in self.algorithms:
+            ext_cid, ext_spec = ext_entry
+            return {
+                "family": fam,
+                "familyName": FAMILIES[fam],
+                "ordinal": ord_idx,
+                "nativeCode": ext_cid,
+                "code": code,
+                "name": str(ext_spec.get("name") or f"Mod FX 0x{ext_cid:08X}"),
+                "isNone": False,
+                "customModFx": True,
+                "replaces": str(ext_spec.get("replaces") or ""),
+                "parameters": ext_spec.get("parameters") or [],
             }
         base = dict(self.algorithms[(fam, ord_idx)])
         base["code"] = code
@@ -341,6 +383,22 @@ class Mx42Catalog:
                         "parameters": params,
                         "customModFx": bool(ov),
                         "replaces": str(ov.get("replaces") or "") if ov else "",
+                    }
+                )
+            # Append any mod-added extended ordinals beyond Stock counts (e.g. GP Forge v12 GP MORELLO)
+            ext_items = sorted(
+                [(oord, cid, spec) for (efam, oord), (cid, spec) in self.mod_extra_by_fam_ord.items() if efam == f_idx],
+                key=lambda x: x[0],
+            )
+            for oord, cid, spec in ext_items:
+                items.append(
+                    {
+                        "ordinal": oord,
+                        "name": str(spec.get("name") or f"Mod FX 0x{cid:08X}"),
+                        "nativeCode": cid,
+                        "parameters": spec.get("parameters") or [],
+                        "customModFx": True,
+                        "replaces": str(spec.get("replaces") or ""),
                     }
                 )
             items.append(

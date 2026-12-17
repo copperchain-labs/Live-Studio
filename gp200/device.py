@@ -791,7 +791,11 @@ class Gp200Device:
     def _firmware_mod_version(self) -> str:
         if self.gpforge_info:
             v = int(self.gpforge_info.get("version") or 0)
-            return f"g0.{v // 100}.{v % 100}" if v >= 100 else (f"v{v}" if v else "v4")
+            if v >= 2000:
+                return f"v{v - 2000}"
+            if v >= 100:
+                return f"g0.{v // 100}.{v % 100}" if (v % 100) else f"g0.{v // 100}"
+            return f"v{v}" if v else "v12"
         if self.capabilities:
             return self._infer_goaltoday_version(self.capabilities)
         if self.gpsnap_info:

@@ -16,7 +16,7 @@ import zipfile
 
 from .netsec import safe_urlopen, validate_public_http_url
 
-UA = "Mozilla/5.0 (X11; Linux x86_64) Live-Studio/1.9.0"
+UA = "Mozilla/5.0 (X11; Linux x86_64) Live-Studio/2.0.0"
 GP_BASE = "https://guitarpatches.com"
 MYTHIC_URL = "https://www.mythicfx.co.uk/mfx-patches"
 COPPERCHAIN_CLOUD_INDEX = "https://copperchain-labs.github.io/presets/index.json"

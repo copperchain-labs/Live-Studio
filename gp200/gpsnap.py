@@ -56,7 +56,7 @@ CC_CTRL_1 = 69
 
 GPSNAP_RAW_BASE = "https://raw.githubusercontent.com/GrooveGurus/gp-snap/main"
 GPSNAP_VERSIONS_URL = f"{GPSNAP_RAW_BASE}/versions.json"
-UA = "Live-Studio/1.9.0 (GPL-3.0)"
+UA = "Live-Studio/2.0.0 (GPL-3.0)"
 
 SCENE_MAGIC = b"GPSC"
 SCENE_RECORD_MAX = 0x54C
