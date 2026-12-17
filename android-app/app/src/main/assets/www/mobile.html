@@ -4055,6 +4055,7 @@
             </div>
             <div class="row" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="mBtnNamUploadFile" style="flex:1;">⬆ Subir .nam</button>
+              <button type="button" class="btn btn-sm" id="mBtnNamShareMulti" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
               <button type="button" class="btn btn-sm" id="mBtnNamBackupAll" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg> Backup .zip</button>
               <input type="file" id="mNamFileInput" accept=".nam,.json" class="hidden">
             </div>
@@ -4092,6 +4093,7 @@
             </div>
             <div class="row" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="mBtnIrUploadFile" style="flex:1;">⬆ Subir IR (.wav)</button>
+              <button type="button" class="btn btn-sm" id="mBtnIrShareMulti" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir IRs</button>
               <input type="file" id="mIrFileInput" accept=".wav,.ir,audio/wav" class="hidden">
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
@@ -4570,7 +4572,8 @@
             </div>
             <div class="row">
               <button class="btn btn-amber" id="mBtnNewOffline" style="flex:1;">＋ Nuevo</button>
-              <button class="btn" id="mBtnCloneCurrent" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar actual</button>
+              <button class="btn" id="mBtnCloneCurrent" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+              <button class="btn" id="mBtnOffShareMulti" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
             </div>
             <button class="btn btn-ok" id="mBtnSyncAllPc" style="width:100%;height:42px;">⬆ Pasar pendientes a mi PC (.prst)</button>
           </div>
@@ -4594,7 +4597,10 @@
                 <span class="eyebrow" style="color:var(--amber);">ORGANIZADOR TÁCTIL · DRAG &amp; DROP</span>
                 <div class="hint" id="mOrgHint" style="margin-top:2px;">Mantené y arrastrá ⋮⋮ en cualquier preset, banco o escena para soltarlo en otro lugar.</div>
               </div>
-              <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);flex-shrink:0;">↶ Deshacer</button>
+              <div class="row" style="gap:6px;flex-shrink:0;">
+                <button type="button" class="btn btn-sm" id="mBtnOrgShareMulti" title="Seleccionar varios presets, bancos o escenas para compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+                <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);flex-shrink:0;">↶ Deshacer</button>
+              </div>
             </div>
             <div class="m-org-modes" id="mOrgModeBar">
               <button type="button" class="m-org-mode-btn active" data-morgmode="swap">⇄ Intercambiar</button>
@@ -5084,28 +5090,81 @@
     </div>
   </div>
 
-  <!-- SHARE PRESET / PACK ACTION SHEET -->
+  <!-- SHARE PRESET / SCENE / BANK / PACK ACTION SHEET -->
   <div class="select-sheet-backdrop hidden" id="mSharePresetSheet" style="z-index:10025;">
     <div class="select-sheet" style="gap:10px;">
       <div class="row" style="justify-content:space-between;">
-        <span class="eyebrow">COMPARTIR PRESET ACTUAL</span>
+        <span class="eyebrow">COMPARTIR DESDE LIVE STUDIO</span>
         <button type="button" class="btn btn-sm" id="mCloseSharePresetSheet">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="select-opt" id="mBtnSharePrst" style="justify-content:flex-start;gap:10px;padding:12px 14px;">
+        <button type="button" class="select-opt" id="mBtnSharePrst" style="justify-content:flex-start;gap:10px;padding:11px 14px;">
           <svg class="m-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
             <strong style="font-size:13px;">Compartir preset (.prst)</strong>
-            <span class="hint" style="font-size:11px;">Listo para enviar por WhatsApp, Telegram o Archivos</span>
+            <span class="hint" style="font-size:11px;">Preset actual listo para WhatsApp, Telegram o Archivos</span>
           </span>
         </button>
-        <button type="button" class="select-opt" id="mBtnSharePack" style="justify-content:flex-start;gap:10px;padding:12px 14px;">
+        <button type="button" class="select-opt" id="mBtnShareScene" style="justify-content:flex-start;gap:10px;padding:11px 14px;">
+          <svg class="m-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
+            <strong style="font-size:13px;">Compartir escenas (.gpscene)</strong>
+            <span class="hint" style="font-size:11px;">Las 4 escenas (A · B · C · D) del preset actual</span>
+          </span>
+        </button>
+        <button type="button" class="select-opt" id="mBtnShareBank" style="justify-content:flex-start;gap:10px;padding:11px 14px;">
+          <svg class="m-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+          <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
+            <strong style="font-size:13px;">Compartir banco actual (.zip)</strong>
+            <span class="hint" id="mBtnShareBankSub" style="font-size:11px;">Los 4 presets del banco actual + sus escenas</span>
+          </span>
+        </button>
+        <button type="button" class="select-opt" id="mBtnSharePack" style="justify-content:flex-start;gap:10px;padding:11px 14px;">
           <svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
           <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
-            <strong style="font-size:13px;">Compartir Pack completo (.gp200pack.zip)</strong>
-            <span class="hint" style="font-size:11px;">Incluye preset .prst + todas sus Escenas en un solo .zip</span>
+            <strong style="font-size:13px;">Pack Preset + Escenas (.gp200pack.zip)</strong>
+            <span class="hint" style="font-size:11px;">Preset actual + todas sus escenas en un solo paquete</span>
           </span>
         </button>
+        <button type="button" class="select-opt" id="mBtnShareOpenMulti" style="justify-content:flex-start;gap:10px;padding:11px 14px;border-color:rgba(227,168,87,0.45);">
+          <svg class="m-ico" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left;">
+            <strong style="font-size:13px;">Seleccionar varios (Presets, Bancos, Escenas, IRs, NAM)</strong>
+            <span class="hint" style="font-size:11px;">Tildá varios elementos y compartilos juntos en un .zip</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTI-SELECT SHARE SHEET (PRESETS · BANCOS · ESCENAS · OFFLINE · CAPTURAS · IRs) -->
+  <div class="select-sheet-backdrop hidden" id="mMultiShareSheet" style="z-index:10030;">
+    <div class="select-sheet" style="gap:9px;max-height:86dvh;">
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <span class="eyebrow" id="mMultiShareTitle">SELECCIONAR PARA COMPARTIR</span>
+        <button type="button" class="btn btn-sm" id="mCloseMultiShareSheet">✕</button>
+      </div>
+      <div class="row" id="mMultiShareTabs" style="gap:5px;overflow-x:auto;padding-bottom:2px;flex-wrap:nowrap;">
+        <button type="button" class="btn btn-sm m-msh-tab active" data-msh="presets">Presets</button>
+        <button type="button" class="btn btn-sm m-msh-tab" data-msh="banks">Bancos</button>
+        <button type="button" class="btn btn-sm m-msh-tab" data-msh="scenes">Escenas</button>
+        <button type="button" class="btn btn-sm m-msh-tab" data-msh="offline">Offline</button>
+        <button type="button" class="btn btn-sm m-msh-tab" data-msh="captures">Capturas</button>
+        <button type="button" class="btn btn-sm m-msh-tab" data-msh="irs">IRs</button>
+      </div>
+      <div class="row" style="gap:6px;">
+        <input type="search" id="mMultiShareSearch" placeholder="Buscar..." style="flex:1;height:36px;">
+        <button type="button" class="btn btn-sm" id="mMultiShareAll">Todos</button>
+        <button type="button" class="btn btn-sm" id="mMultiShareNone">Limpiar</button>
+      </div>
+      <label id="mMultiShareScWrap" style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;padding:5px 8px;border-radius:10px;background:var(--bg);border:1px solid var(--s2);">
+        <input type="checkbox" id="mMultiShareIncScenes" checked>
+        <span>Incluir Escenas (.gpscene) de cada preset</span>
+      </label>
+      <div id="mMultiShareList" style="overflow-y:auto;max-height:46dvh;display:flex;flex-direction:column;gap:6px;padding:2px 0;"></div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding-top:4px;border-top:1px solid var(--s2);">
+        <span class="hint" id="mMultiShareCount" style="font-weight:800;">0 seleccionados</span>
+        <button type="button" class="btn btn-primary" id="mMultiShareGo" disabled style="flex:1;">Compartir seleccionados</button>
       </div>
     </div>
   </div>
@@ -5963,6 +6022,8 @@
       if (selSheet && !selSheet.classList.contains("hidden")) { selSheet.classList.add("hidden"); return true; }
       const smartSheet = $("mSmartDestSheet");
       if (smartSheet) { smartSheet.remove(); return true; }
+      const multiShare = $("mMultiShareSheet");
+      if (multiShare && !multiShare.classList.contains("hidden")) { multiShare.classList.add("hidden"); return true; }
       const shareSheet = $("mSharePresetSheet");
       if (shareSheet && !shareSheet.classList.contains("hidden")) { shareSheet.classList.add("hidden"); return true; }
       const drawer = $("mPresetDrawer");
@@ -6677,6 +6738,20 @@
         if (body.volume != null) d.preset.volume = Number(body.volume);
         if (body.tempo != null) d.preset.tempo = Number(body.tempo);
         return buildMobileDemoState();
+      }
+      if (path === "/api/scenes/export") {
+        const nm = sanitizeName(d.preset?.name || "Preset").replace(/\s+/g, "_");
+        const obj = { format: "gp200-mx42-scene-v1", presetName: d.preset?.name || "Preset", slot: d.slot, demo: true };
+        return { ok: true, filename: `${slotLabel(d.slot)}_${nm}.gpscene`, mime: "application/json", count: 1, base64: btoa(unescape(encodeURIComponent(JSON.stringify(obj, null, 2)))) };
+      }
+      if (path === "/api/share/bundle") {
+        const kind = String(body.kind || "presets").toLowerCase();
+        const slots = Array.isArray(body.slots) ? body.slots.map(Number) : [];
+        const banks = Array.isArray(body.banks) ? body.banks.map(Number) : [];
+        const cnt = (banks.length * 4) + slots.length + (Array.isArray(body.files) ? body.files.length : 0) + (Array.isArray(body.snaptoneFiles) ? body.snaptoneFiles.length : 0) || 1;
+        const payload = JSON.stringify({ demo: true, kind, slots, banks, count: cnt }, null, 2);
+        const fn = kind === "scenes" ? `GP200_Escenas_${cnt}.gpscene` : (kind === "bank" ? `GP200_Banco_${String((banks[0] ?? 0) + 1).padStart(2, "0")}.zip` : `GP200_${kind}_${cnt}.json`);
+        return { ok: true, filename: fn, mime: "application/json", count: cnt, base64: btoa(unescape(encodeURIComponent(payload))) };
       }
       if (path.startsWith("/api/bank/levels")) {
         const mB = path.match(/bank=(\d+)/);
@@ -13358,12 +13433,244 @@
 
     $("mQuickShareMenu")?.addEventListener("click", () => {
       haptic();
+      const bankNum = Math.floor(Number(M.dev?.preset?.index ?? 0) / 4) + 1;
+      if ($("mBtnShareBankSub")) $("mBtnShareBankSub").textContent = `Banco ${String(bankNum).padStart(2, "0")} (${String(bankNum).padStart(2, "0")}-A a ${String(bankNum).padStart(2, "0")}-D + sus escenas)`;
       $("mSharePresetSheet")?.classList.remove("hidden");
     });
     $("mCloseSharePresetSheet")?.addEventListener("click", () => $("mSharePresetSheet")?.classList.add("hidden"));
     $("mSharePresetSheet")?.addEventListener("click", (e) => { if (e.target === $("mSharePresetSheet")) $("mSharePresetSheet").classList.add("hidden"); });
     $("mBtnSharePrst")?.addEventListener("click", () => $("mSharePresetSheet")?.classList.add("hidden"));
     $("mBtnSharePack")?.addEventListener("click", () => $("mSharePresetSheet")?.classList.add("hidden"));
+
+    /* ==================== UNIFIED MULTI-SELECT SHARE CENTER (ANDROID) ==================== */
+    (function initMobileShareCenter() {
+      const sheet = $("mMultiShareSheet");
+      if (!sheet) return;
+      const msh = { mode: "presets", items: [], selected: new Set(), busy: false };
+
+      async function shareBundleRequest(body, progressMsg) {
+        if (msh.busy) return;
+        msh.busy = true;
+        const goBtn = $("mMultiShareGo");
+        if (goBtn) { goBtn.disabled = true; goBtn.textContent = progressMsg; }
+        toast(progressMsg);
+        try {
+          const res = await api("/api/share/bundle", { method: "POST", body, timeout: 90000 });
+          if (!res?.base64 || !res?.filename) throw new Error("No se pudo generar el archivo.");
+          shareOrDownloadBase64File(res.filename, res.mime || "application/octet-stream", res.base64);
+          haptic();
+          toast(`✓ Listo para compartir: ${res.filename}`);
+          sheet.classList.add("hidden");
+        } catch (err) {
+          toast(err.message || "Error al compartir", true);
+        } finally {
+          msh.busy = false;
+          updateFooter();
+        }
+      }
+
+      $("mBtnShareScene")?.addEventListener("click", async () => {
+        $("mSharePresetSheet")?.classList.add("hidden");
+        if (isOffline()) return toast("Conectá tu GP-200 para exportar Escenas (.gpscene)", true);
+        haptic();
+        const slot = Number(M.dev?.preset?.index ?? 0);
+        await shareBundleRequest({ kind: "scenes", slots: [slot] }, "Exportando Escenas (.gpscene)...");
+      });
+
+      $("mBtnShareBank")?.addEventListener("click", async () => {
+        $("mSharePresetSheet")?.classList.add("hidden");
+        if (isOffline()) return toast("Conectá tu GP-200 para compartir un Banco completo", true);
+        haptic();
+        const bank = Math.floor(Number(M.dev?.preset?.index ?? 0) / 4);
+        await shareBundleRequest({ kind: "bank", banks: [bank], includeScenes: true }, `Empaquetando Banco ${String(bank + 1).padStart(2, "0")}...`);
+      });
+
+      function updateFooter() {
+        const n = msh.selected.size;
+        if ($("mMultiShareCount")) $("mMultiShareCount").textContent = `${n} seleccionado${n === 1 ? "" : "s"}`;
+        const btn = $("mMultiShareGo");
+        if (btn) {
+          btn.disabled = msh.busy || n === 0;
+          btn.textContent = n > 0 ? `Compartir (${n})` : "Elegí 1 o más";
+        }
+      }
+
+      function renderList() {
+        const box = $("mMultiShareList");
+        if (!box) return;
+        const q = ($("mMultiShareSearch")?.value || "").trim().toLowerCase();
+        const vis = msh.items.filter((it) => !q || it.search.includes(q));
+        if (!vis.length) {
+          box.innerHTML = `<div class="hint" style="text-align:center;padding:18px 8px;">${esc(msh.emptyHint || "No hay elementos disponibles en esta sección.")}</div>`;
+          updateFooter();
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        vis.forEach((it) => {
+          const row = document.createElement("label");
+          const on = msh.selected.has(it.key);
+          row.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid ${on ? "var(--acc)" : "var(--s2)"};background:${on ? "rgba(227,168,87,0.14)" : "var(--bg)"};cursor:pointer;`;
+          row.innerHTML = `<input type="checkbox" ${on ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--acc);flex-shrink:0;"><div style="min-width:0;flex:1;"><div style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.title)}</div>${it.sub ? `<div class="hint" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.sub)}</div>` : ""}</div>`;
+          row.querySelector("input").addEventListener("change", (e) => {
+            if (e.target.checked) msh.selected.add(it.key);
+            else msh.selected.delete(it.key);
+            row.style.borderColor = e.target.checked ? "var(--acc)" : "var(--s2)";
+            row.style.background = e.target.checked ? "rgba(227,168,87,0.14)" : "var(--bg)";
+            updateFooter();
+          });
+          frag.appendChild(row);
+        });
+        box.replaceChildren(frag);
+        updateFooter();
+      }
+
+      async function setMode(mode) {
+        msh.mode = mode;
+        msh.selected.clear();
+        msh.items = [];
+        msh.emptyHint = "";
+        if ($("mMultiShareSearch")) $("mMultiShareSearch").value = "";
+        document.querySelectorAll("#mMultiShareTabs .m-msh-tab").forEach((b) => {
+          const act = b.dataset.msh === mode;
+          b.classList.toggle("active", act);
+          b.classList.toggle("btn-primary", act);
+        });
+        const showInc = mode === "presets" || mode === "banks";
+        if ($("mMultiShareScWrap")) $("mMultiShareScWrap").style.display = showInc ? "flex" : "none";
+        if ($("mMultiShareList")) $("mMultiShareList").innerHTML = `<div class="hint" style="text-align:center;padding:18px;">Cargando...</div>`;
+
+        try {
+          const names = M.dev?.presetNames || {};
+          if (mode === "presets" || mode === "scenes") {
+            if (!isHardwareLive()) {
+              msh.emptyHint = "Conectá tu GP-200 por USB-C OTG o Wi-Fi para elegir presets o escenas de la pedalera (o pasá a la pestaña Offline).";
+            } else {
+              for (let s = 0; s < 256; s++) {
+                const pos = slotLabel(s);
+                const nm = names[String(s)] || `Preset ${String(s + 1).padStart(3, "0")}`;
+                msh.items.push({ key: `slot:${s}`, slot: s, title: `${pos} · ${nm}`, sub: `Banco ${String(Math.floor(s / 4) + 1).padStart(2, "0")}`, search: `${pos} ${nm} banco ${Math.floor(s / 4) + 1}`.toLowerCase() });
+              }
+              msh.selected.add(`slot:${Number(M.dev?.preset?.index ?? 0)}`);
+            }
+          } else if (mode === "banks") {
+            if (!isHardwareLive()) {
+              msh.emptyHint = "Conectá tu GP-200 por USB-C OTG o Wi-Fi para seleccionar bancos.";
+            } else {
+              for (let b = 0; b < 64; b++) {
+                const lbl = `Banco ${String(b + 1).padStart(2, "0")}`;
+                const prev = [0, 1, 2, 3].map((k) => names[String(b * 4 + k)] || `${String(b + 1).padStart(2, "0")}-${"ABCD"[k]}`).join(" · ");
+                msh.items.push({ key: `bank:${b}`, bank: b, title: lbl, sub: prev, search: `${lbl} ${prev}`.toLowerCase() });
+              }
+              msh.selected.add(`bank:${Math.floor(Number(M.dev?.preset?.index ?? 0) / 4)}`);
+            }
+          } else if (mode === "offline") {
+            (M.offlineLib || []).forEach((pr, idx) => {
+              const id = pr.id || `idx_${idx}`;
+              msh.items.push({ key: `off:${id}`, offPreset: pr, title: pr.name || `Preset ${idx + 1}`, sub: `${pr.tempo || 120} BPM · Guardado offline`, search: `${pr.name || ""} offline`.toLowerCase() });
+            });
+            if (!msh.items.length) msh.emptyHint = "Todavía no tenés presets guardados en tu biblioteca Offline del teléfono.";
+          } else if (mode === "captures") {
+            if (isHardwareLive()) {
+              let namSlots = Array.isArray(M.namSlots) && M.namSlots.length ? M.namSlots : (Array.isArray(M.dev?.usbNamSlots) ? M.dev.usbNamSlots : []);
+              if (!namSlots.length) {
+                try {
+                  const r = await api("/api/nam/slots", { timeout: 8000 });
+                  namSlots = Array.isArray(r) ? r : (r.slots || []);
+                  if (namSlots.length) M.namSlots = namSlots;
+                } catch (_) {}
+              }
+              namSlots.filter((s) => s.used && s.name).forEach((s) => {
+                const idx = Number(s.index ?? s.slot ?? 0);
+                msh.items.push({ key: `namslot:${idx}`, namSlot: idx, title: `NAM ${String(idx + 1).padStart(2, "0")} · ${s.name}`, sub: "En tu GP-200 (.bin)", search: `nam ${idx + 1} ${s.name} gp200`.toLowerCase() });
+              });
+            }
+            if (isPcConnected() && M.transport !== "demo") {
+              const [libNams, libSnap] = await Promise.all([
+                api("/api/nam/library?compatible=0", { timeout: 7000 }).catch(() => ({ files: [] })),
+                api("/api/snaptone/library", { timeout: 7000 }).catch(() => ({ files: [] })),
+              ]);
+              (libNams.files || []).forEach((f) => {
+                msh.items.push({ key: `namfile:${f.filename}`, namFile: f.filename, title: f.suggestedName || f.filename, sub: `Biblioteca PC .nam (${f.filename})`, search: `${f.filename} ${f.suggestedName || ""} nam`.toLowerCase() });
+              });
+              (libSnap.files || []).forEach((f) => {
+                msh.items.push({ key: `stfile:${f.filename}`, stFile: f.filename, title: f.suggestedName || f.filename, sub: `SnapTone PC (${f.filename})`, search: `${f.filename} ${f.suggestedName || ""} snaptone clo`.toLowerCase() });
+              });
+            }
+            if (!msh.items.length) msh.emptyHint = "No se encontraron capturas NAM cargadas en la GP-200 ni en la biblioteca local.";
+          } else if (mode === "irs") {
+            if (isPcConnected() && M.transport !== "demo") {
+              const libIr = await api("/api/ir/library", { timeout: 7000 }).catch(() => ({ files: [] }));
+              (libIr.files || []).forEach((f) => {
+                msh.items.push({ key: `irfile:${f.filename}`, irFile: f.filename, title: f.suggestedName || f.filename, sub: `${f.filename} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)`, search: `${f.filename} ${f.suggestedName || ""} ir wav`.toLowerCase() });
+              });
+            }
+            if (!msh.items.length) {
+              msh.emptyHint = isPcConnected()
+                ? "No tenés archivos .wav en tu carpeta ir-library de la PC todavía."
+                : "La GP-200 no permite extraer el audio .wav de los User IR desde el pedal; conectate por Wi-Fi a tu PC para compartir varios IRs de tu biblioteca ir-library.";
+            }
+          }
+        } catch (err) {
+          msh.emptyHint = err.message || "Error cargando lista";
+        }
+        renderList();
+      }
+
+      function openMultiShare(mode = "presets") {
+        $("mSharePresetSheet")?.classList.add("hidden");
+        sheet.classList.remove("hidden");
+        void setMode(mode);
+      }
+
+      $("mBtnShareOpenMulti")?.addEventListener("click", () => { haptic(); openMultiShare(isOffline() ? "offline" : "presets"); });
+      $("mBtnOrgShareMulti")?.addEventListener("click", () => { haptic(); openMultiShare("presets"); });
+      $("mBtnOffShareMulti")?.addEventListener("click", () => { haptic(); openMultiShare("offline"); });
+      $("mBtnNamShareMulti")?.addEventListener("click", () => { haptic(); openMultiShare("captures"); });
+      $("mBtnIrShareMulti")?.addEventListener("click", () => { haptic(); openMultiShare("irs"); });
+
+      $("mCloseMultiShareSheet")?.addEventListener("click", () => sheet.classList.add("hidden"));
+      sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.classList.add("hidden"); });
+      document.querySelectorAll("#mMultiShareTabs .m-msh-tab").forEach((b) => {
+        b.addEventListener("click", () => { haptic(); void setMode(b.dataset.msh); });
+      });
+      $("mMultiShareSearch")?.addEventListener("input", renderList);
+      $("mMultiShareAll")?.addEventListener("click", () => {
+        const q = ($("mMultiShareSearch")?.value || "").trim().toLowerCase();
+        msh.items.filter((it) => !q || it.search.includes(q)).forEach((it) => msh.selected.add(it.key));
+        renderList();
+      });
+      $("mMultiShareNone")?.addEventListener("click", () => { msh.selected.clear(); renderList(); });
+
+      $("mMultiShareGo")?.addEventListener("click", async () => {
+        const chosen = msh.items.filter((it) => msh.selected.has(it.key));
+        if (!chosen.length) return;
+        const incSc = !!$("mMultiShareIncScenes")?.checked;
+        if (msh.mode === "offline") {
+          const arr = chosen.map((x) => stripForStorage(x.offPreset));
+          const jsonStr = JSON.stringify({ app: "gp200-mod-studio", presets: arr }, null, 2);
+          const fn = arr.length === 1 ? `${sanitizeName(arr[0].name).replace(/\s+/g, "_")}.json` : `GP200_Offline_${arr.length}_Presets.json`;
+          downloadTextFile(fn, "application/json", jsonStr);
+          haptic();
+          toast(`✓ Listo para compartir: ${fn}`);
+          sheet.classList.add("hidden");
+          return;
+        }
+        if (msh.mode === "presets") {
+          await shareBundleRequest({ kind: "presets", slots: chosen.map((x) => x.slot), includeScenes: incSc }, `Empaquetando ${chosen.length} preset(s)...`);
+        } else if (msh.mode === "banks") {
+          await shareBundleRequest({ kind: "bank", banks: chosen.map((x) => x.bank), includeScenes: incSc }, `Empaquetando ${chosen.length} banco(s)...`);
+        } else if (msh.mode === "scenes") {
+          await shareBundleRequest({ kind: "scenes", slots: chosen.map((x) => x.slot) }, `Exportando escenas (${chosen.length})...`);
+        } else if (msh.mode === "captures") {
+          const slots = chosen.filter((x) => x.namSlot != null).map((x) => x.namSlot);
+          const files = chosen.filter((x) => x.namFile).map((x) => x.namFile);
+          const snaptoneFiles = chosen.filter((x) => x.stFile).map((x) => x.stFile);
+          await shareBundleRequest({ kind: "captures", slots, files, snaptoneFiles }, `Empaquetando ${chosen.length} captura(s)...`);
+        } else if (msh.mode === "irs") {
+          await shareBundleRequest({ kind: "irs", files: chosen.map((x) => x.irFile) }, `Empaquetando ${chosen.length} User IR(s)...`);
+        }
+      });
+    })();
 
     $("mBtnGigView")?.addEventListener("click", openGigView);
     $("mBtnGigClose")?.addEventListener("click", () => {

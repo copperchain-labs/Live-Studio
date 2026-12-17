@@ -897,6 +897,81 @@ class DemoDeviceProxy:
         self._demo_snaptones[s] = str(name or f"SnapTone_{s + 1}").strip()[:15]
         return {"ok": True, "slot": s, "name": self._demo_snaptones[s], "slots": self.list_snaptones()["slots"]}
 
+    def export_share_bundle(
+        self,
+        kind: str,
+        slots: list[int] | None = None,
+        banks: list[int] | None = None,
+        include_scenes: bool = True,
+    ) -> tuple[str, str, bytes, int]:
+        if not self.demo_enabled:
+            return self._real.export_share_bundle(kind, slots=slots, banks=banks, include_scenes=include_scenes)
+        import io
+        import zipfile
+
+        k = str(kind or "presets").strip().lower()
+        target_slots: list[int] = []
+        seen: set[int] = set()
+        for b in (banks or []):
+            bi = int(b)
+            if 0 <= bi <= 63:
+                for off in range(4):
+                    s = bi * 4 + off
+                    if s not in seen:
+                        seen.add(s)
+                        target_slots.append(s)
+        for s in (slots or []):
+            si = int(s)
+            if 0 <= si <= 255 and si not in seen:
+                seen.add(si)
+                target_slots.append(si)
+        if not target_slots:
+            target_slots = [int(self._slot)]
+
+        if k in ("nam", "nams"):
+            nam_slots = [s for s in target_slots if 0 <= s < 32 and s in DEMO_NAMS]
+            if not nam_slots:
+                raise ValueError("Seleccioná al menos un slot NAM ocupado.")
+            if len(nam_slots) == 1:
+                s = nam_slots[0]
+                return f"NAM{s+1:02d}_{DEMO_NAMS[s].replace(' ', '_')}.bin", "application/octet-stream", b"NAM1" + bytes(60), 1
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for s in nam_slots:
+                    zf.writestr(f"NAM{s+1:02d}_{DEMO_NAMS[s].replace(' ', '_')}.bin", b"NAM1" + bytes(60))
+            return f"GP200_NAM_{len(nam_slots)}_Capturas.zip", "application/zip", buf.getvalue(), len(nam_slots)
+
+        if k in ("scene", "scenes"):
+            if len(target_slots) == 1:
+                s = target_slots[0]
+                d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
+                obj = {"format": "gp200-mx42-scene-v1", "presetName": d.name, "slot": s, "demo": True}
+                return f"{slot_label(s)}_{d.name.replace(' ', '_')}.gpscene", "application/json", json.dumps(obj, indent=2).encode("utf-8"), 1
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for s in target_slots:
+                    d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
+                    obj = {"format": "gp200-mx42-scene-v1", "presetName": d.name, "slot": s, "demo": True}
+                    zf.writestr(f"{slot_label(s)}_{d.name.replace(' ', '_')}.gpscene", json.dumps(obj, indent=2).encode("utf-8"))
+            return f"GP200_Escenas_{len(target_slots)}.zip", "application/zip", buf.getvalue(), len(target_slots)
+
+        if len(target_slots) == 1 and not include_scenes:
+            s = target_slots[0]
+            d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
+            return f"{slot_label(s)}_{d.name.replace(' ', '_')}.prst", "application/octet-stream", d.to_bytes(), 1
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for s in target_slots:
+                d = self._doc if s == int(self._slot) else self._presets.get(s, self._doc)
+                pos = slot_label(s)
+                safe = d.name.replace(" ", "_")
+                zf.writestr(f"{pos}_{safe}.prst", d.to_bytes())
+                if include_scenes:
+                    zf.writestr(f"{pos}_{safe}.gpscene", json.dumps({"format": "gp200-mx42-scene-v1", "presetName": d.name, "slot": s, "demo": True}).encode("utf-8"))
+        zip_name = f"GP200_Banco_{int(banks[0])+1:02d}.zip" if (banks and len(banks) == 1 and not slots) else f"GP200_{len(target_slots)}_Presets.zip"
+        return zip_name, "application/zip", buf.getvalue(), len(target_slots)
+
     def clear_snaptone(self, slot: int) -> dict:
         if not self.demo_enabled:
             return self._real.clear_snaptone(slot)

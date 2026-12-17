@@ -2882,6 +2882,12 @@ class Gp200UsbMidi(private val context: Context) {
                 "/api/preset/export-pack" -> {
                     exportActivePackLocked()
                 }
+                "/api/scenes/export" -> {
+                    exportActiveSceneOnlyLocked()
+                }
+                "/api/share/bundle" -> {
+                    exportShareBundleLocked(body)
+                }
                 "/api/ir/upload" -> {
                     val slot = body.getInt("slot").coerceIn(0, 19)
                     val name = body.optString("name", "User_IR")
@@ -3725,6 +3731,243 @@ class Gp200UsbMidi(private val context: Context) {
             put("hasScenes", sceneJson != null)
             put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
         }
+    }
+
+    private fun exportActiveSceneOnlyLocked(): JSONObject {
+        if ((usbCapabilities and 48) != 48) {
+            throw UnsupportedOperationException("Tu firmware actual no expone exportación directa de Escenas por USB-OTG (requiere Goaltoday MX42/MX43 o GP Forge).")
+        }
+        val (scBuf, _) = readMx42SceneSnapshotLocked()
+        val pres = ByteBuffer.wrap(scBuf).order(ByteOrder.LITTLE_ENDIAN).getInt(24)
+        if (pres == 0) {
+            throw IllegalStateException("Este preset no tiene Escenas guardadas todavía.")
+        }
+        val safeName = activeName.trim().replace(Regex("[^A-Za-z0-9._\\-]"), "_").ifEmpty { "GP200_Preset" }
+        val obj = JSONObject().apply {
+            put("format", "gp200-mx42-scene-v1")
+            put("presetName", activeName)
+            put("slot", activeSlot)
+            put("sceneSnapshotBase64", Base64.encodeToString(scBuf, Base64.NO_WRAP))
+        }
+        val raw = obj.toString(2).toByteArray(Charsets.UTF_8)
+        val b64 = Base64.encodeToString(raw, Base64.NO_WRAP)
+        return JSONObject().put("ok", true).put("filename", "${slotLabel(activeSlot)}_${safeName}.gpscene").put("mime", "application/json").put("count", 1).put("base64", b64)
+    }
+
+    private fun readNamRecordRawLocked(slot: Int): Pair<String, ByteArray>? {
+        if ((usbCapabilities and 512) == 0) return null
+        val info = mxeRequest(5, 0, arg0 = slot, timeoutMs = 600) ?: return null
+        if (info.status != 0 || info.arg0 != 7552 || info.payload.size < 64) return null
+        val nm = asciiTrim(info.payload, 16, 32)
+        if (nm.isEmpty()) return null
+        val infoRev = info.revision
+        val buf = ByteArray(7552)
+        var off = 0
+        while (off < 7552) {
+            val ch = mxeRequest(5, 5, revision = infoRev, arg0 = slot, arg1 = off, timeoutMs = 600)
+                ?: throw IllegalStateException("Timeout leyendo NAM ${slot + 1} en offset $off.")
+            if (ch.status != 0 || ch.payload.isEmpty()) {
+                throw IllegalStateException("Error leyendo NAM ${slot + 1} (status=${ch.status}).")
+            }
+            val take = minOf(ch.payload.size, 7552 - off)
+            System.arraycopy(ch.payload, 0, buf, off, take)
+            off += take
+        }
+        return nm to buf
+    }
+
+    private fun exportShareBundleLocked(body: JSONObject): JSONObject {
+        val kind = body.optString("kind", "presets").trim().lowercase()
+        val slotsList = mutableListOf<Int>()
+        val seen = LinkedHashSet<Int>()
+        val banksArr = body.optJSONArray("banks")
+        val banksCount = banksArr?.length() ?: 0
+        var firstBank = -1
+        if (banksArr != null) {
+            for (i in 0 until banksArr.length()) {
+                val b = banksArr.optInt(i, -1)
+                if (b in 0..63) {
+                    if (firstBank < 0) firstBank = b
+                    for (off in 0 until 4) {
+                        val s = b * 4 + off
+                        if (seen.add(s)) slotsList.add(s)
+                    }
+                }
+            }
+        }
+        val slotsArr = body.optJSONArray("slots")
+        val explicitSlotsCount = slotsArr?.length() ?: 0
+        if (slotsArr != null) {
+            for (i in 0 until slotsArr.length()) {
+                val s = slotsArr.optInt(i, -1)
+                if (s in 0..255 && seen.add(s)) slotsList.add(s)
+            }
+        }
+
+        if (kind == "nam" || kind == "nams" || kind == "captures") {
+            val namSlots = slotsList.filter { it in 0..31 }
+            if (namSlots.isEmpty()) throw IllegalArgumentException("Seleccioná al menos un slot NAM ocupado.")
+            if ((usbCapabilities and 512) == 0) {
+                throw UnsupportedOperationException("Tu firmware actual no expone lectura directa de NAM por USB-OTG.")
+            }
+            val items = mutableListOf<Pair<String, ByteArray>>()
+            for (s in namSlots) {
+                val hit = readNamRecordRawLocked(s) ?: continue
+                val safe = sanitizeAscii16(hit.first, "NAM_${s + 1}").replace(' ', '_')
+                items.add("NAM%02d_%s.bin".format(s + 1, safe) to hit.second)
+            }
+            if (items.isEmpty()) throw IllegalStateException("Los slots NAM seleccionados están vacíos.")
+            if (items.size == 1) {
+                return JSONObject().put("ok", true).put("filename", items[0].first).put("mime", "application/octet-stream")
+                    .put("count", 1).put("base64", Base64.encodeToString(items[0].second, Base64.NO_WRAP))
+            }
+            val bos = ByteArrayOutputStream()
+            java.util.zip.ZipOutputStream(bos).use { zos ->
+                for ((fn, raw) in items) {
+                    zos.putNextEntry(java.util.zip.ZipEntry(fn))
+                    zos.write(raw)
+                    zos.closeEntry()
+                }
+            }
+            return JSONObject().put("ok", true).put("filename", "GP200_NAM_${items.size}_Capturas.zip").put("mime", "application/zip")
+                .put("count", items.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
+        }
+
+        if (slotsList.isEmpty()) slotsList.add(activeSlot)
+        val canReadScenes = (usbCapabilities and 48) == 48
+        val incScenes = body.optBoolean("includeScenes", true) && canReadScenes
+
+        if (kind == "scene" || kind == "scenes") {
+            if (!canReadScenes) throw UnsupportedOperationException("Tu firmware actual no soporta exportar Escenas por USB-OTG.")
+            if (slotsList.size == 1 && slotsList[0] == activeSlot) return exportActiveSceneOnlyLocked()
+            val origSlot = activeSlot
+            val items = mutableListOf<Pair<String, ByteArray>>()
+            try {
+                for (s in slotsList) {
+                    val vSel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(s.toShort()).array()
+                    writeRecords(listOf(0x1008 to vSel))
+                    Thread.sleep(150)
+                    parseAndBuildState(readActivePresetRaw())
+                    try {
+                        val (scBuf, _) = readMx42SceneSnapshotLocked()
+                        val pres = ByteBuffer.wrap(scBuf).order(ByteOrder.LITTLE_ENDIAN).getInt(24)
+                        if (pres != 0) {
+                            val safe = sanitizeAscii16(activeName, "Preset").replace(' ', '_')
+                            val obj = JSONObject().apply {
+                                put("format", "gp200-mx42-scene-v1")
+                                put("presetName", activeName)
+                                put("slot", s)
+                                put("sceneSnapshotBase64", Base64.encodeToString(scBuf, Base64.NO_WRAP))
+                            }
+                            items.add("${slotLabel(s)}_${safe}.gpscene" to obj.toString(2).toByteArray(Charsets.UTF_8))
+                        }
+                    } catch (_: Exception) {}
+                }
+            } finally {
+                try {
+                    val vBack = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(origSlot.toShort()).array()
+                    writeRecords(listOf(0x1008 to vBack))
+                    Thread.sleep(140)
+                    parseAndBuildState(readActivePresetRaw())
+                } catch (_: Exception) {}
+            }
+            if (items.isEmpty()) throw IllegalStateException("Ninguno de los presets seleccionados tiene Escenas guardadas.")
+            if (items.size == 1) {
+                return JSONObject().put("ok", true).put("filename", items[0].first).put("mime", "application/json")
+                    .put("count", 1).put("base64", Base64.encodeToString(items[0].second, Base64.NO_WRAP))
+            }
+            val bos = ByteArrayOutputStream()
+            java.util.zip.ZipOutputStream(bos).use { zos ->
+                for ((fn, raw) in items) {
+                    zos.putNextEntry(java.util.zip.ZipEntry(fn))
+                    zos.write(raw)
+                    zos.closeEntry()
+                }
+            }
+            return JSONObject().put("ok", true).put("filename", "GP200_Escenas_${items.size}.zip").put("mime", "application/zip")
+                .put("count", items.size).put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
+        }
+
+        // Presets / Banks (with optional scenes)
+        if (slotsList.size == 1 && !incScenes) {
+            val s = slotsList[0]
+            val recs = readSavedSlotRecordsLocked(s)
+            val prst = buildPrstBytesFromRecords(recs)
+            val r2 = recs.firstOrNull { it.first == 2 && it.second.size >= 32 }?.second
+            val nm = if (r2 != null) asciiTrim(r2, 16, 16).ifEmpty { "Preset" } else "Preset"
+            val safe = sanitizeAscii16(nm, "Preset").replace(' ', '_')
+            return JSONObject().put("ok", true).put("filename", "${slotLabel(s)}_${safe}.prst").put("mime", "application/octet-stream")
+                .put("count", 1).put("base64", Base64.encodeToString(prst, Base64.NO_WRAP))
+        }
+
+        val origSlot = activeSlot
+        val bos = ByteArrayOutputStream()
+        var exported = 0
+        var scenesCount = 0
+        try {
+            java.util.zip.ZipOutputStream(bos).use { zos ->
+                for (s in slotsList) {
+                    val recs = readSavedSlotRecordsLocked(s)
+                    val prst = buildPrstBytesFromRecords(recs)
+                    val r2 = recs.firstOrNull { it.first == 2 && it.second.size >= 32 }?.second
+                    val nm = if (r2 != null) asciiTrim(r2, 16, 16).ifEmpty { "Preset" } else "Preset"
+                    val safe = sanitizeAscii16(nm, "Preset").replace(' ', '_')
+                    val pos = slotLabel(s)
+                    zos.putNextEntry(java.util.zip.ZipEntry("${pos}_${safe}.prst"))
+                    zos.write(prst)
+                    zos.closeEntry()
+                    exported++
+                    if (incScenes) {
+                        try {
+                            val vSel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(s.toShort()).array()
+                            writeRecords(listOf(0x1008 to vSel))
+                            Thread.sleep(130)
+                            val (scBuf, _) = readMx42SceneSnapshotLocked()
+                            val pres = ByteBuffer.wrap(scBuf).order(ByteOrder.LITTLE_ENDIAN).getInt(24)
+                            if (pres != 0) {
+                                val obj = JSONObject().apply {
+                                    put("format", "gp200-mx42-scene-v1")
+                                    put("presetName", nm)
+                                    put("slot", s)
+                                    put("sceneSnapshotBase64", Base64.encodeToString(scBuf, Base64.NO_WRAP))
+                                }
+                                zos.putNextEntry(java.util.zip.ZipEntry("${pos}_${safe}.gpscene"))
+                                zos.write(obj.toString(2).toByteArray(Charsets.UTF_8))
+                                zos.closeEntry()
+                                scenesCount++
+                            }
+                        } catch (_: Exception) {}
+                    }
+                }
+                val manifest = JSONObject().apply {
+                    put("format", "live-studio-share-bundle-v1")
+                    put("kind", kind)
+                    put("count", exported)
+                    put("scenesCount", scenesCount)
+                }
+                zos.putNextEntry(java.util.zip.ZipEntry("manifest.json"))
+                zos.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+        } finally {
+            if (incScenes) {
+                try {
+                    val vBack = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(origSlot.toShort()).array()
+                    writeRecords(listOf(0x1008 to vBack))
+                    Thread.sleep(130)
+                    parseAndBuildState(readActivePresetRaw())
+                } catch (_: Exception) {}
+            }
+        }
+        val zipName = when {
+            banksCount == 1 && explicitSlotsCount == 0 && firstBank >= 0 -> "GP200_Banco_%02d.zip".format(firstBank + 1)
+            banksCount > 1 && explicitSlotsCount == 0 -> "GP200_${banksCount}_Bancos.zip"
+            exported == 1 -> "GP200_Preset_Pack.gp200pack.zip"
+            else -> "GP200_${exported}_Presets.zip"
+        }
+        return JSONObject().put("ok", true).put("filename", zipName).put("mime", "application/zip")
+            .put("count", exported).put("scenesCount", scenesCount)
+            .put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
     }
 
     // ==================== DIRECT USB-OTG GP-200 SNAPTONE SLOTS (0x1012 - 0x1015) ====================

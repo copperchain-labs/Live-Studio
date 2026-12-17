@@ -4955,3 +4955,190 @@ class Gp200Device:
             if scene_name and scene_bytes:
                 zf.writestr(scene_name, scene_bytes)
         return f"{base}.gp200pack.zip", buf.getvalue()
+
+    def export_share_bundle(
+        self,
+        kind: str,
+        slots: list[int] | None = None,
+        banks: list[int] | None = None,
+        include_scenes: bool = True,
+    ) -> tuple[str, str, bytes, int]:
+        """Export one or many presets, banks, scenes, or installed NAM slots as a single file or ZIP.
+        Returns (filename, mime, raw_bytes, count)."""
+        import io
+        import zipfile
+
+        k = str(kind or "presets").strip().lower()
+        target_slots: list[int] = []
+        seen: set[int] = set()
+        for b in (banks or []):
+            bi = int(b)
+            if 0 <= bi <= 63:
+                for off in range(4):
+                    s = bi * 4 + off
+                    if s not in seen:
+                        seen.add(s)
+                        target_slots.append(s)
+        for s in (slots or []):
+            si = int(s)
+            if 0 <= si <= 255 and si not in seen:
+                seen.add(si)
+                target_slots.append(si)
+
+        if k in ("nam", "nams"):
+            nam_slots = [s for s in target_slots if 0 <= s < 32]
+            if not nam_slots:
+                raise ValueError("Seleccioná al menos un slot NAM para compartir.")
+            if not self.connected and not self.offline_mode:
+                self.connect()
+            if not self.connected or self.offline_mode:
+                raise RuntimeError("Conectá la GP-200 para exportar slots NAM.")
+            if not self.supports(512):
+                raise RuntimeError("Este firmware no soporta lectura directa de NAM por USB.")
+            items: list[tuple[str, bytes]] = []
+            with self.midi.lock:
+                for s in nam_slots:
+                    cur_name, _, _, raw = self._read_nam_record_locked(s)
+                    if not cur_name:
+                        continue
+                    safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in cur_name).strip() or f"NAM{s+1:02d}"
+                    items.append((f"NAM{s+1:02d}_{safe}.bin", raw))
+            if not items:
+                raise ValueError("Los slots NAM seleccionados están vacíos.")
+            if len(items) == 1:
+                return items[0][0], "application/octet-stream", items[0][1], 1
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fn, raw in items:
+                    zf.writestr(fn, raw)
+            return f"GP200_NAM_{len(items)}_Capturas.zip", "application/zip", buf.getvalue(), len(items)
+
+        if not self.connected and not self.offline_mode:
+            self.connect()
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 para compartir presets, bancos o escenas.")
+
+        if not target_slots:
+            if self.last_preset is not None:
+                target_slots = [int(self.last_preset.index)]
+            else:
+                target_slots = [0]
+
+        if k in ("scene", "scenes"):
+            if len(target_slots) == 1 and self.last_preset is not None and target_slots[0] == int(self.last_preset.index):
+                fn, data = self.export_scene_bundle()
+                return fn, "application/json", data, 1
+            if not (self.supports(16) or self.gpsnap_info):
+                raise RuntimeError("Tu firmware actual (Stock) no tiene soporte de Escenas.")
+            items_sc: list[tuple[str, bytes]] = []
+            orig_slot = int(self.last_preset.index) if self.last_preset is not None else None
+            with self.midi.lock:
+                try:
+                    for s in target_slots:
+                        pkg = self._read_slot_package_locked(s, include_scenes=True)
+                        doc = pkg["doc"]
+                        safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in (doc.name or "Preset")).strip() or "Preset"
+                        pos = slot_label(s)
+                        if pkg.get("mx42_snap"):
+                            bundle = {
+                                "format": "gp200-mx42-scene-v1",
+                                "presetName": doc.name,
+                                "slot": s,
+                                "sceneSnapshotBase64": base64.b64encode(pkg["mx42_snap"]).decode("ascii"),
+                            }
+                            items_sc.append((f"{pos}_{safe}.gpscene", json.dumps(bundle, indent=2, ensure_ascii=False).encode("utf-8")))
+                        elif pkg.get("gpsnap_raw"):
+                            bundle = {
+                                "format": "gp200-gpsnap-scene-v1",
+                                "presetName": doc.name,
+                                "slot": s,
+                                "gpsnapRecordBase64": base64.b64encode(pkg["gpsnap_raw"]).decode("ascii"),
+                            }
+                            items_sc.append((f"{pos}_{safe}.gpscene", json.dumps(bundle, indent=2, ensure_ascii=False).encode("utf-8")))
+                finally:
+                    if orig_slot is not None and len(target_slots) > 1:
+                        try:
+                            self.midi.write_records([(0x1008, struct.pack("<HH", 0, orig_slot))])
+                            self._wait_idle(timeout=3.0)
+                        except Exception:
+                            pass
+            if not items_sc:
+                raise ValueError("Ninguno de los presets seleccionados tiene Escenas guardadas.")
+            if len(items_sc) == 1:
+                return items_sc[0][0], "application/json", items_sc[0][1], 1
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fn, raw in items_sc:
+                    zf.writestr(fn, raw)
+            return f"GP200_Escenas_{len(items_sc)}.zip", "application/zip", buf.getvalue(), len(items_sc)
+
+        # Default: presets / banks (with optional scenes)
+        inc_sc = bool(include_scenes) and (self.supports(16) or bool(self.gpsnap_info))
+        if len(target_slots) == 1 and not inc_sc:
+            with self.midi.lock:
+                doc = self._read_saved_doc(target_slots[0])
+            safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in (doc.name or "Preset")).strip() or "Preset"
+            return f"{slot_label(target_slots[0])}_{safe}.prst", "application/octet-stream", doc.to_bytes(), 1
+
+        orig_slot = int(self.last_preset.index) if self.last_preset is not None else None
+        buf = io.BytesIO()
+        manifest_items = []
+        scenes_found = 0
+        with self.midi.lock:
+            try:
+                with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                    for s in target_slots:
+                        pkg = self._read_slot_package_locked(s, include_scenes=inc_sc)
+                        doc = pkg["doc"]
+                        safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in (doc.name or "Preset")).strip() or "Preset"
+                        pos = slot_label(s)
+                        prst_fn = f"{pos}_{safe}.prst"
+                        zf.writestr(prst_fn, doc.to_bytes())
+                        sc_fn = None
+                        if pkg.get("mx42_snap"):
+                            sc_fn = f"{pos}_{safe}.gpscene"
+                            sc_obj = {
+                                "format": "gp200-mx42-scene-v1",
+                                "presetName": doc.name,
+                                "slot": s,
+                                "sceneSnapshotBase64": base64.b64encode(pkg["mx42_snap"]).decode("ascii"),
+                            }
+                            zf.writestr(sc_fn, json.dumps(sc_obj, indent=2, ensure_ascii=False).encode("utf-8"))
+                            scenes_found += 1
+                        elif pkg.get("gpsnap_raw"):
+                            sc_fn = f"{pos}_{safe}.gpscene"
+                            sc_obj = {
+                                "format": "gp200-gpsnap-scene-v1",
+                                "presetName": doc.name,
+                                "slot": s,
+                                "gpsnapRecordBase64": base64.b64encode(pkg["gpsnap_raw"]).decode("ascii"),
+                            }
+                            zf.writestr(sc_fn, json.dumps(sc_obj, indent=2, ensure_ascii=False).encode("utf-8"))
+                            scenes_found += 1
+                        manifest_items.append({"slot": s, "position": pos, "name": doc.name, "presetFile": prst_fn, "sceneFile": sc_fn})
+                    manifest = {
+                        "format": "live-studio-share-bundle-v1",
+                        "kind": k,
+                        "count": len(manifest_items),
+                        "scenesCount": scenes_found,
+                        "exportedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                        "items": manifest_items,
+                    }
+                    zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+            finally:
+                if inc_sc and orig_slot is not None:
+                    try:
+                        self.midi.write_records([(0x1008, struct.pack("<HH", 0, orig_slot))])
+                        self._wait_idle(timeout=3.0)
+                    except Exception:
+                        pass
+
+        if banks and len(banks) == 1 and not slots:
+            zip_name = f"GP200_Banco_{int(banks[0]) + 1:02d}.zip"
+        elif banks and not slots:
+            zip_name = f"GP200_{len(banks)}_Bancos.zip"
+        elif len(target_slots) == 1:
+            zip_name = f"{manifest_items[0]['position']}_{manifest_items[0]['name'].replace(' ', '_')}.gp200pack.zip"
+        else:
+            zip_name = f"GP200_{len(target_slots)}_Presets.zip"
+        return zip_name, "application/zip", buf.getvalue(), len(target_slots)

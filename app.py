@@ -601,6 +601,20 @@ class Handler(BaseHTTPRequestHandler):
                             "suggestedName": os.path.splitext(fn)[0][:16],
                         })
                 return self._send_json({"files": ir_files, "dir": ir_dir})
+            if path == "/api/snaptone/library":
+                os.makedirs(SNAPTONE_LIB_DIR, exist_ok=True)
+                st_files = []
+                for fn in sorted(os.listdir(SNAPTONE_LIB_DIR)):
+                    if not fn.lower().endswith((".clo", ".snt", ".snaptone")):
+                        continue
+                    fp = os.path.join(SNAPTONE_LIB_DIR, fn)
+                    if os.path.isfile(fp):
+                        st_files.append({
+                            "filename": fn,
+                            "size": os.path.getsize(fp),
+                            "suggestedName": os.path.splitext(fn)[0][:15],
+                        })
+                return self._send_json({"files": st_files, "dir": SNAPTONE_LIB_DIR})
             if path == "/api/tone3000/status":
                 return self._send_json(T3K.status())
             if path == "/api/tone3000/callback":
@@ -1001,6 +1015,104 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.rename_snaptone(int(body["slot"]), str(body.get("name") or "")))
             if path == "/api/snaptone/clear":
                 return self._send_json(DEVICE.clear_snaptone(int(body["slot"])))
+            if path == "/api/share/bundle":
+                import io
+                import zipfile
+
+                kind = str(body.get("kind") or "presets").strip().lower()
+                if kind == "irs":
+                    ir_dir = T3K.status().get("irLibraryDir") or os.path.join(os.path.dirname(T3K.status()["libraryDir"]), "ir-library")
+                    files = [str(f) for f in (body.get("files") or []) if f]
+                    if not files:
+                        raise ValueError("Seleccioná al menos un archivo IR (.wav) para compartir.")
+                    picked = []
+                    for fn in files:
+                        fp = self._safe_join(ir_dir, fn)
+                        if fp and os.path.isfile(fp) and fn.lower().endswith((".wav", ".ir")):
+                            with open(fp, "rb") as f:
+                                picked.append((os.path.basename(fp), f.read()))
+                    if not picked:
+                        raise FileNotFoundError("No se encontraron los archivos IR seleccionados.")
+                    if len(picked) == 1:
+                        fname, raw = picked[0]
+                        mime = "audio/wav" if fname.lower().endswith(".wav") else "application/octet-stream"
+                    else:
+                        buf = io.BytesIO()
+                        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                            for fn, raw in picked:
+                                zf.writestr(fn, raw)
+                        fname, mime, raw = f"GP200_IRs_{len(picked)}.zip", "application/zip", buf.getvalue()
+                    return self._send_json({"ok": True, "filename": fname, "mime": mime, "count": len(picked), "base64": base64.b64encode(raw).decode("ascii")})
+
+                if kind == "offline_presets":
+                    from gp200.paths import OFFLINE_PRESETS_DIR
+
+                    files = [str(f) for f in (body.get("files") or []) if f]
+                    if not files:
+                        raise ValueError("Seleccioná al menos un preset offline para compartir.")
+                    picked = []
+                    for fn in files:
+                        fp = self._safe_join(OFFLINE_PRESETS_DIR, fn)
+                        if fp and os.path.isfile(fp) and fn.lower().endswith((".prst", ".json")):
+                            with open(fp, "rb") as f:
+                                picked.append((os.path.basename(fp), f.read()))
+                    if not picked:
+                        raise FileNotFoundError("No se encontraron los presets offline seleccionados.")
+                    if len(picked) == 1:
+                        fname, raw = picked[0]
+                        mime = "application/octet-stream" if fname.lower().endswith(".prst") else "application/json"
+                    else:
+                        buf = io.BytesIO()
+                        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                            for fn, raw in picked:
+                                zf.writestr(fn, raw)
+                        fname, mime, raw = f"GP200_Offline_{len(picked)}_Presets.zip", "application/zip", buf.getvalue()
+                    return self._send_json({"ok": True, "filename": fname, "mime": mime, "count": len(picked), "base64": base64.b64encode(raw).decode("ascii")})
+
+                if kind in ("nam", "nams", "captures"):
+                    nam_dir = T3K.status()["libraryDir"]
+                    req_slots = [int(s) for s in (body.get("slots") or [])]
+                    nam_files = [str(f) for f in (body.get("files") or []) if f]
+                    st_files = [str(f) for f in (body.get("snaptoneFiles") or []) if f]
+                    picked: list[tuple[str, bytes]] = []
+                    if req_slots:
+                        fn_dev, mime_dev, raw_dev, cnt_dev = DEVICE.export_share_bundle("nams", slots=req_slots)
+                        if not nam_files and not st_files:
+                            return self._send_json({"ok": True, "filename": fn_dev, "mime": mime_dev, "count": cnt_dev, "base64": base64.b64encode(raw_dev).decode("ascii")})
+                        if cnt_dev == 1:
+                            picked.append((fn_dev, raw_dev))
+                        else:
+                            with zipfile.ZipFile(io.BytesIO(raw_dev), "r") as zprev:
+                                for zn in zprev.namelist():
+                                    picked.append((zn, zprev.read(zn)))
+                    for fn in nam_files:
+                        fp = self._safe_join(nam_dir, fn)
+                        if fp and os.path.isfile(fp) and fn.lower().endswith((".nam", ".json", ".bin")):
+                            with open(fp, "rb") as f:
+                                picked.append((os.path.basename(fp), f.read()))
+                    for fn in st_files:
+                        fp = self._safe_join(SNAPTONE_LIB_DIR, fn)
+                        if fp and os.path.isfile(fp) and fn.lower().endswith((".clo", ".snt", ".snaptone")):
+                            with open(fp, "rb") as f:
+                                picked.append((os.path.basename(fp), f.read()))
+                    if not picked:
+                        raise ValueError("Seleccioná al menos una captura (NAM o SnapTone) para compartir.")
+                    if len(picked) == 1:
+                        fname, raw = picked[0]
+                        mime = "application/json" if fname.lower().endswith((".nam", ".json")) else "application/octet-stream"
+                    else:
+                        buf = io.BytesIO()
+                        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                            for fn, raw in picked:
+                                zf.writestr(fn, raw)
+                        fname, mime, raw = f"GP200_Capturas_{len(picked)}.zip", "application/zip", buf.getvalue()
+                    return self._send_json({"ok": True, "filename": fname, "mime": mime, "count": len(picked), "base64": base64.b64encode(raw).decode("ascii")})
+
+                req_slots = [int(s) for s in (body.get("slots") or [])]
+                req_banks = [int(b) for b in (body.get("banks") or [])]
+                inc_sc = bool(body.get("includeScenes", True))
+                fname, mime, raw, cnt = DEVICE.export_share_bundle(kind, slots=req_slots, banks=req_banks, include_scenes=inc_sc)
+                return self._send_json({"ok": True, "filename": fname, "mime": mime, "count": cnt, "base64": base64.b64encode(raw).decode("ascii")})
             if path == "/api/bank/level":
                 return self._send_json(
                     DEVICE.set_bank_level(

@@ -9615,3 +9615,233 @@ window.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
+
+/* ==================== UNIFIED SHARE & MULTI-SELECT CENTER (PC) ==================== */
+(function initPcShareCenter() {
+  const modal = $("pcShareModal");
+  if (!modal) return;
+  const sh = { mode: "quick", items: [], selected: new Set(), busy: false };
+
+  function b64ToBlob(b64, mime) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime || "application/octet-stream" });
+  }
+
+  function triggerBlobDownload(filename, mime, b64) {
+    const blob = b64ToBlob(b64, mime);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function runShareBundle(body, label = "Preparando archivo...") {
+    if (sh.busy) return;
+    sh.busy = true;
+    const runBtn = $("pcShareRunBtn");
+    if (runBtn) { runBtn.disabled = true; runBtn.textContent = label; }
+    toast(label, "ok");
+    try {
+      const res = await api("/api/share/bundle", { method: "POST", body, timeout: 90000 });
+      if (!res?.base64 || !res?.filename) throw new Error("Respuesta inválida al preparar el archivo.");
+      triggerBlobDownload(res.filename, res.mime, res.base64);
+      toast(`✓ Listo: ${res.filename} (${res.count || 1})`, "ok");
+      modal.classList.add("hidden");
+    } catch (err) {
+      toast(err.message || "No se pudo compartir", "error");
+    } finally {
+      sh.busy = false;
+      updateShareFooter();
+    }
+  }
+
+  function updateShareFooter() {
+    const n = sh.selected.size;
+    if ($("pcShareCountLbl")) $("pcShareCountLbl").textContent = `${n} seleccionado${n === 1 ? "" : "s"}`;
+    const btn = $("pcShareRunBtn");
+    if (btn) {
+      btn.disabled = sh.busy || n === 0;
+      btn.textContent = n > 0 ? `Compartir / Descargar (${n})` : "Seleccioná al menos 1 elemento";
+    }
+  }
+
+  function renderShareList() {
+    const list = $("pcShareList");
+    if (!list) return;
+    const q = ($("pcShareSearch")?.value || "").trim().toLowerCase();
+    const visible = sh.items.filter((it) => !q || it.search.includes(q));
+    if (!visible.length) {
+      list.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:18px;text-align:center;">No hay elementos disponibles para compartir en esta categoría.</div>`;
+      updateShareFooter();
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    visible.forEach((it) => {
+      const lbl = document.createElement("label");
+      const checked = sh.selected.has(it.key);
+      lbl.style.cssText = `display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${checked ? "var(--accent,#e3a857)" : "var(--s2,rgba(255,255,255,0.1))"};background:${checked ? "rgba(227,168,87,0.12)" : "rgba(255,255,255,0.025)"};cursor:pointer;font-size:12px;user-select:none;`;
+      lbl.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} style="flex-shrink:0;"><div style="min-width:0;flex:1;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(it.title)}</div>${it.sub ? `<div class="hint" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(it.sub)}</div>` : ""}</div>`;
+      lbl.querySelector("input").addEventListener("change", (e) => {
+        if (e.target.checked) sh.selected.add(it.key);
+        else sh.selected.delete(it.key);
+        lbl.style.borderColor = e.target.checked ? "var(--accent,#e3a857)" : "var(--s2,rgba(255,255,255,0.1))";
+        lbl.style.background = e.target.checked ? "rgba(227,168,87,0.12)" : "rgba(255,255,255,0.025)";
+        updateShareFooter();
+      });
+      frag.appendChild(lbl);
+    });
+    list.replaceChildren(frag);
+    updateShareFooter();
+  }
+
+  async function setShareMode(mode) {
+    sh.mode = mode;
+    sh.selected.clear();
+    sh.items = [];
+    if ($("pcShareSearch")) $("pcShareSearch").value = "";
+    document.querySelectorAll("#pcShareTabs .pc-share-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.shmode === mode);
+      b.classList.toggle("btn-accent", b.dataset.shmode === mode);
+      b.classList.toggle("btn-ghost", b.dataset.shmode !== mode);
+    });
+    const isQuick = mode === "quick";
+    $("pcShareQuickPane")?.classList.toggle("hidden", !isQuick);
+    $("pcShareMultiPane")?.classList.toggle("hidden", isQuick);
+    if (isQuick) {
+      const p = state.device?.preset;
+      const pos = p ? slotLabel(Number(p.index || 0)) : "01-A";
+      const bankNum = p ? Math.floor(Number(p.index || 0) / 4) + 1 : 1;
+      if ($("pcShQuickPrstSub")) $("pcShQuickPrstSub").textContent = p ? `${pos} · ${p.name || "Preset"}` : "Archivo .prst individual";
+      if ($("pcShQuickBankSub")) $("pcShQuickBankSub").textContent = `Banco ${String(bankNum).padStart(2, "0")} (${String(bankNum).padStart(2, "0")}-A a ${String(bankNum).padStart(2, "0")}-D + Escenas)`;
+      return;
+    }
+
+    const optsRow = $("pcShareOptsRow");
+    const noteEl = $("pcShareHintNote");
+    const showIncScenes = mode === "presets" || mode === "banks";
+    if (optsRow) optsRow.classList.toggle("hidden", !showIncScenes && mode !== "irs");
+    if ($("pcShareIncScenes")?.parentElement) $("pcShareIncScenes").parentElement.style.display = showIncScenes ? "inline-flex" : "none";
+    if (noteEl) noteEl.textContent = mode === "irs" ? "Se exportan desde tu biblioteca local .wav (la GP-200 no permite extraer audio IR desde el pedal)." : "";
+    $("pcShareList").innerHTML = `<div class="hint" style="grid-column:1/-1;padding:18px;text-align:center;">Cargando lista...</div>`;
+
+    try {
+      const names = state.device?.presetNames || {};
+      if (mode === "presets" || mode === "scenes") {
+        for (let s = 0; s < 256; s++) {
+          const pos = slotLabel(s);
+          const nm = names[String(s)] || `Preset ${String(s + 1).padStart(3, "0")}`;
+          sh.items.push({ key: `slot:${s}`, slot: s, title: `${pos} · ${nm}`, sub: `Banco ${String(Math.floor(s / 4) + 1).padStart(2, "0")}`, search: `${pos} ${nm} banco ${Math.floor(s / 4) + 1}`.toLowerCase() });
+        }
+        const curSlot = Number(state.device?.preset?.index ?? 0);
+        sh.selected.add(`slot:${curSlot}`);
+      } else if (mode === "banks") {
+        for (let b = 0; b < 64; b++) {
+          const bLbl = `Banco ${String(b + 1).padStart(2, "0")}`;
+          const preview = [0, 1, 2, 3].map((k) => names[String(b * 4 + k)] || `${String(b + 1).padStart(2, "0")}-${"ABCD"[k]}`).join(" · ");
+          sh.items.push({ key: `bank:${b}`, bank: b, title: bLbl, sub: preview, search: `${bLbl} ${preview}`.toLowerCase() });
+        }
+        const curBank = Math.floor(Number(state.device?.preset?.index ?? 0) / 4);
+        sh.selected.add(`bank:${curBank}`);
+      } else if (mode === "offline") {
+        const res = await api("/api/offline/list", { timeout: 8000 });
+        (res.presets || []).forEach((pr) => {
+          sh.items.push({ key: `off:${pr.filename}`, filename: pr.filename, title: pr.name || pr.filename, sub: pr.filename, search: `${pr.name || ""} ${pr.filename}`.toLowerCase() });
+        });
+      } else if (mode === "captures") {
+        const [devNams, libNams, libSnap] = await Promise.all([
+          api("/api/nam/slots", { timeout: 8000 }).catch(() => ({ slots: [] })),
+          api("/api/nam/library?compatible=0", { timeout: 8000 }).catch(() => ({ files: [] })),
+          api("/api/snaptone/library", { timeout: 8000 }).catch(() => ({ files: [] })),
+        ]);
+        const devSlots = Array.isArray(devNams) ? devNams : (devNams.slots || []);
+        devSlots.filter((s) => s.used && s.name).forEach((s) => {
+          const idx = Number(s.index ?? s.slot ?? 0);
+          sh.items.push({ key: `namslot:${idx}`, namSlot: idx, title: `NAM ${String(idx + 1).padStart(2, "0")} · ${s.name}`, sub: "En tu GP-200 (.bin)", search: `nam ${idx + 1} ${s.name} gp200`.toLowerCase() });
+        });
+        (libNams.files || []).forEach((f) => {
+          sh.items.push({ key: `namfile:${f.filename}`, namFile: f.filename, title: f.suggestedName || f.filename, sub: `Biblioteca .nam (${f.filename})`, search: `${f.filename} ${f.suggestedName || ""} nam`.toLowerCase() });
+        });
+        (libSnap.files || []).forEach((f) => {
+          sh.items.push({ key: `stfile:${f.filename}`, stFile: f.filename, title: f.suggestedName || f.filename, sub: `SnapTone (${f.filename})`, search: `${f.filename} ${f.suggestedName || ""} snaptone clo`.toLowerCase() });
+        });
+      } else if (mode === "irs") {
+        const libIr = await api("/api/ir/library", { timeout: 8000 }).catch(() => ({ files: [] }));
+        (libIr.files || []).forEach((f) => {
+          sh.items.push({ key: `irfile:${f.filename}`, irFile: f.filename, title: f.suggestedName || f.filename, sub: `${f.filename} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)`, search: `${f.filename} ${f.suggestedName || ""} ir wav`.toLowerCase() });
+        });
+      }
+    } catch (err) {
+      toast(err.message || "Error cargando lista", "error");
+    }
+    renderShareList();
+  }
+
+  function openPcShareModal(initialMode = "quick") {
+    modal.classList.remove("hidden");
+    void setShareMode(initialMode);
+  }
+
+  $("btnEditorShareMenu")?.addEventListener("click", () => openPcShareModal("quick"));
+  $("btnLibShareMulti")?.addEventListener("click", () => openPcShareModal("presets"));
+  $("btnOfflineShareMulti")?.addEventListener("click", () => openPcShareModal("offline"));
+  $("btnNamShareMulti")?.addEventListener("click", () => openPcShareModal("captures"));
+  $("btnIrShareMulti")?.addEventListener("click", () => openPcShareModal("irs"));
+  $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+
+  document.querySelectorAll("#pcShareTabs .pc-share-tab").forEach((b) => {
+    b.addEventListener("click", () => void setShareMode(b.dataset.shmode));
+  });
+  $("pcShareSearch")?.addEventListener("input", renderShareList);
+  $("pcShareSelAll")?.addEventListener("click", () => {
+    const q = ($("pcShareSearch")?.value || "").trim().toLowerCase();
+    sh.items.filter((it) => !q || it.search.includes(q)).forEach((it) => sh.selected.add(it.key));
+    renderShareList();
+  });
+  $("pcShareSelNone")?.addEventListener("click", () => { sh.selected.clear(); renderShareList(); });
+
+  $("pcShQuickPrst")?.addEventListener("click", () => {
+    modal.classList.add("hidden");
+    $("btnExportPrst")?.click();
+  });
+  $("pcShQuickPack")?.addEventListener("click", () => {
+    modal.classList.add("hidden");
+    $("btnExportPack")?.click();
+  });
+  $("pcShQuickScene")?.addEventListener("click", () => {
+    const slot = Number(state.device?.preset?.index ?? 0);
+    void runShareBundle({ kind: "scenes", slots: [slot] }, "Exportando Escenas (.gpscene)...");
+  });
+  $("pcShQuickBank")?.addEventListener("click", () => {
+    const bank = Math.floor(Number(state.device?.preset?.index ?? 0) / 4);
+    void runShareBundle({ kind: "bank", banks: [bank], includeScenes: true }, `Exportando Banco ${String(bank + 1).padStart(2, "0")} (.zip)...`);
+  });
+
+  $("pcShareRunBtn")?.addEventListener("click", () => {
+    const chosen = sh.items.filter((it) => sh.selected.has(it.key));
+    if (!chosen.length) return;
+    const incSc = !!$("pcShareIncScenes")?.checked;
+    if (sh.mode === "presets") {
+      void runShareBundle({ kind: "presets", slots: chosen.map((x) => x.slot), includeScenes: incSc }, `Empaquetando ${chosen.length} preset(s)...`);
+    } else if (sh.mode === "banks") {
+      void runShareBundle({ kind: "bank", banks: chosen.map((x) => x.bank), includeScenes: incSc }, `Empaquetando ${chosen.length} banco(s)...`);
+    } else if (sh.mode === "scenes") {
+      void runShareBundle({ kind: "scenes", slots: chosen.map((x) => x.slot) }, `Exportando escenas de ${chosen.length} preset(s)...`);
+    } else if (sh.mode === "offline") {
+      void runShareBundle({ kind: "offline_presets", files: chosen.map((x) => x.filename) }, `Empaquetando ${chosen.length} preset(s) offline...`);
+    } else if (sh.mode === "captures") {
+      const slots = chosen.filter((x) => x.namSlot != null).map((x) => x.namSlot);
+      const files = chosen.filter((x) => x.namFile).map((x) => x.namFile);
+      const snaptoneFiles = chosen.filter((x) => x.stFile).map((x) => x.stFile);
+      void runShareBundle({ kind: "captures", slots, files, snaptoneFiles }, `Empaquetando ${chosen.length} captura(s)...`);
+    } else if (sh.mode === "irs") {
+      void runShareBundle({ kind: "irs", files: chosen.map((x) => x.irFile) }, `Empaquetando ${chosen.length} User IR(s)...`);
+    }
+  });
+})();

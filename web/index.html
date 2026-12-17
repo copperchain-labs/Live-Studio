@@ -138,8 +138,9 @@
           </div>
           <button class="btn btn-ghost btn-sm" id="btnBankMixer" title="Nivelador rápido de volumen A/B/C/D del banco actual"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Niveles</button>
           <button class="btn btn-ghost btn-sm" id="btnPatchSettings" title="CTRL 1-8, EXP 1/2, Quick Knobs y FX Loop"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
-          <a class="btn btn-ghost btn-sm" id="btnExportPrst" href="/api/preset/export" download title="Descargar preset .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg></a>
-          <a class="btn btn-ghost btn-sm" id="btnExportPack" href="/api/preset/export-pack" download title="Exportar Pack completo (.prst + Escenas en .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Pack</a>
+          <button class="btn btn-ghost btn-sm" id="btnEditorShareMenu" title="Compartir Preset, Banco, Escena o Pack completo"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+          <a class="btn btn-ghost btn-sm hidden" id="btnExportPrst" href="/api/preset/export" download title="Descargar preset .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg></a>
+          <a class="btn btn-ghost btn-sm hidden" id="btnExportPack" href="/api/preset/export-pack" download title="Exportar Pack completo (.prst + Escenas en .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Pack</a>
           <button class="btn btn-ghost btn-sm hidden" id="btnRevertPreset" title="Descartar cambios sin guardar y volver al preset guardado en la GP-200">↺ Revertir</button>
           <button class="btn btn-accent btn-sm" id="btnSavePreset"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
         </div>
@@ -944,6 +945,7 @@
             </div>
             <div class="row-gap" style="flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btnQuickLoadCapture">⬆ Subir .nam</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnNamShareMulti" title="Seleccionar varias capturas NAM o SnapTone para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
               <button type="button" class="btn btn-accent btn-sm" id="btnBackupAllNams"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg> Respaldar todos (.zip)</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshNam">↻ Leer 32 slots</button>
               <input type="file" id="quickCaptureInput" accept=".nam,.json" class="hidden">
@@ -1005,6 +1007,7 @@
               </div>
               <div class="row-gap">
                 <button type="button" class="btn btn-accent btn-sm" id="btnQuickLoadIr">⬆ Carga rápida .wav</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnIrShareMulti" title="Seleccionar varios User IRs (.wav) para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir IRs</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshIr">↻ Leer</button>
                 <input type="file" id="quickIrInput" accept=".wav,.ir" class="hidden">
               </div>
@@ -1121,6 +1124,7 @@
           <button class="btn btn-primary" id="btnLibNewOffline">＋ Crear desde cero</button>
           <button class="btn btn-ghost" id="btnLibCloneOffline" title="Clonar sonido actual"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
           <button class="btn btn-ghost" id="btnLibImportPrst" title="Importar archivo .prst o .json"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Importar</button>
+          <button class="btn btn-ghost" id="btnOfflineShareMulti" title="Seleccionar varios presets offline para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
         </div>
         <div class="offline-cards-grid" id="offlineLibList"></div>
       </div>
@@ -1144,6 +1148,7 @@
               <option value="all">Todos los Bancos (01–64)</option>
             </select>
             <button class="btn btn-ghost btn-sm" id="btnLoadLibRange">Leer rango</button>
+            <button class="btn btn-ghost btn-sm" id="btnLibShareMulti" title="Seleccionar varios presets, bancos o escenas para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
             <button class="btn btn-ghost btn-sm active" id="btnLibOrganizeToggle" title="Mostrar u ocultar el organizador Drag &amp; Drop">⇄ Organizar</button>
             <button class="btn btn-ghost btn-sm" id="btnFullBackup" title="Respaldo rápido solo de archivos .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Solo Presets (256)</button>
             <button class="btn btn-primary btn-sm" id="btnFullBackupScenes" title="Respalda los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Backup Presets + Escenas</button>
@@ -2042,6 +2047,71 @@
   <div id="toast" class="toast hidden"></div>
 
   <!-- STUDIO STATUSBAR -->
+  <!-- UNIFIED SHARE & MULTI-SELECT EXPORT MODAL (PRESETS · BANCOS · ESCENAS · CAPTURAS · IRs) -->
+  <div class="modal-backdrop hidden" id="pcShareModal">
+    <div class="modal glass-card" style="max-width:680px;width:94vw;max-height:86vh;display:flex;flex-direction:column;gap:12px;">
+      <div class="modal-head">
+        <div>
+          <h2 id="pcShareTitle">Compartir desde Live Studio</h2>
+          <div class="subtitle" id="pcShareSub">Elegí qué exportar o seleccioná varios elementos en un solo archivo listo para enviar.</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnClosePcShare">✕</button>
+      </div>
+
+      <!-- Mode tabs -->
+      <div class="row-gap" id="pcShareTabs" style="flex-wrap:wrap;gap:6px;">
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab active" data-shmode="quick">Actual</button>
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab" data-shmode="presets">Presets</button>
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab" data-shmode="banks">Bancos</button>
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab" data-shmode="scenes">Escenas</button>
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab" data-shmode="offline">Offline</button>
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab" data-shmode="captures">Capturas (NAM / SnapTone)</button>
+        <button type="button" class="btn btn-ghost btn-sm pc-share-tab" data-shmode="irs">User IRs (.wav)</button>
+      </div>
+
+      <!-- Quick share view (current preset / scene / pack / bank) -->
+      <div id="pcShareQuickPane" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+        <button type="button" class="btn btn-ghost" id="pcShQuickPrst" style="height:auto;padding:14px;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;">
+          <strong>Preset actual (.prst)</strong>
+          <span class="hint" id="pcShQuickPrstSub" style="font-size:11.5px;">Archivo individual listo para compartir</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="pcShQuickScene" style="height:auto;padding:14px;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;">
+          <strong>Escenas del preset (.gpscene)</strong>
+          <span class="hint" style="font-size:11.5px;">Las 4 escenas (A · B · C · D) del preset actual</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="pcShQuickPack" style="height:auto;padding:14px;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;">
+          <strong>Pack Preset + Escenas (.gp200pack.zip)</strong>
+          <span class="hint" style="font-size:11.5px;">Preset completo junto con sus escenas en un .zip</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="pcShQuickBank" style="height:auto;padding:14px;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;">
+          <strong>Banco actual completo (.zip)</strong>
+          <span class="hint" id="pcShQuickBankSub" style="font-size:11.5px;">Los 4 presets del banco actual + sus escenas</span>
+        </button>
+      </div>
+
+      <!-- Multi-select picker view -->
+      <div id="pcShareMultiPane" class="hidden" style="display:flex;flex-direction:column;gap:9px;min-height:0;flex:1;">
+        <div class="row-gap" style="flex-wrap:wrap;justify-content:space-between;">
+          <input type="text" id="pcShareSearch" class="pp-search" placeholder="Filtrar por nombre, banco o slot..." style="flex:1;min-width:190px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="pcShareSelAll">Seleccionar visibles</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="pcShareSelNone">Limpiar</button>
+        </div>
+        <div class="row-gap hidden" id="pcShareOptsRow" style="justify-content:space-between;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="pcShareIncScenes" checked>
+            <span>Incluir Escenas (.gpscene) de cada preset seleccionado</span>
+          </label>
+          <span class="hint" id="pcShareHintNote" style="font-size:11.5px;"></span>
+        </div>
+        <div id="pcShareList" style="overflow-y:auto;max-height:42vh;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;padding:4px 2px;"></div>
+        <div class="row-gap" style="justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--s2,rgba(255,255,255,0.08));">
+          <span class="hint" id="pcShareCountLbl" style="font-weight:700;">0 seleccionados</span>
+          <button type="button" class="btn btn-accent" id="pcShareRunBtn" disabled>Exportar / Compartir seleccionados</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer class="studio-statusbar" aria-label="Barra de estado">
     <div class="sb-left">
       <span class="sb-live-dot"></span>
