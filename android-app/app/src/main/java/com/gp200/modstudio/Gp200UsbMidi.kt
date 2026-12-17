@@ -983,12 +983,21 @@ class Gp200UsbMidi(private val context: Context) {
         val s = slot.coerceIn(0, 255)
         val ctx = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(1).putShort(s.toShort()).array()
         val rng = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(s.toShort()).putShort(s.toShort()).array()
-        val recs = exchangeRecords(0x11, listOf(0 to ctx, 1 to rng), 2600L) { rs ->
-            val hasGen = rs.any { it.first == 2 && it.second.size == 88 && (ByteBuffer.wrap(it.second).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == s }
-            val effCnt = rs.count { it.first == 20 && it.second.size == 68 }
-            hasGen && effCnt == 11
-        } ?: throw RuntimeException("Timeout leyendo preset guardado en slot $s.")
-        return recs.filter { it.first != 0 && it.first != 1 }
+        var lastErr: Exception? = null
+        for (attempt in 0 until 2) {
+            try {
+                val recs = exchangeRecords(0x11, listOf(0 to ctx, 1 to rng), 2600L) { rs ->
+                    val hasGen = rs.any { it.first == 2 && it.second.size == 88 && (ByteBuffer.wrap(it.second).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == s }
+                    val effCnt = rs.count { it.first == 20 && it.second.size == 68 }
+                    hasGen && effCnt == 11
+                } ?: throw RuntimeException("Timeout leyendo preset guardado en slot $s.")
+                return recs.filter { it.first != 0 && it.first != 1 }
+            } catch (e: Exception) {
+                lastErr = e
+                Thread.sleep(70L * (attempt + 1))
+            }
+        }
+        throw lastErr ?: RuntimeException("No se pudo leer el preset guardado en slot $s.")
     }
 
     private fun writeSavedSlotRecordsLocked(targetSlot: Int, recs: List<Pair<Int, ByteArray>>) {
@@ -1017,17 +1026,84 @@ class Gp200UsbMidi(private val context: Context) {
         all.add(1 to rng)
         all.addAll(out)
         writeRecords(all)
-        Thread.sleep(160)
+        Thread.sleep(150)
     }
 
-    private fun organizeSlotsLocked(plan: List<Pair<Int, Int>>, readSlots: List<Int>, finalSelectSlot: Int): JSONObject {
+    @Volatile private var lastOrgUndoKind: String? = null
+    @Volatile private var lastOrgUndoLabel: String = ""
+    @Volatile private var lastOrgUndoSlots: Map<Int, List<Pair<Int, ByteArray>>>? = null
+    @Volatile private var lastOrgUndoSelectSlot: Int = 0
+    @Volatile private var lastOrgUndoSceneSnap: ByteArray? = null
+
+    private fun sceneSnapshotCrc(buf: ByteArray): Int {
+        val tmp = buf.copyOf()
+        tmp[36] = 0; tmp[37] = 0; tmp[38] = 0; tmp[39] = 0
+        return crc32Bytes(tmp)
+    }
+
+    private fun readMx42SceneSnapshotLocked(): Pair<ByteArray, Int> {
+        val r0 = mxeRequest(2, 0, timeoutMs = 1800L)
+            ?: throw RuntimeException("No se pudo iniciar lectura de Escenas MX42.")
+        if (r0.status != 0 || r0.arg0 != 4144 || r0.arg1 == 0) {
+            throw RuntimeException("Este firmware no devolvió un snapshot de Escenas MX42 válido (status=${r0.status}).")
+        }
+        val rev = r0.revision
+        val token = r0.arg1
+        val buf = ByteArray(4144)
+        var off = 0
+        while (off < 4144) {
+            val part = mxeRequest(2, 1, revision = rev, arg0 = off, arg1 = token, timeoutMs = 1800L)
+                ?: throw RuntimeException("Timeout leyendo bloque de Escenas en offset $off.")
+            if (part.status != 0 || part.payload.isEmpty() || off + part.payload.size > 4144) {
+                throw RuntimeException("Error leyendo Escenas MX42 en offset $off (status=${part.status}).")
+            }
+            System.arraycopy(part.payload, 0, buf, off, part.payload.size)
+            off += part.payload.size
+        }
+        if (sceneSnapshotCrc(buf) != rev) {
+            throw RuntimeException("CRC de Escenas MX42 inválido.")
+        }
+        return buf to rev
+    }
+
+    private fun commitMx42SceneSnapshotLocked(snap: ByteArray) {
+        val (_, liveRev) = readMx42SceneSnapshotLocked()
+        val chunk = 1024
+        val b0 = mxeRequest(2, 2, revision = liveRev, arg0 = snap.size, timeoutMs = 2000L)
+            ?: throw RuntimeException("Timeout iniciando commit de Escenas.")
+        if (b0.status != 0 || b0.arg1 == 0) {
+            throw RuntimeException("La GP-200 rechazó actualizar Escenas (status=${b0.status}).")
+        }
+        val token = b0.arg1
+        var off = 0
+        while (off < snap.size) {
+            val end = minOf(snap.size, off + chunk)
+            val part = snap.copyOfRange(off, end)
+            val cr = mxeRequest(2, 3, revision = liveRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 2000L)
+                ?: throw RuntimeException("Timeout enviando bloque de Escenas en offset $off.")
+            if (cr.status != 0) throw RuntimeException("Bloque de Escenas rechazado en offset $off (status=${cr.status}).")
+            off = end
+        }
+        val cm = mxeRequest(2, 4, revision = liveRev, arg0 = 0, arg1 = token, timeoutMs = 2500L)
+            ?: throw RuntimeException("Timeout confirmando Escenas.")
+        if (cm.status != 0) throw RuntimeException("Commit de Escenas rechazado (status=${cm.status}).")
+        Thread.sleep(100)
+    }
+
+    private fun organizeSlotsLocked(plan: List<Pair<Int, Int>>, readSlots: List<Int>, finalSelectSlot: Int, label: String): JSONObject {
         val snap = HashMap<Int, List<Pair<Int, ByteArray>>>()
         for (s in readSlots.distinct()) {
             snap[s] = readSavedSlotRecordsLocked(s)
         }
+        lastOrgUndoKind = "slots"
+        lastOrgUndoLabel = label
+        lastOrgUndoSlots = HashMap(snap)
+        lastOrgUndoSelectSlot = readSlots.firstOrNull() ?: activeSlot
+        val affected = org.json.JSONArray()
         for ((dst, src) in plan) {
             val recs = snap[src] ?: continue
             writeSavedSlotRecordsLocked(dst, recs)
+            affected.put(dst)
         }
         val sel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(finalSelectSlot.coerceIn(0, 255).toShort()).array()
         writeRecords(listOf(0x1008 to sel))
@@ -1036,9 +1112,101 @@ class Gp200UsbMidi(private val context: Context) {
         return JSONObject().apply {
             put("ok", true)
             put("movedCount", plan.size)
+            put("affectedSlots", affected)
             put("scenesMoved", 0)
+            put("canUndo", true)
             put("state", st)
         }
+    }
+
+    private fun organizeScenesLocked(action: String, fs: Int, ts: Int): JSONObject {
+        if ((usbCapabilities and 48) != 48) {
+            throw RuntimeException("Tu firmware actual no soporta reorganizar Escenas por USB-C OTG (requiere Goaltoday MX42/MX43).")
+        }
+        val (snap, _) = readMx42SceneSnapshotLocked()
+        val bb = ByteBuffer.wrap(snap).order(ByteOrder.LITTLE_ENDIAN)
+        if (bb.getInt(24) == 0) {
+            throw RuntimeException("Activá Escenas en este preset primero antes de moverlas.")
+        }
+        lastOrgUndoKind = "mx42_scenes"
+        lastOrgUndoLabel = "escenas ${"ABCD"[fs]}→${"ABCD"[ts]}"
+        lastOrgUndoSceneSnap = snap.copyOf()
+
+        val chunks = MutableList(4) { k -> snap.copyOfRange(160 + k * 664, 160 + (k + 1) * 664) }
+        val order = mutableListOf(0, 1, 2, 3)
+        when (action) {
+            "swap" -> {
+                val tmp = chunks[fs]; chunks[fs] = chunks[ts]; chunks[ts] = tmp
+                val ot = order[fs]; order[fs] = order[ts]; order[ts] = ot
+            }
+            "copy" -> {
+                chunks[ts] = chunks[fs].copyOf()
+            }
+            "move" -> {
+                val p = chunks.removeAt(fs); chunks.add(ts, p)
+                val op = order.removeAt(fs); order.add(ts, op)
+            }
+            else -> throw IllegalArgumentException("Acción de escena inválida.")
+        }
+        val patched = snap.copyOf()
+        for (k in 0 until 4) {
+            System.arraycopy(chunks[k], 0, patched, 160 + k * 664, 664)
+        }
+        val curAct = bb.getInt(28)
+        val newAct = if (curAct in 0..3 && action != "copy") order.indexOf(curAct) else curAct
+        val pbb = ByteBuffer.wrap(patched).order(ByteOrder.LITTLE_ENDIAN)
+        pbb.putInt(28, newAct)
+        pbb.putInt(36, sceneSnapshotCrc(patched))
+        commitMx42SceneSnapshotLocked(patched)
+        val st = readFullStateLocked()
+        return JSONObject().apply {
+            put("ok", true)
+            put("kind", "scenes")
+            put("action", action)
+            put("fromScene", fs)
+            put("toScene", ts)
+            put("fromLetter", "ABCD"[fs].toString())
+            put("toLetter", "ABCD"[ts].toString())
+            put("canUndo", true)
+            put("state", st)
+        }
+    }
+
+    private fun undoLastOrganizeLocked(): JSONObject {
+        val kind = lastOrgUndoKind ?: throw RuntimeException("No hay ningún movimiento reciente para deshacer.")
+        val lbl = lastOrgUndoLabel
+        if (kind == "slots") {
+            val map = lastOrgUndoSlots ?: throw RuntimeException("Sin respaldo en memoria para deshacer.")
+            for ((s, recs) in map) {
+                writeSavedSlotRecordsLocked(s, recs)
+            }
+            val sel = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(lastOrgUndoSelectSlot.coerceIn(0, 255).toShort()).array()
+            writeRecords(listOf(0x1008 to sel))
+            Thread.sleep(120)
+            lastOrgUndoKind = null
+            lastOrgUndoSlots = null
+            val st = readFullStateLocked()
+            return JSONObject().apply {
+                put("ok", true)
+                put("undone", lbl)
+                put("canUndo", false)
+                put("state", st)
+            }
+        }
+        if (kind == "mx42_scenes") {
+            val prevSnap = lastOrgUndoSceneSnap ?: throw RuntimeException("Sin respaldo de Escenas para deshacer.")
+            commitMx42SceneSnapshotLocked(prevSnap)
+            lastOrgUndoKind = null
+            lastOrgUndoSceneSnap = null
+            val st = readFullStateLocked()
+            return JSONObject().apply {
+                put("ok", true)
+                put("undone", lbl)
+                put("canUndo", false)
+                put("state", st)
+            }
+        }
+        throw RuntimeException("Operación de deshacer desconocida.")
     }
 
     private fun buildActivePresetReqFrame(): ByteArray {
@@ -2456,7 +2624,7 @@ class Gp200UsbMidi(private val context: Context) {
                     val plan: List<Pair<Int, Int>>
                     when (act) {
                         "swap" -> { readSlots = listOf(src, dst); plan = listOf(dst to src, src to dst) }
-                        "copy" -> { readSlots = listOf(src); plan = listOf(dst to src) }
+                        "copy" -> { readSlots = listOf(src, dst); plan = listOf(dst to src) }
                         "move" -> {
                             if (kotlin.math.abs(dst - src) > 32) throw IllegalArgumentException("Máximo 32 presets al desplazar; usá Intercambiar.")
                             if (src < dst) {
@@ -2469,7 +2637,7 @@ class Gp200UsbMidi(private val context: Context) {
                         }
                         else -> throw IllegalArgumentException("Acción inválida.")
                     }
-                    organizeSlotsLocked(plan, readSlots, dst)
+                    organizeSlotsLocked(plan, readSlots, dst, "preset $act $src→$dst")
                 }
                 "/api/banks/organize" -> {
                     val act = body.optString("action", "swap").lowercase()
@@ -2481,7 +2649,7 @@ class Gp200UsbMidi(private val context: Context) {
                     val bankPlan: List<Pair<Int, Int>>
                     when (act) {
                         "swap" -> { banksToRead = listOf(fb, tb); bankPlan = listOf(tb to fb, fb to tb) }
-                        "copy" -> { banksToRead = listOf(fb); bankPlan = listOf(tb to fb) }
+                        "copy" -> { banksToRead = listOf(fb, tb); bankPlan = listOf(tb to fb) }
                         "move" -> {
                             if (kotlin.math.abs(tb - fb) > 8) throw IllegalArgumentException("Máximo 8 bancos al desplazar; usá Intercambiar.")
                             if (fb < tb) {
@@ -2496,7 +2664,17 @@ class Gp200UsbMidi(private val context: Context) {
                     }
                     val readSlots = banksToRead.flatMap { bSlots(it) }
                     val slotPlan = bankPlan.flatMap { (db, sb) -> bSlots(db).zip(bSlots(sb)) }
-                    organizeSlotsLocked(slotPlan, readSlots, (tb - 1) * 4)
+                    organizeSlotsLocked(slotPlan, readSlots, (tb - 1) * 4, "banco $act $fb→$tb")
+                }
+                "/api/scenes/organize" -> {
+                    val act = body.optString("action", "swap").lowercase()
+                    val fs = body.getInt("fromScene").coerceIn(0, 3)
+                    val ts = body.getInt("toScene").coerceIn(0, 3)
+                    if (fs == ts) throw IllegalArgumentException("Elegí dos escenas distintas (A–D).")
+                    organizeScenesLocked(act, fs, ts)
+                }
+                "/api/organizer/undo" -> {
+                    undoLastOrganizeLocked()
                 }
                 "/api/settings/global" -> {
                     val sel = body.getInt("selector")

@@ -2517,19 +2517,32 @@
     .m-gig-sc {
       height: 52px;
       border-radius: 15px;
-      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05);
       color: var(--fg);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 900;
       letter-spacing: 0.04em;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 90ms ease, background 120ms ease, border-color 120ms ease, opacity 140ms ease;
     }
+    .m-gig-sc:active { transform: scale(0.95); }
     .m-gig-sc.active {
       background: linear-gradient(145deg, #e3a857, #b46924);
       border-color: #fde68a;
       color: #120d06;
-      box-shadow: 0 0 18px rgba(227, 168, 87, 0.42);
+      box-shadow: 0 0 18px rgba(227, 168, 87, 0.48);
+    }
+    .m-gig-sc.preset-mode {
+      background: linear-gradient(145deg, #38bdf8, #0284c7);
+      border-color: #bae6fd;
+      color: #061420;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    }
+    .m-gig-sc.dimmed {
+      opacity: 0.36;
     }
     body.light-mode .m-gig-sc {
       border-color: rgba(110, 92, 68, 0.22);
@@ -2540,6 +2553,7 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 9px;
       flex: 1;
+      align-content: start;
     }
     @media (min-width: 680px) {
       .m-gig-stomps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -2548,48 +2562,87 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       gap: 6px;
-      min-height: 82px;
-      padding: 10px 6px;
+      min-height: 92px;
+      padding: 10px 8px 11px;
       border-radius: 18px;
-      border: 1.5px solid rgba(255, 255, 255, 0.10);
-      background: rgba(18, 21, 30, 0.72);
-      color: var(--grey);
+      border: 1.5px solid rgba(255, 255, 255, 0.09);
+      background: #12151e;
+      color: rgba(226, 232, 240, 0.50);
+      opacity: 0.56;
       cursor: pointer;
-      transition: transform 100ms ease, border-color 140ms ease, background 140ms ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: transform 80ms ease, border-color 110ms ease, background 110ms ease, opacity 110ms ease;
     }
-    .m-gig-stomp:active { transform: scale(0.95); }
+    .m-gig-stomp:active { transform: scale(0.94); }
     .m-gig-stomp.on {
-      border-color: rgba(227, 168, 87, 0.65);
-      background: linear-gradient(160deg, rgba(227, 168, 87, 0.20), rgba(20, 24, 34, 0.92));
-      color: #f8fafc;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(227, 168, 87, 0.16);
+      opacity: 1;
+      border: 2px solid #3ddc84;
+      background: linear-gradient(165deg, rgba(61, 220, 132, 0.22) 0%, rgba(227, 168, 87, 0.14) 55%, #151b26 100%);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 20px rgba(61, 220, 132, 0.24);
     }
     body.light-mode .m-gig-stomp {
-      background: rgba(255, 252, 246, 0.78);
-      border-color: rgba(110, 92, 68, 0.18);
+      background: rgba(255, 252, 246, 0.72);
+      border-color: rgba(110, 92, 68, 0.20);
+      color: rgba(45, 36, 28, 0.55);
+      opacity: 0.62;
     }
     body.light-mode .m-gig-stomp.on {
-      background: linear-gradient(160deg, rgba(254, 243, 199, 0.92), rgba(255, 252, 246, 0.96));
-      border-color: rgba(180, 105, 36, 0.58);
-      color: #1f1914;
+      opacity: 1;
+      background: linear-gradient(165deg, rgba(209, 250, 229, 0.92) 0%, rgba(254, 243, 199, 0.88) 100%);
+      border: 2px solid #10b981;
+      color: #14110d;
+      box-shadow: 0 5px 16px rgba(16, 185, 129, 0.22);
+    }
+    .m-gig-stomp-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
     }
     .m-gig-led {
       width: 11px;
       height: 11px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
     }
     .m-gig-stomp.on .m-gig-led {
       background: #3ddc84;
-      box-shadow: 0 0 10px #3ddc84;
+      box-shadow: 0 0 12px #3ddc84, 0 0 4px #ffffff;
     }
-    .m-gig-stomp strong { font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: 0.08em; }
-    .m-gig-stomp span { font-size: 10.5px; opacity: 0.82; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-gig-badge {
+      font-family: ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: rgba(226, 232, 240, 0.55);
+    }
+    .m-gig-stomp.on .m-gig-badge {
+      background: #3ddc84;
+      color: #062112;
+    }
+    body.light-mode .m-gig-badge {
+      background: rgba(110, 92, 68, 0.12);
+      color: rgba(45, 36, 28, 0.60);
+    }
+    body.light-mode .m-gig-stomp.on .m-gig-badge {
+      background: #10b981;
+      color: #ffffff;
+    }
+    .m-gig-stomp strong { font-family: ui-monospace, monospace; font-size: 13.5px; font-weight: 900; letter-spacing: 0.07em; }
+    .m-gig-stomp .m-gig-alg { font-size: 10.5px; opacity: 0.88; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .m-gig-foot {
       display: grid;
-      grid-template-columns: 1.3fr 1fr;
+      grid-template-columns: 1.25fr 1fr;
       gap: 10px;
     }
     .m-gig-foot button {
@@ -2598,7 +2651,79 @@
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 0.04em;
+      touch-action: manipulation;
     }
+    #mGigTunerBtn.tuner-active {
+      background: linear-gradient(145deg, #3ddc84, #10b981) !important;
+      border-color: #a7f3d0 !important;
+      color: #052113 !important;
+      box-shadow: 0 0 20px rgba(61, 220, 132, 0.45);
+    }
+
+    /* Mobile Touch Drag & Drop Organizer (Presets, Banks & Scenes) */
+    .m-org-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .m-org-mode-btn { height: 36px; border-radius: 12px; font-size: 11.5px; font-weight: 800; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: var(--fg); cursor: pointer; }
+    .m-org-mode-btn.active { background: rgba(227,168,87,0.22); border-color: rgba(227,168,87,0.72); color: #f3c987; }
+    body.light-mode .m-org-mode-btn { border-color: rgba(110,92,68,0.22); background: rgba(255,252,246,0.9); }
+    body.light-mode .m-org-mode-btn.active { background: rgba(180,108,28,0.16); border-color: rgba(180,108,28,0.65); color: #8f4e0c; }
+    .m-org-sc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .m-org-sc {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      height: 46px; border-radius: 13px; border: 1.5px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04); color: var(--fg); font-weight: 900; font-size: 14px;
+      user-select: none; touch-action: none; transition: transform 90ms ease, border-color 110ms ease, background 110ms ease;
+    }
+    .m-org-sc.active-sc { border-color: rgba(227,168,87,0.68); background: rgba(227,168,87,0.16); color: #f3c987; }
+    .m-org-sc.org-over { border-color: #3ddc84 !important; background: rgba(61,220,132,0.22) !important; transform: scale(1.04); }
+    .m-org-sc.org-src { opacity: 0.42; }
+    .m-org-banks-list { display: flex; flex-direction: column; gap: 10px; }
+    .m-org-bank {
+      border-radius: 16px; padding: 9px; background: rgba(255,255,255,0.03);
+      border: 1.5px solid rgba(255,255,255,0.10); display: flex; flex-direction: column; gap: 5px;
+      transition: border-color 110ms ease, background 110ms ease, opacity 110ms ease;
+    }
+    body.light-mode .m-org-bank { background: rgba(255,252,246,0.85); border-color: rgba(110,92,68,0.20); }
+    .m-org-bank.org-over { border-color: #3ddc84 !important; background: rgba(61,220,132,0.14) !important; }
+    .m-org-bank.org-src { opacity: 0.42; }
+    .m-org-bank-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; border-radius: 11px; background: rgba(227,168,87,0.11);
+      border: 1px solid rgba(227,168,87,0.28); user-select: none;
+    }
+    .m-org-bank-title { display: flex; align-items: center; gap: 6px; font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 900; letter-spacing: 0.08em; color: #f3c987; }
+    body.light-mode .m-org-bank-title { color: #8f4e0c; }
+    .m-org-slot {
+      display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 12px;
+      background: rgba(14,17,24,0.72); border: 1px solid rgba(255,255,255,0.08);
+      user-select: none; transition: border-color 100ms ease, background 100ms ease, opacity 100ms ease;
+    }
+    body.light-mode .m-org-slot { background: rgba(255,255,255,0.86); border-color: rgba(110,92,68,0.18); }
+    .m-org-slot.cur { border-color: rgba(227,168,87,0.58); }
+    .m-org-slot.org-over { border-color: #3ddc84 !important; background: rgba(61,220,132,0.20) !important; }
+    .m-org-slot.org-src { opacity: 0.42; }
+    .m-org-grip {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,0.06);
+      color: var(--amber, #e3a857); font-size: 14px; font-weight: 900; flex-shrink: 0;
+      touch-action: none; cursor: grab;
+    }
+    .m-org-grip:active { background: rgba(227,168,87,0.28); }
+    .m-org-pos { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 900; color: var(--amber, #e3a857); flex-shrink: 0; }
+    .m-org-nm { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-org-ghost {
+      position: fixed; left: 0; top: 0; z-index: 10050; pointer-events: none;
+      padding: 10px 14px; border-radius: 14px;
+      background: linear-gradient(150deg, rgba(227,168,87,0.95), rgba(180,105,36,0.96));
+      color: #140d05; font-weight: 900; font-size: 13px; letter-spacing: 0.02em;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.55); border: 1.5px solid #fde68a;
+      max-width: 78vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      will-change: transform;
+    }
+    .m-org-remote-box {
+      border-radius: 14px; border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.02); padding: 10px 12px;
+    }
+    .m-org-remote-box summary { cursor: pointer; font-size: 12px; font-weight: 800; color: var(--amber, #e3a857); }
     .mdc-quick-pills {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4080,43 +4205,72 @@
           </div>
         </div>
 
-        <!-- SUB 1B: ORGANIZADOR DE PRESETS Y BANCOS EN LA GP-200 -->
+        <!-- SUB 1B: ORGANIZADOR TÁCTIL DRAG & DROP (PRESETS, BANCOS Y ESCENAS) -->
         <div class="conn-pane" id="osub-org">
-          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <div>
-              <span class="eyebrow" style="color:var(--amber);">MOVER / INTERCAMBIAR PRESET (01-A .. 64-D)</span>
-              <div class="hint" id="mOrgHint" style="margin-top:3px;">Reordená presets en tu GP-200 por USB-C OTG o Wi-Fi (PC).</div>
+          <div class="card" style="display:flex;flex-direction:column;gap:9px;">
+            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <span class="eyebrow" style="color:var(--amber);">ORGANIZADOR TÁCTIL · DRAG &amp; DROP</span>
+                <div class="hint" id="mOrgHint" style="margin-top:2px;">Mantené y arrastrá ⋮⋮ en cualquier preset, banco o escena para soltarlo en otro lugar.</div>
+              </div>
+              <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);flex-shrink:0;">↶ Deshacer</button>
             </div>
-            <label class="hint" style="font-size:11px;">Origen</label>
-            <select id="mOrgFromSlot"></select>
-            <label class="hint" style="font-size:11px;">Acción</label>
-            <select id="mOrgPresetAct">
-              <option value="swap">⇄ Intercambiar con destino</option>
-              <option value="move">↕ Mover (desplazar intermedios) a</option>
-              <option value="copy">⧉ Copiar sobre destino</option>
-            </select>
-            <label class="hint" style="font-size:11px;">Destino</label>
-            <select id="mOrgToSlot"></select>
-            <button type="button" class="btn btn-primary" id="mBtnOrgPresetGo" style="height:42px;">Aplicar cambio de Preset</button>
+            <div class="m-org-modes" id="mOrgModeBar">
+              <button type="button" class="m-org-mode-btn active" data-morgmode="swap">⇄ Intercambiar</button>
+              <button type="button" class="m-org-mode-btn" data-morgmode="move">↕ Mover</button>
+              <button type="button" class="m-org-mode-btn" data-morgmode="copy">⧉ Copiar</button>
+            </div>
           </div>
 
-          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
-            <div>
-              <span class="eyebrow" style="color:var(--amber);">MOVER / INTERCAMBIAR BANCO ENTERO (4 PRESETS)</span>
-              <div class="hint" style="margin-top:3px;">Intercambiá, copiá o desplazá los 4 slots (A–D) de un banco completo.</div>
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row" style="justify-content:space-between;align-items:center;">
+              <span class="eyebrow" style="color:var(--amber);">ESCENAS DEL PRESET ACTUAL (A · B · C · D)</span>
+              <span class="hint" id="mOrgSceneLbl" style="font-size:10.5px;">Arrastrá ⋮⋮</span>
             </div>
-            <label class="hint" style="font-size:11px;">Banco origen</label>
-            <select id="mOrgFromBank"></select>
-            <label class="hint" style="font-size:11px;">Acción</label>
-            <select id="mOrgBankAct">
-              <option value="swap">⇄ Intercambiar bancos</option>
-              <option value="move">↕ Mover banco (desplazar) a</option>
-              <option value="copy">⧉ Copiar banco sobre</option>
-            </select>
-            <label class="hint" style="font-size:11px;">Banco destino</label>
-            <select id="mOrgToBank"></select>
-            <button type="button" class="btn btn-amber" id="mBtnOrgBankGo" style="height:42px;">Aplicar cambio de Banco</button>
+            <div class="m-org-sc-grid" id="mOrgScenesGrid"></div>
           </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:9px;">
+            <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+              <span class="eyebrow" style="color:var(--amber);">BANCOS Y PRESETS (01-A .. 64-D)</span>
+              <select id="mOrgBankRange" style="max-width:155px;height:34px;font-size:11.5px;">
+                <option value="0">Bancos 01–08</option>
+                <option value="32">Bancos 09–16</option>
+                <option value="64">Bancos 17–24</option>
+                <option value="96">Bancos 25–32</option>
+                <option value="128">Bancos 33–40</option>
+                <option value="160">Bancos 41–48</option>
+                <option value="192">Bancos 49–56</option>
+                <option value="224">Bancos 57–64</option>
+              </select>
+            </div>
+            <div class="m-org-banks-list" id="mOrgBanksList"></div>
+          </div>
+
+          <details class="m-org-remote-box">
+            <summary>Mover entre bancos lejanos (ej. Banco 01 ↔ Banco 50)</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+              <span class="eyebrow">PRESET A PRESET</span>
+              <select id="mOrgFromSlot"></select>
+              <select id="mOrgPresetAct">
+                <option value="swap">⇄ Intercambiar con</option>
+                <option value="move">↕ Mover (desplazar) a</option>
+                <option value="copy">⧉ Copiar sobre</option>
+              </select>
+              <select id="mOrgToSlot"></select>
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnOrgPresetGo" style="height:38px;">Aplicar Preset</button>
+
+              <span class="eyebrow" style="margin-top:6px;">BANCO A BANCO (4 PRESETS)</span>
+              <select id="mOrgFromBank"></select>
+              <select id="mOrgBankAct">
+                <option value="swap">⇄ Intercambiar bancos</option>
+                <option value="move">↕ Mover banco a</option>
+                <option value="copy">⧉ Copiar banco sobre</option>
+              </select>
+              <select id="mOrgToBank"></select>
+              <button type="button" class="btn btn-amber btn-sm" id="mBtnOrgBankGo" style="height:38px;">Aplicar Banco</button>
+            </div>
+          </details>
         </div>
 
         <!-- SUB 2: NUBE DE PRESETS (GUITARPATCHES + MYTHICFX + LIVE STUDIO CLOUD + URL) -->
@@ -4935,10 +5089,40 @@
       };
     }
 
+    function updateNativeWifiKeepAlive() {
+      if (!HAS_ANDROID || !window.GP200Android?.setWifiKeepAlive) return;
+      const on = M.transport === "wifi" && !!M.baseUrl;
+      try { window.GP200Android.setWifiKeepAlive(on, on ? M.baseUrl : "", on ? (M.pin || "") : ""); } catch (_) {}
+    }
+
+    let _wifiResumeInFlight = false;
+    async function ensureWifiAliveOnResume() {
+      if (_wifiResumeInFlight || M.transport !== "wifi" || !M.baseUrl) return;
+      _wifiResumeInFlight = true;
+      try {
+        updateNativeWifiKeepAlive();
+        const s = await api(`/api/sync/version?since=${M.uiRev}`, { timeout: 3500 });
+        if (s && s.changed && s.state) {
+          M.dev = s.state;
+          M.uiRev = s.uiRevision;
+          renderAll();
+        }
+      } catch (_) {
+        // Silent auto-reconnect if OS slept the socket while in background
+        try { await connectCurrentTransport(true); } catch (__) {}
+      } finally {
+        _wifiResumeInFlight = false;
+      }
+    }
+
     window.__onAppResume = function () {
       checkOtaUpdates({ throttled: true });
       flushPendingAutoUpdate();
-      if (typeof tryAutoConnectUsb === "function") tryAutoConnectUsb("resume", true);
+      if (M.transport === "wifi") {
+        void ensureWifiAliveOnResume();
+      } else if (typeof tryAutoConnectUsb === "function") {
+        tryAutoConnectUsb("resume", true);
+      }
       if (typeof TUNER !== "undefined" && TUNER.open && TUNER.pausedByBg && !TUNER.running) {
         TUNER.pausedByBg = false;
         if (typeof startTunerMic === "function") startTunerMic();
@@ -5949,7 +6133,30 @@
           for (let k = 0; k < 4; k++) { d.presets[ds[k]] = JSON.parse(JSON.stringify(snap[ss[k]].p)); d.names[String(ds[k])] = snap[ss[k]].nm; moved++; }
         });
         d.slot = (tb - 1) * 4; d.preset = getP(d.slot); d.preset.index = d.slot; d.preset.position = slotLabel(d.slot);
-        return { ok: true, movedCount: moved, scenesMoved: 0, names: { ...d.names }, state: buildMobileDemoState() };
+        return { ok: true, movedCount: moved, scenesMoved: 0, canUndo: true, names: { ...d.names }, state: buildMobileDemoState() };
+      }
+      if (path === "/api/scenes/organize") {
+        const act = String(body.action || "swap").toLowerCase();
+        const fs = Math.max(0, Math.min(3, Number(body.fromScene || 0)));
+        const ts = Math.max(0, Math.min(3, Number(body.toScene || 0)));
+        if (fs === ts) throw new Error("Elegí dos escenas distintas (A–D).");
+        const saved = Array.isArray(d.scenes.saved) ? [...d.scenes.saved] : [true, true, true, true];
+        d._lastOrgUndo = { kind: "scenes", saved: [...saved], active: d.scenes.activeScene };
+        if (act === "swap") { [saved[fs], saved[ts]] = [saved[ts], saved[fs]]; }
+        else if (act === "copy") { saved[ts] = saved[fs]; }
+        else if (act === "move") { const it = saved.splice(fs, 1)[0]; saved.splice(ts, 0, it); }
+        d.scenes.saved = saved;
+        d.scenes.enabled = true;
+        return { ok: true, kind: "scenes", fromScene: fs, toScene: ts, fromLetter: "ABCD"[fs], toLetter: "ABCD"[ts], canUndo: true, state: buildMobileDemoState() };
+      }
+      if (path === "/api/organizer/undo") {
+        if (d._lastOrgUndo?.kind === "scenes") {
+          d.scenes.saved = [...d._lastOrgUndo.saved];
+          d.scenes.activeScene = d._lastOrgUndo.active;
+          d._lastOrgUndo = null;
+          return { ok: true, undone: "escenas", canUndo: false, state: buildMobileDemoState() };
+        }
+        return { ok: true, undone: "último movimiento", canUndo: false, state: buildMobileDemoState() };
       }
       if (path === "/api/preset/general") {
         if (body.name != null) d.preset.name = sanitizeName(body.name);
@@ -6816,6 +7023,9 @@
       }
     }
 
+    let _gigBypassSeq = 0;
+    const _gigPendingBypass = new Map();
+
     async function toggleModuleBypass(modIdx) {
       const p = activePreset();
       const ef = p?.effects?.[modIdx];
@@ -6823,12 +7033,38 @@
       haptic();
       const next = !ef.enabled;
       ef.enabled = next;
-      if (isOffline()) { M.offDirty = true; renderChainAndHeader(); renderKnobDeck(); return; }
-      renderChainAndHeader(); renderKnobDeck();
+      const gigOpen = Boolean($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden"));
+      if (gigOpen) {
+        updateGigPadVisual(modIdx, next);
+      } else {
+        renderChainAndHeader();
+        renderKnobDeck();
+      }
+      if (isOffline()) { M.offDirty = true; return; }
+      const seq = ++_gigBypassSeq;
+      _gigPendingBypass.set(modIdx, { enabled: next, seq });
       try {
-        M.dev = await api("/api/effect/bypass", { method: "POST", body: { module: modIdx, enabled: next } });
-        renderChainAndHeader(); renderKnobDeck();
-      } catch (err) { toast(err.message, true); }
+        const updated = await api("/api/effect/bypass", { method: "POST", body: { module: modIdx, enabled: next } });
+        // Preserve any newer optimistic toggles made while this MIDI request was in flight
+        if (updated?.preset?.effects) {
+          _gigPendingBypass.forEach((info, m) => {
+            if (info.seq > seq && updated.preset.effects[m]) {
+              updated.preset.effects[m].enabled = info.enabled;
+            }
+          });
+        }
+        M.dev = updated;
+        if (_gigPendingBypass.get(modIdx)?.seq === seq) _gigPendingBypass.delete(modIdx);
+        if (Boolean($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden"))) {
+          renderGigView();
+        } else {
+          renderChainAndHeader();
+          renderKnobDeck();
+        }
+      } catch (err) {
+        if (_gigPendingBypass.get(modIdx)?.seq === seq) _gigPendingBypass.delete(modIdx);
+        toast(err.message, true);
+      }
     }
 
     function mobileKnobsPerPage() {
@@ -7850,7 +8086,172 @@
       if (sub === "backups") void loadMobileBackups();
     }
 
+    let _mOrgMode = "swap";
+    let _mOrgBusy = false;
+
+    function setMobileOrgBusy(b) {
+      _mOrgBusy = !!b;
+      ["mBtnOrgPresetGo", "mBtnOrgBankGo", "mBtnOrgUndo"].forEach((id) => {
+        const el = $(id);
+        if (el) el.disabled = _mOrgBusy;
+      });
+    }
+
+    function startMobileTouchDrag(e, kind, value, label, srcEl) {
+      if (_mOrgBusy) return;
+      e.preventDefault();
+      e.stopPropagation();
+      haptic();
+      const ghost = document.createElement("div");
+      ghost.className = "m-org-ghost";
+      const actIcon = _mOrgMode === "copy" ? "⧉" : _mOrgMode === "move" ? "↕" : "⇄";
+      ghost.textContent = `${actIcon} ${label}`;
+      document.body.appendChild(ghost);
+      srcEl?.classList.add("org-src");
+
+      let hoveredEl = null;
+      let hoveredVal = null;
+      const selAttr = kind === "slot" ? "data-oslot" : kind === "bank" ? "data-obank" : "data-osc";
+      const clsMatch = kind === "slot" ? ".m-org-slot" : kind === "bank" ? ".m-org-bank" : ".m-org-sc";
+
+      const moveGhost = (cx, cy) => {
+        ghost.style.transform = `translate3d(${Math.round(cx - 48)}px, ${Math.round(cy - 34)}px, 0)`;
+        // Gentle auto-scroll near top/bottom edge while dragging
+        const vh = window.innerHeight || 800;
+        if (cy < 95) window.scrollBy(0, -10);
+        else if (cy > vh - 110) window.scrollBy(0, 10);
+
+        const els = document.elementsFromPoint(cx, cy);
+        let found = null;
+        for (const el of els) {
+          const cand = el.closest ? el.closest(clsMatch) : null;
+          if (cand && cand.hasAttribute(selAttr)) { found = cand; break; }
+        }
+        const fVal = found ? Number(found.getAttribute(selAttr)) : null;
+        if (found !== hoveredEl) {
+          if (hoveredEl) hoveredEl.classList.remove("org-over");
+          hoveredEl = (found && fVal !== value) ? found : null;
+          hoveredVal = hoveredEl ? fVal : null;
+          if (hoveredEl) {
+            hoveredEl.classList.add("org-over");
+            haptic();
+          }
+        }
+      };
+
+      moveGhost(e.clientX, e.clientY);
+
+      const onMove = (ev) => {
+        ev.preventDefault();
+        moveGhost(ev.clientX, ev.clientY);
+      };
+      const finish = (commit) => {
+        window.removeEventListener("pointermove", onMove, { passive: false });
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        ghost.remove();
+        srcEl?.classList.remove("org-src");
+        if (hoveredEl) hoveredEl.classList.remove("org-over");
+        if (commit && Number.isInteger(hoveredVal) && hoveredVal !== value) {
+          void executeMobileOrgOp(kind, _mOrgMode, value, hoveredVal);
+        }
+      };
+      const onUp = () => finish(true);
+      const onCancel = () => finish(false);
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    }
+
+    function renderMobileOrganizerBoard() {
+      // 1. Draggable Scenes (A-D)
+      const scGrid = $("mOrgScenesGrid");
+      const scLbl = $("mOrgSceneLbl");
+      if (scGrid) {
+        const sc = M.dev?.scenes;
+        const p = activePreset();
+        if (scLbl && p) scLbl.textContent = `${slotLabel(p.index || 0)} · ${p.name || ""}`;
+        const L = ["A", "B", "C", "D"];
+        scGrid.innerHTML = "";
+        for (let i = 0; i < 4; i++) {
+          const isAct = sc?.enabled && Number(sc.activeScene) === i;
+          const el = document.createElement("div");
+          el.className = "m-org-sc" + (isAct ? " active-sc" : "");
+          el.setAttribute("data-osc", String(i));
+          el.innerHTML = `<span style="opacity:.65;font-size:12px;">⋮⋮</span><span>${L[i]}</span>`;
+          el.addEventListener("pointerdown", (e) => startMobileTouchDrag(e, "scene", i, `Escena ${L[i]}`, el));
+          scGrid.appendChild(el);
+        }
+      }
+
+      // 2. Draggable Bank Cards + Preset Rows (8 banks = 32 slots)
+      const list = $("mOrgBanksList");
+      if (!list) return;
+      const start = Number($("mOrgBankRange")?.value || 0);
+      const names = M.dev?.presetNames || {};
+      const curSlot = M.dev?.preset?.index ?? -1;
+      const firstBank = Math.floor(start / 4) + 1;
+      const frag = document.createDocumentFragment();
+
+      for (let b = firstBank; b < firstBank + 8; b++) {
+        const card = document.createElement("div");
+        card.className = "m-org-bank";
+        card.setAttribute("data-obank", String(b));
+        const bLbl = `BANCO ${String(b).padStart(2, "0")}`;
+
+        const head = document.createElement("div");
+        head.className = "m-org-bank-head";
+        const bGrip = document.createElement("span");
+        bGrip.className = "m-org-grip";
+        bGrip.textContent = "⋮⋮";
+        bGrip.addEventListener("pointerdown", (e) => startMobileTouchDrag(e, "bank", b, bLbl, card));
+        const bTitle = document.createElement("div");
+        bTitle.className = "m-org-bank-title";
+        bTitle.appendChild(bGrip);
+        const btTxt = document.createElement("span");
+        btTxt.textContent = bLbl;
+        bTitle.appendChild(btTxt);
+        const bSub = document.createElement("span");
+        bSub.className = "hint";
+        bSub.style.fontSize = "10.5px";
+        bSub.textContent = "Arrastrá ⋮⋮";
+        head.appendChild(bTitle);
+        head.appendChild(bSub);
+        card.appendChild(head);
+
+        const s0 = (b - 1) * 4;
+        for (let k = 0; k < 4; k++) {
+          const s = s0 + k;
+          const pos = slotLabel(s);
+          const nm = names[String(s)] || `Preset ${pos}`;
+          const row = document.createElement("div");
+          row.className = "m-org-slot" + (s === curSlot ? " cur" : "");
+          row.setAttribute("data-oslot", String(s));
+
+          const grip = document.createElement("span");
+          grip.className = "m-org-grip";
+          grip.textContent = "⋮⋮";
+          grip.addEventListener("pointerdown", (e) => startMobileTouchDrag(e, "slot", s, `${pos} · ${nm}`, row));
+
+          const posEl = document.createElement("span");
+          posEl.className = "m-org-pos";
+          posEl.textContent = pos;
+          const nmEl = document.createElement("span");
+          nmEl.className = "m-org-nm";
+          nmEl.textContent = nm;
+
+          row.appendChild(grip);
+          row.appendChild(posEl);
+          row.appendChild(nmEl);
+          card.appendChild(row);
+        }
+        frag.appendChild(card);
+      }
+      list.replaceChildren(frag);
+    }
+
     function populateMobileOrganizerSelects() {
+      renderMobileOrganizerBoard();
       const fs = $("mOrgFromSlot"), ts = $("mOrgToSlot"), fb = $("mOrgFromBank"), tb = $("mOrgToBank");
       if (!fs || !ts || !fb || !tb) return;
       const curSlot = String(M.dev?.preset?.index ?? 0);
@@ -7876,52 +8277,87 @@
       fb.value = prevFB; tb.value = prevTB;
     }
 
-    async function runMobileOrganize(kind) {
+    async function executeMobileOrgOp(kind, action, fromVal, toVal) {
+      if (_mOrgBusy) return;
       if (M.transport === "offline") {
-        toast("Conectá tu GP-200 por USB-C OTG, Wi-Fi o activá Modo Demo para organizar bancos.", true);
+        toast("Conectá tu GP-200 por USB-C OTG, Wi-Fi o activá Modo Demo para organizar.", true);
         return;
       }
       const hint = $("mOrgHint");
+      setMobileOrgBusy(true);
       try {
-        if (kind === "preset") {
-          const act = $("mOrgPresetAct")?.value || "swap";
-          const fromSlot = Number($("mOrgFromSlot")?.value || 0);
-          const toSlot = Number($("mOrgToSlot")?.value || 0);
-          if (fromSlot === toSlot) { toast("Elegí dos presets distintos", true); return; }
-          if (hint) hint.textContent = `Aplicando en GP-200 (${slotLabel(fromSlot)} → ${slotLabel(toSlot)})...`;
+        if (kind === "undo") {
+          if (hint) hint.textContent = "Deshaciendo último movimiento...";
+          const res = await api("/api/organizer/undo", { method: "POST", body: {}, timeout: 45000 });
+          if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
+          if (res.names && M.dev) M.dev.presetNames = res.names;
+          $("mBtnOrgUndo")?.classList.add("hidden");
+          renderAll();
+          populateMobileOrganizerSelects();
+          if (hint) hint.textContent = "✓ Movimiento deshecho";
+          toast(`↶ Deshecho: ${res.undone || "último movimiento"}`);
+        } else if (kind === "scene") {
+          const L = ["A", "B", "C", "D"];
+          if (hint) hint.textContent = `Aplicando Escena ${L[fromVal]} → ${L[toVal]}...`;
+          const res = await api("/api/scenes/organize", {
+            method: "POST",
+            body: { action, fromScene: fromVal, toScene: toVal },
+            timeout: 25000,
+          });
+          if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
+          if (res.canUndo) $("mBtnOrgUndo")?.classList.remove("hidden");
+          renderAll();
+          renderMobileOrganizerBoard();
+          if (hint) hint.textContent = `✓ Escena ${L[fromVal]} → ${L[toVal]} lista`;
+          toast(`✓ Escenas actualizadas (${L[fromVal]} → ${L[toVal]})`);
+        } else if (kind === "slot" || kind === "preset") {
+          if (hint) hint.textContent = `Aplicando ${slotLabel(fromVal)} → ${slotLabel(toVal)}...`;
           const res = await api("/api/presets/organize", {
             method: "POST",
-            body: { action: act, fromSlot, toSlot, includeScenes: true },
+            body: { action, fromSlot: fromVal, toSlot: toVal, includeScenes: true },
             timeout: 30000,
           });
           if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
           if (res.names && M.dev) M.dev.presetNames = res.names;
+          if (res.canUndo) $("mBtnOrgUndo")?.classList.remove("hidden");
           renderAll();
           populateMobileOrganizerSelects();
-          if (hint) hint.textContent = `✓ Listo (${slotLabel(fromSlot)} → ${slotLabel(toSlot)})`;
-          toast(`✓ Presets organizados (${slotLabel(fromSlot)} → ${slotLabel(toSlot)})`);
+          if (hint) hint.textContent = `✓ Listo (${slotLabel(fromVal)} → ${slotLabel(toVal)})`;
+          toast(`✓ Presets organizados (${slotLabel(fromVal)} → ${slotLabel(toVal)})`);
         } else {
-          const act = $("mOrgBankAct")?.value || "swap";
-          const fromBank = Number($("mOrgFromBank")?.value || 1);
-          const toBank = Number($("mOrgToBank")?.value || 1);
-          if (fromBank === toBank) { toast("Elegí dos bancos distintos", true); return; }
-          if (hint) hint.textContent = `Organizando Banco ${String(fromBank).padStart(2, "0")} → Banco ${String(toBank).padStart(2, "0")}...`;
+          const bStr = (n) => String(n).padStart(2, "0");
+          if (hint) hint.textContent = `Organizando Banco ${bStr(fromVal)} → Banco ${bStr(toVal)}...`;
           const res = await api("/api/banks/organize", {
             method: "POST",
-            body: { action: act, fromBank, toBank, includeScenes: true },
+            body: { action, fromBank: fromVal, toBank: toVal, includeScenes: true },
             timeout: 45000,
           });
           if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
           if (res.names && M.dev) M.dev.presetNames = res.names;
+          if (res.canUndo) $("mBtnOrgUndo")?.classList.remove("hidden");
           renderAll();
           populateMobileOrganizerSelects();
-          if (hint) hint.textContent = `✓ Banco ${String(fromBank).padStart(2, "0")} → Banco ${String(toBank).padStart(2, "0")} listo`;
+          if (hint) hint.textContent = `✓ Banco ${bStr(fromVal)} → Banco ${bStr(toVal)} listo`;
           toast(`✓ Bancos organizados (${res.movedCount || 4} presets)`);
         }
       } catch (e) {
         if (hint) hint.textContent = "Error: " + e.message;
         toast(e.message, true);
+      } finally {
+        setMobileOrgBusy(false);
       }
+    }
+
+    function runMobileOrganize(kind) {
+      if (kind === "undo") return void executeMobileOrgOp("undo", "undo", 0, 0);
+      if (kind === "preset") {
+        const fs = Number($("mOrgFromSlot")?.value || 0), ts = Number($("mOrgToSlot")?.value || 0);
+        if (fs === ts) { toast("Elegí dos presets distintos", true); return; }
+        return void executeMobileOrgOp("preset", $("mOrgPresetAct")?.value || "swap", fs, ts);
+      }
+      const fb = Number($("mOrgFromBank")?.value || 1), tb = Number($("mOrgToBank")?.value || 1);
+      if (fb === tb) { toast("Elegí dos bancos distintos", true); return; }
+      return void executeMobileOrgOp("bank", $("mOrgBankAct")?.value || "swap", fb, tb);
     }
 
     async function loadMobileCloud(pg = 1) {
@@ -8543,6 +8979,7 @@
           if (M.transport !== "usb" && String(stateErr.message || "").includes("GP-200")) {
             M.dev = { connected: false, offlineMode: true, preset: M.offPreset || createBlankOfflinePreset("PC Sin GP-200"), scenes: { enabled: false } };
             $("mConnOverlay").classList.add("hidden");
+            updateNativeWifiKeepAlive();
             renderAll();
             checkOtaUpdates();
             if (!silent) toast("Conectado a tu PC (GP-200 desenchufada · Sync/TONE3000/OTA activos)");
@@ -8551,6 +8988,7 @@
           throw stateErr;
         }
         $("mConnOverlay").classList.add("hidden");
+        updateNativeWifiKeepAlive();
         renderAll();
         checkOtaUpdates();
         if (!silent) {
@@ -8578,6 +9016,7 @@
       if (M.transport === "bt" && HAS_ANDROID && window.GP200Android.btDisconnect) try { window.GP200Android.btDisconnect(); } catch (_) {}
       if (M.transport === "usb" && HAS_ANDROID && window.GP200Android.usbDisconnect) try { window.GP200Android.usbDisconnect(); } catch (_) {}
       M.transport = "offline";
+      updateNativeWifiKeepAlive();
       M.settings = null;
       applyMobileModOverlay("");
       if (!keepModal) $("mConnOverlay").classList.add("hidden");
@@ -10503,6 +10942,15 @@
     document.querySelectorAll("#mOffSubTabs .conn-tab").forEach((b) => b.addEventListener("click", () => setOfflineSubTab(b.dataset.osub)));
     $("mBtnOrgPresetGo")?.addEventListener("click", () => void runMobileOrganize("preset"));
     $("mBtnOrgBankGo")?.addEventListener("click", () => void runMobileOrganize("bank"));
+    $("mBtnOrgUndo")?.addEventListener("click", () => void runMobileOrganize("undo"));
+    $("mOrgBankRange")?.addEventListener("change", renderMobileOrganizerBoard);
+    document.querySelectorAll("#mOrgModeBar .m-org-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        _mOrgMode = btn.dataset.morgmode || "swap";
+        document.querySelectorAll("#mOrgModeBar .m-org-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        haptic();
+      });
+    });
     $("mCloudGo")?.addEventListener("click", () => void loadMobileCloud(1));
     $("mCloudQ")?.addEventListener("keydown", (e) => { if (e.key === "Enter") void loadMobileCloud(1); });
     $("mCloudSrc")?.addEventListener("change", () => void loadMobileCloud(1));
@@ -10878,10 +11326,63 @@
         openOfflinePreset(pr);
         switchPage("studio");
         haptic();
-        toast(`✓ Preset abierto: "${pr.name}" (guardado en Biblioteca Offline)`);
+        if (HAS_ANDROID && window.GP200Android?.saveImportedAsset) {
+          try { window.GP200Android.saveImportedAsset("prst", filename || `${pr.name}.prst`, b64); } catch (_) {}
+        }
+        if (isPcConnected()) {
+          void api("/api/offline/import", { method: "POST", body: { filename: filename || `${pr.name}.prst`, contentBase64: b64, openNow: false } }).catch(() => {});
+        }
+        toast(`✓ Preset "${pr.name}" guardado en Librería Offline y abierto`);
       } catch (err) {
         toast("No se pudo abrir el .prst: " + (err.message || err), true);
       }
+    };
+
+    window.__onAndroidIncomingFile = async function (kind, filename, b64) {
+      const k = String(kind || "").toLowerCase();
+      const fname = String(filename || "archivo");
+      if (k === "prst") return window.__onAndroidIncomingPrst(fname, b64);
+      haptic();
+      // 1. Always save immediately into its designated Android local folder (library/nam-library, ir-library, snaptone-library, scenes)
+      let localFolder = "";
+      if (HAS_ANDROID && window.GP200Android?.saveImportedAsset) {
+        try {
+          const r = JSON.parse(window.GP200Android.saveImportedAsset(k, fname, b64) || "{}");
+          if (r.ok && r.folder) localFolder = r.folder;
+        } catch (_) {}
+      }
+      // 2. If connected to PC by Wi-Fi / BT, ALSO send directly to the PC's designated library folder!
+      const destMap = {
+        nam: { ep: "/api/nam/library/save", label: "Librería NAM (nam-library)", page: "nam", sub: "amps" },
+        wav: { ep: "/api/ir/library/save", label: "Librería IR (ir-library)", page: "nam", sub: "cabs" },
+        ir: { ep: "/api/ir/library/save", label: "Librería IR (ir-library)", page: "nam", sub: "cabs" },
+        snaptone: { ep: "/api/snaptone/library/save", label: "Librería Snaptone (snaptone-library)", page: "nam", sub: "amps" },
+        gpscene: { ep: "/api/scenes/library/save", label: "Carpeta Escenas (scenes)", page: "studio", sub: null },
+      };
+      const cfg = destMap[k] || destMap.nam;
+      let syncedPc = false;
+      if (isPcConnected()) {
+        try {
+          await api(cfg.ep, { method: "POST", body: { filename: fname, contentBase64: b64 }, timeout: 25000 });
+          syncedPc = true;
+        } catch (err) {
+          toast(`Guardado en el teléfono, error al enviar a PC: ${err.message}`, true);
+        }
+      }
+      if (cfg.page) {
+        try { switchPage(cfg.page); } catch (_) {}
+      }
+      if (cfg.sub && typeof setNamSubTab === "function") {
+        try { setNamSubTab(cfg.sub); } catch (_) {}
+      }
+      if (k === "nam" && typeof loadMobileNamLibrary === "function") {
+        setTimeout(() => void loadMobileNamLibrary(), 250);
+      }
+      if ((k === "wav" || k === "ir") && typeof loadMobileIrLibrary === "function") {
+        setTimeout(() => void loadMobileIrLibrary(), 250);
+      }
+      const where = syncedPc ? `${cfg.label} (PC + Teléfono)` : `${cfg.label}${localFolder ? ` (${localFolder})` : ""}`;
+      toast(`✓ "${fname}" guardado directo en ${where}`);
     };
 
     /* ==================== MOBILE UNDO / REDO & A/B COMPARE ==================== */
@@ -11000,17 +11501,48 @@
       toast(`✓ Copiado ${M._abActive} → ${dst}`);
     });
 
-    /* ==================== FULLSCREEN GIG VIEW (MODO ESCENARIO) ==================== */
+    /* ==================== FULLSCREEN GIG VIEW (MODO ESCENARIO · 60FPS) ==================== */
+    let _gigTunerOn = false;
+    let _gigSceneBusy = false;
+
+    function updateGigTunerBtnUi() {
+      const btn = $("mGigTunerBtn");
+      if (!btn) return;
+      btn.classList.toggle("tuner-active", _gigTunerOn);
+      btn.textContent = _gigTunerOn ? "Afinador · ON" : "Afinador";
+    }
+
+    function updateGigPadVisual(modIdx, enabled) {
+      const btn = $("mGigStomps")?.querySelector(`.m-gig-stomp[data-gmod="${modIdx}"]`);
+      if (!btn) return;
+      btn.classList.toggle("on", !!enabled);
+      const badge = btn.querySelector(".m-gig-badge");
+      if (badge) badge.textContent = enabled ? "ON" : "OFF";
+    }
+
     function openGigView() {
       const ov = $("mGigOverlay");
       if (!ov) return;
       ov.classList.remove("hidden");
+      updateGigTunerBtnUi();
       renderGigView();
       haptic();
     }
+
     function closeGigView() {
       $("mGigOverlay")?.classList.add("hidden");
+      if (_gigTunerOn) {
+        _gigTunerOn = false;
+        updateGigTunerBtnUi();
+        if (isHardwareLive()) {
+          void api("/api/midi/cc", { method: "POST", body: { cc: 58, value: 0 } }).catch(() => {});
+        }
+      }
+      // Sync underlying Studio view cleanly once on exit
+      renderChainAndHeader();
+      renderKnobDeck();
     }
+
     function renderGigView() {
       const p = activePreset();
       if (!p) return;
@@ -11018,39 +11550,73 @@
       if ($("mGigName")) $("mGigName").textContent = p.name || "Mi Preset";
       if ($("mGigBpm")) $("mGigBpm").textContent = String(Math.round(Number(p.tempo || 120)));
 
-      // Scenes row visibility & active highlight
+      // Scenes row: supports smart 3-state BASE <-> MODO PRESET <-> MODO ESCENAS toggle!
       const scBar = $("mGigScenes");
       const sc = !isOffline() ? M.dev?.scenes : null;
       if (scBar) {
         scBar.classList.toggle("hidden", !sc);
         if (sc) {
-          const act = sc.enabled ? sc.activeScene : "BASE";
+          const scenesOn = !!sc.enabled;
+          const act = scenesOn ? sc.activeScene : null;
           scBar.querySelectorAll(".m-gig-sc").forEach((b) => {
             const g = b.dataset.gsc;
-            const isAct = g === "base" ? (act === "BASE" || act == null) : Number(g) === Number(act);
-            b.classList.toggle("active", isAct);
+            if (g === "base") {
+              if (!scenesOn) {
+                b.textContent = "PRESET";
+                b.classList.remove("active");
+                b.classList.add("preset-mode");
+              } else {
+                b.textContent = "BASE";
+                b.classList.remove("preset-mode");
+                b.classList.toggle("active", act === "BASE" || act == null);
+              }
+            } else {
+              const isAct = scenesOn && act !== "BASE" && act != null && Number(g) === Number(act);
+              b.classList.toggle("active", isAct);
+              b.classList.toggle("dimmed", !scenesOn);
+            }
           });
         }
       }
 
-      // Giant stompbox pads (safe ON/OFF toggles — zero tiny knobs!)
+      // Giant stompbox pads: build DOM ONCE per chain order, update classes & labels in-place (60fps!)
       const grid = $("mGigStomps");
       if (grid) {
-        grid.innerHTML = "";
         const chain = (Array.isArray(p.chain) && p.chain.length === 11) ? p.chain : [0,1,2,3,4,5,6,7,8,9,10];
+        const chainKey = chain.join(",");
+        if (grid.dataset.chainKey !== chainKey || grid.children.length !== chain.length) {
+          grid.dataset.chainKey = chainKey;
+          const frag = document.createDocumentFragment();
+          chain.forEach((modIdx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "m-gig-stomp";
+            btn.dataset.gmod = String(modIdx);
+            btn.innerHTML = `
+              <div class="m-gig-stomp-top">
+                <span class="m-gig-led"></span>
+                <span class="m-gig-badge">OFF</span>
+              </div>
+              <strong class="m-gig-fam">FX</strong>
+              <span class="m-gig-alg">—</span>
+            `;
+            btn.addEventListener("click", () => toggleModuleBypass(modIdx));
+            frag.appendChild(btn);
+          });
+          grid.replaceChildren(frag);
+        }
         chain.forEach((modIdx) => {
           const ef = p.effects?.[modIdx];
-          if (!ef) return;
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "m-gig-stomp" + (ef.enabled ? " on" : "");
-          btn.innerHTML = `
-            <span class="m-gig-led"></span>
-            <strong>${esc(ef.familyName || "FX")}</strong>
-            <span>${esc(ef.algorithmName || "—")}</span>
-          `;
-          btn.addEventListener("click", () => toggleModuleBypass(modIdx));
-          grid.appendChild(btn);
+          const btn = grid.querySelector(`.m-gig-stomp[data-gmod="${modIdx}"]`);
+          if (!ef || !btn) return;
+          const on = !!ef.enabled;
+          btn.classList.toggle("on", on);
+          const badge = btn.querySelector(".m-gig-badge");
+          if (badge) badge.textContent = on ? "ON" : "OFF";
+          const famEl = btn.querySelector(".m-gig-fam");
+          if (famEl) famEl.textContent = ef.familyName || "FX";
+          const algEl = btn.querySelector(".m-gig-alg");
+          if (algEl) algEl.textContent = ef.algorithmName || "—";
         });
       }
     }
@@ -11060,19 +11626,79 @@
     $("mGigPrev")?.addEventListener("click", () => $("mPrevPreset")?.click());
     $("mGigNext")?.addEventListener("click", () => $("mNextPreset")?.click());
     $("mGigTapBtn")?.addEventListener("click", () => { handleMobileTapTempo(); if ($("mGigBpm") && $("mBpmVal")) $("mGigBpm").textContent = $("mBpmVal").textContent; });
-    $("mGigTunerBtn")?.addEventListener("click", () => { closeGigView(); ($("mBtnTuner") || $("mStudioTunerBtn"))?.click(); });
+    $("mGigTunerBtn")?.addEventListener("click", async () => {
+      haptic();
+      if (M.transport === "demo") {
+        _gigTunerOn = !_gigTunerOn;
+        updateGigTunerBtnUi();
+        toast(_gigTunerOn ? "Afinador activado en GP-200 (Demo · CC 58)" : "Afinador desactivado");
+        return;
+      }
+      if (!isHardwareLive()) {
+        toast("Conectá la GP-200 para abrir el afinador de la pedalera", true);
+        return;
+      }
+      const next = !_gigTunerOn;
+      _gigTunerOn = next;
+      updateGigTunerBtnUi();
+      try {
+        await api("/api/midi/cc", { method: "POST", body: { cc: 58, value: next ? 127 : 0 } });
+        toast(next ? "Afinador abierto en tu GP-200 · Tocá de nuevo para salir" : "Afinador cerrado en GP-200");
+      } catch (err) {
+        _gigTunerOn = !next;
+        updateGigTunerBtnUi();
+        toast(err.message, true);
+      }
+    });
     $("mGigScenes")?.querySelectorAll(".m-gig-sc").forEach((b) => {
       b.addEventListener("click", async () => {
-        if (isOffline()) return;
+        if (isOffline() || _gigSceneBusy) return;
         const g = b.dataset.gsc;
+        const sc = M.dev?.scenes;
+        if (!sc) return;
         haptic();
+
+        // Smart 3-state BASE button:
+        // 1) In Scene A/B/C/D -> tap BASE -> recall BASE
+        // 2) Already on BASE (Scenes ON) -> tap BASE again -> MODO PRESET (Scenes OFF)
+        // 3) In MODO PRESET (Scenes OFF) -> tap PRESET again -> MODO ESCENAS (Scenes ON)
+        let reqBody;
+        let msg = "";
+        if (g === "base") {
+          if (!sc.enabled) {
+            reqBody = { action: "on" };
+            sc.enabled = true;
+            sc.activeScene = "BASE";
+            msg = "Modo Escenas activado (BASE)";
+          } else if (sc.activeScene === "BASE" || sc.activeScene == null) {
+            reqBody = { action: "off" };
+            sc.enabled = false;
+            sc.activeScene = "BASE";
+            msg = "Modo Preset activado (Escenas en bypass)";
+          } else {
+            reqBody = { action: "base" };
+            sc.enabled = true;
+            sc.activeScene = "BASE";
+            msg = "Escena BASE";
+          }
+        } else {
+          reqBody = { action: "recall", scene: Number(g) };
+          sc.enabled = true;
+          sc.activeScene = Number(g);
+        }
+
+        // Instant optimistic UI update (0ms!)
+        renderGigView();
+        _gigSceneBusy = true;
         try {
-          M.dev = await api("/api/scenes/action", {
-            method: "POST",
-            body: g === "base" ? { action: "base" } : { action: "recall", scene: Number(g) },
-          });
-          renderAll();
-        } catch (err) { toast(err.message, true); }
+          M.dev = await api("/api/scenes/action", { method: "POST", body: reqBody });
+          renderGigView();
+          if (msg) toast(msg);
+        } catch (err) {
+          toast(err.message, true);
+        } finally {
+          _gigSceneBusy = false;
+        }
       });
     });
   </script>

@@ -6135,21 +6135,133 @@ function startStopRemoteSyncLoop(active) {
 
 startStopRemoteSyncLoop(true);
 
-/* ==================== LIBRARY & PRESET/BANK ORGANIZER ==================== */
+/* ==================== LIBRARY & PRESET/BANK/SCENE ORGANIZER ==================== */
 const libOrg = {
   active: true,
-  clickPick: false,    // false = click loads preset & drag organizes; true = click source -> click target
-  mode: "swap",        // "swap" | "move" | "copy"
+  clickPick: false,     // false = click loads preset & drag organizes; true = click source -> click target
+  mode: "swap",         // "swap" | "move" | "copy"
   selectedSlot: null,
   selectedBank: null,
+  selectedScene: null,
+  dragKind: null,       // "slot" | "bank" | "scene" | null (kept in memory for WebView2 reliability!)
+  dragVal: null,
+  canUndo: false,
+  justMovedSlots: new Set(),
+  justMovedScenes: new Set(),
   busy: false,
 };
+
+function setLibOrgBusy(isBusy, msg = "") {
+  libOrg.busy = !!isBusy;
+  $("libOrganizerPanel")?.classList.toggle("org-busy", libOrg.busy);
+  $("libOrgProgress")?.classList.toggle("hidden", !libOrg.busy);
+  if (msg) setLibOrgHint(msg);
+}
+
+function updateLibOrgUndoBtn() {
+  $("btnLibOrgUndo")?.classList.toggle("hidden", !libOrg.canUndo);
+}
+
+function cleanupOrgDragState() {
+  libOrg.dragKind = null;
+  libOrg.dragVal = null;
+  document.body.classList.remove("org-is-dragging");
+  document.querySelectorAll(".org-over, .org-dragging").forEach((el) => {
+    el.classList.remove("org-over", "org-dragging");
+  });
+}
+
+function renderLibOrgScenes() {
+  const wrap = $("libOrgScenePills");
+  const lbl = $("libOrgScenePresetLbl");
+  if (!wrap) return;
+  const p = state.device?.preset;
+  const sc = state.device?.scenes;
+  const gpSnapSc = state.device?.gpsnap?.scenes;
+  const hasMx42 = Boolean(state.device?.capabilities?.includes("SceneSnapshot") && state.device?.capabilities?.includes("SceneRestore"));
+  const hasGpSnap = Boolean(state.device?.gpsnap?.enabled);
+
+  if (lbl) {
+    if (p) {
+      const eng = hasGpSnap ? "GP-Snap" : hasMx42 ? "MX42/MX43" : state.device?.demoMode ? "Demo" : "Stock (sin escenas)";
+      lbl.textContent = `Preset actual: ${p.position || slotLabel(p.index || 0)} · ${p.name || ""} (${eng})`;
+    } else {
+      lbl.textContent = "Conectá la GP-200 para mover escenas del preset actual";
+    }
+  }
+
+  wrap.innerHTML = "";
+  const letters = ["A", "B", "C", "D"];
+  for (let i = 0; i < 4; i++) {
+    const isActive = sc && sc.activeScene === i;
+    const isSaved = sc && Array.isArray(sc.saved) ? !!sc.saved[i] : false;
+    const snapName = Array.isArray(gpSnapSc) && gpSnapSc[i]?.name ? gpSnapSc[i].name : "";
+    const meta = snapName || (isActive ? "Activa" : isSaved ? "Guardada" : sc?.enabled ? "Lista" : "Inactiva");
+
+    const pill = document.createElement("div");
+    pill.className = "lib-scene-pill"
+      + (isActive ? " active-scene" : "")
+      + (libOrg.selectedScene === i ? " org-selected" : "")
+      + (libOrg.justMovedScenes.has(i) ? " org-just-moved" : "");
+    pill.draggable = true;
+    pill.dataset.scene = String(i);
+    pill.innerHTML = `<span class="lib-scene-pill-letter"><span class="lib-drag-grip">⋮⋮</span>${letters[i]}</span><span class="lib-scene-pill-meta">${escHtml(meta)}</span>`;
+
+    pill.addEventListener("dragstart", (e) => {
+      if (libOrg.busy) { e.preventDefault(); return; }
+      e.stopPropagation();
+      libOrg.dragKind = "scene";
+      libOrg.dragVal = i;
+      document.body.classList.add("org-is-dragging");
+      pill.classList.add("org-dragging");
+      try { e.dataTransfer.setData("text/plain", `scene:${i}`); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+    });
+    pill.addEventListener("dragend", cleanupOrgDragState);
+    pill.addEventListener("dragover", (e) => {
+      if (libOrg.dragKind === "scene" && libOrg.dragVal !== i) {
+        e.preventDefault();
+        e.stopPropagation();
+        pill.classList.add("org-over");
+      }
+    });
+    pill.addEventListener("dragleave", (e) => {
+      if (!pill.contains(e.relatedTarget)) pill.classList.remove("org-over");
+    });
+    pill.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const fs = libOrg.dragKind === "scene" ? libOrg.dragVal : null;
+      cleanupOrgDragState();
+      if (Number.isInteger(fs) && fs !== i) void executeSceneOrganize(libOrg.mode, fs, i);
+    });
+    pill.addEventListener("click", () => {
+      if (libOrg.busy) return;
+      libOrg.selectedSlot = null;
+      libOrg.selectedBank = null;
+      if (libOrg.selectedScene === null) {
+        libOrg.selectedScene = i;
+        setLibOrgHint(`Escena ${letters[i]} seleccionada · Tocá otra escena (A–D) para aplicar (${libOrg.mode}).`);
+        renderLibOrgScenes();
+      } else if (libOrg.selectedScene === i) {
+        libOrg.selectedScene = null;
+        setLibOrgHint("Selección de escena cancelada.");
+        renderLibOrgScenes();
+      } else {
+        const fromSc = libOrg.selectedScene;
+        libOrg.selectedScene = null;
+        void executeSceneOrganize(libOrg.mode, fromSc, i);
+      }
+    });
+    wrap.appendChild(pill);
+  }
+}
 
 function populateLibOrganizerSelects() {
   const fromS = $("libOrgFromSlot");
   const toS = $("libOrgToSlot");
   const fromB = $("libOrgFromBank");
   const toB = $("libOrgToBank");
+  renderLibOrgScenes();
   if (!fromS || !toS || !fromB || !toB) return;
 
   const prevFS = fromS.value || "0";
@@ -6187,6 +6299,16 @@ function setLibOrgHint(msg) {
   if (el) el.textContent = msg;
 }
 
+function flashMovedSlots(slots) {
+  libOrg.justMovedSlots = new Set((slots || []).map(Number));
+  setTimeout(() => { libOrg.justMovedSlots.clear(); }, 1100);
+}
+
+function flashMovedScenes(scenes) {
+  libOrg.justMovedScenes = new Set((scenes || []).map(Number));
+  setTimeout(() => { libOrg.justMovedScenes.clear(); }, 1100);
+}
+
 async function executePresetOrganize(action, fromSlot, toSlot) {
   if (libOrg.busy) return;
   const fs = Number(fromSlot);
@@ -6196,11 +6318,11 @@ async function executePresetOrganize(action, fromSlot, toSlot) {
     return;
   }
   const incScenes = Boolean($("libOrgIncludeScenes")?.checked ?? true);
-  libOrg.busy = true;
   libOrg.selectedSlot = null;
   libOrg.selectedBank = null;
+  libOrg.selectedScene = null;
   const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
-  setLibOrgHint(`${actLabel} ${slotLabel(fs)} → ${slotLabel(ts)} en la GP-200...`);
+  setLibOrgBusy(true, `${actLabel} ${slotLabel(fs)} → ${slotLabel(ts)} en la GP-200...`);
   try {
     const res = await api("/api/presets/organize", {
       method: "POST",
@@ -6209,18 +6331,21 @@ async function executePresetOrganize(action, fromSlot, toSlot) {
     if (res.names) state.presetNames = res.names;
     state.presetCache = {};
     if (res.state) state.device = res.state;
+    libOrg.canUndo = Boolean(res.canUndo);
+    updateLibOrgUndoBtn();
+    flashMovedSlots(res.affectedSlots || [fs, ts]);
     renderAll();
     populateLibOrganizerSelects();
     renderLibraryFromCacheOrLoad();
     const scTxt = res.scenesMoved ? ` · ${res.scenesMoved} con Escenas` : "";
     const verb = action === "copy" ? "Copiado" : action === "move" ? "Movido" : "Intercambiados";
     toast(`${verb}: ${slotLabel(fs)} → ${slotLabel(ts)} (${res.movedCount} slot${res.movedCount === 1 ? "" : "s"}${scTxt})`, "ok");
-    setLibOrgHint("Listo · Respaldo automático guardado en backups/organizer/. Arrastrá o elegí otro movimiento.");
+    setLibOrgHint("Listo · Respaldo automático guardado. Podés usar ↶ Deshacer si querés revertir.");
   } catch (err) {
     toast(err.message, "error");
     setLibOrgHint("Error: " + err.message);
   } finally {
-    libOrg.busy = false;
+    setLibOrgBusy(false);
   }
 }
 
@@ -6234,11 +6359,11 @@ async function executeBankOrganize(action, fromBank, toBank) {
   }
   const incScenes = Boolean($("libOrgIncludeScenes")?.checked ?? true);
   const bStr = (n) => String(n).padStart(2, "0");
-  libOrg.busy = true;
   libOrg.selectedSlot = null;
   libOrg.selectedBank = null;
+  libOrg.selectedScene = null;
   const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
-  setLibOrgHint(`${actLabel} Banco ${bStr(fb)} → Banco ${bStr(tb)} (4 presets por banco)...`);
+  setLibOrgBusy(true, `${actLabel} Banco ${bStr(fb)} → Banco ${bStr(tb)} (4 presets por banco)...`);
   try {
     const res = await api("/api/banks/organize", {
       method: "POST",
@@ -6247,25 +6372,87 @@ async function executeBankOrganize(action, fromBank, toBank) {
     if (res.names) state.presetNames = res.names;
     state.presetCache = {};
     if (res.state) state.device = res.state;
+    libOrg.canUndo = Boolean(res.canUndo);
+    updateLibOrgUndoBtn();
+    flashMovedSlots(res.affectedSlots || []);
     renderAll();
     populateLibOrganizerSelects();
     renderLibraryFromCacheOrLoad();
     const scTxt = res.scenesMoved ? ` · ${res.scenesMoved} con Escenas` : "";
     const verb = action === "copy" ? "Banco copiado" : action === "move" ? "Banco movido" : "Bancos intercambiados";
     toast(`${verb}: Banco ${bStr(fb)} → Banco ${bStr(tb)} (${res.movedCount} presets${scTxt})`, "ok");
-    setLibOrgHint("Listo · Respaldo automático guardado en backups/organizer/.");
+    setLibOrgHint("Listo · Respaldo automático guardado. Podés usar ↶ Deshacer si querés revertir.");
   } catch (err) {
     toast(err.message, "error");
     setLibOrgHint("Error: " + err.message);
   } finally {
-    libOrg.busy = false;
+    setLibOrgBusy(false);
+  }
+}
+
+async function executeSceneOrganize(action, fromScene, toScene) {
+  if (libOrg.busy) return;
+  const fs = Number(fromScene);
+  const ts = Number(toScene);
+  if (!Number.isInteger(fs) || !Number.isInteger(ts) || fs === ts) {
+    toast("Elegí dos escenas distintas (A–D)", "error");
+    return;
+  }
+  const L = ["A", "B", "C", "D"];
+  libOrg.selectedScene = null;
+  const actLabel = action === "copy" ? "Copiando" : action === "move" ? "Moviendo" : "Intercambiando";
+  setLibOrgBusy(true, `${actLabel} Escena ${L[fs]} → Escena ${L[ts]} en la GP-200...`);
+  try {
+    const res = await api("/api/scenes/organize", {
+      method: "POST",
+      body: { action, fromScene: fs, toScene: ts },
+    });
+    if (res.state) state.device = res.state;
+    libOrg.canUndo = Boolean(res.canUndo);
+    updateLibOrgUndoBtn();
+    flashMovedScenes([fs, ts]);
+    renderAll();
+    renderLibOrgScenes();
+    const verb = action === "copy" ? "Escena copiada" : action === "move" ? "Escena movida" : "Escenas intercambiadas";
+    toast(`${verb}: ${L[fs]} → ${L[ts]}`, "ok");
+    setLibOrgHint(`Listo · Escena ${L[fs]} → ${L[ts]} aplicada. Podés usar ↶ Deshacer.`);
+  } catch (err) {
+    toast(err.message, "error");
+    setLibOrgHint("Error: " + err.message);
+  } finally {
+    setLibOrgBusy(false);
+  }
+}
+
+async function executeOrganizerUndo() {
+  if (libOrg.busy || !libOrg.canUndo) return;
+  setLibOrgBusy(true, "Deshaciendo el último movimiento en la GP-200...");
+  try {
+    const res = await api("/api/organizer/undo", { method: "POST", body: {} });
+    if (res.names) state.presetNames = res.names;
+    state.presetCache = {};
+    if (res.state) state.device = res.state;
+    libOrg.canUndo = false;
+    updateLibOrgUndoBtn();
+    if (res.affectedSlots) flashMovedSlots(res.affectedSlots);
+    renderAll();
+    populateLibOrganizerSelects();
+    renderLibraryFromCacheOrLoad();
+    toast(`↶ Deshecho: ${res.undone || "último movimiento"}`, "ok");
+    setLibOrgHint("Movimiento revertido correctamente.");
+  } catch (err) {
+    toast(err.message, "error");
+    setLibOrgHint("Error al deshacer: " + err.message);
+  } finally {
+    setLibOrgBusy(false);
   }
 }
 
 function renderLibraryItems(presets, start) {
   const grid = $("libraryGrid");
   if (!grid) return;
-  grid.innerHTML = "";
+  const savedScrollTop = grid.scrollTop;
+  const frag = document.createDocumentFragment();
   const curIdx = state.device?.preset?.index ?? -1;
   grid.classList.toggle("org-banks-mode", libOrg.active);
 
@@ -6283,12 +6470,14 @@ function renderLibraryItems(presets, start) {
           switchTab("editor");
         } catch (err) { toast(err.message, "error"); }
       });
-      grid.appendChild(item);
+      frag.appendChild(item);
     });
+    grid.replaceChildren(frag);
+    grid.scrollTop = savedScrollTop;
     return;
   }
 
-  // Organizer mode: group 32 slots into 8 visual Bank cards (4 presets each) with Drag & Drop + Click-to-Swap/Move/Copy
+  // Organizer mode: group 32 slots into 8 visual Bank cards (4 presets each) with zero-flicker Drag & Drop
   const bySlot = new Map(presets.map((p) => [p.slot, p]));
   const firstBank = Math.floor(start / 4) + 1;
   for (let b = firstBank; b < firstBank + 8; b++) {
@@ -6303,12 +6492,18 @@ function renderLibraryItems(presets, start) {
     head.innerHTML = `<span class="lib-bank-title"><span class="lib-drag-grip">⋮⋮</span>${bLabel}</span><span class="lib-bank-badge">${libOrg.selectedBank === b ? "ORIGEN · elegí destino" : "Arrastrá o clic"}</span>`;
 
     head.addEventListener("dragstart", (e) => {
-      e.dataTransfer.setData("application/x-gp200-bank", String(b));
-      e.dataTransfer.effectAllowed = "move";
+      if (libOrg.busy) { e.preventDefault(); return; }
+      libOrg.dragKind = "bank";
+      libOrg.dragVal = b;
+      document.body.classList.add("org-is-dragging");
+      card.classList.add("org-dragging");
+      try { e.dataTransfer.setData("text/plain", `bank:${b}`); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
     });
+    head.addEventListener("dragend", cleanupOrgDragState);
     head.addEventListener("click", () => {
       if (libOrg.busy) return;
       libOrg.selectedSlot = null;
+      libOrg.selectedScene = null;
       if (libOrg.selectedBank === null) {
         libOrg.selectedBank = b;
         setLibOrgHint(`Banco ${String(b).padStart(2, "0")} seleccionado como origen · Tocá otro banco para aplicar (${libOrg.mode}).`);
@@ -6323,20 +6518,20 @@ function renderLibraryItems(presets, start) {
     });
 
     card.addEventListener("dragover", (e) => {
-      if (e.dataTransfer.types.includes("application/x-gp200-bank")) {
+      if (libOrg.dragKind === "bank" && libOrg.dragVal !== b) {
         e.preventDefault();
         card.classList.add("org-over");
       }
     });
-    card.addEventListener("dragleave", () => card.classList.remove("org-over"));
+    card.addEventListener("dragleave", (e) => {
+      if (!card.contains(e.relatedTarget)) card.classList.remove("org-over");
+    });
     card.addEventListener("drop", (e) => {
-      card.classList.remove("org-over");
-      const rawBank = e.dataTransfer.getData("application/x-gp200-bank");
-      if (rawBank) {
-        e.preventDefault();
-        const fb = Number(rawBank);
-        if (fb && fb !== b) void executeBankOrganize(libOrg.mode, fb, b);
-      }
+      if (libOrg.dragKind !== "bank") return;
+      e.preventDefault();
+      const fb = libOrg.dragVal;
+      cleanupOrgDragState();
+      if (fb && fb !== b) void executeBankOrganize(libOrg.mode, fb, b);
     });
 
     const slotsWrap = document.createElement("div");
@@ -6348,32 +6543,38 @@ function renderLibraryItems(presets, start) {
       const item = document.createElement("div");
       item.className = "lib-item org-draggable"
         + (s === curIdx ? " current" : "")
-        + (libOrg.selectedSlot === s ? " org-selected" : "");
+        + (libOrg.selectedSlot === s ? " org-selected" : "")
+        + (libOrg.justMovedSlots.has(s) ? " org-just-moved" : "");
       item.draggable = true;
       item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span>`;
 
       item.addEventListener("dragstart", (e) => {
+        if (libOrg.busy) { e.preventDefault(); return; }
         e.stopPropagation();
-        e.dataTransfer.setData("application/x-gp200-slot", String(s));
-        e.dataTransfer.effectAllowed = "move";
+        libOrg.dragKind = "slot";
+        libOrg.dragVal = s;
+        document.body.classList.add("org-is-dragging");
+        item.classList.add("org-dragging");
+        try { e.dataTransfer.setData("text/plain", `slot:${s}`); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
       });
+      item.addEventListener("dragend", cleanupOrgDragState);
       item.addEventListener("dragover", (e) => {
-        if (e.dataTransfer.types.includes("application/x-gp200-slot")) {
+        if (libOrg.dragKind === "slot" && libOrg.dragVal !== s) {
           e.preventDefault();
           e.stopPropagation();
           item.classList.add("org-over");
         }
       });
-      item.addEventListener("dragleave", () => item.classList.remove("org-over"));
+      item.addEventListener("dragleave", (e) => {
+        if (!item.contains(e.relatedTarget)) item.classList.remove("org-over");
+      });
       item.addEventListener("drop", (e) => {
-        item.classList.remove("org-over");
-        const rawSlot = e.dataTransfer.getData("application/x-gp200-slot");
-        if (rawSlot !== "") {
-          e.preventDefault();
-          e.stopPropagation();
-          const fs = Number(rawSlot);
-          if (Number.isInteger(fs) && fs !== s) void executePresetOrganize(libOrg.mode, fs, s);
-        }
+        if (libOrg.dragKind !== "slot") return;
+        e.preventDefault();
+        e.stopPropagation();
+        const fs = libOrg.dragVal;
+        cleanupOrgDragState();
+        if (Number.isInteger(fs) && fs !== s) void executePresetOrganize(libOrg.mode, fs, s);
       });
       item.addEventListener("click", async () => {
         if (libOrg.busy) return;
@@ -6388,6 +6589,7 @@ function renderLibraryItems(presets, start) {
           return;
         }
         libOrg.selectedBank = null;
+        libOrg.selectedScene = null;
         if (libOrg.selectedSlot === null) {
           libOrg.selectedSlot = s;
           setLibOrgHint(`Preset ${pr.position} seleccionado como origen · Tocá el destino para aplicar (${libOrg.mode}).`);
@@ -6405,8 +6607,10 @@ function renderLibraryItems(presets, start) {
 
     card.appendChild(head);
     card.appendChild(slotsWrap);
-    grid.appendChild(card);
+    frag.appendChild(card);
   }
+  grid.replaceChildren(frag);
+  grid.scrollTop = savedScrollTop;
 }
 
 function renderLibraryFromCacheOrLoad() {
@@ -8521,6 +8725,14 @@ function wireEvents() {
       $("libOrgToBank")?.value
     );
   });
+  $("btnLibOrgSceneGo")?.addEventListener("click", () => {
+    void executeSceneOrganize(
+      $("libOrgSceneAct")?.value || "swap",
+      $("libOrgFromScene")?.value,
+      $("libOrgToScene")?.value
+    );
+  });
+  $("btnLibOrgUndo")?.addEventListener("click", () => void executeOrganizerUndo());
   $("btnFullBackup").addEventListener("click", () => runFullBackup($("libStatusBox")));
 
   /* Native Presets + Scenes Full Backup with live progress & ZIP */

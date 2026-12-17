@@ -21,7 +21,7 @@ from gp200 import firmware as fw
 from gp200 import flasher as fw_flasher
 from gp200 import fw_customizer as fw_custom
 from gp200.netsec import safe_urlopen, validate_public_http_url
-from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR
+from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, SCENES_DIR, SNAPTONE_LIB_DIR
 from gp200.remote import RemoteManager, is_local_client
 from gp200.tone3000 import Tone3000Manager
 
@@ -732,6 +732,17 @@ class Handler(BaseHTTPRequestHandler):
                         include_scenes=bool(body.get("includeScenes", True)),
                     )
                 )
+            if path == "/api/scenes/organize":
+                return self._send_json(
+                    DEVICE.organize_scenes(
+                        action=str(body.get("action") or "swap"),
+                        from_scene=int(body["fromScene"]),
+                        to_scene=int(body["toScene"]),
+                        slot=int(body["slot"]) if body.get("slot") is not None else None,
+                    )
+                )
+            if path == "/api/organizer/undo":
+                return self._send_json(DEVICE.undo_last_organize())
             if path == "/api/preset/general":
                 return self._send_json(
                     DEVICE.set_general(
@@ -927,6 +938,42 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/nam/library/save":
                 raw = base64.b64decode(body["contentBase64"])
                 return self._send_json(T3K.save_local_nam(str(body["filename"]), raw))
+            if path == "/api/ir/library/save":
+                raw = base64.b64decode(body["contentBase64"])
+                safe_ir = os.path.basename(str(body.get("filename") or "import_ir.wav")).strip()
+                if not safe_ir.lower().endswith((".wav", ".ir")):
+                    safe_ir += ".wav"
+                os.makedirs(IR_LIB_DIR, exist_ok=True)
+                dest = self._safe_join(IR_LIB_DIR, safe_ir)
+                if not dest:
+                    raise ValueError("Nombre de archivo IR inválido.")
+                with open(dest, "wb") as f:
+                    f.write(raw)
+                return self._send_json({"ok": True, "filename": safe_ir, "dir": IR_LIB_DIR, "size": len(raw)})
+            if path == "/api/snaptone/library/save":
+                raw = base64.b64decode(body["contentBase64"])
+                safe_st = os.path.basename(str(body.get("filename") or "capture.clo")).strip()
+                if not safe_st.lower().endswith((".clo", ".snt", ".snaptone")):
+                    safe_st += ".clo"
+                os.makedirs(SNAPTONE_LIB_DIR, exist_ok=True)
+                dest = self._safe_join(SNAPTONE_LIB_DIR, safe_st)
+                if not dest:
+                    raise ValueError("Nombre de archivo Snaptone inválido.")
+                with open(dest, "wb") as f:
+                    f.write(raw)
+                return self._send_json({"ok": True, "filename": safe_st, "dir": SNAPTONE_LIB_DIR, "size": len(raw)})
+            if path == "/api/scenes/library/save":
+                raw = base64.b64decode(body["contentBase64"])
+                safe_sc = os.path.basename(str(body.get("filename") or "scenes.gpscene")).strip()
+                if not safe_sc.lower().endswith(".gpscene"):
+                    safe_sc += ".gpscene"
+                os.makedirs(SCENES_DIR, exist_ok=True)
+                dest = self._safe_join(SCENES_DIR, safe_sc)
+                if not dest:
+                    raise ValueError("Nombre de archivo .gpscene inválido.")
+                with open(dest, "wb") as f:
+                    f.write(raw)
+                return self._send_json({"ok": True, "filename": safe_sc, "dir": SCENES_DIR, "size": len(raw)})
             if path == "/api/nam/library/upload-to-device":
                 raw = T3K.read_local_nam_bytes(str(body["filename"]))
                 res = DEVICE.upload_nam(int(body["slot"]), str(body["name"]), raw)

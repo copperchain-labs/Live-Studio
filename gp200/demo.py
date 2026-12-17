@@ -316,7 +316,7 @@ class DemoDeviceProxy:
             read_slots = [src, dst]
         elif act == "copy":
             plan = [(dst, src)]
-            read_slots = [src]
+            read_slots = [src, dst]
         elif act == "move":
             if abs(dst - src) > 32:
                 raise ValueError("Para mover desplazando más de 32 presets usá 'Intercambiar'.")
@@ -329,7 +329,15 @@ class DemoDeviceProxy:
         else:
             raise ValueError("Acción inválida.")
         snap = {s: (self._demo_get_slot_doc(s), self._names.get(str(s), f"Preset {slot_label(s)}")) for s in read_slots}
+        self._last_demo_undo = {
+            "kind": "slots",
+            "label": f"preset {act} {slot_label(src)}→{slot_label(dst)}",
+            "selectSlot": src,
+            "snap": {s: (PresetDocument(d.to_bytes()), nm) for s, (d, nm) in snap.items()},
+        }
+        affected = []
         for d, s in plan:
+            affected.append(d)
             doc_copy = PresetDocument(snap[s][0].to_bytes())
             self._presets[d] = doc_copy
             self._names[str(d)] = snap[s][1]
@@ -343,7 +351,9 @@ class DemoDeviceProxy:
             "fromLabel": slot_label(src),
             "toLabel": slot_label(dst),
             "movedCount": len(plan),
+            "affectedSlots": affected,
             "scenesMoved": 0,
+            "canUndo": True,
             "backupDir": "",
             "names": dict(self._names),
             "state": self._bump(),
@@ -363,7 +373,7 @@ class DemoDeviceProxy:
             banks_r = [fb, tb]
             bplan = [(tb, fb), (fb, tb)]
         elif act == "copy":
-            banks_r = [fb]
+            banks_r = [fb, tb]
             bplan = [(tb, fb)]
         elif act == "move":
             if abs(tb - fb) > 8:
@@ -380,11 +390,19 @@ class DemoDeviceProxy:
         for b in banks_r:
             for s in bslots(b):
                 snap[s] = (self._demo_get_slot_doc(s), self._names.get(str(s), f"Preset {slot_label(s)}"))
+        self._last_demo_undo = {
+            "kind": "slots",
+            "label": f"banco {act} {fb:02d}→{tb:02d}",
+            "selectSlot": (fb - 1) * 4,
+            "snap": {s: (PresetDocument(d.to_bytes()), nm) for s, (d, nm) in snap.items()},
+        }
         moved = 0
+        affected = []
         for db, sb in bplan:
             for ds, ss in zip(bslots(db), bslots(sb)):
                 self._presets[ds] = PresetDocument(snap[ss][0].to_bytes())
                 self._names[str(ds)] = snap[ss][1]
+                affected.append(ds)
                 moved += 1
         self._slot = (tb - 1) * 4
         self._doc = PresetDocument(self._presets[self._slot].to_bytes())
@@ -394,11 +412,81 @@ class DemoDeviceProxy:
             "fromBank": fb,
             "toBank": tb,
             "movedCount": moved,
+            "affectedSlots": affected,
             "scenesMoved": 0,
+            "canUndo": True,
             "backupDir": "",
             "names": dict(self._names),
             "state": self._bump(),
         }
+
+    def organize_scenes(self, action: str, from_scene: int, to_scene: int, slot: int | None = None):
+        if not self.demo_enabled:
+            return self._real.organize_scenes(action, from_scene, to_scene, slot=slot)
+        act = (action or "swap").strip().lower()
+        fs, ts = int(from_scene), int(to_scene)
+        if not (0 <= fs <= 3 and 0 <= ts <= 3) or fs == ts:
+            raise ValueError("Escenas origen/destino inválidas (A..D).")
+        saved = list(self._saved_scenes)
+        self._last_demo_undo = {
+            "kind": "scenes",
+            "label": f"escenas {'ABCD'[fs]}→{'ABCD'[ts]}",
+            "saved": list(saved),
+            "active": self._active_scene,
+            "mode": self._scene_mode,
+        }
+        if act == "swap":
+            saved[fs], saved[ts] = saved[ts], saved[fs]
+        elif act == "copy":
+            saved[ts] = saved[fs]
+        elif act == "move":
+            p = saved.pop(fs)
+            saved.insert(ts, p)
+        self._saved_scenes = saved
+        self._scene_mode = True
+        return {
+            "ok": True,
+            "kind": "scenes",
+            "engine": "demo",
+            "action": act,
+            "slot": self._slot,
+            "fromScene": fs,
+            "toScene": ts,
+            "fromLetter": "ABCD"[fs],
+            "toLetter": "ABCD"[ts],
+            "canUndo": True,
+            "state": self._bump(),
+        }
+
+    def undo_last_organize(self):
+        if not self.demo_enabled:
+            return self._real.undo_last_organize()
+        u = getattr(self, "_last_demo_undo", None)
+        if not u:
+            raise RuntimeError("No hay ningún movimiento reciente para deshacer.")
+        if u["kind"] == "slots":
+            affected = []
+            for s, (doc, nm) in u["snap"].items():
+                self._presets[int(s)] = PresetDocument(doc.to_bytes())
+                self._names[str(s)] = nm
+                affected.append(int(s))
+            self._slot = int(u["selectSlot"])
+            self._doc = PresetDocument(self._presets[self._slot].to_bytes())
+            self._last_demo_undo = None
+            return {
+                "ok": True,
+                "undone": u["label"],
+                "restoredCount": len(affected),
+                "affectedSlots": affected,
+                "canUndo": False,
+                "names": dict(self._names),
+                "state": self._bump(),
+            }
+        self._saved_scenes = list(u["saved"])
+        self._active_scene = u["active"]
+        self._scene_mode = bool(u.get("mode", True))
+        self._last_demo_undo = None
+        return {"ok": True, "undone": u["label"], "canUndo": False, "state": self._bump()}
 
     def set_general(self, name=None, volume=None, tempo=None):
         if not self.demo_enabled:

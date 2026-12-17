@@ -98,6 +98,7 @@ class Gp200Device:
         self.ui_revision: int = 1
         self._last_state_cache: dict | None = None
         self._last_poll_fp: str | None = None
+        self._last_organizer_undo: dict | None = None
         self._backup_lock = threading.RLock()
         self._backup_cancel = threading.Event()
         self._backup_state: dict = {
@@ -4194,7 +4195,7 @@ class Gp200Device:
             self._wait_idle()
             return self.get_full_state()
 
-    # ---------- PRESET & BANK ORGANIZER ----------
+    # ---------- PRESET, BANK & SCENE ORGANIZER ----------
     def _backup_organizer_packages(self, pkgs: list[dict], tag: str) -> str:
         ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         bdir = os.path.join(BACKUP_ROOT, "organizer", f"{ts}_{tag}")
@@ -4210,13 +4211,55 @@ class Gp200Device:
                 if pkg.get("sceneSnap"):
                     with open(os.path.join(bdir, f"{base}.scenes.bin"), "wb") as sf:
                         sf.write(pkg["sceneSnap"])
+                if pkg.get("gpsnapRaw"):
+                    with open(os.path.join(bdir, f"{base}.gpsnap.bin"), "wb") as gf:
+                        gf.write(pkg["gpsnapRaw"])
         except Exception:
             return ""
         return bdir
 
+    def _read_saved_doc_retry(self, slot: int, attempts: int = 2) -> PresetDocument:
+        last_err: Exception | None = None
+        for i in range(max(1, attempts)):
+            try:
+                return self._read_saved_doc(slot)
+            except Exception as e:
+                last_err = e
+                time.sleep(0.06 * (i + 1))
+        raise last_err if last_err else IOError(f"No se pudo leer el preset en slot {slot}.")
+
+    def _commit_mx42_scene_snapshot_locked(self, target_slot: int, snap: bytes) -> bool:
+        if not (self.supports(16) and self.supports(32)) or len(snap) != 4144:
+            return False
+        try:
+            self.midi.write_records([(0x1008, struct.pack("<HH", 0, target_slot))])
+            self._wait_idle()
+            _, live_rev = self._read_full_scene_snapshot_bytes()
+            patched = bytearray(snap)
+            struct.pack_into("<I", patched, 16, int(target_slot))
+            struct.pack_into("<H", patched, 64, int(target_slot) & 0xFFFF)
+            struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
+            final_snap = bytes(patched)
+            st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
+            if st != 0 or token == 0:
+                return False
+            for off in range(0, len(final_snap), self.max_chunk):
+                part = final_snap[off : off + self.max_chunk]
+                cst, _, _, _, _ = self.midi.mxe_request(2, 3, revision=live_rev, arg0=off, arg1=token, payload=part)
+                if cst != 0:
+                    return False
+            mst, _, _, _, _ = self.midi.mxe_request(2, 4, revision=live_rev, arg0=0, arg1=token)
+            if mst != 0:
+                return False
+            self._wait_idle()
+            return True
+        except Exception:
+            return False
+
     def _read_slot_package_locked(self, slot: int, include_scenes: bool) -> dict:
-        doc = self._read_saved_doc(slot)
+        doc = self._read_saved_doc_retry(slot, attempts=2)
         snap_bytes: bytes | None = None
+        gpsnap_raw: bytes | None = None
         if include_scenes and self.supports(16) and self.supports(32):
             try:
                 self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
@@ -4227,45 +4270,62 @@ class Gp200Device:
                     snap_bytes = raw_snap
             except Exception:
                 snap_bytes = None
-        return {"slot": int(slot), "doc": doc, "sceneSnap": snap_bytes}
+        elif include_scenes and self.gpsnap_info is not None:
+            try:
+                from . import gpsnap as gpsnap_mod
+
+                _, raw = gpsnap_mod.read_scene_record_raw(self.midi, slot)
+                if raw:
+                    gpsnap_raw = raw
+            except Exception:
+                gpsnap_raw = None
+        return {"slot": int(slot), "doc": doc, "sceneSnap": snap_bytes, "gpsnapRaw": gpsnap_raw}
 
     def _write_slot_package_locked(self, target_slot: int, pkg: dict, include_scenes: bool) -> bool:
         doc: PresetDocument = pkg["doc"]
         repl = self._build_replacement_records(target_slot, doc)
-        self.midi.write_records(repl)
-        time.sleep(0.14)
+        last_err: Exception | None = None
+        for attempt in range(2):
+            try:
+                self.midi.write_records(repl)
+                if self.supports(16):
+                    self._wait_idle(timeout=2.5)
+                    time.sleep(0.03)
+                else:
+                    time.sleep(0.14)
+                last_err = None
+                break
+            except Exception as e:
+                last_err = e
+                time.sleep(0.12)
+        if last_err is not None:
+            raise last_err
         self._remember_preset_name(target_slot, doc.name, flush=False)
         snap = pkg.get("sceneSnap")
         if include_scenes and snap and self.supports(16) and self.supports(32):
+            return self._commit_mx42_scene_snapshot_locked(target_slot, snap)
+        if include_scenes and self.gpsnap_info is not None:
             try:
-                self.midi.write_records([(0x1008, struct.pack("<HH", 0, target_slot))])
-                self._wait_idle()
-                _, live_rev = self._read_full_scene_snapshot_bytes()
-                patched = bytearray(snap)
-                struct.pack_into("<I", patched, 16, int(target_slot))
-                struct.pack_into("<H", patched, 64, int(target_slot) & 0xFFFF)
-                struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
-                final_snap = bytes(patched)
-                st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
-                if st == 0 and token != 0:
-                    ok = True
-                    for off in range(0, len(final_snap), self.max_chunk):
-                        part = final_snap[off : off + self.max_chunk]
-                        cst, _, _, _, _ = self.midi.mxe_request(2, 3, revision=live_rev, arg0=off, arg1=token, payload=part)
-                        if cst != 0:
-                            ok = False
-                            break
-                    if ok:
-                        mst, _, _, _, _ = self.midi.mxe_request(2, 4, revision=live_rev, arg0=0, arg1=token)
-                        if mst == 0:
-                            self._wait_idle()
-                            return True
+                from . import gpsnap as gpsnap_mod
+
+                graw = pkg.get("gpsnapRaw")
+                if graw:
+                    dec = gpsnap_mod.decode_scene_record(graw)
+                    re_enc = gpsnap_mod.encode_scene_record(int(target_slot) + 2, dec["scenes"], dec.get("pre2"))
+                    gpsnap_mod.write_scene_record_raw(self.midi, target_slot, re_enc)
+                    self._refresh_gpsnap_slot_cache(target_slot)
+                    return True
+                else:
+                    try:
+                        gpsnap_mod.delete_scene_record(self.midi, target_slot)
+                    except Exception:
+                        pass
             except Exception:
                 return False
         return False
 
     def organize_presets(self, action: str, from_slot: int, to_slot: int, include_scenes: bool = True) -> dict:
-        """Swap, copy, or shift-move presets across GP-200 flash slots with automatic pre-backup."""
+        """Swap, copy, or shift-move presets across GP-200 flash slots with automatic pre-backup and 1-click Undo."""
         if not self.connected or self.offline_mode:
             raise RuntimeError("Conectá la GP-200 en vivo para mover o intercambiar presets.")
         act = (action or "swap").strip().lower()
@@ -4306,8 +4366,18 @@ class Gp200Device:
                 f"preset_{act}_{slot_label(src)}_to_{slot_label(dst)}",
             )
 
+            self._last_organizer_undo = {
+                "kind": "slots",
+                "label": f"preset {act} {slot_label(src)}→{slot_label(dst)}",
+                "includeScenes": bool(include_scenes),
+                "selectSlot": src,
+                "packages": {s: pkgs[s] for s in read_slots},
+            }
+
             scenes_moved = 0
+            affected_slots = []
             for target_slot, source_slot in plan:
+                affected_slots.append(target_slot)
                 if self._write_slot_package_locked(target_slot, pkgs[source_slot], include_scenes=bool(include_scenes)):
                     scenes_moved += 1
 
@@ -4324,14 +4394,16 @@ class Gp200Device:
                 "fromLabel": slot_label(src),
                 "toLabel": slot_label(dst),
                 "movedCount": len(plan),
+                "affectedSlots": affected_slots,
                 "scenesMoved": scenes_moved,
+                "canUndo": True,
                 "backupDir": backup_dir,
                 "names": dict(self.preset_names),
                 "state": state,
             }
 
     def organize_banks(self, action: str, from_bank: int, to_bank: int, include_scenes: bool = True) -> dict:
-        """Swap, copy, or shift-move whole 4-preset banks (1..64) with automatic pre-backup."""
+        """Swap, copy, or shift-move whole 4-preset banks (1..64) with automatic pre-backup and 1-click Undo."""
         if not self.connected or self.offline_mode:
             raise RuntimeError("Conectá la GP-200 en vivo para mover o intercambiar bancos.")
         act = (action or "swap").strip().lower()
@@ -4375,13 +4447,23 @@ class Gp200Device:
                 f"bank_{act}_{fb:02d}_to_{tb:02d}",
             )
 
+            self._last_organizer_undo = {
+                "kind": "slots",
+                "label": f"banco {act} {fb:02d}→{tb:02d}",
+                "includeScenes": bool(include_scenes),
+                "selectSlot": (fb - 1) * 4,
+                "packages": dict(pkgs),
+            }
+
             slot_plan: list[tuple[int, int]] = []
             for dst_b, src_b in bank_plan:
                 for dst_s, src_s in zip(bank_slots(dst_b), bank_slots(src_b)):
                     slot_plan.append((dst_s, src_s))
 
             scenes_moved = 0
+            affected_slots = []
             for dst_s, src_s in slot_plan:
+                affected_slots.append(dst_s)
                 if self._write_slot_package_locked(dst_s, pkgs[src_s], include_scenes=bool(include_scenes)):
                     scenes_moved += 1
 
@@ -4396,8 +4478,220 @@ class Gp200Device:
                 "fromBank": fb,
                 "toBank": tb,
                 "movedCount": len(slot_plan),
+                "affectedSlots": affected_slots,
                 "scenesMoved": scenes_moved,
+                "canUndo": True,
                 "backupDir": backup_dir,
                 "names": dict(self.preset_names),
                 "state": state,
             }
+
+    def organize_scenes(self, action: str, from_scene: int, to_scene: int, slot: int | None = None) -> dict:
+        """Swap, copy, or shift-move Scenes (A=0..D=3) inside a preset (Goaltoday MX42/MX43 & GP-Snap)."""
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 en vivo para mover o intercambiar Escenas.")
+        act = (action or "swap").strip().lower()
+        if act not in ("swap", "copy", "move"):
+            raise ValueError("Acción inválida (usá swap, copy o move).")
+        fs = int(from_scene)
+        ts = int(to_scene)
+        if not (0 <= fs <= 3 and 0 <= ts <= 3):
+            raise ValueError("Índice de escena fuera de rango (0..3 / A..D).")
+        if fs == ts:
+            raise ValueError("La escena de origen y destino son la misma.")
+
+        def _reorder_list(items: list):
+            arr = list(items)
+            if act == "swap":
+                arr[fs], arr[ts] = arr[ts], arr[fs]
+            elif act == "copy":
+                arr[ts] = arr[fs]
+            else:  # move (insert + shift)
+                picked = arr.pop(fs)
+                arr.insert(ts, picked)
+            return arr
+
+        def _remap_active(cur_act: int) -> int:
+            if cur_act not in (0, 1, 2, 3):
+                return cur_act
+            if act == "swap":
+                if cur_act == fs:
+                    return ts
+                if cur_act == ts:
+                    return fs
+                return cur_act
+            if act == "copy":
+                return cur_act
+            # move
+            order = [0, 1, 2, 3]
+            picked = order.pop(fs)
+            order.insert(ts, picked)
+            return order.index(cur_act)
+
+        with self.midi.lock:
+            if slot is not None:
+                t_slot = max(0, min(255, int(slot)))
+                if self.last_preset is None or self.last_preset.index != t_slot:
+                    self.midi.write_records([(0x1008, struct.pack("<HH", 0, t_slot))])
+                    self._wait_idle()
+            doc = self._read_active_doc()
+            cur_slot = doc.index
+
+            # Path 1: Goaltoday MX42 / MX43 (exact 4144-byte SceneLayout: FirstScene=160, SceneBytes=664)
+            if self.supports(16) and self.supports(32):
+                snap, live_rev = self._read_full_scene_snapshot_bytes()
+                presence = struct.unpack_from("<I", snap, 24)[0]
+                if presence == 0:
+                    raise RuntimeError("Este preset todavía no tiene Escenas activas. Activá Escenas primero en el Editor.")
+                # Save pre-backup
+                ts_str = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                bdir = os.path.join(BACKUP_ROOT, "organizer", f"{ts_str}_scenes_{slot_label(cur_slot)}_{act}")
+                try:
+                    os.makedirs(bdir, exist_ok=True)
+                    with open(os.path.join(bdir, f"{slot_label(cur_slot)}_scenes_before.bin"), "wb") as bf:
+                        bf.write(snap)
+                except Exception:
+                    bdir = ""
+
+                self._last_organizer_undo = {
+                    "kind": "mx42_scenes",
+                    "slot": cur_slot,
+                    "label": f"escenas {slot_label(cur_slot)} {'ABCD'[fs]}→{'ABCD'[ts]}",
+                    "snap": snap,
+                }
+
+                scene_chunks = [snap[160 + k * 664 : 160 + (k + 1) * 664] for k in range(4)]
+                new_chunks = _reorder_list(scene_chunks)
+                patched = bytearray(snap)
+                for k in range(4):
+                    patched[160 + k * 664 : 160 + (k + 1) * 664] = new_chunks[k]
+                cur_active = struct.unpack_from("<I", snap, 28)[0]
+                new_active = _remap_active(cur_active)
+                struct.pack_into("<I", patched, 28, new_active)
+                struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
+                final_snap = bytes(patched)
+
+                st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
+                if st != 0 or token == 0:
+                    raise IOError(f"La GP-200 rechazó actualizar las Escenas (status={st}).")
+                for off in range(0, len(final_snap), self.max_chunk):
+                    part = final_snap[off : off + self.max_chunk]
+                    cst, _, _, _, _ = self.midi.mxe_request(2, 3, revision=live_rev, arg0=off, arg1=token, payload=part)
+                    if cst != 0:
+                        raise IOError(f"Chunk de Escenas rechazado en offset {off} (status={cst}).")
+                mst, _, _, _, _ = self.midi.mxe_request(2, 4, revision=live_rev, arg0=0, arg1=token)
+                if mst != 0:
+                    raise IOError(f"Commit de Escenas rechazado (status={mst}).")
+                self._wait_idle()
+                return {
+                    "ok": True,
+                    "kind": "scenes",
+                    "engine": "mx42",
+                    "action": act,
+                    "slot": cur_slot,
+                    "fromScene": fs,
+                    "toScene": ts,
+                    "fromLetter": "ABCD"[fs],
+                    "toLetter": "ABCD"[ts],
+                    "canUndo": True,
+                    "backupDir": bdir,
+                    "state": self.get_full_state(),
+                }
+
+            # Path 2: GP-Snap (Groove Gurus 0x200C GPSC record)
+            if self.gpsnap_info is not None:
+                from . import gpsnap as gpsnap_mod
+
+                owner, raw = gpsnap_mod.read_scene_record_raw(self.midi, cur_slot)
+                if not raw:
+                    raise RuntimeError("Este preset todavía no tiene Escenas guardadas en GP-Snap.")
+                dec = gpsnap_mod.decode_scene_record(raw)
+                scenes_list = list(dec["scenes"])
+                if not any(scenes_list):
+                    raise RuntimeError("No hay Escenas guardadas en este preset.")
+                self._last_organizer_undo = {
+                    "kind": "gpsnap_scenes",
+                    "slot": cur_slot,
+                    "label": f"escenas GP-Snap {slot_label(cur_slot)} {'ABCD'[fs]}→{'ABCD'[ts]}",
+                    "raw": raw,
+                }
+                new_scenes = _reorder_list(scenes_list)
+                # Deep-copy copied scene dict so edits remain independent
+                if act == "copy" and new_scenes[ts] is not None:
+                    new_scenes[ts] = json.loads(json.dumps(new_scenes[ts]))
+                new_raw = gpsnap_mod.encode_scene_record(owner, new_scenes, dec.get("pre2"))
+                gpsnap_mod.write_scene_record_raw(self.midi, cur_slot, new_raw)
+                self._refresh_gpsnap_slot_cache(cur_slot)
+                return {
+                    "ok": True,
+                    "kind": "scenes",
+                    "engine": "gpsnap",
+                    "action": act,
+                    "slot": cur_slot,
+                    "fromScene": fs,
+                    "toScene": ts,
+                    "fromLetter": "ABCD"[fs],
+                    "toLetter": "ABCD"[ts],
+                    "canUndo": True,
+                    "state": self.get_full_state(),
+                }
+
+            raise RuntimeError("Tu firmware actual (Stock) no soporta Escenas. Se requiere Goaltoday MX42/MX43 o GP-Snap.")
+
+    def undo_last_organize(self) -> dict:
+        """1-click Undo for the last preset, bank, or scene organizer operation."""
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 en vivo para deshacer.")
+        u = self._last_organizer_undo
+        if not u:
+            raise RuntimeError("No hay ningún movimiento reciente del organizador para deshacer.")
+
+        with self.midi.lock:
+            kind = u.get("kind")
+            if kind == "slots":
+                inc = bool(u.get("includeScenes", True))
+                pkgs: dict[int, dict] = u.get("packages") or {}
+                restored = 0
+                for s, pkg in pkgs.items():
+                    self._write_slot_package_locked(int(s), pkg, include_scenes=inc)
+                    restored += 1
+                self._save_preset_names_cache()
+                sel = int(u.get("selectSlot", 0))
+                self.midi.write_records([(0x1008, struct.pack("<HH", 0, sel))])
+                self._wait_idle()
+                self._last_organizer_undo = None
+                return {
+                    "ok": True,
+                    "undone": u.get("label", ""),
+                    "restoredCount": restored,
+                    "affectedSlots": [int(s) for s in pkgs.keys()],
+                    "canUndo": False,
+                    "names": dict(self.preset_names),
+                    "state": self.get_full_state(),
+                }
+            if kind == "mx42_scenes":
+                s = int(u["slot"])
+                ok = self._commit_mx42_scene_snapshot_locked(s, u["snap"])
+                if not ok:
+                    raise IOError("No se pudo restaurar el snapshot anterior de Escenas.")
+                self._last_organizer_undo = None
+                return {
+                    "ok": True,
+                    "undone": u.get("label", ""),
+                    "canUndo": False,
+                    "state": self.get_full_state(),
+                }
+            if kind == "gpsnap_scenes":
+                from . import gpsnap as gpsnap_mod
+
+                s = int(u["slot"])
+                gpsnap_mod.write_scene_record_raw(self.midi, s, u["raw"])
+                self._refresh_gpsnap_slot_cache(s)
+                self._last_organizer_undo = None
+                return {
+                    "ok": True,
+                    "undone": u.get("label", ""),
+                    "canUndo": False,
+                    "state": self.get_full_state(),
+                }
+            raise RuntimeError("Tipo de deshacer desconocido.")

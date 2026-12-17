@@ -84,7 +84,8 @@ class MainActivity : Activity() {
     private var splashOverlay: FrameLayout? = null
     private var splashShownAtMs: Long = 0L
     private var splashDismissed: Boolean = false
-    private var pendingIncomingPrst: Pair<String, String>? = null
+    @Volatile private var webPageReady: Boolean = false
+    private var pendingIncomingFile: Triple<String, String, String>? = null
     private var browserPanel: LinearLayout? = null
     private var browserWebView: WebView? = null
     private var browserTitleView: TextView? = null
@@ -166,6 +167,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                webPageReady = true
                 dismissSplashSmoothly()
                 if (pendingUsbAttach) {
                     pendingUsbAttach = false
@@ -173,7 +175,7 @@ class MainActivity : Activity() {
                         evalJs("window.__onUsbAttached && window.__onUsbAttached();")
                     }, 220L)
                 }
-                mainHandler.postDelayed({ deliverPendingIncomingPrst() }, 450L)
+                mainHandler.postDelayed({ deliverPendingIncomingFile() }, 420L)
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -928,49 +930,101 @@ class MainActivity : Activity() {
         if (uri == null) return
         ioPool.execute {
             try {
-                var displayName = "preset.prst"
-                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) {
-                        val n = c.getString(0)
-                        if (!n.isNullOrBlank()) displayName = n
+                var displayName = ""
+                try {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val n = c.getString(0)
+                            if (!n.isNullOrBlank()) displayName = n
+                        }
                     }
+                } catch (_: Exception) {}
+                if (displayName.isBlank()) {
+                    displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "archivo"
                 }
                 val raw = contentResolver.openInputStream(uri)?.use { ins ->
                     val buf = java.io.ByteArrayOutputStream()
-                    val tmp = ByteArray(4096)
+                    val tmp = ByteArray(16384)
                     var total = 0
+                    val maxBytes = 6 * 1024 * 1024 // 6 MB cap (supports presets, NAM captures & WAV IRs)
                     while (true) {
                         val r = ins.read(tmp)
                         if (r <= 0) break
                         total += r
-                        if (total > 65536) return@execute
+                        if (total > maxBytes) return@execute
                         buf.write(tmp, 0, r)
                     }
                     buf.toByteArray()
                 } ?: return@execute
-                val isPrst = raw.size >= 256 && (
-                    displayName.lowercase(Locale.ROOT).endsWith(".prst") ||
-                    String(raw, 0, minOf(32, raw.size), Charsets.ISO_8859_1).contains("TSRP")
+                if (raw.size < 32) return@execute
+
+                val lower = displayName.lowercase(Locale.ROOT)
+                val headAscii = String(raw, 0, minOf(512, raw.size), Charsets.ISO_8859_1)
+                val isPrst = raw.size <= 131072 && (lower.endsWith(".prst") || headAscii.contains("TSRP"))
+                val isWav = lower.endsWith(".wav") || lower.endsWith(".ir") ||
+                    (raw.size >= 12 && headAscii.startsWith("RIFF") && headAscii.substring(8, 12) == "WAVE")
+                val isGpScene = lower.endsWith(".gpscene") || headAscii.contains("sceneSnapshotBase64")
+                val isSnaptone = lower.endsWith(".clo") || lower.endsWith(".snt") || lower.endsWith(".snaptone")
+                val isNam = lower.endsWith(".nam") || (
+                    (lower.endsWith(".json") || headAscii.trimStart().startsWith("{")) &&
+                        (headAscii.contains("\"architecture\"") || headAscii.contains("\"weights\"") || headAscii.contains("\"metadata\""))
                 )
-                if (!isPrst) return@execute
+
+                val kind = when {
+                    isPrst -> "prst"
+                    isWav -> "wav"
+                    isGpScene -> "gpscene"
+                    isSnaptone -> "snaptone"
+                    isNam -> "nam"
+                    else -> return@execute
+                }
+
+                // Ensure clean extension even when WhatsApp strips it (e.g. DOC-20261217-WA0001)
+                val expectedExt = when (kind) {
+                    "prst" -> ".prst"
+                    "wav" -> ".wav"
+                    "gpscene" -> ".gpscene"
+                    "snaptone" -> ".clo"
+                    else -> ".nam"
+                }
+                val cleanName = if (
+                    lower.endsWith(expectedExt) ||
+                    (kind == "wav" && lower.endsWith(".ir")) ||
+                    (kind == "snaptone" && (lower.endsWith(".snt") || lower.endsWith(".snaptone")))
+                ) {
+                    displayName
+                } else {
+                    "${displayName.substringBeforeLast('.')}$expectedExt"
+                }
+
                 val b64 = Base64.encodeToString(raw, Base64.NO_WRAP)
-                pendingIncomingPrst = Pair(displayName, b64)
-                mainHandler.post { deliverPendingIncomingPrst() }
+                pendingIncomingFile = Triple(kind, cleanName, b64)
+                if (webPageReady) {
+                    mainHandler.post { deliverPendingIncomingFile() }
+                }
             } catch (_: Exception) {}
         }
     }
 
-    private fun deliverPendingIncomingPrst() {
-        val pair = pendingIncomingPrst ?: return
-        val nameJson = JSONObject.quote(pair.first)
-        val b64Json = JSONObject.quote(pair.second)
-        evalJs("if(typeof window.__onAndroidIncomingPrst==='function'){window.__onAndroidIncomingPrst($nameJson,$b64Json);}")
-        pendingIncomingPrst = null
+    private fun deliverPendingIncomingFile() {
+        if (!webPageReady) return
+        val item = pendingIncomingFile ?: return
+        val kindJson = JSONObject.quote(item.first)
+        val nameJson = JSONObject.quote(item.second)
+        val b64Json = JSONObject.quote(item.third)
+        evalJs(
+            "if(typeof window.__onAndroidIncomingFile==='function'){window.__onAndroidIncomingFile($kindJson,$nameJson,$b64Json);}" +
+            "else if($kindJson==='prst'&&typeof window.__onAndroidIncomingPrst==='function'){window.__onAndroidIncomingPrst($nameJson,$b64Json);}"
+        )
+        pendingIncomingFile = null
     }
 
     override fun onResume() {
         super.onResume()
         evalJs("window.__onAppResume && window.__onAppResume();")
+        if (pendingIncomingFile != null && webPageReady) {
+            mainHandler.postDelayed({ deliverPendingIncomingFile() }, 250L)
+        }
     }
 
     override fun onPause() {
@@ -984,6 +1038,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        WifiKeepAliveService.stop(this)
         unregisterUsbHotplugMonitors()
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
@@ -1224,6 +1279,73 @@ class MainActivity : Activity() {
     }
 
     inner class GP200Bridge {
+
+        @JavascriptInterface
+        fun setWifiKeepAlive(active: Boolean, baseUrl: String, pin: String): Boolean {
+            return try {
+                if (active && baseUrl.isNotBlank()) {
+                    WifiKeepAliveService.start(this@MainActivity, baseUrl, pin)
+                } else {
+                    WifiKeepAliveService.stop(this@MainActivity)
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun assetFolder(kind: String): String = when (kind.lowercase(Locale.ROOT)) {
+            "wav", "ir" -> "ir-library"
+            "snaptone", "clo", "snt" -> "snaptone-library"
+            "gpscene", "scenes" -> "scenes"
+            "prst", "presets" -> "offline-presets"
+            else -> "nam-library"
+        }
+
+        @JavascriptInterface
+        fun saveImportedAsset(kind: String, filename: String, base64Content: String): String {
+            return try {
+                val folder = assetFolder(kind)
+                val safeName = filename.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_").trim().ifEmpty { "archivo.bin" }
+                val dir = File(filesDir, "library/$folder").apply { mkdirs() }
+                val out = File(dir, safeName)
+                val raw = Base64.decode(base64Content, Base64.DEFAULT)
+                FileOutputStream(out).use { it.write(raw) }
+                JSONObject().put("ok", true).put("folder", folder).put("filename", safeName).put("size", raw.size).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error guardando archivo").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun listImportedAssets(kind: String): String {
+            return try {
+                val folder = assetFolder(kind)
+                val dir = File(filesDir, "library/$folder")
+                val arr = JSONArray()
+                dir.listFiles()?.sortedByDescending { it.lastModified() }?.forEach { f ->
+                    if (f.isFile) {
+                        arr.put(JSONObject().put("filename", f.name).put("size", f.length()).put("folder", folder))
+                    }
+                }
+                arr.toString()
+            } catch (_: Exception) {
+                "[]"
+            }
+        }
+
+        @JavascriptInterface
+        fun readImportedAssetBase64(kind: String, filename: String): String {
+            return try {
+                val folder = assetFolder(kind)
+                val safeName = File(filename).name
+                val f = File(File(filesDir, "library/$folder"), safeName)
+                if (!f.isFile) return ""
+                Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
+            } catch (_: Exception) {
+                ""
+            }
+        }
 
         @JavascriptInterface
         fun haptic() {

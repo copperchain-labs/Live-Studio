@@ -1577,7 +1577,7 @@
         </svg>
         <strong>Soltá tu archivo en Live Studio</strong>
         <span>Se detecta automáticamente el tipo y se carga en su sección</span>
-        <div class="pc-drop-chips"><em>.prst</em><em>.gpscene</em><em>.nam</em><em>.wav (IR)</em><em>.bin (FW)</em></div>
+        <div class="pc-drop-chips"><em>.prst</em><em>.gpscene</em><em>.nam</em><em>.clo / .snt</em><em>.wav (IR)</em><em>.bin (FW)</em></div>
       </div>
     `;
     document.body.appendChild(ov);
@@ -1602,13 +1602,22 @@
       dragDepth = Math.max(0, dragDepth - 1);
       if (dragDepth === 0) ov.classList.remove("visible");
     });
-    window.addEventListener("drop", (e) => {
+    window.addEventListener("drop", async (e) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
       hide();
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
       const low = (file.name || "").toLowerCase();
+      const toB64 = async (f) => {
+        const ab = await f.arrayBuffer();
+        const bytes = new Uint8Array(ab);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(bin);
+      };
       const feedInput = (inputId, tabName) => {
         if (tabName) document.querySelector(`.tab[data-tab="${tabName}"]`)?.click();
         const inp = document.getElementById(inputId);
@@ -1619,22 +1628,41 @@
         inp.dispatchEvent(new Event("change", { bubbles: true }));
         return true;
       };
-      if (low.endsWith(".prst")) {
-        if (feedInput("offImportFile", "editor")) window.toast?.(`Importando preset: ${file.name}`, "ok");
-      } else if (low.endsWith(".gpscene")) {
-        if (feedInput("sceneImportFile", "editor")) window.toast?.(`Importando escenas: ${file.name}`, "ok");
-      } else if (low.endsWith(".nam")) {
-        if (feedInput("quickCaptureInput", "nam")) window.toast?.(`Cargando captura NAM: ${file.name}`, "ok");
-      } else if (low.endsWith(".wav") || low.endsWith(".ir")) {
-        if (feedInput("quickIrInput", "nam")) window.toast?.(`Cargando impulso IR: ${file.name}`, "ok");
-      } else if (low.endsWith(".bin")) {
-        document.querySelector('.tab[data-tab="firmware"]')?.click();
-        document.querySelector('.fw-source-card[data-fwmode="manual"]')?.click();
-        setTimeout(() => {
-          if (feedInput("fwFlashFileInput", null)) window.toast?.(`Verificando firmware: ${file.name}`, "ok");
-        }, 120);
-      } else {
-        window.toast?.(`Formato no reconocido (${file.name}). Usá .prst, .gpscene, .nam, .wav o .bin.`, "error");
+      try {
+        if (low.endsWith(".prst")) {
+          if (feedInput("offImportFile", "editor")) window.toast?.(`✓ Preset enviado a Librería Offline: ${file.name}`, "ok");
+        } else if (low.endsWith(".gpscene")) {
+          const b64 = await toB64(file);
+          await getAppApi()("/api/scenes/library/save", { method: "POST", body: { filename: file.name, contentBase64: b64 } });
+          if (getAppState()?.device?.connected && !getAppState()?.device?.offlineMode) {
+            feedInput("sceneImportFile", "editor");
+          }
+          window.toast?.(`✓ Escenas guardadas en carpeta scenes/: ${file.name}`, "ok");
+        } else if (low.endsWith(".nam")) {
+          const b64 = await toB64(file);
+          await getAppApi()("/api/nam/library/save", { method: "POST", body: { filename: file.name, contentBase64: b64 } });
+          document.querySelector('.tab[data-tab="nam"]')?.click();
+          window.toast?.(`✓ Captura NAM guardada en nam-library/: ${file.name}`, "ok");
+        } else if (low.endsWith(".wav") || low.endsWith(".ir")) {
+          const b64 = await toB64(file);
+          await getAppApi()("/api/ir/library/save", { method: "POST", body: { filename: file.name, contentBase64: b64 } });
+          document.querySelector('.tab[data-tab="nam"]')?.click();
+          window.toast?.(`✓ Impulso IR guardado en ir-library/: ${file.name}`, "ok");
+        } else if (low.endsWith(".clo") || low.endsWith(".snt") || low.endsWith(".snaptone")) {
+          const b64 = await toB64(file);
+          await getAppApi()("/api/snaptone/library/save", { method: "POST", body: { filename: file.name, contentBase64: b64 } });
+          window.toast?.(`✓ Snaptone guardado en snaptone-library/: ${file.name}`, "ok");
+        } else if (low.endsWith(".bin")) {
+          document.querySelector('.tab[data-tab="firmware"]')?.click();
+          document.querySelector('.fw-source-card[data-fwmode="manual"]')?.click();
+          setTimeout(() => {
+            if (feedInput("fwFlashFileInput", null)) window.toast?.(`Verificando firmware: ${file.name}`, "ok");
+          }, 120);
+        } else {
+          window.toast?.(`Formato no reconocido (${file.name}). Usá .prst, .gpscene, .nam, .clo/.snt, .wav o .bin.`, "error");
+        }
+      } catch (err) {
+        window.toast?.(err.message || `Error importando ${file.name}`, "error");
       }
     });
   }
