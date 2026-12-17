@@ -763,3 +763,49 @@ class DemoDeviceProxy:
         if not self.demo_enabled:
             return self._real.export_active_prst()
         return f"{self._doc.name.replace(' ', '_')}.prst", self._doc.to_bytes()
+
+    def get_bank_levels(self, bank: int | None = None) -> dict:
+        cur = int(self._slot)
+        b = (cur // 4) if bank is None else max(0, min(63, int(bank)))
+        base = b * 4
+        slots = []
+        for k in range(4):
+            s = base + k
+            d = self._doc if s == cur else self._presets.get(s)
+            vol = int(d.volume) if d is not None else 50
+            nm = d.name if d is not None else self._names.get(str(s), f"Preset {s + 1:03d}")
+            slots.append({
+                "slot": s,
+                "letter": "ABCD"[k],
+                "position": slot_label(s),
+                "name": nm,
+                "volume": vol,
+                "active": s == cur,
+            })
+        return {"bank": b, "bankLabel": f"BANCO {b + 1:02d}", "activeSlot": cur, "slots": slots}
+
+    def set_bank_level(self, slot: int, volume: int, save: bool = False) -> dict:
+        s = max(0, min(255, int(slot)))
+        vol = max(0, min(100, int(volume)))
+        if s == int(self._slot):
+            self._doc.patch_general_local(volume=vol)
+            if save:
+                self._presets[s] = PresetDocument.from_bytes(self._doc.to_bytes())
+            return {"ok": True, "slot": s, "volume": vol, "saved": bool(save), "state": self.get_full_state()}
+        d = self._presets.get(s)
+        if d is not None:
+            d.patch_general_local(volume=vol)
+        return {"ok": True, "slot": s, "volume": vol, "saved": True}
+
+    def export_preset_pack(self) -> tuple[str, bytes]:
+        import io
+        import zipfile
+
+        prst_name, prst_bytes = self.export_active_prst()
+        base = prst_name[:-5] if prst_name.lower().endswith(".prst") else prst_name
+        manifest = {"format": "live-studio-pack-v1", "presetFile": prst_name, "sceneFile": None, "hasScenes": False}
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+            zf.writestr(prst_name, prst_bytes)
+        return f"{base}.gp200pack.zip", buf.getvalue()

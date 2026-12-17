@@ -4742,3 +4742,91 @@ class Gp200Device:
                     "state": self.get_full_state(),
                 }
             raise RuntimeError("Tipo de deshacer desconocido.")
+
+    # --- Bank Level Mixer (A/B/C/D Volume Balancing) ---
+    def get_bank_levels(self, bank: int | None = None) -> dict:
+        if self.offline_mode:
+            raise RuntimeError("El Nivelador de Banco requiere la GP-200 conectada en vivo.")
+        if not self.dev_path:
+            self.connect()
+        with self.midi.lock:
+            cur_doc = self.last_preset or self._read_active_doc()
+            cur_slot = int(cur_doc.index)
+            b = (cur_slot // 4) if bank is None else max(0, min(63, int(bank)))
+            base = b * 4
+            out = []
+            for k in range(4):
+                s = base + k
+                if s == cur_slot:
+                    d = cur_doc
+                else:
+                    d = self._read_saved_doc_retry(s, attempts=2)
+                out.append({
+                    "slot": s,
+                    "letter": "ABCD"[k],
+                    "position": slot_label(s),
+                    "name": d.name,
+                    "volume": int(d.volume),
+                    "active": s == cur_slot,
+                })
+            return {"bank": b, "bankLabel": f"BANCO {b + 1:02d}", "activeSlot": cur_slot, "slots": out}
+
+    def set_bank_level(self, slot: int, volume: int, save: bool = False) -> dict:
+        if self.offline_mode:
+            raise RuntimeError("El Nivelador de Banco requiere la GP-200 conectada en vivo.")
+        s = max(0, min(255, int(slot)))
+        vol = max(0, min(100, int(volume)))
+        if not self.dev_path:
+            self.connect()
+        with self.midi.lock:
+            cur_doc = self.last_preset or self._read_active_doc()
+            if s == int(cur_doc.index):
+                # Live update active preset volume immediately
+                cur_doc.patch_general_local(volume=vol)
+                self.midi.write_records([(0, bytes(4)), (2, cur_doc.raw_rec2)])
+                self.last_preset = cur_doc
+                if save:
+                    repl = self._build_replacement_records(s, cur_doc)
+                    self.midi.write_records(repl)
+                    self._wait_idle(timeout=2.5)
+                st = self._build_state_payload(cur_doc, self.last_chain, self.last_scene_info)
+                return {"ok": True, "slot": s, "volume": vol, "saved": bool(save), "state": st}
+            # Non-active slot: read saved doc, patch volume and write back to Flash
+            doc = self._read_saved_doc_retry(s, attempts=2)
+            doc.patch_general_local(volume=vol)
+            repl = self._build_replacement_records(s, doc)
+            self.midi.write_records(repl)
+            if self.supports(16):
+                self._wait_idle(timeout=2.5)
+            else:
+                time.sleep(0.10)
+            return {"ok": True, "slot": s, "volume": vol, "saved": True}
+
+    # --- Complete Preset + Scenes Pack (.gp200pack.zip) ---
+    def export_preset_pack(self) -> tuple[str, bytes]:
+        import io
+        import zipfile
+
+        prst_name, prst_bytes = self.export_active_prst()
+        base = re.sub(r"\.prst$", "", prst_name, flags=re.I) or "GP200_Preset"
+        scene_name: str | None = None
+        scene_bytes: bytes | None = None
+        if not self.offline_mode and self.connected:
+            try:
+                scene_name, scene_bytes = self.export_scene_bundle()
+            except Exception:
+                scene_name, scene_bytes = None, None
+        manifest = {
+            "format": "live-studio-pack-v1",
+            "presetFile": prst_name,
+            "sceneFile": scene_name,
+            "hasScenes": bool(scene_bytes),
+            "exportedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+            zf.writestr(prst_name, prst_bytes)
+            if scene_name and scene_bytes:
+                zf.writestr(scene_name, scene_bytes)
+        return f"{base}.gp200pack.zip", buf.getvalue()

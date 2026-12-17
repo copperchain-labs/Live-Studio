@@ -1641,6 +1641,19 @@
       try {
         if (low.endsWith(".prst")) {
           if (feedInput("offImportFile", "editor")) window.toast?.(`✓ Preset enviado a Librería Offline: ${file.name}`, "ok");
+        } else if (low.endsWith(".zip")) {
+          const b64 = await toB64(file);
+          const res = await getAppApi()("/api/preset/import-pack", {
+            method: "POST",
+            body: { filename: file.name, contentBase64: b64, openNow: true },
+          });
+          if (res?.state) {
+            getAppState().device = res.state;
+            callRenderAll();
+            document.querySelector('.tab[data-tab="editor"]')?.click();
+          }
+          const parts = [res?.presetFile && "Preset .prst", res?.sceneFile && "Escenas .gpscene"].filter(Boolean).join(" + ");
+          window.toast?.(`✓ Pack importado (${parts || file.name})`, "ok");
         } else if (low.endsWith(".gpscene")) {
           const b64 = await toB64(file);
           await getAppApi()("/api/scenes/library/save", { method: "POST", body: { filename: file.name, contentBase64: b64 } });

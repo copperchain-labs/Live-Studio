@@ -2118,15 +2118,23 @@ class MainActivity : Activity() {
                     val outFile = File(cacheDir, "update.apk")
                     if (tmpFile.exists()) tmpFile.delete()
                     if (outFile.exists()) outFile.delete()
+                    val sha = java.security.MessageDigest.getInstance("SHA-256")
                     conn.inputStream.use { inp ->
                         FileOutputStream(tmpFile).use { out ->
                             val buf = ByteArray(16384)
                             while (true) {
                                 val r = inp.read(buf)
                                 if (r <= 0) break
+                                sha.update(buf, 0, r)
                                 out.write(buf, 0, r)
                             }
                         }
+                    }
+                    val actualSha = sha.digest().joinToString("") { "%02x".format(it) }
+                    val expectedSha = newApkHash.trim().lowercase(Locale.ROOT)
+                    if (expectedSha.length == 64 && expectedSha.all { it in '0'..'9' || it in 'a'..'f' } && actualSha != expectedSha) {
+                        tmpFile.delete()
+                        throw SecurityException("SHA-256 del APK descargado no coincide. Descarga descartada por seguridad.")
                     }
                     if (outFile.exists()) outFile.delete()
                     tmpFile.renameTo(outFile)
@@ -2217,6 +2225,51 @@ class MainActivity : Activity() {
                 true
             } catch (_: Exception) {
                 false
+            }
+        }
+
+        /* ---------- NATIVE BINARY DOWNLOAD (TONE3000 / CLOUD DIRECT FOR USB-OTG) ---------- */
+        @JavascriptInterface
+        fun httpGetBase64(reqId: Int, urlStr: String) {
+            ioPool.execute {
+                var conn: HttpURLConnection? = null
+                try {
+                    val u = URL(urlStr.trim())
+                    if (u.protocol != "https" && u.protocol != "http") {
+                        throw SecurityException("Protocolo no permitido.")
+                    }
+                    conn = (u.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        instanceFollowRedirects = true
+                        connectTimeout = 8000
+                        readTimeout = 25000
+                        setRequestProperty("User-Agent", "LiveStudio-Android/1.9")
+                    }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        throw IllegalStateException("Error descargando archivo (HTTP $code)")
+                    }
+                    val bos = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(16384)
+                    var total = 0
+                    conn.inputStream.use { inp ->
+                        while (true) {
+                            val r = inp.read(buf)
+                            if (r <= 0) break
+                            total += r
+                            if (total > 10 * 1024 * 1024) throw IllegalStateException("Archivo demasiado grande (>10 MB).")
+                            bos.write(buf, 0, r)
+                        }
+                    }
+                    val b64 = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
+                    val res = JSONObject().put("ok", true).put("size", total).put("base64", b64).toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res)});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error descargando archivo").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 502, ${JSONObject.quote(err)});")
+                } finally {
+                    conn?.disconnect()
+                }
             }
         }
 

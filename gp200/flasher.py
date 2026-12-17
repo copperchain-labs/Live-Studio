@@ -804,6 +804,9 @@ class WinMmBootloaderIo(BootloaderIo):
         self.h_out = None
         self._closed = True
         self._rx_frames: queue.Queue[bytes] = queue.Queue()
+        self._requeue_q: queue.Queue[int | None] = queue.Queue()
+        self._rx_lock = threading.Lock()
+        self._requeue_thread: threading.Thread | None = None
         self._rx_buf = bytearray()
         self._in_sysex = False
         self._in_bufs = []
@@ -916,6 +919,8 @@ class WinMmBootloaderIo(BootloaderIo):
                 raise IOError(f"WinMM midiInAddBuffer falló en {self.label} (código {rc_a})")
             self._in_bufs.append(buf)
             self._in_hdrs.append(hdr)
+        self._requeue_thread = threading.Thread(target=self._requeue_loop, name="winmm-boot-requeue", daemon=True)
+        self._requeue_thread.start()
         self._winmm.midiInStart(self.h_in)
         self.drain_input()
 
@@ -932,8 +937,26 @@ class WinMmBootloaderIo(BootloaderIo):
         if wmsg == 0x3C9:
             self._tx_done.set()
 
+    def _requeue_loop(self):
+        while not self._closed:
+            try:
+                ptr = self._requeue_q.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if ptr is None or self._closed:
+                break
+            with self._rx_lock:
+                if self._closed or not self.h_in or not self.h_in.value or self._winmm is None:
+                    break
+                try:
+                    hdr = self._ctypes.cast(ptr, self._ctypes.POINTER(self._MIDIHDR)).contents
+                    hdr.dwBytesRecorded = 0
+                    self._winmm.midiInAddBuffer(self.h_in, ptr, self._ctypes.sizeof(self._MIDIHDR))
+                except Exception:
+                    pass
+
     def _on_midi_in(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
-        # MIM_LONGDATA = 0x3C4
+        # MIM_LONGDATA = 0x3C4 — NEVER call midiInAddBuffer inside midiInProc (MSDN deadlock hazard)!
         if self._closed or wmsg != 0x3C4 or not dwparam1:
             return
         try:
@@ -941,42 +964,50 @@ class WinMmBootloaderIo(BootloaderIo):
             n = int(hdr.dwBytesRecorded)
             if n > 0 and hdr.lpData:
                 raw = self._ctypes.string_at(hdr.lpData, n)
-                if not self._in_sysex and raw == PKT_ACK:
-                    self._rx_frames.put(PKT_ACK)
-                else:
-                    for b in raw:
-                        if b == 0xF0:
-                            self._rx_buf = bytearray([0xF0])
-                            self._in_sysex = True
-                        elif self._in_sysex:
-                            self._rx_buf.append(b)
-                            if b == 0xF7:
-                                self._in_sysex = False
-                                self._rx_frames.put(bytes(self._rx_buf))
-                                self._rx_buf.clear()
-                            elif len(self._rx_buf) > 4096:
-                                self._in_sysex = False
-                                self._rx_buf.clear()
-            if not self._closed and self.h_in and self.h_in.value:
-                hdr.dwBytesRecorded = 0
-                self._winmm.midiInAddBuffer(self.h_in, dwparam1, self._ctypes.sizeof(self._MIDIHDR))
+                with self._rx_lock:
+                    if not self._in_sysex and raw == PKT_ACK:
+                        self._rx_frames.put(PKT_ACK)
+                    else:
+                        for b in raw:
+                            if b == 0xF0:
+                                self._rx_buf = bytearray([0xF0])
+                                self._in_sysex = True
+                            elif self._in_sysex:
+                                self._rx_buf.append(b)
+                                if b == 0xF7:
+                                    self._in_sysex = False
+                                    self._rx_frames.put(bytes(self._rx_buf))
+                                    self._rx_buf.clear()
+                                elif len(self._rx_buf) > 4096:
+                                    self._in_sysex = False
+                                    self._rx_buf.clear()
+            if not self._closed:
+                self._requeue_q.put(int(dwparam1))
         except Exception:
             pass
 
     def close(self):
         self._closed = True
         self._tx_done.set()
+        try:
+            self._requeue_q.put(None)
+        except Exception:
+            pass
+        if self._requeue_thread is not None and self._requeue_thread.is_alive():
+            self._requeue_thread.join(timeout=0.25)
+        self._requeue_thread = None
         if self._winmm is not None:
-            if self.h_in and self.h_in.value:
-                try:
-                    self._winmm.midiInStop(self.h_in)
-                    self._winmm.midiInReset(self.h_in)
-                    for hdr in self._in_hdrs:
-                        self._winmm.midiInUnprepareHeader(self.h_in, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
-                    self._winmm.midiInClose(self.h_in)
-                except Exception:
-                    pass
-                self.h_in = None
+            with self._rx_lock:
+                if self.h_in and self.h_in.value:
+                    try:
+                        self._winmm.midiInStop(self.h_in)
+                        self._winmm.midiInReset(self.h_in)
+                        for hdr in self._in_hdrs:
+                            self._winmm.midiInUnprepareHeader(self.h_in, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
+                        self._winmm.midiInClose(self.h_in)
+                    except Exception:
+                        pass
+                    self.h_in = None
             if self.h_out and self.h_out.value:
                 try:
                     self._winmm.midiOutReset(self.h_out)

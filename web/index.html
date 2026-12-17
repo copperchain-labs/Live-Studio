@@ -136,8 +136,10 @@
             <button class="btn btn-ghost btn-sm" id="btnAbToggle">A/B·A</button>
             <button class="btn btn-ghost btn-sm" id="btnAbCopy" title="Copiar tono actual al otro banco">A→B</button>
           </div>
+          <button class="btn btn-ghost btn-sm" id="btnBankMixer" title="Nivelador rápido de volumen A/B/C/D del banco actual">🎚 Niveles</button>
           <button class="btn btn-ghost btn-sm" id="btnPatchSettings" title="CTRL 1-8, EXP 1/2, Quick Knobs y FX Loop"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg></button>
           <a class="btn btn-ghost btn-sm" id="btnExportPrst" href="/api/preset/export" download title="Descargar preset .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg></a>
+          <a class="btn btn-ghost btn-sm" id="btnExportPack" href="/api/preset/export-pack" download title="Exportar Pack completo (.prst + Escenas en .zip)">📦 Pack</a>
           <button class="btn btn-ghost btn-sm hidden" id="btnRevertPreset" title="Descartar cambios sin guardar y volver al preset guardado en la GP-200">↺ Revertir</button>
           <button class="btn btn-accent btn-sm" id="btnSavePreset"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
         </div>
@@ -1780,6 +1782,18 @@
         </div>
         <button class="btn btn-ghost btn-sm" id="btnRegenPin" title="Generar un nuevo PIN de 4 dígitos">↻ PIN</button>
       </div>
+      <div class="remote-toggle-row" style="margin-top:-4px;">
+        <div class="dual-switch-group">
+          <label class="switch">
+            <input type="checkbox" id="remoteRequirePinToggle">
+            <span class="slider"></span>
+          </label>
+          <div>
+            <strong>Exigir PIN en Wi-Fi compartido</strong>
+            <div class="hint">Activalo en ensayos, iglesias o bares para que nadie en la misma red pueda tocar tu pedalera sin el PIN de 4 dígitos.</div>
+          </div>
+        </div>
+      </div>
 
       <div class="remote-mode-tabs" id="remoteModeTabs">
         <button type="button" class="mode-pill active" data-rmode="wifi"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg> Wi-Fi / QR</button>
@@ -1944,6 +1958,28 @@
       <div class="ls-confirm-actions">
         <button type="button" class="btn btn-ghost" id="lsConfirmCancel">Cancelar</button>
         <button type="button" class="btn ls-confirm-ok" id="lsConfirmOk">Eliminar preset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BANK LEVEL MIXER MODAL (A/B/C/D VOLUME BALANCING) -->
+  <div class="modal-backdrop hidden" id="bankMixerModal">
+    <div class="modal-card glass-card" style="max-width:680px;width:94vw;">
+      <div class="card-head">
+        <div>
+          <h2>Nivelador de Volumen · <span id="bankMixerTitle">BANCO 01</span></h2>
+          <div class="subtitle">Emparejá el volumen de los 4 presets del banco al instante (tocá ▶ para escuchar cada uno).</div>
+        </div>
+        <div class="row-gap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnBankMixerPrev">◀</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnBankMixerNext">▶</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCloseBankMixer">✕</button>
+        </div>
+      </div>
+      <div id="bankMixerGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px;"></div>
+      <div class="row-gap" style="justify-content:flex-end;margin-top:14px;">
+        <span class="hint" id="bankMixerHint" style="margin-right:auto;">Cada fader ajusta el volumen de salida (0–100) del preset.</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btnBankMixerSaveAll">Guardar cambios del banco</button>
       </div>
     </div>
   </div>

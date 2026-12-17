@@ -242,15 +242,20 @@ class Handler(BaseHTTPRequestHandler):
         return is_local_client(self._client_ip())
 
     def _check_remote_access(self, path: str, qs: dict) -> bool:
-        """Localhost has full access; LAN/Hotspot clients are blocked from flasher/hotspot admin endpoints."""
+        """Localhost has full access; LAN/Hotspot clients are blocked from admin endpoints and optionally PIN-checked."""
         if self._is_local():
             return True
         if not REMOTE.enabled:
             self._send_json({"error": "Control Móvil Wi-Fi desactivado en el editor de PC."}, 403)
             return False
-        if path.startswith("/api/firmware/flasher") or path.startswith("/api/remote/hotspot") or path == "/api/remote/toggle":
+        if path.startswith("/api/firmware/flasher") or path.startswith("/api/remote/hotspot") or path in ("/api/remote/toggle", "/api/remote/config"):
             self._send_json({"error": "Esta acción solo está permitida desde la PC local."}, 403)
             return False
+        if REMOTE.require_pin and path.startswith("/api/") and path not in ("/api/health", "/api/remote/auth", "/api/mobile/version"):
+            cand = (self.headers.get("X-GP200-Pin") or (qs.get("pin", [""])[0] if qs else "")).strip()
+            if not REMOTE.verify_pin(cand):
+                self._send_json({"error": "PIN Wi-Fi requerido o incorrecto.", "pinRequired": True}, 401)
+                return False
         return True
 
     def do_GET(self):
@@ -542,6 +547,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/preset/export":
                 fname, data = DEVICE.export_active_prst()
                 return self._send_bytes(data, "application/octet-stream", filename=fname)
+            if path == "/api/preset/export-pack":
+                fname, data = DEVICE.export_preset_pack()
+                return self._send_bytes(data, "application/zip", filename=fname)
+            if path == "/api/bank/levels":
+                b_raw = qs.get("bank", [None])[0]
+                bank_idx = int(b_raw) if (b_raw is not None and str(b_raw).strip() != "") else None
+                return self._send_json(DEVICE.get_bank_levels(bank_idx))
             if path == "/api/firmware/local":
                 return self._send_json(fw.list_local_firmware())
             if path == "/api/firmware/flasher/status":
@@ -667,6 +679,7 @@ class Handler(BaseHTTPRequestHandler):
                     REMOTE.set_config(
                         enabled=body.get("enabled"),
                         regenerate_pin=bool(body.get("regeneratePin", False)),
+                        require_pin=body.get("requirePin"),
                     )
                 )
             if path == "/api/remote/hotspot/start":
@@ -968,6 +981,58 @@ class Handler(BaseHTTPRequestHandler):
                 with open(dest, "wb") as f:
                     f.write(raw)
                 return self._send_json({"ok": True, "filename": safe_st, "dir": SNAPTONE_LIB_DIR, "size": len(raw)})
+            if path == "/api/bank/level":
+                return self._send_json(
+                    DEVICE.set_bank_level(
+                        int(body["slot"]),
+                        int(body["volume"]),
+                        save=bool(body.get("save", False)),
+                    )
+                )
+            if path == "/api/preset/import-pack":
+                import io
+                import zipfile
+
+                raw_zip = base64.b64decode(body["contentBase64"])
+                if len(raw_zip) > 12 * 1024 * 1024:
+                    raise ValueError("Pack demasiado grande (máx 12 MB).")
+                prst_saved = None
+                scene_saved = None
+                prst_bytes = None
+                scene_bytes = None
+                with zipfile.ZipFile(io.BytesIO(raw_zip), "r") as zf:
+                    for info in zf.infolist():
+                        if info.is_dir() or info.file_size > 6 * 1024 * 1024:
+                            continue
+                        base_n = os.path.basename(info.filename.replace("\\", "/")).strip()
+                        if not base_n or base_n.startswith("."):
+                            continue
+                        low = base_n.lower()
+                        if low.endswith(".prst") and prst_bytes is None:
+                            prst_bytes = zf.read(info.filename)
+                            os.makedirs(OFFLINE_DIR, exist_ok=True)
+                            dest_p = self._safe_join(OFFLINE_DIR, base_n)
+                            if dest_p:
+                                with open(dest_p, "wb") as pf:
+                                    pf.write(prst_bytes)
+                                prst_saved = base_n
+                        elif low.endswith(".gpscene") and scene_bytes is None:
+                            scene_bytes = zf.read(info.filename)
+                            os.makedirs(SCENES_DIR, exist_ok=True)
+                            dest_s = self._safe_join(SCENES_DIR, base_n)
+                            if dest_s:
+                                with open(dest_s, "wb") as sf:
+                                    sf.write(scene_bytes)
+                                scene_saved = base_n
+                if not prst_saved and not scene_saved:
+                    raise ValueError("El archivo ZIP no contiene ningún .prst ni .gpscene válido.")
+                out_res = {"ok": True, "presetFile": prst_saved, "sceneFile": scene_saved}
+                if prst_saved and bool(body.get("openNow", False)):
+                    try:
+                        out_res["state"] = DEVICE.enter_offline(mode="open", filename=prst_saved)
+                    except Exception:
+                        pass
+                return self._send_json(out_res)
             if path == "/api/scenes/library/save":
                 raw = base64.b64decode(body["contentBase64"])
                 safe_sc = os.path.basename(str(body.get("filename") or "scenes.gpscene")).strip()

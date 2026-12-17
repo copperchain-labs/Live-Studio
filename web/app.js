@@ -5488,8 +5488,21 @@ function drawIrCurveSvg(curve) {
 /* ==================== UNDO / REDO, A/B COMPARE, AUTO-SYNC & TAP TEMPO ==================== */
 function capturePresetDiffState(p) {
   if (!p) return null;
+  const dc = state.device?.dualChain;
   return {
+    name: p.name || "",
+    volume: Number(p.volume ?? 50),
+    tempo: Number(p.tempo ?? 120),
     chain: [...p.chain],
+    dualChain: dc ? {
+      enabled: !!dc.enabled,
+      start: Number(dc.start ?? 0),
+      split: Number(dc.split ?? 0),
+      end: Number(dc.end ?? 0),
+      blend: Number(dc.blend ?? 50),
+      align: Number(dc.align ?? 0),
+      inverted: !!dc.inverted,
+    } : null,
     effects: p.effects.map((e) => ({
       module: e.module,
       family: e.family,
@@ -5542,6 +5555,33 @@ async function applyPresetDiffState(targetSnap) {
   }
   if (JSON.stringify(state.device.preset.chain) !== JSON.stringify(targetSnap.chain)) {
     state.device = await api("/api/chain/order", { method: "POST", body: { order: targetSnap.chain } });
+  }
+  const genChanged =
+    (targetSnap.name != null && state.device.preset.name !== targetSnap.name) ||
+    (targetSnap.volume != null && Number(state.device.preset.volume) !== Number(targetSnap.volume)) ||
+    (targetSnap.tempo != null && Number(state.device.preset.tempo) !== Number(targetSnap.tempo));
+  if (genChanged) {
+    state.device = await api("/api/preset/general", {
+      method: "POST",
+      body: { name: targetSnap.name, volume: targetSnap.volume, tempo: targetSnap.tempo },
+    });
+  }
+  if (targetSnap.dualChain && state.device?.dualChain) {
+    const curDc = state.device.dualChain;
+    const tDc = targetSnap.dualChain;
+    const dcDiff =
+      !!curDc.enabled !== !!tDc.enabled ||
+      Number(curDc.start) !== Number(tDc.start) ||
+      Number(curDc.split) !== Number(tDc.split) ||
+      Number(curDc.end) !== Number(tDc.end) ||
+      Math.abs(Number(curDc.blend ?? 50) - Number(tDc.blend ?? 50)) > 0.1 ||
+      Number(curDc.align ?? 0) !== Number(tDc.align ?? 0) ||
+      !!curDc.inverted !== !!tDc.inverted;
+    if (dcDiff) {
+      try {
+        state.device = await api("/api/chain/dual", { method: "POST", body: tDc });
+      } catch (_) {}
+    }
   }
   rememberSnapshot(state.device);
   renderAll();
@@ -6030,6 +6070,7 @@ function applyRemoteData(r) {
   state.remoteData = r;
   state.remoteEnabled = !!r.enabled;
   $("remoteEnabledToggle").checked = state.remoteEnabled;
+  if ($("remoteRequirePinToggle")) $("remoteRequirePinToggle").checked = !!r.requirePin;
   const activeModes = [];
   if (r.hotspot?.active) activeModes.push(`Hotspot ${r.hotspot.ssid}`);
   else if ((r.interfaces || []).some((x) => x.kind === "wifi")) activeModes.push("Wi-Fi");
@@ -7549,6 +7590,101 @@ function wireEvents() {
       switchTab("nam");
     }
   });
+  /* ---- PC Bank Level Mixer (A/B/C/D Volume Balancing) ---- */
+  let _bankMixIdx = 0;
+  let _bankMixDirty = new Map();
+
+  async function loadBankMixer(bankIdx = null) {
+    const grid = $("bankMixerGrid");
+    if (!grid) return;
+    grid.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:24px;text-align:center;">Leyendo los 4 presets del banco...</div>`;
+    try {
+      const q = bankIdx == null ? "" : `?bank=${bankIdx}`;
+      const res = await api(`/api/bank/levels${q}`);
+      _bankMixIdx = Number(res.bank || 0);
+      _bankMixDirty.clear();
+      if ($("bankMixerTitle")) $("bankMixerTitle").textContent = res.bankLabel || `BANCO ${String(_bankMixIdx + 1).padStart(2, "0")}`;
+      const frag = document.createDocumentFragment();
+      (res.slots || []).forEach((s) => {
+        const card = document.createElement("div");
+        card.className = "glass-card";
+        card.style.cssText = `padding:12px;display:flex;flex-direction:column;gap:10px;align-items:center;border-color:${s.active ? "rgba(227,168,87,0.75)" : "rgba(255,255,255,0.10)"};`;
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;">
+            <strong style="font-family:monospace;color:#e3a857;font-size:13px;">${escHtml(s.position)}</strong>
+            <button type="button" class="btn btn-ghost btn-sm bm-audition" title="Escuchar este preset en vivo">▶</button>
+          </div>
+          <div style="font-size:12px;font-weight:800;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(s.name)}">${escHtml(s.name)}</div>
+          <div class="bm-val" style="font-family:monospace;font-size:22px;font-weight:900;color:#f4c37b;">${s.volume}</div>
+          <input type="range" class="bm-slider" min="0" max="100" step="1" value="${s.volume}" style="width:100%;accent-color:#e3a857;">
+        `;
+        const valEl = card.querySelector(".bm-val");
+        const sl = card.querySelector(".bm-slider");
+        let liveTimer = null;
+        sl.addEventListener("input", () => {
+          const v = Number(sl.value);
+          valEl.textContent = String(v);
+          _bankMixDirty.set(s.slot, v);
+          if (s.slot === state.device?.preset?.index) {
+            clearTimeout(liveTimer);
+            liveTimer = setTimeout(() => {
+              void api("/api/bank/level", { method: "POST", body: { slot: s.slot, volume: v, save: false } }).then((r) => {
+                if (r?.state) { state.device = r.state; $("presetVol").value = v; }
+              }).catch(() => {});
+            }, 55);
+          }
+        });
+        card.querySelector(".bm-audition").addEventListener("click", async () => {
+          try {
+            await selectPresetFast(s.slot);
+            void loadBankMixer(_bankMixIdx);
+          } catch (err) { toast(err.message, "error"); }
+        });
+        frag.appendChild(card);
+      });
+      grid.replaceChildren(frag);
+    } catch (err) {
+      grid.innerHTML = `<div class="hint" style="grid-column:1/-1;color:#f87171;">${escHtml(err.message)}</div>`;
+    }
+  }
+
+  $("btnBankMixer")?.addEventListener("click", () => {
+    if (state.device?.offlineMode) return toast("El Nivelador de Banco requiere la GP-200 conectada (o Modo Demo).", "error");
+    $("bankMixerModal")?.classList.remove("hidden");
+    void loadBankMixer(null);
+  });
+  $("btnCloseBankMixer")?.addEventListener("click", () => $("bankMixerModal")?.classList.add("hidden"));
+  $("bankMixerModal")?.addEventListener("click", (e) => { if (e.target === $("bankMixerModal")) $("bankMixerModal").classList.add("hidden"); });
+  $("btnBankMixerPrev")?.addEventListener("click", () => void loadBankMixer(Math.max(0, _bankMixIdx - 1)));
+  $("btnBankMixerNext")?.addEventListener("click", () => void loadBankMixer(Math.min(63, _bankMixIdx + 1)));
+  $("btnBankMixerSaveAll")?.addEventListener("click", async () => {
+    if (!_bankMixDirty.size) return toast("No hay cambios de volumen pendientes en este banco.");
+    const btn = $("btnBankMixerSaveAll");
+    btn.disabled = true;
+    try {
+      for (const [slot, vol] of _bankMixDirty.entries()) {
+        const r = await api("/api/bank/level", { method: "POST", body: { slot, volume: vol, save: true } });
+        if (r?.state) state.device = r.state;
+      }
+      _bankMixDirty.clear();
+      markLivePresetDirty(false);
+      renderAll();
+      toast("✓ Volúmenes del banco guardados en la GP-200", "ok");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("remoteRequirePinToggle")?.addEventListener("change", async (e) => {
+    try {
+      const st = await api("/api/remote/config", { method: "POST", body: { requirePin: e.target.checked } });
+      if ($("remoteRequirePinToggle")) $("remoteRequirePinToggle").checked = !!st.requirePin;
+      toast(st.requirePin ? "🔒 PIN Wi-Fi obligatorio activado" : "🔓 PIN Wi-Fi desactivado (acceso directo en red local)", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+
   $("btnSavePreset").addEventListener("click", async () => {
     if (state.device?.offlineMode) {
       return saveCurrentOfflinePreset();

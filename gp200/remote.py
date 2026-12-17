@@ -193,9 +193,20 @@ class RemoteManager:
     def pin(self) -> str:
         return str(self.cfg.get("pin", "1234"))
 
-    def set_config(self, enabled: bool | None = None, regenerate_pin: bool = False) -> dict:
+    @property
+    def require_pin(self) -> bool:
+        return bool(self.cfg.get("requirePin", False))
+
+    def set_config(
+        self,
+        enabled: bool | None = None,
+        regenerate_pin: bool = False,
+        require_pin: bool | None = None,
+    ) -> dict:
         if enabled is not None:
             self.cfg["enabled"] = bool(enabled)
+        if require_pin is not None:
+            self.cfg["requirePin"] = bool(require_pin)
         if regenerate_pin:
             self.cfg["pin"] = f"{secrets.randbelow(9000) + 1000}"
         self._save()
@@ -317,6 +328,7 @@ class RemoteManager:
         return {
             "enabled": self.enabled,
             "pin": self.pin,
+            "requirePin": self.require_pin,
             "localIp": ip,
             "port": self.port,
             "mobileUrl": base_url,

@@ -357,6 +357,9 @@ class _WinMmMidiBackend:
         self.h_in = ctypes.c_void_p()
         self.h_out = ctypes.c_void_p()
         self.rx_queue: queue.Queue[bytes] = queue.Queue()
+        self._requeue_q: queue.Queue[int | None] = queue.Queue()
+        self._rx_lock = threading.Lock()
+        self._requeue_thread: threading.Thread | None = None
         self._closed = False
         self._in_hdrs = []
         self._in_bufs = []
@@ -409,7 +412,7 @@ class _WinMmMidiBackend:
         w.midiOutClose.argtypes = [ctypes.c_void_p]
 
     def _on_midi_in(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
-        # MIM_LONGDATA = 0x3C4
+        # MIM_LONGDATA = 0x3C4 — NEVER call midiInAddBuffer inside midiInProc (MSDN deadlock hazard)!
         if self._closed or wmsg != 0x3C4 or not dwparam1:
             return
         try:
@@ -418,11 +421,28 @@ class _WinMmMidiBackend:
             if n > 0 and hdr.lpData:
                 raw = self.ctypes.string_at(hdr.lpData, n)
                 self.rx_queue.put(raw)
-            if not self._closed and self.h_in.value:
-                hdr.dwBytesRecorded = 0
-                self.winmm.midiInAddBuffer(self.h_in, dwparam1, self.ctypes.sizeof(self.MIDIHDR))
+            if not self._closed:
+                self._requeue_q.put(int(dwparam1))
         except Exception:
             pass
+
+    def _requeue_loop(self):
+        while not self._closed:
+            try:
+                ptr = self._requeue_q.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if ptr is None or self._closed:
+                break
+            with self._rx_lock:
+                if self._closed or not self.h_in.value:
+                    break
+                try:
+                    hdr = self.ctypes.cast(ptr, self.ctypes.POINTER(self.MIDIHDR)).contents
+                    hdr.dwBytesRecorded = 0
+                    self.winmm.midiInAddBuffer(self.h_in, ptr, self.ctypes.sizeof(self.MIDIHDR))
+                except Exception:
+                    pass
 
     def open(self) -> str:
         in_idx, out_idx, label = _winmm_find_ports()
@@ -455,6 +475,8 @@ class _WinMmMidiBackend:
                 raise IOError(f"WinMM midiInAddBuffer falló ({_winmm_err_desc(rc_a)})")
             self._in_bufs.append(buf)
             self._in_hdrs.append(hdr)
+        self._requeue_thread = threading.Thread(target=self._requeue_loop, name="winmm-requeue", daemon=True)
+        self._requeue_thread.start()
         self.winmm.midiInStart(self.h_in)
         return label
 
@@ -507,16 +529,24 @@ class _WinMmMidiBackend:
 
     def close(self):
         self._closed = True
-        if self.h_in.value:
-            try:
-                self.winmm.midiInStop(self.h_in)
-                self.winmm.midiInReset(self.h_in)
-                for hdr in self._in_hdrs:
-                    self.winmm.midiInUnprepareHeader(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
-                self.winmm.midiInClose(self.h_in)
-            except Exception:
-                pass
-            self.h_in = self.ctypes.c_void_p()
+        try:
+            self._requeue_q.put(None)
+        except Exception:
+            pass
+        if self._requeue_thread is not None and self._requeue_thread.is_alive():
+            self._requeue_thread.join(timeout=0.25)
+        self._requeue_thread = None
+        with self._rx_lock:
+            if self.h_in.value:
+                try:
+                    self.winmm.midiInStop(self.h_in)
+                    self.winmm.midiInReset(self.h_in)
+                    for hdr in self._in_hdrs:
+                        self.winmm.midiInUnprepareHeader(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+                    self.winmm.midiInClose(self.h_in)
+                except Exception:
+                    pass
+                self.h_in = self.ctypes.c_void_p()
         if self.h_out.value:
             try:
                 self.winmm.midiOutReset(self.h_out)
