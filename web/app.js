@@ -9616,11 +9616,19 @@ window.addEventListener("wheel", (e) => {
 
 connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
 
-/* ==================== UNIFIED SHARE & MULTI-SELECT CENTER (PC) ==================== */
+/* ==================== UNIFIED SHARE & MULTI-SELECT CENTER (PC · HYBRID CONTEXTUAL) ==================== */
 (function initPcShareCenter() {
   const modal = $("pcShareModal");
   if (!modal) return;
-  const sh = { mode: "quick", items: [], selected: new Set(), busy: false };
+  const sh = { scope: "universal", mode: "quick", items: [], selected: new Set(), busy: false };
+  const SCOPE_CFG = {
+    universal: { title: "Centro de Compartir", sub: "Compartí el sonido actual o armá un paquete seleccionando varios elementos.", tabs: ["quick", "presets", "banks", "scenes", "offline", "captures", "irs"], def: "quick" },
+    library:   { title: "Compartir desde Librería", sub: "Tildá los presets, bancos o escenas de tu GP-200 que quieras compartir.", tabs: ["presets", "banks", "scenes"], def: "presets" },
+    offline:   { title: "Compartir Presets Offline", sub: "Seleccioná uno o varios presets offline para exportar juntos.", tabs: ["offline"], def: "offline" },
+    captures:  { title: "Compartir Capturas (NAM & SnapTone)", sub: "Elegí slots NAM de tu GP-200 o archivos locales .nam y .clo.", tabs: ["captures"], def: "captures" },
+    irs:       { title: "Compartir Cabinas User IR (.wav)", sub: "Elegí uno o varios impulsos .wav de tu biblioteca local.", tabs: ["irs"], def: "irs" },
+  };
+  const CHK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   function b64ToBlob(b64, mime) {
     const bin = atob(b64);
@@ -9667,7 +9675,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     const btn = $("pcShareRunBtn");
     if (btn) {
       btn.disabled = sh.busy || n === 0;
-      btn.textContent = n > 0 ? `Compartir / Descargar (${n})` : "Seleccioná al menos 1 elemento";
+      btn.textContent = n > 0 ? `Exportar / Compartir (${n})` : "Seleccioná al menos 1 elemento";
     }
   }
 
@@ -9677,7 +9685,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     const q = ($("pcShareSearch")?.value || "").trim().toLowerCase();
     const visible = sh.items.filter((it) => !q || it.search.includes(q));
     if (!visible.length) {
-      list.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:18px;text-align:center;">No hay elementos disponibles para compartir en esta categoría.</div>`;
+      list.innerHTML = `<div class="hint" style="grid-column:1/-1;padding:24px 12px;text-align:center;">No hay elementos disponibles para compartir en esta carpeta.</div>`;
       updateShareFooter();
       return;
     }
@@ -9685,13 +9693,12 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     visible.forEach((it) => {
       const lbl = document.createElement("label");
       const checked = sh.selected.has(it.key);
-      lbl.style.cssText = `display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${checked ? "var(--accent,#e3a857)" : "var(--s2,rgba(255,255,255,0.1))"};background:${checked ? "rgba(227,168,87,0.12)" : "rgba(255,255,255,0.025)"};cursor:pointer;font-size:12px;user-select:none;`;
-      lbl.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} style="flex-shrink:0;"><div style="min-width:0;flex:1;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(it.title)}</div>${it.sub ? `<div class="hint" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(it.sub)}</div>` : ""}</div>`;
+      lbl.className = "pc-sh-item" + (checked ? " selected" : "");
+      lbl.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""}><span class="pc-sh-chk">${CHK_SVG}</span>${it.tag ? `<span class="pc-sh-tag">${escHtml(it.tag)}</span>` : ""}<div class="pc-sh-meta"><div class="pc-sh-title">${escHtml(it.title)}</div>${it.sub ? `<div class="pc-sh-sub">${escHtml(it.sub)}</div>` : ""}</div>`;
       lbl.querySelector("input").addEventListener("change", (e) => {
         if (e.target.checked) sh.selected.add(it.key);
         else sh.selected.delete(it.key);
-        lbl.style.borderColor = e.target.checked ? "var(--accent,#e3a857)" : "var(--s2,rgba(255,255,255,0.1))";
-        lbl.style.background = e.target.checked ? "rgba(227,168,87,0.12)" : "rgba(255,255,255,0.025)";
+        lbl.classList.toggle("selected", e.target.checked);
         updateShareFooter();
       });
       frag.appendChild(lbl);
@@ -9705,10 +9712,8 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     sh.selected.clear();
     sh.items = [];
     if ($("pcShareSearch")) $("pcShareSearch").value = "";
-    document.querySelectorAll("#pcShareTabs .pc-share-tab").forEach((b) => {
+    document.querySelectorAll("#pcShareTabs .pc-sh-tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.shmode === mode);
-      b.classList.toggle("btn-accent", b.dataset.shmode === mode);
-      b.classList.toggle("btn-ghost", b.dataset.shmode !== mode);
     });
     const isQuick = mode === "quick";
     $("pcShareQuickPane")?.classList.toggle("hidden", !isQuick);
@@ -9718,7 +9723,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       const pos = p ? slotLabel(Number(p.index || 0)) : "01-A";
       const bankNum = p ? Math.floor(Number(p.index || 0) / 4) + 1 : 1;
       if ($("pcShQuickPrstSub")) $("pcShQuickPrstSub").textContent = p ? `${pos} · ${p.name || "Preset"}` : "Archivo .prst individual";
-      if ($("pcShQuickBankSub")) $("pcShQuickBankSub").textContent = `Banco ${String(bankNum).padStart(2, "0")} (${String(bankNum).padStart(2, "0")}-A a ${String(bankNum).padStart(2, "0")}-D + Escenas)`;
+      if ($("pcShQuickBankSub")) $("pcShQuickBankSub").textContent = `Banco ${String(bankNum).padStart(2, "0")} (${String(bankNum).padStart(2, "0")}-A a ${String(bankNum).padStart(2, "0")}-D + escenas)`;
       return;
     }
 
@@ -9727,8 +9732,8 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     const showIncScenes = mode === "presets" || mode === "banks";
     if (optsRow) optsRow.classList.toggle("hidden", !showIncScenes && mode !== "irs");
     if ($("pcShareIncScenes")?.parentElement) $("pcShareIncScenes").parentElement.style.display = showIncScenes ? "inline-flex" : "none";
-    if (noteEl) noteEl.textContent = mode === "irs" ? "Se exportan desde tu biblioteca local .wav (la GP-200 no permite extraer audio IR desde el pedal)." : "";
-    $("pcShareList").innerHTML = `<div class="hint" style="grid-column:1/-1;padding:18px;text-align:center;">Cargando lista...</div>`;
+    if (noteEl) noteEl.textContent = mode === "irs" ? "Se comparten desde tu carpeta ir-library (.wav)." : "";
+    $("pcShareList").innerHTML = `<div class="hint" style="grid-column:1/-1;padding:24px;text-align:center;">Cargando...</div>`;
 
     try {
       const names = state.device?.presetNames || {};
@@ -9736,22 +9741,20 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
         for (let s = 0; s < 256; s++) {
           const pos = slotLabel(s);
           const nm = names[String(s)] || `Preset ${String(s + 1).padStart(3, "0")}`;
-          sh.items.push({ key: `slot:${s}`, slot: s, title: `${pos} · ${nm}`, sub: `Banco ${String(Math.floor(s / 4) + 1).padStart(2, "0")}`, search: `${pos} ${nm} banco ${Math.floor(s / 4) + 1}`.toLowerCase() });
+          sh.items.push({ key: `slot:${s}`, slot: s, tag: pos, title: nm, sub: `Banco ${String(Math.floor(s / 4) + 1).padStart(2, "0")}`, search: `${pos} ${nm} banco ${Math.floor(s / 4) + 1}`.toLowerCase() });
         }
-        const curSlot = Number(state.device?.preset?.index ?? 0);
-        sh.selected.add(`slot:${curSlot}`);
+        sh.selected.add(`slot:${Number(state.device?.preset?.index ?? 0)}`);
       } else if (mode === "banks") {
         for (let b = 0; b < 64; b++) {
-          const bLbl = `Banco ${String(b + 1).padStart(2, "0")}`;
+          const bTag = `B${String(b + 1).padStart(2, "0")}`;
           const preview = [0, 1, 2, 3].map((k) => names[String(b * 4 + k)] || `${String(b + 1).padStart(2, "0")}-${"ABCD"[k]}`).join(" · ");
-          sh.items.push({ key: `bank:${b}`, bank: b, title: bLbl, sub: preview, search: `${bLbl} ${preview}`.toLowerCase() });
+          sh.items.push({ key: `bank:${b}`, bank: b, tag: bTag, title: `Banco ${String(b + 1).padStart(2, "0")}`, sub: preview, search: `banco ${b + 1} ${bTag} ${preview}`.toLowerCase() });
         }
-        const curBank = Math.floor(Number(state.device?.preset?.index ?? 0) / 4);
-        sh.selected.add(`bank:${curBank}`);
+        sh.selected.add(`bank:${Math.floor(Number(state.device?.preset?.index ?? 0) / 4)}`);
       } else if (mode === "offline") {
         const res = await api("/api/offline/list", { timeout: 8000 });
         (res.presets || []).forEach((pr) => {
-          sh.items.push({ key: `off:${pr.filename}`, filename: pr.filename, title: pr.name || pr.filename, sub: pr.filename, search: `${pr.name || ""} ${pr.filename}`.toLowerCase() });
+          sh.items.push({ key: `off:${pr.filename}`, filename: pr.filename, tag: "PRST", title: pr.name || pr.filename, sub: pr.filename, search: `${pr.name || ""} ${pr.filename}`.toLowerCase() });
         });
       } else if (mode === "captures") {
         const [devNams, libNams, libSnap] = await Promise.all([
@@ -9762,18 +9765,18 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
         const devSlots = Array.isArray(devNams) ? devNams : (devNams.slots || []);
         devSlots.filter((s) => s.used && s.name).forEach((s) => {
           const idx = Number(s.index ?? s.slot ?? 0);
-          sh.items.push({ key: `namslot:${idx}`, namSlot: idx, title: `NAM ${String(idx + 1).padStart(2, "0")} · ${s.name}`, sub: "En tu GP-200 (.bin)", search: `nam ${idx + 1} ${s.name} gp200`.toLowerCase() });
+          sh.items.push({ key: `namslot:${idx}`, namSlot: idx, tag: `N${String(idx + 1).padStart(2, "0")}`, title: s.name, sub: "En tu GP-200 (.bin)", search: `nam ${idx + 1} ${s.name} gp200`.toLowerCase() });
         });
         (libNams.files || []).forEach((f) => {
-          sh.items.push({ key: `namfile:${f.filename}`, namFile: f.filename, title: f.suggestedName || f.filename, sub: `Biblioteca .nam (${f.filename})`, search: `${f.filename} ${f.suggestedName || ""} nam`.toLowerCase() });
+          sh.items.push({ key: `namfile:${f.filename}`, namFile: f.filename, tag: "NAM", title: f.suggestedName || f.filename, sub: f.filename, search: `${f.filename} ${f.suggestedName || ""} nam`.toLowerCase() });
         });
         (libSnap.files || []).forEach((f) => {
-          sh.items.push({ key: `stfile:${f.filename}`, stFile: f.filename, title: f.suggestedName || f.filename, sub: `SnapTone (${f.filename})`, search: `${f.filename} ${f.suggestedName || ""} snaptone clo`.toLowerCase() });
+          sh.items.push({ key: `stfile:${f.filename}`, stFile: f.filename, tag: "CLO", title: f.suggestedName || f.filename, sub: `SnapTone · ${f.filename}`, search: `${f.filename} ${f.suggestedName || ""} snaptone clo`.toLowerCase() });
         });
       } else if (mode === "irs") {
         const libIr = await api("/api/ir/library", { timeout: 8000 }).catch(() => ({ files: [] }));
         (libIr.files || []).forEach((f) => {
-          sh.items.push({ key: `irfile:${f.filename}`, irFile: f.filename, title: f.suggestedName || f.filename, sub: `${f.filename} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)`, search: `${f.filename} ${f.suggestedName || ""} ir wav`.toLowerCase() });
+          sh.items.push({ key: `irfile:${f.filename}`, irFile: f.filename, tag: "WAV", title: f.suggestedName || f.filename, sub: `${Math.max(1, Math.round((f.size || 0) / 1024))} KB · ${f.filename}`, search: `${f.filename} ${f.suggestedName || ""} ir wav`.toLowerCase() });
         });
       }
     } catch (err) {
@@ -9782,20 +9785,30 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     renderShareList();
   }
 
-  function openPcShareModal(initialMode = "quick") {
+  function openPcShareModal(scope = "universal") {
+    const cfg = SCOPE_CFG[scope] || SCOPE_CFG.universal;
+    sh.scope = scope;
+    if ($("pcShareTitle")) $("pcShareTitle").textContent = cfg.title;
+    if ($("pcShareSub")) $("pcShareSub").textContent = cfg.sub;
+    const tabsWrap = $("pcShareTabs");
+    const allowed = new Set(cfg.tabs);
+    document.querySelectorAll("#pcShareTabs .pc-sh-tab").forEach((b) => {
+      b.style.display = allowed.has(b.dataset.shmode) ? "" : "none";
+    });
+    if (tabsWrap) tabsWrap.classList.toggle("hidden", cfg.tabs.length <= 1);
     modal.classList.remove("hidden");
-    void setShareMode(initialMode);
+    void setShareMode(cfg.def);
   }
 
-  $("btnEditorShareMenu")?.addEventListener("click", () => openPcShareModal("quick"));
-  $("btnLibShareMulti")?.addEventListener("click", () => openPcShareModal("presets"));
+  $("btnEditorShareMenu")?.addEventListener("click", () => openPcShareModal("universal"));
+  $("btnLibShareMulti")?.addEventListener("click", () => openPcShareModal("library"));
   $("btnOfflineShareMulti")?.addEventListener("click", () => openPcShareModal("offline"));
   $("btnNamShareMulti")?.addEventListener("click", () => openPcShareModal("captures"));
   $("btnIrShareMulti")?.addEventListener("click", () => openPcShareModal("irs"));
   $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
 
-  document.querySelectorAll("#pcShareTabs .pc-share-tab").forEach((b) => {
+  document.querySelectorAll("#pcShareTabs .pc-sh-tab").forEach((b) => {
     b.addEventListener("click", () => void setShareMode(b.dataset.shmode));
   });
   $("pcShareSearch")?.addEventListener("input", renderShareList);
