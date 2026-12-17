@@ -119,8 +119,11 @@ class Handler(BaseHTTPRequestHandler):
     @staticmethod
     def _is_allowed_origin(origin: str) -> bool:
         o = (origin or "").strip()
-        if o == "null" or o.startswith("file://"):
+        # Reject "null" origin (sandboxed external iframes) while keeping local WebView file:// & LAN/localhost
+        if o.startswith("file://"):
             return True
+        if not o or o == "null":
+            return False
         try:
             p = urlparse(o)
             if p.scheme not in ("http", "https"):
@@ -239,11 +242,14 @@ class Handler(BaseHTTPRequestHandler):
         return is_local_client(self._client_ip())
 
     def _check_remote_access(self, path: str, qs: dict) -> bool:
-        """Localhost and LAN/Hotspot mobile clients connect directly without requiring a PIN."""
+        """Localhost has full access; LAN/Hotspot clients are blocked from flasher/hotspot admin endpoints."""
         if self._is_local():
             return True
         if not REMOTE.enabled:
             self._send_json({"error": "Control Móvil Wi-Fi desactivado en el editor de PC."}, 403)
+            return False
+        if path.startswith("/api/firmware/flasher") or path.startswith("/api/remote/hotspot") or path == "/api/remote/toggle":
+            self._send_json({"error": "Esta acción solo está permitida desde la PC local."}, 403)
             return False
         return True
 

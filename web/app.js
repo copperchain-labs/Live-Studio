@@ -390,18 +390,134 @@ function toast(msg, kind = "") {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  let data = {};
-  try { data = await res.json(); } catch (_) { data = { error: `HTTP ${res.status}` }; }
-  if (!res.ok || (data.error && !opts.allowErrorField)) throw new Error(data.error || `HTTP ${res.status}`);
-  if (!path.startsWith("/api/sync/version") && data && typeof data.uiRevision === "number" && data.uiRevision > (state.uiRevision || 0)) {
-    state.uiRevision = data.uiRevision;
+  const timeoutMs = Number(opts.timeout || (path.includes("/upload") || path.includes("/backup") || path.includes("/organize") || path.includes("/firmware") ? 45000 : 22000));
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(path, {
+      headers: { "Content-Type": "application/json" },
+      ...opts,
+      signal: opts.signal || (ctrl ? ctrl.signal : undefined),
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) { data = { error: `HTTP ${res.status}` }; }
+    if (!res.ok || (data.error && !opts.allowErrorField)) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!path.startsWith("/api/sync/version") && data && typeof data.uiRevision === "number" && data.uiRevision > (state.uiRevision || 0)) {
+      state.uiRevision = data.uiRevision;
+    }
+    // Auto-flag live preset dirty on mutating tone endpoints, clear on select/save
+    if ((opts.method || "").toUpperCase() === "POST") {
+      if (
+        path === "/api/effect/param" ||
+        path === "/api/effect/bypass" ||
+        path === "/api/effect/algorithm" ||
+        path === "/api/effect/paste" ||
+        path === "/api/chain/order" ||
+        path === "/api/chain/dual" ||
+        path === "/api/chain/dual-move" ||
+        path === "/api/preset/general"
+      ) {
+        markLivePresetDirty(true);
+      } else if (path === "/api/preset/select" || path === "/api/preset/save") {
+        markLivePresetDirty(false);
+      }
+    }
+    return data;
+  } catch (err) {
+    if (err && err.name === "AbortError") throw new Error("Tiempo de espera agotado comunicando con la GP-200.");
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return data;
+}
+
+let _pcLiveDirty = false;
+function markLivePresetDirty(dirty) {
+  const isOff = !!state.device?.offlineMode;
+  _pcLiveDirty = !!dirty && !isOff && !!state.device?.connected;
+  const revBtn = $("btnRevertPreset");
+  if (revBtn) revBtn.classList.toggle("hidden", !_pcLiveDirty);
+  const saveBtn = $("btnSavePreset");
+  if (saveBtn && !isOff) {
+    const baseTxt = saveBtn.textContent.replace(/^\s*●\s*/, "").trim() || "Guardar en GP-200";
+    saveBtn.innerHTML = `${uiIco("save")} ${_pcLiveDirty ? "● " : ""}${escHtml(baseTxt)}`;
+  }
+}
+
+let _pcMissingDepTargetMod = null;
+let _pcMissingDepSlotKey = "";
+let _pcNamUsedSet = null;
+let _pcIrUsedSet = null;
+let _pcDepCacheAt = 0;
+
+async function refreshMissingDepsCacheIfNeeded() {
+  if (!state.device?.connected || state.device?.offlineMode || state.device?.demoMode) return;
+  if (Date.now() - _pcDepCacheAt < 25000 && _pcNamUsedSet && _pcIrUsedSet) return;
+  _pcDepCacheAt = Date.now();
+  try {
+    const [nams, irs] = await Promise.all([
+      api("/api/nam/slots", { timeout: 6000 }).catch(() => null),
+      api("/api/ir/slots", { timeout: 6000 }).catch(() => null),
+    ]);
+    if (nams && Array.isArray(nams.slots)) {
+      _pcNamUsedSet = new Set(nams.slots.filter((s) => s.used).map((s) => Number(s.index)));
+    }
+    if (irs && Array.isArray(irs.slots)) {
+      _pcIrUsedSet = new Set(irs.slots.filter((s) => s.used).map((s) => Number(s.slot)));
+    }
+    checkMissingNamIrDeps();
+  } catch (_) {}
+}
+
+function checkMissingNamIrDeps() {
+  const banner = $("missingDepsBanner");
+  const txt = $("missingDepsText");
+  if (!banner || !txt) return;
+  const p = state.device?.preset;
+  if (!p || !Array.isArray(p.effects) || !state.device?.connected) {
+    banner.classList.add("hidden");
+    return;
+  }
+  const missing = [];
+  let firstMod = null;
+  p.effects.forEach((ef) => {
+    if (!ef || !ef.enabled) return;
+    // Check NAM (family 11, ordinal 0..31)
+    if (Number(ef.family) === 11 && !ef.isNone && Number(ef.ordinal) >= 0 && Number(ef.ordinal) < 32) {
+      if (_pcNamUsedSet && !_pcNamUsedSet.has(Number(ef.ordinal))) {
+        missing.push(`NAM ${String(Number(ef.ordinal) + 1).padStart(2, "0")} vacío`);
+        if (firstMod === null) firstMod = Number(ef.module);
+      }
+    }
+    // Check User IR (family 5 = CAB; User IR native codes are 0x0A100000..0x0A100013 or named "IR 01" / "User IR 01")
+    if (Number(ef.family) === 5 && !ef.isNone && _pcIrUsedSet) {
+      const efCode = Number(ef.code || ef.nativeCode || 0) >>> 0;
+      let irIdx = -1;
+      if (efCode >= 0x0A100000 && efCode < 0x0A100014) {
+        irIdx = efCode - 0x0A100000;
+      } else {
+        const mIr = String(ef.algorithmName || "").match(/(?:User\s*)?IR\s*0*(\d+)/i);
+        if (mIr) irIdx = Number(mIr[1]) - 1;
+      }
+      if (irIdx >= 0 && irIdx < 20 && !_pcIrUsedSet.has(irIdx)) {
+        missing.push(`User IR ${String(irIdx + 1).padStart(2, "0")} vacío`);
+        if (firstMod === null) firstMod = Number(ef.module);
+      }
+    }
+  });
+  const key = `${p.index}:${missing.join(",")}`;
+  if (!missing.length) {
+    banner.classList.add("hidden");
+    _pcMissingDepTargetMod = null;
+    return;
+  }
+  if (_pcMissingDepSlotKey === key && banner.dataset.dismissed === "1") return;
+  _pcMissingDepSlotKey = key;
+  banner.dataset.dismissed = "0";
+  _pcMissingDepTargetMod = firstMod;
+  txt.textContent = `Este preset referencia ${missing.join(" y ")} en tu GP-200 (puede sonar sin señal hasta elegir otro).`;
+  banner.classList.remove("hidden");
 }
 
 async function saveUrlWithFolderPicker(url, suggestedName, opts = {}) {
@@ -758,7 +874,8 @@ function renderAll() {
   $("btnPrevPreset").disabled = isOff;
   $("btnNextPreset").disabled = isOff;
   $("presetPickerBtn").disabled = isOff;
-  $("btnSavePreset").innerHTML = `${uiIco("save")} ${isOff ? "Guardar Offline (.prst)" : "Guardar en GP-200"}`;
+  $("btnSavePreset").innerHTML = `${uiIco("save")} ${isOff ? "Guardar Offline (.prst)" : (_pcLiveDirty ? "● Guardar en GP-200" : "Guardar en GP-200")}`;
+  if ($("btnRevertPreset")) $("btnRevertPreset").classList.toggle("hidden", isOff || !_pcLiveDirty);
   const isGpSnap = !!d.gpsnap && !isOff;
   const scBar = document.querySelector(".scenes-bar");
   scBar?.classList.toggle("hidden", isOff);
@@ -781,6 +898,8 @@ function renderAll() {
   renderDualChain(d.dualChain, p);
   renderChain(p, d.dualChain);
   renderInspector(p);
+  checkMissingNamIrDeps();
+  void refreshMissingDepsCacheIfNeeded();
   if (typeof libOrg !== "undefined" && libOrg.active) {
     const grid = $("libraryGrid");
     if (grid) {
@@ -5506,7 +5625,8 @@ async function triggerTapTempo() {
 
 let _pollHwInFlight = false;
 async function pollLiveHardwareOnce() {
-  if (_pollHwInFlight || !state.autoSync || document.hidden || state.isDraggingKnob || state.isDraggingBlock || state.dcBusy || state.dcFxDirty || state.device?.offlineMode) return;
+  if (_pollHwInFlight || _paramInFlight || _paramPending.size > 0 || !state.autoSync || document.hidden || state.isDraggingKnob || state.isDraggingBlock || state.dcBusy || state.dcFxDirty || state.device?.offlineMode) return;
+  if (!$("tab-editor")?.classList.contains("active") && !$("tab-library")?.classList.contains("active")) return;
   if (
     ($("patchModal") && !$("patchModal").classList.contains("hidden")) ||
     ($("appearanceModal") && !$("appearanceModal").classList.contains("hidden")) ||
@@ -5516,7 +5636,13 @@ async function pollLiveHardwareOnce() {
   if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") return;
   _pollHwInFlight = true;
   try {
-    const res = await api("/api/poll");
+    const res = await api("/api/poll", { timeout: 4500 });
+    if (res.disconnected) {
+      if (state.device) state.device.connected = false;
+      renderAll();
+      toast("GP-200 desconectada del puerto USB", "error");
+      return;
+    }
     if (res.changed && res.fingerprint && res.state) {
       const slotChanged = state.device?.preset?.index !== res.state.preset?.index;
       if (state.lastPollFp === null && !slotChanged) {
@@ -5525,7 +5651,10 @@ async function pollLiveHardwareOnce() {
       }
       if (res.fingerprint !== state.lastPollFp || slotChanged) {
         state.lastPollFp = res.fingerprint;
-        if (slotChanged) resetToneHistory();
+        if (slotChanged) {
+          resetToneHistory();
+          markLivePresetDirty(false);
+        }
         state.device = res.state;
         rememberSnapshot(res.state);
         renderAll();
@@ -5638,7 +5767,7 @@ function setAutoSync(enabled) {
   clearInterval(state.autoSyncTimer);
   state.autoSyncTimer = null;
   if (state.autoSync) {
-    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 220);
+    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 450);
   }
 }
 
@@ -6113,7 +6242,7 @@ function startStopRemoteSyncLoop(active) {
   // Keep physical GP-200 hardware auto-sync active by default all the time
   if (!state.autoSyncTimer) {
     state.autoSync = true;
-    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 220);
+    state.autoSyncTimer = setInterval(pollLiveHardwareOnce, 450);
   }
 
   // Automatic USB plug-and-play connection watcher (runs immediately on load + every 2.5s when disconnected)
@@ -7396,6 +7525,30 @@ function wireEvents() {
     } catch (err) { toast(err.message, "error"); }
   });
 
+  $("btnRevertPreset")?.addEventListener("click", async () => {
+    if (!state.device || state.device.offlineMode) return;
+    const slot = Number(state.device.preset?.index ?? 0);
+    try {
+      resetToneHistory();
+      state.device = await api("/api/preset/select", { method: "POST", body: { slot } });
+      markLivePresetDirty(false);
+      renderAll();
+      toast(`Revertido al guardado (${slotLabel(slot)})`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnDismissMissingDep")?.addEventListener("click", () => {
+    const b = $("missingDepsBanner");
+    if (b) { b.dataset.dismissed = "1"; b.classList.add("hidden"); }
+  });
+  $("btnFixMissingDep")?.addEventListener("click", () => {
+    if (_pcMissingDepTargetMod != null) {
+      state.selectedModule = _pcMissingDepTargetMod;
+      renderAll();
+      $("inspTitleBtn")?.click();
+    } else {
+      switchTab("nam");
+    }
+  });
   $("btnSavePreset").addEventListener("click", async () => {
     if (state.device?.offlineMode) {
       return saveCurrentOfflinePreset();
@@ -9097,6 +9250,7 @@ window.GP200PC = {
   api,
   toast,
   switchTab,
+  markDirty: (v) => markLivePresetDirty(v),
   selectPreset: (slot) => (typeof state._selectPresetFast === "function" ? state._selectPresetFast(slot) : Promise.resolve()),
   selectScene: async (sceneKey) => {
     const idxMap = { base: -1, A: 0, B: 1, C: 2, D: 3 };

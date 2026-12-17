@@ -68,7 +68,7 @@
     const vals = Array.isArray(ef?.parameters) ? ef.parameters : [];
     return defs
       .map((d, i) => {
-        const idx = d.index != null ? d.index : i;
+        const idx = d.slot != null ? d.slot : (d.index != null ? d.index : i);
         const min = Number(d.min ?? -12);
         const max = Number(d.max ?? 12);
         const val = Number(vals[idx] ?? d.default ?? 0);
@@ -249,7 +249,9 @@
             timer = setTimeout(() => {
               void getAppApi()("/api/effect/param", {
                 method: "POST",
-                body: { module: st.selectedModule, param: p.index, value: v },
+                body: { module: st.selectedModule, slot: p.index, value: v },
+              }).then(() => {
+                if (typeof window.GP200PC?.markDirty === "function") window.GP200PC.markDirty(true);
               }).catch(() => {});
             }, 45);
           });
@@ -580,7 +582,7 @@
         if (e.key === "ArrowUp") mpState.idx = Math.max(0, mpState.idx - cols);
         renderGridItems();
         const m = mpState.filtered[mpState.idx];
-        auditionModel(mpState.modIdx, mpState.famId, m.ordinal ?? mpState.idx, m.code);
+        auditionModel(mpState.modIdx, m.__famId != null ? m.__famId : mpState.famId, m.ordinal ?? mpState.idx, m.nativeCode ?? m.code);
       }
       return;
     }
@@ -1555,7 +1557,7 @@
       try {
         const res = await fetch("/api/app/update-check").then((r) => r.json());
         if (!res || !res.updateAvailable) return;
-        const bar = document.querySelector(".hdr-actions, header .row-gap");
+        const bar = document.querySelector(".top-actions, .hdr-actions, header .row-gap");
         if (!bar || document.getElementById("pcUpdatePill")) return;
         const a = document.createElement("a");
         a.id = "pcUpdatePill";

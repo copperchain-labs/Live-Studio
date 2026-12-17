@@ -992,7 +992,18 @@ class Gp200Device:
             val = struct.pack("<BBHIf", module, param_slot, 0, code, float(value))
             self.midi.write_records([(0, bytes(4)), (5, val)])
             doc.patch_param_local(module, param_slot, float(value))
+            self.last_preset = doc
             self.ui_revision += 1
+            if isinstance(self._last_state_cache, dict):
+                try:
+                    efs = self._last_state_cache.get("preset", {}).get("effects")
+                    if isinstance(efs, list) and 0 <= module < len(efs):
+                        params = efs[module].get("parameters")
+                        if isinstance(params, list) and 0 <= param_slot < len(params):
+                            params[param_slot] = float(value)
+                    self._last_state_cache["uiRevision"] = self.ui_revision
+                except Exception:
+                    pass
             return {"ok": True, "module": module, "slot": param_slot, "value": float(value), "uiRevision": self.ui_revision}
 
     def set_algorithm(self, module: int, family: int, ordinal: int, native_code: int | None = None) -> dict:
@@ -4029,6 +4040,12 @@ class Gp200Device:
                 return {"changed": True, "fingerprint": fp, "state": payload}
             return {"changed": False, "fingerprint": fp}
         except Exception as e:
+            err_l = str(e).lower()
+            if (not self.midi.is_open) or any(
+                k in err_l for k in ("desconect", "cerrad", "no such device", "broken pipe", "timeout escribiendo", "enodev")
+            ):
+                self.connected = False
+                return {"changed": True, "connected": False, "disconnected": True, "error": str(e)}
             return {"changed": False, "error": str(e)}
         finally:
             self.midi.lock.release()
@@ -4282,12 +4299,13 @@ class Gp200Device:
         gpsnap_raw: bytes | None = None
         if include_scenes and self.supports(16) and self.supports(32):
             try:
-                # Fast pre-check via scene mailbox before reading full 4144B snapshot
+                # Select target slot FIRST so MX42 mailbox & snapshot correspond to `slot` (not the previously active slot!)
+                self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
+                self._wait_idle()
                 vol_code = doc.get_effect(10)["code"]
                 mb_code = self._scene_mailbox(slot, vol_code, 0)
-                if mb_code != 0:
-                    self.midi.write_records([(0x1008, struct.pack("<HH", 0, slot))])
-                    self._wait_idle()
+                # In MX42: 0..3 = Scene A..D, 5 = BASE, 4 = Scenes OFF
+                if mb_code != 4:
                     raw_snap, _ = self._read_full_scene_snapshot_bytes()
                     presence = struct.unpack_from("<I", raw_snap, 24)[0] if len(raw_snap) >= 28 else 0
                     if presence != 0:
@@ -4589,6 +4607,11 @@ class Gp200Device:
                 patched = bytearray(snap)
                 for k in range(4):
                     patched[160 + k * 664 : 160 + (k + 1) * 664] = new_chunks[k]
+                # Remap presence bitmask (offset 24, bits 0..3) so moved/copied scenes stay marked present in firmware!
+                pres_bits = [(presence >> k) & 1 for k in range(4)]
+                new_pres_bits = _reorder_list(pres_bits)
+                new_presence = (presence & ~0xF) | sum((b << k) for k, b in enumerate(new_pres_bits))
+                struct.pack_into("<I", patched, 24, new_presence)
                 cur_active = struct.unpack_from("<I", snap, 28)[0]
                 new_active = _remap_active(cur_active)
                 struct.pack_into("<I", patched, 28, new_active)

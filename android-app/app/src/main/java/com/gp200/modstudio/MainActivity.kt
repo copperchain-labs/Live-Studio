@@ -1203,10 +1203,9 @@ class MainActivity : Activity() {
         tunerSessionId.incrementAndGet()
         tunerRunning = false
         val rec = tunerRecord
-        tunerRecord = null
         if (rec != null) {
+            // Only signal stop() here; worker thread's finally block releases AudioRecord safely after read() exits!
             try { rec.stop() } catch (_: Exception) {}
-            try { rec.release() } catch (_: Exception) {}
         }
     }
 
@@ -1646,7 +1645,7 @@ class MainActivity : Activity() {
                     try { scanPool.shutdownNow() } catch (_: Exception) {}
                 }
 
-                val quoted = JSONObject.quote(found.toString())
+                val quoted = synchronized(seen) { JSONObject.quote(found.toString()) }
                 evalJs("window.__onPcDiscovered && window.__onPcDiscovered($quoted);")
             }
         }
@@ -1912,8 +1911,11 @@ class MainActivity : Activity() {
                     val finalDir = File(filesDir, "www")
                     val oldDir = File(filesDir, "www_old")
                     if (oldDir.exists()) oldDir.deleteRecursively()
-                    if (finalDir.exists()) finalDir.renameTo(oldDir)
-                    newDir.renameTo(finalDir)
+                    val movedOld = if (finalDir.exists()) finalDir.renameTo(oldDir) else false
+                    if (!newDir.renameTo(finalDir)) {
+                        if (movedOld && oldDir.exists()) oldDir.renameTo(finalDir)
+                        throw IllegalStateException("No se pudo activar el directorio OTA.")
+                    }
                     if (oldDir.exists()) oldDir.deleteRecursively()
 
                     getSharedPreferences("gp200_ota", Context.MODE_PRIVATE).edit()
@@ -2054,8 +2056,11 @@ class MainActivity : Activity() {
                     val finalDir = File(filesDir, "www")
                     val oldDir = File(filesDir, "www_old")
                     if (oldDir.exists()) oldDir.deleteRecursively()
-                    if (finalDir.exists()) finalDir.renameTo(oldDir)
-                    newDir.renameTo(finalDir)
+                    val movedOld = if (finalDir.exists()) finalDir.renameTo(oldDir) else false
+                    if (!newDir.renameTo(finalDir)) {
+                        if (movedOld && oldDir.exists()) oldDir.renameTo(finalDir)
+                        throw IllegalStateException("No se pudo activar el directorio OTA.")
+                    }
                     if (oldDir.exists()) oldDir.deleteRecursively()
 
                     getSharedPreferences("gp200_ota", Context.MODE_PRIVATE).edit()
@@ -2221,10 +2226,14 @@ class MainActivity : Activity() {
             ioPool.execute {
                 var conn: HttpURLConnection? = null
                 try {
+                    val isSlowOp = urlStr.contains("/upload") || urlStr.contains("/backup") ||
+                        urlStr.contains("/organize") || urlStr.contains("/undo") ||
+                        urlStr.contains("/drum/bank") || urlStr.contains("/rename") ||
+                        urlStr.contains("/save") || urlStr.contains("/firmware")
                     conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                         requestMethod = method
-                        connectTimeout = 5000
-                        readTimeout = 10000
+                        connectTimeout = 6000
+                        readTimeout = if (isSlowOp) 45000 else 18000
                         setRequestProperty("Content-Type", "application/json")
                         if (pin.isNotBlank()) setRequestProperty("X-GP200-Pin", pin)
                         if (method == "POST") {

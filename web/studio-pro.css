@@ -3996,6 +3996,12 @@ body.light-theme .lib-org-tag { color: #a45b12; }
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)) !important;
   gap: 12px !important;
 }
+#tab-library .library-grid.hidden,
+#tab-library .library-grid.org-banks-mode.hidden,
+#tab-library .card-head.hidden,
+#tab-library .lib-org-panel.hidden {
+  display: none !important;
+}
 .lib-bank-card {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--s2);

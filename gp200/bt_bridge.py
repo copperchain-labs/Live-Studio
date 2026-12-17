@@ -148,6 +148,7 @@ class BtDiscoveryBridge:
                         {
                             "Role": GLib.Variant("s", "server"),
                             "Name": GLib.Variant("s", "GP-200 Mod Studio"),
+                            "Channel": GLib.Variant("q", 14),
                             "AutoConnect": GLib.Variant("b", True),
                             "RequireAuthentication": GLib.Variant("b", False),
                             "RequireAuthorization": GLib.Variant("b", False),
@@ -174,7 +175,7 @@ class BtDiscoveryBridge:
         pin = str(req_obj.get("pin") or "").strip()
         body = req_obj.get("body")
 
-        if not path.startswith("/api/"):
+        if not path.startswith("/api/") or path.startswith("/api/firmware/flasher") or path.startswith("/api/remote/hotspot") or path == "/api/remote/toggle":
             return {"id": req_id, "status": 403, "data": {"error": "Ruta no permitida por Bluetooth."}}
 
         if not self.remote.enabled:
@@ -188,7 +189,7 @@ class BtDiscoveryBridge:
         headers = {"Content-Type": "application/json", "X-GP200-Pin": pin}
         req = urllib.request.Request(url, data=data_bytes, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=12) as resp:
+            with urllib.request.urlopen(req, timeout=45) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 return {"id": req_id, "status": resp.status, "data": json.loads(raw)}
         except urllib.error.HTTPError as he:

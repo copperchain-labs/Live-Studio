@@ -138,7 +138,20 @@
           </div>
           <button class="btn btn-ghost btn-sm" id="btnPatchSettings" title="CTRL 1-8, EXP 1/2, Quick Knobs y FX Loop"><svg class="ui-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg></button>
           <a class="btn btn-ghost btn-sm" id="btnExportPrst" href="/api/preset/export" download title="Descargar preset .prst"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 19h16"/></svg></a>
+          <button class="btn btn-ghost btn-sm hidden" id="btnRevertPreset" title="Descartar cambios sin guardar y volver al preset guardado en la GP-200">↺ Revertir</button>
           <button class="btn btn-accent btn-sm" id="btnSavePreset"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
+        </div>
+      </div>
+
+      <!-- MISSING NAM / USER IR WARNING BANNER -->
+      <div class="glass-card hidden" id="missingDepsBanner" style="margin-bottom:10px;padding:10px 14px;border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.10);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+          <span style="font-size:15px;">⚠️</span>
+          <span id="missingDepsText" style="font-size:12.5px;font-weight:700;"></span>
+        </div>
+        <div class="row-gap">
+          <button type="button" class="btn btn-accent btn-sm" id="btnFixMissingDep">Elegir reemplazo</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnDismissMissingDep" title="Ocultar aviso">✕</button>
         </div>
       </div>
 

@@ -135,6 +135,28 @@
       opacity: 0.5;
     }
     .sm-btn.active .sm-dot { opacity: 1; background: var(--accent, var(--ok)); }
+    .p-save-mini.is-dirty {
+      border-color: #f59e0b !important;
+      color: #fde68a !important;
+      background: rgba(245, 158, 11, 0.22) !important;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+    }
+    .m-gig-lock-btn.locked {
+      background: linear-gradient(145deg, #e3a857, #b46924) !important;
+      border-color: #fde68a !important;
+      color: #120d06 !important;
+      font-weight: 900;
+    }
+    .m-gig-overlay.stage-locked #mBtnGigClose {
+      opacity: 0.32;
+      pointer-events: none;
+    }
+    .m-missing-dep-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px; border-radius: 14px; margin-bottom: 8px;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45);
+      font-size: 11.5px; font-weight: 700; color: var(--fg);
+    }
     .scenes-row.scenes-off #mScBase { opacity: 0.52; }
     .sc-btn.preset-active {
       background: linear-gradient(145deg, #38bdf8, #0284c7) !important;
@@ -2614,6 +2636,11 @@
       transition: transform 80ms ease, border-color 110ms ease, background 110ms ease, opacity 110ms ease;
     }
     .m-gig-stomp:active { transform: scale(0.95); }
+    .m-gig-stomp.pressing {
+      transform: scale(0.94);
+      border-color: rgba(253, 230, 138, 0.9);
+      box-shadow: 0 0 20px rgba(227, 168, 87, 0.35);
+    }
     .m-gig-stomp.on {
       opacity: 1;
       border: 1.5px solid rgba(227, 168, 87, 0.74);
@@ -2669,6 +2696,252 @@
       border-color: #a7f3d0 !important;
       color: #052113 !important;
       box-shadow: 0 0 20px rgba(61, 220, 132, 0.45);
+    }
+
+    /* Gig View Quick Block Params Sheet (Long-press any stomp pad) */
+    .m-gig-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10010;
+      background: rgba(4, 6, 11, 0.72);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    .m-gig-sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 78dvh;
+      background: linear-gradient(180deg, #161923 0%, #0d0f16 100%);
+      border-top: 1.5px solid rgba(227, 168, 87, 0.48);
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px 22px 0 0;
+      padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.65);
+      animation: gigSheetUp 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.light-mode .m-gig-sheet {
+      background: linear-gradient(180deg, #fffdf9 0%, #f5efe4 100%);
+      border-top-color: rgba(180, 105, 36, 0.55);
+      color: #1c1712;
+    }
+    @keyframes gigSheetUp {
+      from { transform: translateY(28px); opacity: 0.2; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .m-gig-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    body.light-mode .m-gig-sheet-head { border-bottom-color: rgba(110, 92, 68, 0.16); }
+    .m-gig-sheet-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .m-gig-sheet-fam {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: rgba(227, 168, 87, 0.18);
+      border: 1px solid rgba(227, 168, 87, 0.45);
+      color: #f4c37b;
+      flex-shrink: 0;
+    }
+    body.light-mode .m-gig-sheet-fam { color: #8c4d14; }
+    .m-gig-sheet-title strong {
+      font-size: 16px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .m-gig-sheet-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .m-gig-sheet-onoff {
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(226, 232, 240, 0.65);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .m-gig-sheet-onoff.on {
+      background: rgba(61, 220, 132, 0.18);
+      border-color: #3ddc84;
+      color: #6ee7b7;
+    }
+    body.light-mode .m-gig-sheet-onoff.on { color: #065f46; }
+    .m-gig-sheet-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--fg);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .m-gig-sheet-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      padding-right: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .m-gig-param-row {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    body.light-mode .m-gig-param-row {
+      background: rgba(110, 92, 68, 0.06);
+      border-color: rgba(110, 92, 68, 0.14);
+    }
+    .m-gig-param-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .m-gig-param-name {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .m-gig-param-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .m-gig-param-val {
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+      font-weight: 900;
+      color: #e3a857;
+    }
+    body.light-mode .m-gig-param-val { color: #9a5313; }
+    .m-gig-param-rst {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .m-gig-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      touch-action: pan-y;
+    }
+    body.light-mode .m-gig-slider { background: rgba(110, 92, 68, 0.22); }
+    .m-gig-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: linear-gradient(145deg, #f4c37b, #b46924);
+      border: 2px solid #fff7e6;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    .m-gig-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .m-gig-pill {
+      flex: 1 1 auto;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .m-gig-pill.active {
+      background: linear-gradient(145deg, #e3a857, #b46924);
+      border-color: #fde68a;
+      color: #120d06;
+    }
+    .m-gig-select {
+      width: 100%;
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid rgba(227, 168, 87, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0 10px;
+    }
+    .m-gig-sheet-foot {
+      display: flex;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .m-gig-sheet-edit {
+      flex: 1;
+      height: 44px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--fg);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .m-gig-sheet-done {
+      min-width: 96px;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 13px;
+      border: none;
+      background: linear-gradient(145deg, #e3a857, #b46924);
+      color: #120d06;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
     }
 
     /* Native mobile app feel: disable accidental text selection everywhere except inputs */
@@ -3475,6 +3748,7 @@
               <span class="p-name" id="mName">Conectando...</span>
             </button>
             <button class="p-nav" id="mNext">▶</button>
+            <button class="p-save-mini hidden" id="mQuickRevertLive" title="Descartar cambios sin guardar y volver al preset guardado">↺</button>
             <button class="p-save-mini" id="mQuickSaveLive" title="Guardar preset en GP-200"><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
           </div>
           <div class="scene-mode-bar" id="mSceneModeBar" role="group" aria-label="Modo Preset o Modo Escenas">
@@ -3502,6 +3776,13 @@
             <button class="btn btn-amber btn-sm" id="mOffQuickSave"><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
             <button class="btn btn-ok btn-sm" id="mOffQuickSync">⬆ PC</button>
           </div>
+        </div>
+
+        <!-- MISSING NAM / USER IR WARNING (ANDROID) -->
+        <div class="m-missing-dep-bar hidden" id="mMissingDepsBanner">
+          <span id="mMissingDepsText" style="flex:1;min-width:0;"></span>
+          <button type="button" class="btn btn-amber btn-sm" id="mBtnFixMissingDep" style="flex-shrink:0;">Cambiar</button>
+          <button type="button" class="btn btn-sm" id="mBtnDismissMissingDep" style="flex-shrink:0;padding:0 8px;">✕</button>
         </div>
 
         <!-- TRUE S-CURVE PEDALBOARD CHAIN (3 ROWS: 4 -> 4 <- 3 · BIG PEDALS, ALL 11 VISIBLE) -->
@@ -4590,7 +4871,10 @@
   <div class="m-gig-overlay hidden" id="mGigOverlay" role="dialog" aria-label="Modo Escenario">
     <div class="m-gig-top">
       <span class="eyebrow" style="letter-spacing:0.14em;color:#e3a857;">MODO ESCENARIO · LIVE STUDIO</span>
-      <button type="button" class="btn btn-sm" id="mBtnGigClose">✕ Salir</button>
+      <div class="row" style="gap:6px;">
+        <button type="button" class="btn btn-sm m-gig-lock-btn" id="mBtnGigLock" title="Bloquear salida y edición accidental en el escenario">🔓</button>
+        <button type="button" class="btn btn-sm" id="mBtnGigClose">✕ Salir</button>
+      </div>
     </div>
     <div class="m-gig-preset-card">
       <button type="button" class="m-gig-nav-btn" id="mGigPrev" aria-label="Preset anterior">◀</button>
@@ -4611,6 +4895,27 @@
     <div class="m-gig-foot">
       <button type="button" class="btn btn-primary" id="mGigTapBtn">TAP · <span id="mGigBpm">120</span> BPM</button>
       <button type="button" class="btn" id="mGigTunerBtn">Afinador</button>
+    </div>
+  </div>
+
+  <!-- QUICK BLOCK PARAMS SHEET (LONG-PRESS ANY STOMP IN GIG VIEW) -->
+  <div class="m-gig-sheet-backdrop hidden" id="mGigParamSheet" role="dialog" aria-label="Parámetros rápidos del bloque">
+    <div class="m-gig-sheet" id="mGigParamCard">
+      <div class="m-gig-sheet-head">
+        <div class="m-gig-sheet-title">
+          <span class="m-gig-sheet-fam" id="mGigParamFam">AMP</span>
+          <strong id="mGigParamAlg">Match OD</strong>
+        </div>
+        <div class="m-gig-sheet-actions">
+          <button type="button" class="m-gig-sheet-onoff" id="mGigParamToggle">ON</button>
+          <button type="button" class="m-gig-sheet-close" id="mGigParamClose" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+      <div class="m-gig-sheet-body" id="mGigParamBody"></div>
+      <div class="m-gig-sheet-foot">
+        <button type="button" class="m-gig-sheet-edit" id="mGigParamOpenEditor">Cambiar modelo en Editor →</button>
+        <button type="button" class="m-gig-sheet-done" id="mGigParamDone">Listo</button>
+      </div>
     </div>
   </div>
 
@@ -5129,13 +5434,15 @@
 
     function updateNativeWifiKeepAlive() {
       if (!HAS_ANDROID || !window.GP200Android?.setWifiKeepAlive) return;
-      const on = M.transport === "wifi" && !!M.baseUrl;
-      try { window.GP200Android.setWifiKeepAlive(on, on ? M.baseUrl : "", on ? (M.pin || "") : ""); } catch (_) {}
+      const url = M.pcUrl || "";
+      const on = M.transport === "wifi" && !!url;
+      try { window.GP200Android.setWifiKeepAlive(on, on ? url : "", on ? (M.pin || "") : ""); } catch (_) {}
     }
 
     let _wifiResumeInFlight = false;
     async function ensureWifiAliveOnResume() {
-      if (_wifiResumeInFlight || M.transport !== "wifi" || !M.baseUrl) return;
+      const url = M.pcUrl || "";
+      if (_wifiResumeInFlight || M.transport !== "wifi" || !url) return;
       _wifiResumeInFlight = true;
       try {
         updateNativeWifiKeepAlive();
@@ -6209,6 +6516,22 @@
         d.preset.effects[m] = hydrateEffect({ ...d.preset.effects[m], module: m, family: Number(body.family), ordinal: Number(body.ordinal), code: body.nativeCode || 0, __forceHydrate: true });
         return buildMobileDemoState();
       }
+      if (path === "/api/effect/paste") {
+        const m = Number(body.module);
+        const cur = d.preset.effects[m] || {};
+        const params = Array.isArray(body.parameters) ? body.parameters.map(Number) : (cur.parameters || new Array(15).fill(0));
+        d.preset.effects[m] = hydrateEffect({
+          ...cur,
+          module: m,
+          family: body.family != null ? Number(body.family) : cur.family,
+          ordinal: body.ordinal != null ? Number(body.ordinal) : cur.ordinal,
+          code: body.nativeCode || body.code || cur.code || 0,
+          enabled: body.enabled != null ? !!body.enabled : !!cur.enabled,
+          parameters: params,
+          __forceHydrate: true,
+        });
+        return buildMobileDemoState();
+      }
       if (path === "/api/chain/order" && Array.isArray(body.order)) { d.preset.chain = body.order.map(Number); return buildMobileDemoState(); }
       if (path === "/api/chain/dual") { Object.assign(d.dualChain, { enabled: !!body.enabled, start: Number(body.start), split: Number(body.split), end: Number(body.end), blend: Number(body.blend), align: Number(body.align || 0), inverted: !!body.inverted }); return buildMobileDemoState(); }
       if (path === "/api/chain/dual-move") { if (Array.isArray(body.order)) d.preset.chain = body.order.map(Number); Object.assign(d.dualChain, { enabled: true, start: Number(body.start), split: Number(body.split), end: Number(body.end), blend: Number(body.blend), align: Number(body.align || 0), inverted: !!body.inverted }); return buildMobileDemoState(); }
@@ -7062,6 +7385,7 @@
         // Row 3 (L -> R): blocks 8, 9, 10 -> OUT
         chainArr.slice(8).forEach((modIdx, i) => { const el = makeChainBlock(modIdx, 8 + i); if (el) r3.appendChild(el); });
       }
+      if (typeof checkMobileMissingNamIrDeps === "function") checkMobileMissingNamIrDeps();
     }
 
     let _gigBypassSeq = 0;
@@ -7074,6 +7398,7 @@
       haptic();
       const next = !ef.enabled;
       ef.enabled = next;
+      if (!isOffline() && typeof setMobileLiveDirty === "function") setMobileLiveDirty(true);
       const gigOpen = Boolean($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden"));
       if (gigOpen) {
         updateGigPadVisual(modIdx, next);
@@ -7566,6 +7891,7 @@
         if (M.offPreset?.effects?.[module]) { M.offPreset.effects[module].parameters[slot] = value; M.offDirty = true; renderHeader(); }
         return;
       }
+      if (typeof setMobileLiveDirty === "function") setMobileLiveDirty(true);
       const k = `${module}:${slot}`;
       clearTimeout(M.timers[k]);
       const run = async () => {
@@ -7677,7 +8003,7 @@
           <div class="m-gear-slot-acts">
             ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">⚡ Usar</button>` : ""}
             ${isPcConnected() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
-            ${isPcConnected() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ Subir aquí</button>` : ""}
+            ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ Subir aquí</button>` : ""}
           </div>
         `;
         card.querySelector('[data-act="use"]')?.addEventListener("click", () => activateLoadedGearInPreset("nam", idx));
@@ -7798,9 +8124,9 @@
           </div>
           <div class="m-gear-slot-acts">
             ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">⚡ Usar</button>` : ""}
-            ${isPcConnected() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
-            ${isPcConnected() && s.used ? `<button type="button" class="btn btn-sm" data-act="clr">✕</button>` : ""}
-            ${isPcConnected() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ .wav</button>` : ""}
+            ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
+            ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="clr">✕</button>` : ""}
+            ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ .wav</button>` : ""}
           </div>
         `;
         card.querySelector('[data-act="use"]')?.addEventListener("click", () => activateLoadedGearInPreset("ir", idx));
@@ -10020,26 +10346,56 @@
       }
 
       let _syncInFlight = false;
+      let _lastUsbPollAt = 0;
       const syncFromPcOnce = async () => {
-        if (_syncInFlight || !isPcConnected() || document.hidden || M.dragging || _gigTunerOn) return;
+        if (_syncInFlight || document.hidden || M.dragging || _gigTunerOn) return;
         if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
-        _syncInFlight = true;
-        try {
-          const s = await api(`/api/sync/version?since=${M.uiRev}`, { timeout: 2500 });
-          if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
-          if (s.changed && s.state) {
-            M.dev = s.state;
-            M.uiRev = s.uiRevision;
-            if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
-              renderGigView();
-            } else {
-              renderChainAndHeader();
-              renderKnobDeck();
+        if (isPcConnected()) {
+          _syncInFlight = true;
+          try {
+            const s = await api(`/api/sync/version?since=${M.uiRev}`, { timeout: 2500 });
+            if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
+            if (s.changed && s.state) {
+              const slotChanged = M.dev?.preset?.index !== s.state.preset?.index;
+              M.dev = s.state;
+              M.uiRev = s.uiRevision;
+              if (slotChanged) setMobileLiveDirty(false);
+              if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+                renderGigView();
+              } else {
+                renderChainAndHeader();
+                renderKnobDeck();
+              }
             }
+          } catch (_) {
+          } finally {
+            _syncInFlight = false;
           }
-        } catch (_) {
-        } finally {
-          _syncInFlight = false;
+        } else if (M.transport === "usb") {
+          // Live USB-C OTG sync (~850ms cadence) so physical GP-200 footswitches mirror directly to Android!
+          const now = Date.now();
+          if (now - _lastUsbPollAt < 850) return;
+          _lastUsbPollAt = now;
+          _syncInFlight = true;
+          try {
+            const r = await api("/api/poll", { timeout: 2400 });
+            if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
+            if (r && r.changed && r.state) {
+              const hydrated = r.state.usbDirect ? hydrateUsbState(r.state) : r.state;
+              const slotChanged = M.dev?.preset?.index !== hydrated.preset?.index;
+              M.dev = hydrated;
+              if (slotChanged) setMobileLiveDirty(false);
+              if ($("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+                renderGigView();
+              } else {
+                renderChainAndHeader();
+                renderKnobDeck();
+              }
+            }
+          } catch (_) {
+          } finally {
+            _syncInFlight = false;
+          }
         }
       };
       // Always-On Atmospheric Glass Mode in Live Studio Android
@@ -10471,10 +10827,108 @@
     $("mOpenPresets").addEventListener("click", () => { $("mPresetDrawer").classList.remove("hidden"); $("mPresetSearch").value = ""; renderPresetDrawer(); });
     $("mCloseDrawer").addEventListener("click", () => $("mPresetDrawer").classList.add("hidden"));
     $("mPresetSearch").addEventListener("input", debounce((e) => renderPresetDrawer(e.target.value), 60));
+    let _mLiveDirty = false;
+    function setMobileLiveDirty(dirty) {
+      _mLiveDirty = !!dirty && !isOffline() && isHardwareLive();
+      $("mQuickSaveLive")?.classList.toggle("is-dirty", _mLiveDirty);
+      $("mQuickRevertLive")?.classList.toggle("hidden", !_mLiveDirty);
+    }
+
+    let _mMissingDepMod = null;
+    let _mMissingDepKey = "";
+    function checkMobileMissingNamIrDeps() {
+      const bar = $("mMissingDepsBanner");
+      const txt = $("mMissingDepsText");
+      if (!bar || !txt) return;
+      const p = activePreset();
+      if (!p || !Array.isArray(p.effects) || !isHardwareLive()) {
+        bar.classList.add("hidden");
+        return;
+      }
+      const namUsed = Array.isArray(M.namSlots) && M.namSlots.length
+        ? new Set(M.namSlots.filter((s) => s.used).map((s) => Number(s.index ?? s.slot)))
+        : null;
+      const irUsed = Array.isArray(M.irSlots) && M.irSlots.length
+        ? new Set(M.irSlots.filter((s) => s.used).map((s) => Number(s.slot ?? s.index)))
+        : null;
+      const missing = [];
+      let firstMod = null;
+      p.effects.forEach((ef) => {
+        if (!ef || !ef.enabled) return;
+        if (Number(ef.family) === 11 && !ef.isNone && Number(ef.ordinal) >= 0 && Number(ef.ordinal) < 32) {
+          if (namUsed && !namUsed.has(Number(ef.ordinal))) {
+            missing.push(`NAM ${String(Number(ef.ordinal) + 1).padStart(2, "0")} vacío`);
+            if (firstMod === null) firstMod = Number(ef.module);
+          }
+        }
+        if (Number(ef.family) === 5 && !ef.isNone && irUsed) {
+          const efCode = Number(ef.code || ef.nativeCode || 0) >>> 0;
+          let idx = -1;
+          if (efCode >= 0x0A100000 && efCode < 0x0A100014) {
+            idx = efCode - 0x0A100000;
+          } else {
+            const mIr = String(ef.algorithmName || "").match(/(?:User\s*)?IR\s*0*(\d+)/i);
+            if (mIr) idx = Number(mIr[1]) - 1;
+          }
+          if (idx >= 0 && idx < 20 && !irUsed.has(idx)) {
+            missing.push(`User IR ${String(idx + 1).padStart(2, "0")} vacío`);
+            if (firstMod === null) firstMod = Number(ef.module);
+          }
+        }
+      });
+      const key = `${p.index}:${missing.join(",")}`;
+      if (!missing.length) {
+        bar.classList.add("hidden");
+        _mMissingDepMod = null;
+        return;
+      }
+      if (_mMissingDepKey === key && bar.dataset.dismissed === "1") return;
+      _mMissingDepKey = key;
+      bar.dataset.dismissed = "0";
+      _mMissingDepMod = firstMod;
+      txt.textContent = `⚠️ ${missing.join(" y ")} en tu GP-200`;
+      bar.classList.remove("hidden");
+    }
+
+    $("mBtnDismissMissingDep")?.addEventListener("click", () => {
+      const b = $("mMissingDepsBanner");
+      if (b) { b.dataset.dismissed = "1"; b.classList.add("hidden"); }
+    });
+    $("mBtnFixMissingDep")?.addEventListener("click", () => {
+      if (_mMissingDepMod != null) {
+        M.selMod = _mMissingDepMod;
+        renderChainAndHeader();
+        renderKnobDeck();
+        $("mAlgoSel")?.click();
+      }
+    });
+
+    $("mQuickRevertLive")?.addEventListener("click", async () => {
+      const p = M.dev?.preset; if (!p || isOffline()) return;
+      haptic();
+      try {
+        M.dev = await api("/api/preset/select", { method: "POST", body: { slot: p.index } });
+        setMobileLiveDirty(false);
+        renderChainAndHeader();
+        renderKnobDeck();
+        toast(`↺ Revertido al guardado (${slotLabel(p.index)})`);
+      } catch (e) { toast(e.message, true); }
+    });
+
     $("mQuickSaveLive").addEventListener("click", async () => {
       const p = M.dev?.preset; if (!p) return;
       haptic();
-      try { M.dev = await api("/api/preset/save", { method: "POST", body: { slot: p.index, name: p.name } }); toast("Guardado en GP-200"); } catch (e) { toast(e.message, true); }
+      const ok = await showMobileConfirm({
+        title: `Guardar en ${slotLabel(p.index)}`,
+        message: `Se sobrescribirá el preset "${p.name || "Mi Preset"}" en la memoria Flash de tu GP-200.`,
+        confirmLabel: "Guardar",
+      });
+      if (!ok) return;
+      try {
+        M.dev = await api("/api/preset/save", { method: "POST", body: { slot: p.index, name: p.name } });
+        setMobileLiveDirty(false);
+        toast("✓ Guardado en GP-200");
+      } catch (e) { toast(e.message, true); }
     });
     $("mBtnModePreset")?.addEventListener("click", async () => {
       haptic();
@@ -10489,7 +10943,34 @@
       try { M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "base" } }); renderChainAndHeader(); renderKnobDeck(); toast("BASE"); } catch (e) { toast(e.message, true); }
     });
     document.querySelectorAll(".sc-btn[data-sc]").forEach((b) => {
+      // Short tap: recall scene (or select bank preset in Preset Mode);
+      // Long-press (~550ms) in Scenes Mode: capture current tone into this Scene A-D!
+      let scLpTimer = null;
+      let scSuppressUntil = 0;
+      const cancelScLp = () => { if (scLpTimer) { clearTimeout(scLpTimer); scLpTimer = null; } };
+      b.addEventListener("pointerdown", () => {
+        if (!M.dev?.scenes?.enabled || isOffline()) return;
+        cancelScLp();
+        const idx = Number(b.dataset.sc);
+        scLpTimer = setTimeout(async () => {
+          scLpTimer = null;
+          scSuppressUntil = Date.now() + 550;
+          haptic();
+          try {
+            M.dev = await api("/api/scenes/action", { method: "POST", body: { action: "capture", scene: idx } });
+            setMobileLiveDirty(true);
+            renderChainAndHeader();
+            renderKnobDeck();
+            toast(`● Escena ${"ABCD"[idx]} capturada · Recordá Guardar en GP-200`);
+          } catch (e) { toast(e.message, true); }
+        }, 550);
+      });
+      b.addEventListener("pointerup", cancelScLp);
+      b.addEventListener("pointercancel", cancelScLp);
+      b.addEventListener("pointerleave", cancelScLp);
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
       b.addEventListener("click", async () => {
+        if (Date.now() < scSuppressUntil) return;
         haptic();
         const idx = Number(b.dataset.sc);
         if (!M.dev?.scenes?.enabled) {
@@ -10497,6 +10978,7 @@
           const targetSlot = Math.max(0, Math.min(255, bankBase + idx));
           try {
             M.dev = await api("/api/preset/select", { method: "POST", body: { slot: targetSlot } });
+            setMobileLiveDirty(false);
             renderChainAndHeader();
             renderKnobDeck();
             toast(`Preset ${slotLabel(targetSlot)}`);
@@ -10629,7 +11111,7 @@
     $("mNamShowEmpty")?.addEventListener("change", () => renderLoadedNamGrid());
     $("mBtnNamLibRefresh")?.addEventListener("click", () => loadMobileNamLibrary());
     $("mBtnNamUploadFile")?.addEventListener("click", () => {
-      if (!isPcConnected()) return toast("Conectate a tu PC con la GP-200 para subir un .nam.", true);
+      if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para subir un .nam.", true);
       $("mNamFileInput")?.click();
     });
     $("mNamFileInput")?.addEventListener("change", async (e) => {
@@ -10656,7 +11138,7 @@
     $("mIrShowEmpty")?.addEventListener("change", () => renderLoadedIrGrid());
     $("mBtnIrLibRefresh")?.addEventListener("click", () => loadMobileIrLibrary());
     $("mBtnIrUploadFile")?.addEventListener("click", () => {
-      if (!isPcConnected()) return toast("Conectate a tu PC con la GP-200 para subir un IR .wav.", true);
+      if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para subir un IR .wav.", true);
       M._pendingIrSlot = null;
       $("mIrFileInput")?.click();
     });
@@ -11564,10 +12046,19 @@
       }
       for (const sEf of changed) {
         try {
-          M.dev = await api("/api/effect/snapshot", {
+          const updated = await api("/api/effect/paste", {
             method: "POST",
-            body: { module: sEf.module, family: sEf.family, ordinal: sEf.ordinal, enabled: sEf.enabled, parameters: sEf.parameters },
+            body: {
+              module: sEf.module,
+              family: sEf.family,
+              ordinal: sEf.ordinal,
+              nativeCode: sEf.code || 0,
+              code: sEf.code || 0,
+              enabled: sEf.enabled,
+              parameters: sEf.parameters,
+            },
           });
+          if (updated && updated.preset) M.dev = updated;
         } catch (_) {}
       }
       renderAll();
@@ -11580,7 +12071,7 @@
       $(id)?.addEventListener("pointerdown", mPushUndoSnap, { passive: true });
     });
     $("mKnobsGrid")?.addEventListener("pointerdown", (e) => {
-      if (e.target && e.target.closest(".knob-card, input, button")) mPushUndoSnap();
+      if (e.target && e.target.closest(".kcell, .knob-card, input, button")) mPushUndoSnap();
     }, { passive: true });
 
     $("mBtnUndo")?.addEventListener("click", async () => {
@@ -11622,6 +12113,25 @@
     /* ==================== FULLSCREEN GIG VIEW (MODO ESCENARIO · 60FPS) ==================== */
     let _gigTunerOn = false;
     let _gigSceneBusy = false;
+    let _gigStageLocked = false;
+
+    function updateGigLockUi() {
+      const ov = $("mGigOverlay");
+      const btn = $("mBtnGigLock");
+      if (ov) ov.classList.toggle("stage-locked", _gigStageLocked);
+      if (btn) {
+        btn.classList.toggle("locked", _gigStageLocked);
+        btn.textContent = _gigStageLocked ? "🔒" : "🔓";
+        btn.title = _gigStageLocked ? "Escenario bloqueado · Tocá para desbloquear" : "Bloquear salida y edición accidental";
+      }
+    }
+    $("mBtnGigLock")?.addEventListener("click", () => {
+      _gigStageLocked = !_gigStageLocked;
+      if (_gigStageLocked) closeGigParamSheet();
+      updateGigLockUi();
+      haptic();
+      toast(_gigStageLocked ? "🔒 Escenario bloqueado (toques accidentales desactivados)" : "🔓 Escenario desbloqueado");
+    });
 
     function updateGigTunerBtnUi() {
       const btn = $("mGigTunerBtn");
@@ -11648,6 +12158,7 @@
     }
 
     function closeGigView() {
+      closeGigParamSheet();
       $("mGigOverlay")?.classList.add("hidden");
       if (_gigTunerOn) {
         _gigTunerOn = false;
@@ -11673,7 +12184,7 @@
       // - In MODO PRESET (or Stock firmware): PRESET/Bank + Presets A/B/C/D del banco actual (celeste)
       const scBar = $("mGigScenes");
       const sc = !isOffline() ? M.dev?.scenes : null;
-      const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+      const prof = (typeof getMobileFwProfile === "function") ? getMobileFwProfile() : "auto";
       const scenesSupported = !isOffline() && prof !== "stock" && !!(sc && sc.supported !== false);
       const scenesOn = scenesSupported && !!sc.enabled;
       const curSlot = Number(p.index ?? 0);
@@ -11752,7 +12263,39 @@
               <strong class="m-gig-fam">FX</strong>
               <span class="m-gig-alg">—</span>
             `;
-            btn.addEventListener("click", () => toggleModuleBypass(modIdx));
+            // Short tap toggles bypass (0ms); long-press (~400ms) opens quick parameter sheet!
+            let lpTimer = null;
+            let lpSx = 0, lpSy = 0;
+            const cancelLp = () => {
+              if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+              btn.classList.remove("pressing");
+            };
+            btn.addEventListener("pointerdown", (e) => {
+              if (e.button && e.button !== 0) return;
+              if (_gigStageLocked) return;
+              lpSx = e.clientX;
+              lpSy = e.clientY;
+              cancelLp();
+              btn.classList.add("pressing");
+              lpTimer = setTimeout(() => {
+                lpTimer = null;
+                btn.classList.remove("pressing");
+                _gigSuppressClickUntil = Date.now() + 550;
+                haptic();
+                openGigParamSheet(modIdx);
+              }, 400);
+            });
+            btn.addEventListener("pointermove", (e) => {
+              if (lpTimer && Math.hypot(e.clientX - lpSx, e.clientY - lpSy) > 12) cancelLp();
+            });
+            btn.addEventListener("pointerup", cancelLp);
+            btn.addEventListener("pointercancel", cancelLp);
+            btn.addEventListener("pointerleave", cancelLp);
+            btn.addEventListener("contextmenu", (e) => e.preventDefault());
+            btn.addEventListener("click", () => {
+              if (Date.now() < _gigSuppressClickUntil) return;
+              toggleModuleBypass(modIdx);
+            });
             frag.appendChild(btn);
           });
           grid.replaceChildren(frag);
@@ -11768,8 +12311,169 @@
           const algEl = btn.querySelector(".m-gig-alg");
           if (algEl) algEl.textContent = ef.algorithmName || "—";
         });
+        if (_gigParamMod != null && !$("mGigParamSheet")?.classList.contains("hidden")) {
+          syncGigParamSheetHeader();
+        }
       }
     }
+
+    let _gigParamMod = null;
+    let _gigSuppressClickUntil = 0;
+
+    function syncGigParamSheetHeader() {
+      if (_gigParamMod == null) return;
+      const p = activePreset();
+      const ef = p?.effects?.[_gigParamMod];
+      if (!ef) return;
+      if ($("mGigParamFam")) $("mGigParamFam").textContent = ef.familyName || "FX";
+      if ($("mGigParamAlg")) $("mGigParamAlg").textContent = ef.algorithmName || "—";
+      const tgl = $("mGigParamToggle");
+      if (tgl) {
+        tgl.textContent = ef.enabled ? "● ON" : "○ OFF";
+        tgl.classList.toggle("on", !!ef.enabled);
+      }
+    }
+
+    function openGigParamSheet(modIdx) {
+      const p = activePreset();
+      const ef = p?.effects?.[modIdx];
+      const sheet = $("mGigParamSheet");
+      const body = $("mGigParamBody");
+      if (!ef || !sheet || !body) return;
+      hydrateEffect(ef);
+      _gigParamMod = modIdx;
+      syncGigParamSheetHeader();
+
+      const defs = Array.isArray(ef.paramDefs) ? ef.paramDefs : [];
+      const frag = document.createDocumentFragment();
+      if (!defs.length) {
+        const empty = document.createElement("div");
+        empty.className = "hint";
+        empty.style.padding = "18px 8px";
+        empty.style.textAlign = "center";
+        empty.textContent = "Este bloque no tiene parámetros ajustables (podés elegir otro modelo en el Editor).";
+        frag.appendChild(empty);
+      } else {
+        defs.forEach((pd) => {
+          const row = document.createElement("div");
+          row.className = "m-gig-param-row";
+          const rawVal = Number(ef.parameters?.[pd.slot] ?? pd.default ?? 0);
+
+          if (Array.isArray(pd.menus) && pd.menus.length) {
+            const curOpt = pd.menus.find((m) => Number(m.value) === Math.round(rawVal)) || pd.menus[0];
+            row.innerHTML = `
+              <div class="m-gig-param-top">
+                <span class="m-gig-param-name">${esc(pd.name)}</span>
+                <span class="m-gig-param-val">${esc(curOpt?.name || "—")}</span>
+              </div>
+            `;
+            const valEl = row.querySelector(".m-gig-param-val");
+            if (pd.menus.length <= 4) {
+              const pills = document.createElement("div");
+              pills.className = "m-gig-pills";
+              pd.menus.forEach((opt) => {
+                const pb = document.createElement("button");
+                pb.type = "button";
+                pb.className = "m-gig-pill" + (Number(opt.value) === Number(curOpt?.value) ? " active" : "");
+                pb.textContent = opt.name;
+                pb.addEventListener("click", () => {
+                  const nv = Number(opt.value);
+                  ef.parameters[pd.slot] = nv;
+                  valEl.textContent = opt.name;
+                  pills.querySelectorAll(".m-gig-pill").forEach((x) => x.classList.toggle("active", x === pb));
+                  haptic();
+                  commitParam(ef.module, pd.slot, nv, true);
+                });
+                pills.appendChild(pb);
+              });
+              row.appendChild(pills);
+            } else {
+              const sel = document.createElement("select");
+              sel.className = "m-gig-select";
+              pd.menus.forEach((opt) => {
+                const o = document.createElement("option");
+                o.value = String(opt.value);
+                o.textContent = opt.name;
+                if (Number(opt.value) === Number(curOpt?.value)) o.selected = true;
+                sel.appendChild(o);
+              });
+              sel.addEventListener("change", () => {
+                const nv = Number(sel.value);
+                const opt = pd.menus.find((m) => Number(m.value) === nv);
+                ef.parameters[pd.slot] = nv;
+                valEl.textContent = opt?.name || String(nv);
+                haptic();
+                commitParam(ef.module, pd.slot, nv, true);
+              });
+              row.appendChild(sel);
+            }
+          } else {
+            const min = Number(pd.min), max = Number(pd.max);
+            const step = pd.step > 0 ? Number(pd.step) : (max - min <= 10 ? 0.1 : 1);
+            const dec = step < 1 ? 1 : 0;
+            const fmt = (v) => `${Number(v).toFixed(dec)}${pd.unit ? " " + pd.unit : ""}`;
+            const clamped = Math.max(min, Math.min(max, Number.isFinite(rawVal) ? rawVal : Number(pd.default || min)));
+            row.innerHTML = `
+              <div class="m-gig-param-top">
+                <span class="m-gig-param-name">${esc(pd.name)}</span>
+                <div class="m-gig-param-right">
+                  <span class="m-gig-param-val">${esc(fmt(clamped))}</span>
+                  <button type="button" class="m-gig-param-rst" title="Valor por defecto">↺</button>
+                </div>
+              </div>
+              <input type="range" class="m-gig-slider" min="${min}" max="${max}" step="${step}" value="${clamped}">
+            `;
+            const valEl = row.querySelector(".m-gig-param-val");
+            const slider = row.querySelector(".m-gig-slider");
+            const rstBtn = row.querySelector(".m-gig-param-rst");
+            const applyVal = (nv, immediate) => {
+              const sn = Math.round(Number(nv) / step) * step;
+              const v = Math.max(min, Math.min(max, Number(sn.toFixed(3))));
+              ef.parameters[pd.slot] = v;
+              slider.value = String(v);
+              valEl.textContent = fmt(v);
+              commitParam(ef.module, pd.slot, v, immediate);
+            };
+            slider.addEventListener("pointerdown", () => { M.dragging = true; });
+            slider.addEventListener("input", () => applyVal(slider.value, false));
+            slider.addEventListener("change", () => { M.dragging = false; applyVal(slider.value, true); });
+            slider.addEventListener("pointerup", () => { M.dragging = false; });
+            slider.addEventListener("pointercancel", () => { M.dragging = false; });
+            rstBtn.addEventListener("click", () => { haptic(); applyVal(Number(pd.default ?? min), true); });
+          }
+          frag.appendChild(row);
+        });
+      }
+      body.replaceChildren(frag);
+      body.scrollTop = 0;
+      sheet.classList.remove("hidden");
+    }
+
+    function closeGigParamSheet() {
+      M.dragging = false;
+      _gigParamMod = null;
+      $("mGigParamSheet")?.classList.add("hidden");
+    }
+
+    $("mGigParamClose")?.addEventListener("click", closeGigParamSheet);
+    $("mGigParamDone")?.addEventListener("click", closeGigParamSheet);
+    $("mGigParamSheet")?.addEventListener("click", (e) => {
+      if (e.target === $("mGigParamSheet")) closeGigParamSheet();
+    });
+    $("mGigParamToggle")?.addEventListener("click", () => {
+      if (_gigParamMod == null) return;
+      toggleModuleBypass(_gigParamMod);
+      syncGigParamSheetHeader();
+    });
+    $("mGigParamOpenEditor")?.addEventListener("click", () => {
+      const mod = _gigParamMod;
+      closeGigParamSheet();
+      if (mod != null) {
+        M.selMod = mod;
+        M.armedKnobKey = null;
+      }
+      closeGigView();
+    });
 
     // Coalescing "Last-Wins" sequential queue for Gig View scene/preset switching:
     // Never drops rapid taps, prevents concurrent USB/Wi-Fi scene collisions,
@@ -11843,11 +12547,14 @@
     }
 
     $("mBtnGigView")?.addEventListener("click", openGigView);
-    $("mBtnGigClose")?.addEventListener("click", closeGigView);
+    $("mBtnGigClose")?.addEventListener("click", () => {
+      if (_gigStageLocked) return toast("Desbloqueá el candado 🔒 para salir", true);
+      closeGigView();
+    });
     $("mGigPrev")?.addEventListener("click", () => {
       if (isOffline()) return;
       const cur = Number(M.dev?.preset?.index ?? 0);
-      const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+      const prof = (typeof getMobileFwProfile === "function") ? getMobileFwProfile() : "auto";
       const scenesOn = prof !== "stock" && !!(M.dev?.scenes?.supported !== false && M.dev?.scenes?.enabled);
       const step = scenesOn ? 1 : 4;
       gigSelectPresetSlot(Math.max(0, cur - step));
@@ -11855,13 +12562,13 @@
     $("mGigNext")?.addEventListener("click", () => {
       if (isOffline()) return;
       const cur = Number(M.dev?.preset?.index ?? 0);
-      const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+      const prof = (typeof getMobileFwProfile === "function") ? getMobileFwProfile() : "auto";
       const scenesOn = prof !== "stock" && !!(M.dev?.scenes?.supported !== false && M.dev?.scenes?.enabled);
       const step = scenesOn ? 1 : 4;
       gigSelectPresetSlot(Math.min(255, cur + step));
     });
     $("mGigSlot")?.parentElement?.addEventListener("click", () => {
-      if (isOffline()) return;
+      if (isOffline() || _gigStageLocked) return;
       $("mPresetDrawer")?.classList.remove("hidden");
       if ($("mPresetSearch")) $("mPresetSearch").value = "";
       renderPresetDrawer();
@@ -11896,7 +12603,7 @@
         if (isOffline()) return;
         const g = b.dataset.gsc;
         const sc = M.dev?.scenes;
-        const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
+        const prof = (typeof getMobileFwProfile === "function") ? getMobileFwProfile() : "auto";
         const scenesSupported = prof !== "stock" && !!(sc && sc.supported !== false);
         const scenesOn = scenesSupported && !!sc.enabled;
         haptic();

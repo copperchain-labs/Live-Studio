@@ -171,13 +171,14 @@ class WifiKeepAliveService : Service() {
             if (target.isEmpty()) return@scheduleWithFixedDelay
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL("$target/api/sync/version?since=0").openConnection() as HttpURLConnection).apply {
+                conn = (URL("$target/api/health").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 2500
                     readTimeout = 2500
                     if (pin.isNotEmpty()) setRequestProperty("X-GP200-Pin", pin)
                 }
-                conn.responseCode
+                val code = conn.responseCode
+                (if (code in 200..299) conn.inputStream else conn.errorStream)?.use { it.readBytes() }
             } catch (_: Exception) {
             } finally {
                 try { conn?.disconnect() } catch (_: Exception) {}

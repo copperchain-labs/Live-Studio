@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v1.9.0-10b981?style=for-the-badge" alt="Release v1.9.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_77-f59e0b?style=for-the-badge" alt="Build DEV 77" />
+    <img src="https://img.shields.io/badge/DEV-build_78-f59e0b?style=for-the-badge" alt="Build DEV 78" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -138,6 +138,12 @@ launch_windows.bat   # Windows
 
 ## Historial de cambios
 
+### v1.9.0 · build 78 *(canal `dev`)*
+- **Subida directa de NAM e IRs desde el celular por cable USB-C (sin PC)**: ya podés cargar tus archivos `.nam` (NAM A2 Lite) y User IRs `.wav` directo a la memoria de la GP-200 desde Android conectado por cable OTG, además de renombrar o limpiar slots de User IR.
+- **Edición rápida y Candado en Modo Escenario (Android)**: mantené presionado cualquier bloque de efecto en Modo Escenario para ajustar sus parámetros en vivo sin salir de la pantalla, y activá el candado de escenario para evitar toques accidentales durante un show.
+- **Sincronización en vivo por USB-C, captura de escenas y aviso de cambios sin guardar**: al pisar footswitches en la pedalera conectada por cable, el celular refleja el cambio automáticamente; en Android podés mantener presionado `A / B / C / D` en Modo Escenas para capturar el sonido actual, y tanto en PC como en Android tenés indicador de cambios sin guardar, botón **Revertir**, confirmación antes de sobrescribir la memoria y aviso si un preset usa un NAM o User IR vacío.
+- **Correcciones clave de estabilidad en PC y Android**: solucionados los faders del ecualizador gráfico y el aviso de actualizaciones en PC, el Organizador ahora queda completamente oculto en Nube y Backups, arreglados **Deshacer / Rehacer**, **Comparador A/B** y la conexión Wi-Fi en segundo plano en Android, y corregido el guardado de escenas al mover presets o bancos.
+
 ### v1.9.0 · build 77 *(canal `dev`)*
 - **Cambio de escenas más estable en Modo Escenario**: ahora los toques rápidos entre `BASE` y `A / B / C / D` se procesan en orden sin perder pulsaciones ni volver atrás, con reintento automático si la GP-200 está ocupada.
 - **Modo Preset con botones `A / B / C / D` y flechas en Android**: al cambiar a Modo Preset (en Modo Escenario, en el editor principal y en Firmware Stock), `A / B / C / D` cambian los 4 presets del banco actual y `◀ / ▶` pasan de banco en banco; en Modo Escenas cambian escenas y pasan de preset en preset.
@@ -179,7 +185,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Fix Windows)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v1.9.0** *(build 77)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 78)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)
