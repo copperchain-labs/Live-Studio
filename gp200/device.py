@@ -1930,6 +1930,10 @@ class Gp200Device:
                 code = self._scene_mailbox(doc.index, vol_code, 2)
                 self._wait_idle()
                 if code == 4:
+                    self._scene_cooldown(0.42)
+                    code = self._scene_mailbox(doc.index, vol_code, 2)
+                    self._wait_idle()
+                if code == 4:
                     raise IOError("La GP-200 no confirmó activar Escenas.")
                 doc = self._read_active_doc()
                 self.last_preset = doc
@@ -1956,6 +1960,10 @@ class Gp200Device:
                 code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index)
                 self._wait_idle()
                 if code != scene_index:
+                    self._scene_cooldown(0.38)
+                    code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index)
+                    self._wait_idle()
+                if code != scene_index:
                     raise IOError(f"La GP-200 no confirmó el cambio a Escena {'ABCD'[scene_index]} (status={code}).")
                 doc = self._read_active_doc()
                 self.last_preset = doc
@@ -1976,6 +1984,11 @@ class Gp200Device:
                 if st != 0:
                     raise IOError(f"No se pudo leer revisión de escena (status={st}).")
                 st2, _, _, _, _ = self.midi.mxe_request(2, 5, revision=rev)
+                if st2 == 4:
+                    time.sleep(0.12)
+                    st, rev, _, _, _ = self.midi.mxe_request(2, 0)
+                    if st == 0:
+                        st2, _, _, _, _ = self.midi.mxe_request(2, 5, revision=rev)
                 if st2 == 6:
                     # Firmware returns status=6 when no BASE snapshot is stored yet for this preset topology;
                     # fall back gracefully by toggling off/on scenes so user returns cleanly to BASE!

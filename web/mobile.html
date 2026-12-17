@@ -2598,84 +2598,59 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      min-height: 92px;
-      padding: 10px 8px 11px;
+      justify-content: center;
+      gap: 7px;
+      min-height: 112px;
+      padding: 12px 8px;
       border-radius: 18px;
       border: 1.5px solid rgba(255, 255, 255, 0.09);
-      background: #12151e;
-      color: rgba(226, 232, 240, 0.50);
-      opacity: 0.56;
+      background: #141722;
+      color: rgba(226, 232, 240, 0.48);
+      opacity: 0.72;
       cursor: pointer;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
       transition: transform 80ms ease, border-color 110ms ease, background 110ms ease, opacity 110ms ease;
     }
-    .m-gig-stomp:active { transform: scale(0.94); }
+    .m-gig-stomp:active { transform: scale(0.95); }
     .m-gig-stomp.on {
       opacity: 1;
-      border: 2px solid #3ddc84;
-      background: linear-gradient(165deg, rgba(61, 220, 132, 0.22) 0%, rgba(227, 168, 87, 0.14) 55%, #151b26 100%);
-      color: #ffffff;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 20px rgba(61, 220, 132, 0.24);
+      border: 1.5px solid rgba(227, 168, 87, 0.74);
+      background: linear-gradient(155deg, rgba(227, 168, 87, 0.24) 0%, rgba(168, 106, 38, 0.11) 50%, #14161f 100%);
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.16), 0 6px 18px rgba(0, 0, 0, 0.34);
     }
     body.light-mode .m-gig-stomp {
-      background: rgba(255, 252, 246, 0.72);
-      border-color: rgba(110, 92, 68, 0.20);
-      color: rgba(45, 36, 28, 0.55);
-      opacity: 0.62;
+      background: rgba(255, 252, 246, 0.78);
+      border-color: rgba(110, 92, 68, 0.18);
+      color: rgba(45, 36, 28, 0.52);
+      opacity: 0.76;
     }
     body.light-mode .m-gig-stomp.on {
       opacity: 1;
-      background: linear-gradient(165deg, rgba(209, 250, 229, 0.92) 0%, rgba(254, 243, 199, 0.88) 100%);
-      border: 2px solid #10b981;
+      background: linear-gradient(155deg, rgba(254, 243, 199, 0.92) 0%, rgba(255, 250, 240, 0.96) 100%);
+      border: 1.5px solid rgba(180, 105, 36, 0.78);
       color: #14110d;
-      box-shadow: 0 5px 16px rgba(16, 185, 129, 0.22);
-    }
-    .m-gig-stomp-top {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
+      box-shadow: 0 5px 16px rgba(180, 105, 36, 0.16);
     }
     .m-gig-led {
       width: 11px;
       height: 11px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.18);
       flex-shrink: 0;
+      margin-bottom: 1px;
+    }
+    body.light-mode .m-gig-led {
+      background: rgba(90, 72, 52, 0.22);
     }
     .m-gig-stomp.on .m-gig-led {
       background: #3ddc84;
-      box-shadow: 0 0 12px #3ddc84, 0 0 4px #ffffff;
+      box-shadow: 0 0 12px rgba(61, 220, 132, 0.85), 0 0 4px rgba(187, 247, 208, 0.9);
     }
-    .m-gig-badge {
-      font-family: ui-monospace, monospace;
-      font-size: 9.5px;
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      color: rgba(226, 232, 240, 0.55);
-    }
-    .m-gig-stomp.on .m-gig-badge {
-      background: #3ddc84;
-      color: #062112;
-    }
-    body.light-mode .m-gig-badge {
-      background: rgba(110, 92, 68, 0.12);
-      color: rgba(45, 36, 28, 0.60);
-    }
-    body.light-mode .m-gig-stomp.on .m-gig-badge {
-      background: #10b981;
-      color: #ffffff;
-    }
-    .m-gig-stomp strong { font-family: ui-monospace, monospace; font-size: 13.5px; font-weight: 900; letter-spacing: 0.07em; }
-    .m-gig-stomp .m-gig-alg { font-size: 10.5px; opacity: 0.88; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-gig-stomp strong { font-family: ui-monospace, monospace; font-size: 13.5px; font-weight: 900; letter-spacing: 0.06em; line-height: 1.1; }
+    .m-gig-stomp .m-gig-alg { font-size: 11px; opacity: 0.82; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; }
     .m-gig-foot {
       display: grid;
       grid-template-columns: 1.25fr 1fr;
@@ -4909,7 +4884,13 @@
       // Single source of truth: ONLY Cloud OTA (GitHub version.json) performs automatic updates,
       // preventing PC-vs-Cloud uiHash ping-pong reload loops.
       if (!HAS_ANDROID || M.otaBusy) return;
-      if (opts.manual) await checkSilentCloudOta(true);
+      if (opts.manual) {
+        _lastOtaCheckTs = Date.now();
+        await checkSilentCloudOta(true);
+      } else if (opts.throttled && Date.now() - _lastOtaCheckTs > 60000) {
+        _lastOtaCheckTs = Date.now();
+        await checkSilentCloudOta(false);
+      }
     }
 
     const DEFAULT_CLOUD_OTA_REPO = IS_LIVE_STAGE_APP
@@ -10041,9 +10022,11 @@
       let _syncInFlight = false;
       const syncFromPcOnce = async () => {
         if (_syncInFlight || !isPcConnected() || document.hidden || M.dragging || _gigTunerOn) return;
+        if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
         _syncInFlight = true;
         try {
           const s = await api(`/api/sync/version?since=${M.uiRev}`, { timeout: 2500 });
+          if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
           if (s.changed && s.state) {
             M.dev = s.state;
             M.uiRev = s.uiRevision;
@@ -11765,10 +11748,7 @@
             btn.className = "m-gig-stomp";
             btn.dataset.gmod = String(modIdx);
             btn.innerHTML = `
-              <div class="m-gig-stomp-top">
-                <span class="m-gig-led"></span>
-                <span class="m-gig-badge">OFF</span>
-              </div>
+              <span class="m-gig-led"></span>
               <strong class="m-gig-fam">FX</strong>
               <span class="m-gig-alg">—</span>
             `;
@@ -11783,8 +11763,6 @@
           if (!ef || !btn) return;
           const on = !!ef.enabled;
           btn.classList.toggle("on", on);
-          const badge = btn.querySelector(".m-gig-badge");
-          if (badge) badge.textContent = on ? "ON" : "OFF";
           const famEl = btn.querySelector(".m-gig-fam");
           if (famEl) famEl.textContent = ef.familyName || "FX";
           const algEl = btn.querySelector(".m-gig-alg");
@@ -11793,8 +11771,64 @@
       }
     }
 
-    async function gigSelectPresetSlot(targetSlot) {
-      if (isOffline() || _gigSceneBusy) return;
+    // Coalescing "Last-Wins" sequential queue for Gig View scene/preset switching:
+    // Never drops rapid taps, prevents concurrent USB/Wi-Fi scene collisions,
+    // and never lets stale responses overwrite a newer tap!
+    let _gigOpSeq = 0;
+    let _gigOpRunning = false;
+    let _gigPendingOp = null;
+    let _gigMutLockUntil = 0;
+
+    function enqueueGigOp(op) {
+      const seq = ++_gigOpSeq;
+      _gigMutLockUntil = Date.now() + 1500;
+      _gigPendingOp = { ...op, seq };
+      if (!_gigOpRunning) void drainGigOpQueue();
+    }
+
+    async function drainGigOpQueue() {
+      if (_gigOpRunning) return;
+      _gigOpRunning = true;
+      try {
+        while (_gigPendingOp) {
+          const op = _gigPendingOp;
+          _gigPendingOp = null;
+          _gigMutLockUntil = Date.now() + 1500;
+          try {
+            let updated = null;
+            if (op.kind === "preset") {
+              updated = await api("/api/preset/select", { method: "POST", body: { slot: op.slot } });
+            } else if (op.kind === "scene") {
+              updated = await api("/api/scenes/action", { method: "POST", body: op.body });
+            }
+            // Only apply hardware state to UI if no newer tap arrived while this call was in flight!
+            if (updated && !_gigPendingOp && op.seq === _gigOpSeq) {
+              M.dev = updated;
+              renderGigView();
+              if (op.msg) toast(op.msg);
+            }
+          } catch (err) {
+            if (!_gigPendingOp && op.seq === _gigOpSeq) {
+              // Silent resync so UI matches real GP-200 state after any transient hardware error
+              try {
+                const fresh = await api("/api/state", { timeout: 3000 });
+                if (fresh && !_gigPendingOp && op.seq === _gigOpSeq) {
+                  M.dev = fresh;
+                  renderGigView();
+                }
+              } catch (_) {}
+              toast(err.message || "Error cambiando en la GP-200", true);
+            }
+          }
+        }
+      } finally {
+        _gigOpRunning = false;
+        _gigMutLockUntil = Date.now() + 450;
+      }
+    }
+
+    function gigSelectPresetSlot(targetSlot) {
+      if (isOffline()) return;
       const s = Math.max(0, Math.min(255, Number(targetSlot || 0)));
       haptic();
       // Instant optimistic slot/name feedback (0ms!)
@@ -11805,15 +11839,7 @@
         if (cachedName) M.dev.preset.name = cachedName;
       }
       renderGigView();
-      _gigSceneBusy = true;
-      try {
-        M.dev = await api("/api/preset/select", { method: "POST", body: { slot: s } });
-        renderGigView();
-      } catch (err) {
-        toast(err.message, true);
-      } finally {
-        _gigSceneBusy = false;
-      }
+      enqueueGigOp({ kind: "preset", slot: s });
     }
 
     $("mBtnGigView")?.addEventListener("click", openGigView);
@@ -11866,8 +11892,8 @@
       }
     });
     $("mGigScenes")?.querySelectorAll(".m-gig-sc").forEach((b) => {
-      b.addEventListener("click", async () => {
-        if (isOffline() || _gigSceneBusy) return;
+      b.addEventListener("click", () => {
+        if (isOffline()) return;
         const g = b.dataset.gsc;
         const sc = M.dev?.scenes;
         const prof = (typeof getMobileFirmwareProfile === "function") ? getMobileFirmwareProfile() : "auto";
@@ -11886,7 +11912,7 @@
           // In MODO PRESET (or Stock): A/B/C/D select the 4 presets of the current bank (XX-A .. XX-D)!
           const curSlot = Number(M.dev?.preset?.index ?? 0);
           const bankBase = Math.floor(curSlot / 4) * 4;
-          await gigSelectPresetSlot(bankBase + Number(g));
+          gigSelectPresetSlot(bankBase + Number(g));
           return;
         }
 
@@ -11921,18 +11947,9 @@
           sc.activeScene = Number(g);
         }
 
-        // Instant optimistic UI update (0ms!)
+        // Instant optimistic UI update (0ms!) + serialized last-wins queue
         renderGigView();
-        _gigSceneBusy = true;
-        try {
-          M.dev = await api("/api/scenes/action", { method: "POST", body: reqBody });
-          renderGigView();
-          if (msg) toast(msg);
-        } catch (err) {
-          toast(err.message, true);
-        } finally {
-          _gigSceneBusy = false;
-        }
+        enqueueGigOp({ kind: "scene", body: reqBody, msg });
       });
     });
   </script>

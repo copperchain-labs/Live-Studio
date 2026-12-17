@@ -2379,15 +2379,25 @@ class Gp200UsbMidi(private val context: Context) {
                 if (code != 4) throw IllegalStateException("La GP-200 no confirmó apagar Escenas.")
             }
             "on" -> {
-                val code = sceneMailboxLocked(activeSlot, volCode, 2)
-                Thread.sleep(100)
+                var code = sceneMailboxLocked(activeSlot, volCode, 2)
+                Thread.sleep(90)
+                if (code == null || code == 4) {
+                    sceneCooldownLocked(420)
+                    code = sceneMailboxLocked(activeSlot, volCode, 2)
+                    Thread.sleep(90)
+                }
                 if (code == null || code == 4) throw IllegalStateException("La GP-200 no confirmó activar Escenas.")
             }
             "recall" -> {
                 if (sceneIdx !in 0..3) throw IllegalArgumentException("Escena inválida (0..3).")
                 ensureEnabled()
-                val code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx)
-                Thread.sleep(100)
+                var code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx)
+                Thread.sleep(90)
+                if (code != sceneIdx) {
+                    sceneCooldownLocked(380)
+                    code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx)
+                    Thread.sleep(90)
+                }
                 if (code != sceneIdx) throw IllegalStateException("La GP-200 no confirmó el cambio a Escena ${'A' + sceneIdx}.")
             }
             "capture" -> {
@@ -2402,10 +2412,15 @@ class Gp200UsbMidi(private val context: Context) {
                 val cur = ensureEnabled()
                 if (cur != 5) {
                     sceneCooldownLocked()
-                    val r0 = mxeRequest(2, 0, timeoutMs = 400)
+                    var r0 = mxeRequest(2, 0, timeoutMs = 450)
                         ?: throw IllegalStateException("No se pudo leer revisión de escena.")
                     if (r0.status != 0) throw IllegalStateException("Error leyendo revisión de escena (status=${r0.status}).")
-                    val r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
+                    var r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
+                    if (r1 == null || r1.status == 4) {
+                        Thread.sleep(120)
+                        r0 = mxeRequest(2, 0, timeoutMs = 450) ?: r0
+                        r1 = mxeRequest(2, 5, revision = r0.revision, timeoutMs = 600)
+                    }
                     if (r1 == null || r1.status == 6) {
                         // Fallback: toggle scenes off/on to return cleanly to BASE
                         sceneCooldownLocked(520)
@@ -2418,7 +2433,7 @@ class Gp200UsbMidi(private val context: Context) {
                         throw IllegalStateException("Recall BASE rechazado (status=${r1.status}).")
                     } else {
                         lastSceneCmdAtMs = System.currentTimeMillis()
-                        Thread.sleep(100)
+                        Thread.sleep(90)
                         sceneMailboxLocked(activeSlot, volCode, 0)
                     }
                 }
