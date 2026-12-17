@@ -26,7 +26,7 @@
 </p>
 
 > [!WARNING]
-> **Proyecto experimental en desarrollo activo:** Live Studio evoluciona de forma continua y puede presentar cambios entre builds. Se recomienda hacer un **backup completo de tus presets** antes de realizar cambios importantes o pruebas de firmware.
+> **En desarrollo activo:** Live Studio está en desarrollo activo y podría presentar errores o cambios entre builds. Se recomienda hacer un **backup completo de tus presets** antes de realizar cambios importantes o pruebas de firmware.
 
 ---
 
@@ -177,7 +177,7 @@ launch_windows.bat   # Windows
 | Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|
 | **Estable (Recomendada)** | **v1.9.0** *(build 70 + Hotfix WinMM)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (Experimental)** | **v1.9.0** *(build 75)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **DEV (En desarrollo)** | **v1.9.0** *(build 75)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v1.9.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)
