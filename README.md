@@ -5,7 +5,7 @@
 <h1 align="center">Live Studio</h1>
 
 <p align="center">
-  <strong>Editor de escritorio (Windows y Linux) + App Android nativa para la pedalera Valeton GP-200.</strong><br/>
+  <strong>Editor de escritorio (Windows, macOS y Linux) + App Android nativa para la pedalera Valeton GP-200.</strong><br/>
   Compatible con <strong>Firmware Original (Stock)</strong> y los mods comunitarios <strong>Goaltoday (MX42 / MX43)</strong>, <strong>GP Forge</strong>, <strong>GP-Snap (Groove Gurus)</strong>, <strong>tntexplosivesltd</strong> y <strong>dkzT</strong>.
 </p>
 
@@ -22,7 +22,7 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
   </a>
-  <img src="https://img.shields.io/badge/Plataformas-Windows_%C2%B7_Linux_%C2%B7_Android-0ea5e9?style=for-the-badge" alt="Windows · Linux · Android" />
+  <img src="https://img.shields.io/badge/Plataformas-Windows_%C2%B7_macOS_%C2%B7_Linux_%C2%B7_Android-0ea5e9?style=for-the-badge" alt="Windows · macOS · Linux · Android" />
 </p>
 
 > [!WARNING]
@@ -106,6 +106,7 @@ Live Studio funciona tanto con el firmware oficial de Valeton como con los princ
 ## Guía rápida de instalación y atajos
 
 - **Windows 10 / 11:** descargá y ejecutá **`Live-Studio-Windows-Setup.exe`** (instalador completo, sin programas ni drivers extra).
+- **macOS *(Beta · Apple Silicon M1–M4 e Intel)*:** descargá el `.dmg` para tu Mac, arrastrá **Live Studio** a *Aplicaciones* y en el primer inicio habilitalo en *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente* (o ejecutá `xattr -cr "/Applications/Live Studio.app"` en Terminal).
 - **Linux (Arch / Ubuntu / Fedora):** instalá en una línea (agrega ícono de menú y comando `live-studio`; usá `--uninstall` para quitarlo):
   ```bash
   curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh | bash
@@ -178,10 +179,10 @@ launch_windows.bat   # Windows
 
 ## Descargas · Última Release y Último Build DEV
 
-| Canal | Versión actual | Windows 10/11 (`.exe`) | Android (`.apk`) | Linux |
-|---|---|---|---|---|
-| **Estable (Recomendada)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| Canal | Versión actual | Windows 10/11 (`.exe`) | macOS *Beta* (`.dmg`) | Android (`.apk`) | Linux |
+|---|---|---|---|---|---|
+| **Estable (Recomendada)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1–M4)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
+| **DEV (En desarrollo)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v2.0.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)
