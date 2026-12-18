@@ -2,6 +2,7 @@
 """macOS native launcher for Live Studio (local server + native WKWebView app window)."""
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,20 @@ import webbrowser
 
 PORT = int(os.environ.get("GP200_PORT", "18420"))
 URL = f"http://127.0.0.1:{PORT}/"
+
+
+def _configure_ssl_certs() -> str | None:
+    """Ensure Python/urllib finds valid root CAs inside frozen PyInstaller .app on macOS."""
+    try:
+        import certifi
+        ca = certifi.where()
+        if ca and os.path.isfile(ca):
+            os.environ.setdefault("SSL_CERT_FILE", ca)
+            os.environ.setdefault("REQUESTS_CA_BUNDLE", ca)
+            return ca
+    except Exception:
+        pass
+    return None
 
 
 def _log_dir() -> str:
@@ -132,7 +147,125 @@ def _launch_ui(wait_for_close: bool) -> None:
             pass
 
 
+def _run_self_test() -> int:
+    """Headless end-to-end verification meant to run from inside the built macOS .app bundle."""
+    ca = _configure_ssl_certs()
+    root = _resource_root()
+    os.chdir(root)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+
+    print(f"[self-test] frozen={getattr(sys, 'frozen', False)} root={root} ca={ca}")
+    assert ca and os.path.isfile(ca), f"certifi CA bundle missing: {ca}"
+
+    # 1. Verify native macOS GUI + CoreMIDI + app modules import cleanly inside the frozen bundle
+    for mod_name in (
+        "webview",
+        "webview.platforms.cocoa",
+        "objc",
+        "Cocoa",
+        "WebKit",
+        "Foundation",
+        "AppKit",
+        "certifi",
+        "gp200.coremidi_mac",
+        "gp200.flasher",
+        "gp200.protocol",
+        "gp200.netsec",
+        "app",
+    ):
+        __import__(mod_name)
+    print("[self-test] All macOS native modules (pywebview/Cocoa/WebKit/CoreMIDI/certifi) imported OK")
+
+    from gp200 import coremidi_mac, flasher
+    srcs, dsts = coremidi_mac.list_coremidi_ports()
+    um = flasher.detect_usb_mode()
+    assert um.get("platformSupported") is True, f"Expected platformSupported=True, got {um}"
+    print(f"[self-test] CoreMIDI ports: in={len(srcs)} out={len(dsts)}, usb_mode={um.get('mode')}")
+
+    # 2. Boot the real HTTP server inside this frozen binary
+    server_err: list[str] = []
+
+    def _run_server():
+        try:
+            import app as gp_app
+            gp_app.main()
+        except Exception:
+            server_err.append(traceback.format_exc())
+
+    t = threading.Thread(target=_run_server, daemon=True)
+    t.start()
+    t0 = time.monotonic()
+    if not _wait_health(10.0):
+        raise RuntimeError(f"Server failed health check: {server_err or 'timeout'}")
+    print(f"[self-test] Local HTTP server healthy in {(time.monotonic() - t0):.2f}s on port {PORT}")
+
+    def _get(path: str, timeout: float = 15.0) -> bytes:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}{path}", timeout=timeout) as r:
+            assert r.status == 200, f"GET {path} -> HTTP {r.status}"
+            return r.read()
+
+    def _get_json(path: str, timeout: float = 20.0):
+        return json.loads(_get(path, timeout=timeout).decode("utf-8"))
+
+    # 3. Static web assets
+    idx = _get("/").decode("utf-8", errors="replace")
+    assert "Live Studio" in idx, "index.html missing Live Studio title"
+    for asset in ("/app.js", "/studio-pro.js", "/nam-converter.js", "/pedal-art.js"):
+        raw = _get(asset)
+        assert len(raw) > 512, f"Asset {asset} unexpectedly small ({len(raw)} bytes)"
+    print("[self-test] Static web assets verified OK")
+
+    # 4. Demo Mode & local API endpoints
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{PORT}/api/demo/toggle",
+        data=b'{"enabled":true}',
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=8.0) as r:
+        assert r.status == 200
+    st = _get_json("/api/state")
+    assert st.get("connected") and (st.get("preset") or {}).get("name"), f"Bad state: {st}"
+    cat = _get_json("/api/catalog")
+    assert len(cat.get("families") or []) == 12, f"Expected 12 families, got {len(cat.get('families') or [])}"
+    for ep in (
+        "/api/settings",
+        "/api/drum/live",
+        "/api/nam/slots",
+        "/api/ir/slots",
+        "/api/snaptone/slots",
+        "/api/vault/status",
+        "/api/remote/status",
+        "/api/firmware/local",
+    ):
+        _get_json(ep)
+    fl_st = _get_json("/api/firmware/flasher/status")
+    assert (fl_st.get("usb") or {}).get("platformSupported") is True, f"Bad flasher status: {fl_st}"
+    print("[self-test] Demo Mode + all local API endpoints verified OK")
+
+    # 5. Real HTTPS calls from inside the frozen .app (proves certifi / TLS works on macOS)
+    fw_upd = _get_json("/api/firmware/updates", timeout=25.0)
+    assert fw_upd.get("latestPatcher") or fw_upd.get("allHtmlTools"), f"Firmware updates HTTPS failed: {fw_upd}"
+    fw_cat = _get_json("/api/firmware/online-catalog", timeout=25.0)
+    assert fw_cat.get("latestMod") or fw_cat.get("latestStock"), f"Online firmware catalog HTTPS failed: {fw_cat}"
+    app_upd = _get_json("/api/app/update-check", timeout=20.0)
+    assert app_upd.get("currentVersion") and not app_upd.get("offline"), f"App update-check HTTPS failed: {app_upd}"
+    print(
+        f"[self-test] Real HTTPS checks PASSED: latestPatcher={(fw_upd.get('latestPatcher') or {}).get('name')}, "
+        f"appCurrent={app_upd.get('currentVersion')}, remote={app_upd.get('remoteVersion')}"
+    )
+    if server_err:
+        raise RuntimeError(f"Server background error: {server_err[0]}")
+    print("[self-test] ALL FROZEN MACOS APP CHECKS PASSED!")
+    return 0
+
+
 def main():
+    if "--self-test" in sys.argv or os.environ.get("GP200_MACOS_SELFTEST") == "1":
+        sys.exit(_run_self_test())
+
+    _configure_ssl_certs()
     log_path = _setup_windowed_stdio()
 
     # If Live Studio server is already running, just open a window pointing to it

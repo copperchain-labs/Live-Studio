@@ -3,8 +3,21 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import ssl
 import urllib.parse
 import urllib.request
+
+
+def _default_ssl_context() -> ssl.SSLContext:
+    """Return an SSLContext backed by certifi when bundled (critical for frozen macOS .app)."""
+    try:
+        import certifi
+        ca = certifi.where()
+        if ca:
+            return ssl.create_default_context(cafile=ca)
+    except Exception:
+        pass
+    return ssl.create_default_context()
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -30,7 +43,10 @@ def safe_urlopen(
     """Fetch a public HTTP(S) URL validating both the initial URL and all redirect hops."""
     url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
     validate_public_http_url(url, require_https=require_https)
-    opener = urllib.request.build_opener(_SafeRedirectHandler(require_https=require_https))
+    opener = urllib.request.build_opener(
+        _SafeRedirectHandler(require_https=require_https),
+        urllib.request.HTTPSHandler(context=_default_ssl_context()),
+    )
     with opener.open(req_or_url, timeout=timeout) as resp:
         if max_bytes is not None:
             chunk = resp.read(max_bytes + 1)
