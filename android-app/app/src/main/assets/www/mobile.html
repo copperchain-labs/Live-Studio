@@ -12740,7 +12740,7 @@
           offImport: "Import .prst",
         },
         pt: {
-          studio: "Estúdio", t3k: "NAM · IR", global: "Global", offline: "Offline", updates: "OTA",
+          studio: "Estúdio", t3k: "NAM · IR", global: "Global", offline: "Biblioteca", updates: "OTA",
           modePreset: "Modo Preset", modeScenes: "Modo Cenas",
           styleEy: "PERSONALIZAÇÃO", styleTitle: "Aparência e Knobs",
           themes: "1. MODO VISUAL", lang: "IDIOMA (ES / EN / PT)",
@@ -12760,7 +12760,6 @@
         window.__MOB_LANG__ = c;
         document.documentElement.lang = c;
         try { localStorage.setItem(LKEY, c); } catch (_) {}
-        if (window.LiveStudioI18n) window.LiveStudioI18n.apply(c);
         document.querySelectorAll("#mLangRow button[data-lang]").forEach((b) => b.classList.toggle("btn-primary", b.dataset.lang === c));
         const stSheet = $("mStyleOverlay")?.querySelector(".sheet");
         if (stSheet) {
@@ -12771,7 +12770,6 @@
         }
         if ($("mThemeLbl")) $("mThemeLbl").textContent = d.themes;
         if ($("mLangLbl")) $("mLangLbl").textContent = d.lang;
-        if ($("mPedalStyleLbl")) $("mPedalStyleLbl").textContent = d.pstyle;
         if ($("mKnobStyleLbl")) $("mKnobStyleLbl").textContent = d.kstyle;
         const kLed = document.querySelector('#mKnobStyleRow [data-kstyle="glyph"]');
         const kHw = document.querySelector('#mKnobStyleRow [data-kstyle="hw"]');
@@ -12795,6 +12793,7 @@
           else if (b.dataset.pg === "offline") sp.textContent = d.offline;
           else if (b.dataset.pg === "updates") sp.textContent = d.updates;
         });
+        if (window.LiveStudioI18n) window.LiveStudioI18n.apply(c);
       };
       applyLang(localStorage.getItem(LKEY) || "es");
       document.querySelectorAll("#mLangRow button[data-lang]").forEach((b) => b.addEventListener("click", () => applyLang(b.dataset.lang)));
