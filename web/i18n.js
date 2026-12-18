@@ -1504,6 +1504,22 @@
       "Connect your GP-200 via USB-C OTG or your PC via Wi-Fi first.",
       "Conecte sua GP-200 via USB-C OTG ou seu PC via Wi-Fi primeiro.",
     ],
+    "Buscar modelo": ["Search model", "Buscar modelo"],
+    "Copiar este bloque": ["Copy this block", "Copiar este bloco"],
+    "Pegar bloque copiado": ["Paste copied block", "Colar bloco copiado"],
+    "Afinador rápido": ["Quick tuner", "Afinador rápido"],
+    "Favoritos": ["Favorites", "Favoritos"],
+    "Favorito": ["Favorite", "Favorito"],
+    "MODELOS": ["MODELS", "MODELOS"],
+    "Elegir modelo / efecto": ["Choose model / effect", "Escolher modelo / efeito"],
+    "Buscar ampli, overdrive, delay...": ["Search amp, overdrive, delay...", "Buscar amp, overdrive, delay..."],
+    "Sin modelos que coincidan.": ["No matching models.", "Nenhum modelo encontrado."],
+    "Todavía no marcaste presets favoritos con ★.": ["No favorite presets starred with ★ yet.", "Você ainda não marcou presets favoritos com ★."],
+    "Sin resultados.": ["No results.", "Sem resultados."],
+    "Afinador GP-200 activado": ["GP-200 Tuner ON", "Afinador GP-200 ativado"],
+    "Afinador desactivado": ["Tuner OFF", "Afinador desativado"],
+    "Afinador disponible en Global": ["Tuner available in Global", "Afinador disponível em Global"],
+    "No se pudo pegar el bloque": ["Could not paste block", "Não foi possível colar o bloco"],
   };
 
   // Build normalized lookup (whitespace-normalized lowercase Spanish -> entry) + reverse lookup

@@ -4157,6 +4157,71 @@
       border: 1px solid var(--s2); background: var(--bg);
     }
   </style>
+  <style id="mUxProStyles">
+    /* Practical Android UX Pack (preserving full stage-friendly touch targets) */
+    .m-algo-search-btn {
+      flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid var(--s3); background: var(--s2); color: var(--fg); cursor: pointer;
+    }
+    .m-algo-search-btn:active { transform: scale(.94); }
+    .m-tool-btn.tuner-on {
+      border-color: rgba(239, 68, 68, .75) !important;
+      background: rgba(239, 68, 68, .18) !important;
+      color: #f87171 !important;
+    }
+    .m-tool-btn.has-clip {
+      border-color: rgba(34, 197, 94, .65) !important;
+      color: #4ade80 !important;
+    }
+    .m-drawer-filters {
+      display: flex; gap: 5px; overflow-x: auto; padding: 2px 0 4px;
+      scrollbar-width: none;
+    }
+    .m-drawer-filters::-webkit-scrollbar { display: none; }
+    .m-df-pill {
+      flex-shrink: 0; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--s3); background: var(--s2); color: var(--grey);
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .m-df-pill.active {
+      border-color: var(--accent, #d9824b); color: var(--fg);
+      background: rgba(217, 130, 75, .18);
+    }
+    .m-drawer-recents {
+      display: flex; gap: 5px; overflow-x: auto; padding: 2px 0 6px;
+      scrollbar-width: none;
+    }
+    .m-drawer-recents::-webkit-scrollbar { display: none; }
+    .m-rec-chip {
+      flex-shrink: 0; padding: 4px 9px; border-radius: 9px;
+      border: 1px solid var(--s3); background: var(--bg); color: var(--fg);
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .m-rec-chip b { font-family: monospace; color: var(--accent, #d9824b); }
+    .drawer-item { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; }
+    .drawer-item-main { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; text-align: left; }
+    .drawer-item-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .m-fav-star {
+      flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; border: 0;
+      background: transparent; color: var(--grey); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .m-fav-star.on { color: #f59e0b; }
+    .m-model-list {
+      max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+      padding-right: 2px;
+    }
+    .m-model-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px; border-radius: 11px;
+      border: 1px solid var(--s2); background: var(--bg); color: var(--fg);
+      font-size: 13px; font-weight: 700; cursor: pointer; text-align: left;
+    }
+    .m-model-row.active { border-color: var(--accent, #d9824b); background: rgba(217,130,75,.14); }
+  </style>
 </head>
 <body data-theme="glyph-dark">
   <div class="app">
@@ -4274,8 +4339,9 @@
         <div class="card deck-card" id="mKnobDeck">
           <div class="deck-head">
             <div class="deck-selects">
-              <select id="mFamSel" title="Familia del bloque" style="flex:0.85;"></select>
-              <select id="mAlgoSel" title="Modelo / Efecto" style="flex:1.6;"></select>
+              <select id="mFamSel" title="Familia del bloque" style="flex:0.8;"></select>
+              <select id="mAlgoSel" title="Modelo / Efecto" style="flex:1.55;"></select>
+              <button type="button" class="m-algo-search-btn" id="mBtnAlgoSearch" title="Buscar modelo"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
             </div>
             <div class="row" style="gap:4px;">
               <button type="button" class="btn btn-sm" id="mMoveLeft" title="Mover bloque a la izquierda">◀</button>
@@ -4289,8 +4355,11 @@
               <button type="button" class="m-tool-btn" id="mBtnRedo" title="Rehacer cambio" disabled>↷</button>
               <button type="button" class="m-tool-btn" id="mBtnABToggle" title="Comparar versión A / B">A/B · A</button>
               <button type="button" class="m-tool-btn" id="mBtnABCopy" title="Copiar actual al otro banco">A→B</button>
+              <button type="button" class="m-tool-btn" id="mBtnCopyBlock" title="Copiar este bloque"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+              <button type="button" class="m-tool-btn" id="mBtnPasteBlock" title="Pegar bloque copiado" disabled><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></button>
             </div>
             <div class="m-tools-grp">
+              <button type="button" class="m-tool-btn" id="mBtnStudioTuner" title="Afinador rápido"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M8 6v6a4 4 0 0 0 8 0V6"/><line x1="12" y1="16" x2="12" y2="22"/><line x1="9" y1="22" x2="15" y2="22"/></svg></button>
               <button type="button" class="m-tool-btn" id="mBtnBankMixer" title="Nivelador de volumen A/B/C/D del banco"><svg class="m-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Niveles</button>
               <button type="button" class="m-tool-btn gig-btn" id="mBtnGigView" title="Modo Escenario a pantalla completa"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Escenario</button>
             </div>
@@ -5318,13 +5387,40 @@
     </nav>
   </div>
 
-  <!-- PRESET LIST DRAWER -->
+  <!-- PRESET LIST DRAWER (SMART: FAVORITES + RECENTS + QUICK BANK JUMP) -->
   <div class="drawer hidden" id="mPresetDrawer">
     <div class="row">
       <input type="text" id="mPresetSearch" placeholder="Buscar preset (01-A o nombre)...">
       <button class="btn" id="mCloseDrawer">✕</button>
     </div>
+    <div class="m-drawer-filters" id="mPresetFilters">
+      <button type="button" class="m-df-pill active" data-pfilt="all">Todos</button>
+      <button type="button" class="m-df-pill" data-pfilt="fav"><svg class="m-ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Favoritos</button>
+      <button type="button" class="m-df-pill" data-pfilt="b1">01–16</button>
+      <button type="button" class="m-df-pill" data-pfilt="b2">17–32</button>
+      <button type="button" class="m-df-pill" data-pfilt="b3">33–48</button>
+      <button type="button" class="m-df-pill" data-pfilt="b4">49–64</button>
+    </div>
+    <div class="m-drawer-recents hidden" id="mPresetRecents"></div>
     <div class="drawer-list" id="mPresetList"></div>
+  </div>
+
+  <!-- SEARCHABLE MODEL PICKER SHEET -->
+  <div class="overlay hidden" id="mModelPickerOverlay">
+    <div class="sheet" style="gap:10px;">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <span class="eyebrow" id="mModelPickerFam">MODELOS</span>
+          <strong style="display:block;font-size:15px;">Elegir modelo / efecto</strong>
+        </div>
+        <button type="button" class="btn btn-sm" id="mCloseModelPicker">✕</button>
+      </div>
+      <div class="row" style="gap:6px;">
+        <input type="text" id="mModelPickerSearch" placeholder="Buscar ampli, overdrive, delay..." style="flex:1;min-width:0;">
+        <button type="button" class="m-df-pill" id="mModelPickerFavOnly"><svg class="m-ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Fav</button>
+      </div>
+      <div class="m-model-list" id="mModelPickerList"></div>
+    </div>
   </div>
 
   <!-- INTUITIVE 4-MODE CONNECTION WIZARD -->
@@ -8546,6 +8642,7 @@
         `;
 
         let val = cur, startX = 0, startY = 0, startVal = cur, activeId = null, mode = null;
+        let downAtMs = 0, movedPx = 0;
         const svgWrap = cell.querySelector(".kcell-svg-wrap");
         const valEl = cell.querySelector(".kcell-val");
         const resetBtn = cell.querySelector(".kcell-reset-btn");
@@ -8574,6 +8671,8 @@
           startX = e.clientX;
           startY = e.clientY;
           startVal = val;
+          downAtMs = Date.now();
+          movedPx = 0;
           if (M.armedKnobKey === kkey) {
             mode = "drag";
             M.dragging = true;
@@ -8587,10 +8686,11 @@
 
         cell.addEventListener("pointermove", (e) => {
           if (e.pointerId !== activeId) return;
+          movedPx = Math.max(movedPx, Math.hypot(e.clientX - startX, e.clientY - startY));
           if (mode === "drag") {
             setLocal(startVal + ((startY - e.clientY) / 145) * (max - min), false);
           } else if (mode === "tap-arm") {
-            if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) {
+            if (movedPx > 12) {
               // User is scrolling/swiping over an unarmed knob -> ignore so no accidental move!
               mode = "cancelled";
             }
@@ -8600,15 +8700,30 @@
         const endPointer = (e) => {
           if (e.pointerId !== activeId) return;
           const endedMode = mode;
+          const tapDur = Date.now() - downAtMs;
           activeId = null;
           mode = null;
           if (endedMode === "drag") {
             M.dragging = false;
             cell.classList.remove("dragging");
+            if (movedPx < 6 && tapDur < 260) {
+              // Quick tap on an already-armed knob -> check for double-tap to reset to default!
+              const now = Date.now();
+              const prevTap = Number(cell.dataset.lastTapMs || 0);
+              cell.dataset.lastTapMs = String(now);
+              if (now - prevTap < 360) {
+                cell.dataset.lastTapMs = "0";
+                haptic();
+                setLocal(Number(pd.default), true);
+                toast(`${pd.name}: ${fmt(Number(pd.default))}`);
+                return;
+              }
+            }
             commitParam(ef.module, pd.slot, val, true);
           } else if (endedMode === "tap-arm") {
             haptic();
             setArmedKnob(kkey);
+            cell.dataset.lastTapMs = String(Date.now());
           }
         };
         cell.addEventListener("pointerup", endPointer);
@@ -11616,23 +11731,97 @@
       } catch (err) { toast(err.message, true); }
     }
 
+    const M_FAV_PRESETS_KEY = "ls_m_fav_presets_v1";
+    const M_RECENT_PRESETS_KEY = "ls_m_recent_presets_v1";
+    let _mPresetFilter = "all";
+    function getFavPresetsSet() {
+      try { return new Set(JSON.parse(localStorage.getItem(M_FAV_PRESETS_KEY) || "[]").map(Number)); }
+      catch (_) { return new Set(); }
+    }
+    function toggleFavPreset(slotIdx) {
+      const s = getFavPresetsSet();
+      if (s.has(slotIdx)) s.delete(slotIdx); else s.add(slotIdx);
+      try { localStorage.setItem(M_FAV_PRESETS_KEY, JSON.stringify(Array.from(s))); } catch (_) {}
+      haptic();
+      renderPresetDrawer($("mPresetSearch")?.value || "");
+    }
+    function pushRecentPreset(slotIdx) {
+      try {
+        const arr = JSON.parse(localStorage.getItem(M_RECENT_PRESETS_KEY) || "[]").map(Number).filter((x) => Number.isFinite(x) && x !== slotIdx);
+        arr.unshift(slotIdx);
+        localStorage.setItem(M_RECENT_PRESETS_KEY, JSON.stringify(arr.slice(0, 6)));
+      } catch (_) {}
+    }
+
     function renderPresetDrawer(q = "") {
       const list = $("mPresetList");
       const names = M.dev?.presetNames || {};
       const cur = M.dev?.preset?.index ?? 0;
+      const favs = getFavPresetsSet();
       const ql = q.trim().toLowerCase();
+
+      // Render Recent Presets quick chips
+      const recBox = $("mPresetRecents");
+      if (recBox) {
+        let recs = [];
+        try { recs = JSON.parse(localStorage.getItem(M_RECENT_PRESETS_KEY) || "[]").map(Number); } catch (_) {}
+        recs = recs.filter((x) => Number.isFinite(x) && x >= 0 && x <= 255);
+        if (recs.length && !ql) {
+          recBox.classList.remove("hidden");
+          const rf = document.createDocumentFragment();
+          recs.forEach((slotIdx) => {
+            const c = document.createElement("button");
+            c.type = "button";
+            c.className = "m-rec-chip";
+            c.innerHTML = `<b>${slotLabel(slotIdx)}</b><span>${esc((names[String(slotIdx)] || "—").slice(0, 14))}</span>`;
+            c.addEventListener("click", () => {
+              $("mPresetDrawer").classList.add("hidden");
+              selectLivePresetSlot(slotIdx);
+            });
+            rf.appendChild(c);
+          });
+          recBox.replaceChildren(rf);
+        } else {
+          recBox.classList.add("hidden");
+        }
+      }
+
       const frag = document.createDocumentFragment();
-      for (let i = 0; i < 256; i++) {
+      const rangeMap = { b1: [0, 63], b2: [64, 127], b3: [128, 191], b4: [192, 255] };
+      const [lo, hi] = (!ql && rangeMap[_mPresetFilter]) ? rangeMap[_mPresetFilter] : [0, 255];
+
+      for (let i = lo; i <= hi; i++) {
+        if (!ql && _mPresetFilter === "fav" && !favs.has(i)) continue;
         const pos = slotLabel(i), nm = names[String(i)] || "";
         if (ql && !pos.toLowerCase().includes(ql) && !nm.toLowerCase().includes(ql)) continue;
-        const b = document.createElement("button");
-        b.className = "drawer-item" + (i === cur ? " active" : "");
-        b.innerHTML = `<strong style="font-family:monospace;">${pos}</strong><span>${esc(nm || "—")}</span>`;
-        b.addEventListener("click", () => {
+        const row = document.createElement("div");
+        row.className = "drawer-item" + (i === cur ? " active" : "");
+        const mainBtn = document.createElement("div");
+        mainBtn.className = "drawer-item-main";
+        mainBtn.innerHTML = `<strong style="font-family:monospace;">${pos}</strong><span>${esc(nm || "—")}</span>`;
+        row.addEventListener("click", () => {
           $("mPresetDrawer").classList.add("hidden");
           selectLivePresetSlot(i);
         });
-        frag.appendChild(b);
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
+        const isFav = favs.has(i);
+        starBtn.className = "m-fav-star" + (isFav ? " on" : "");
+        starBtn.title = "Favorito";
+        starBtn.innerHTML = `<svg class="m-ico" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+        starBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleFavPreset(i);
+        });
+        row.append(mainBtn, starBtn);
+        frag.appendChild(row);
+      }
+      if (!frag.childNodes.length) {
+        const empty = document.createElement("div");
+        empty.className = "hint";
+        empty.style.padding = "14px";
+        empty.textContent = _mPresetFilter === "fav" ? "Todavía no marcaste presets favoritos con ★." : "Sin resultados.";
+        frag.appendChild(empty);
       }
       list.replaceChildren(frag);
     }
@@ -12216,11 +12405,11 @@
 
     /* Preset & Scenes (Unified instant optimistic UI + serialized coalescing queue!) */
     $("mPrev").addEventListener("click", () => {
-      const s = Math.max(0, (M.dev?.preset?.index ?? 0) - 1);
+      const s = (((M.dev?.preset?.index ?? 0) - 1) + 256) % 256;
       selectLivePresetSlot(s);
     });
     $("mNext").addEventListener("click", () => {
-      const s = Math.min(255, (M.dev?.preset?.index ?? 0) + 1);
+      const s = ((M.dev?.preset?.index ?? 0) + 1) % 256;
       selectLivePresetSlot(s);
     });
     $("mOpenPresets").addEventListener("click", () => { $("mPresetDrawer").classList.remove("hidden"); $("mPresetSearch").value = ""; renderPresetDrawer(); });
@@ -13639,10 +13828,30 @@
       if (badge) badge.textContent = enabled ? "ON" : "OFF";
     }
 
+    let _gigWakeLock = null;
+    async function acquireGigWakeLock() {
+      try {
+        if ("wakeLock" in navigator && !_gigWakeLock) {
+          _gigWakeLock = await navigator.wakeLock.request("screen");
+          _gigWakeLock.addEventListener("release", () => { _gigWakeLock = null; });
+        }
+      } catch (_) {}
+    }
+    function releaseGigWakeLock() {
+      try { _gigWakeLock?.release(); } catch (_) {}
+      _gigWakeLock = null;
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && $("mGigOverlay") && !$("mGigOverlay").classList.contains("hidden")) {
+        void acquireGigWakeLock();
+      }
+    });
+
     function openGigView() {
       const ov = $("mGigOverlay");
       if (!ov) return;
       ov.classList.remove("hidden");
+      void acquireGigWakeLock();
       updateGigTunerBtnUi();
       renderGigView();
       haptic();
@@ -13650,6 +13859,7 @@
 
     function closeGigView() {
       closeGigParamSheet();
+      releaseGigWakeLock();
       $("mGigOverlay")?.classList.add("hidden");
       if (_gigTunerOn) {
         _gigTunerOn = false;
@@ -14036,7 +14246,8 @@
 
     function selectLivePresetSlot(targetSlot, msg = "") {
       if (isOffline()) return;
-      const s = Math.max(0, Math.min(255, Number(targetSlot || 0)));
+      const s = ((Math.trunc(Number(targetSlot || 0)) % 256) + 256) % 256;
+      pushRecentPreset(s);
       haptic();
       setMobileLiveDirty(false);
       if (typeof mResetUndoAndAB === "function") mResetUndoAndAB();
@@ -14810,7 +15021,7 @@
       const prof = (typeof getMobileFwProfile === "function") ? getMobileFwProfile() : "auto";
       const scenesOn = prof !== "stock" && !!(M.dev?.scenes?.supported !== false && M.dev?.scenes?.enabled);
       const step = scenesOn ? 1 : 4;
-      gigSelectPresetSlot(Math.max(0, cur - step));
+      gigSelectPresetSlot((((cur - step) % 256) + 256) % 256);
     });
     $("mGigNext")?.addEventListener("click", () => {
       if (isOffline()) return;
@@ -14818,7 +15029,7 @@
       const prof = (typeof getMobileFwProfile === "function") ? getMobileFwProfile() : "auto";
       const scenesOn = prof !== "stock" && !!(M.dev?.scenes?.supported !== false && M.dev?.scenes?.enabled);
       const step = scenesOn ? 1 : 4;
-      gigSelectPresetSlot(Math.min(255, cur + step));
+      gigSelectPresetSlot((((cur + step) % 256) + 256) % 256);
     });
     $("mGigSlot")?.parentElement?.addEventListener("click", () => {
       if (isOffline() || _gigStageLocked) return;
@@ -14912,6 +15123,211 @@
         enqueueGigOp({ kind: "scene", body: reqBody, msg });
       });
     });
+
+    /* ==================== ANDROID PRACTICALITY & SIMPLICITY PACK ==================== */
+    // 1. Preset Drawer quick filter pills (Todos / ★ Favoritos / Bancos 01–64)
+    $("mPresetFilters")?.querySelectorAll(".m-df-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        _mPresetFilter = btn.dataset.pfilt || "all";
+        $("mPresetFilters").querySelectorAll(".m-df-pill").forEach((b) => b.classList.toggle("active", b === btn));
+        haptic();
+        renderPresetDrawer($("mPresetSearch")?.value || "");
+      });
+    });
+
+    // 2. Searchable Model Picker Sheet (#mBtnAlgoSearch) with persistent ★ Favorite Models
+    const M_FAV_MODELS_KEY = "ls_m_fav_models_v1";
+    let _mModelFavOnly = false;
+    function getFavModelsSet() {
+      try { return new Set(JSON.parse(localStorage.getItem(M_FAV_MODELS_KEY) || "[]")); }
+      catch (_) { return new Set(); }
+    }
+    function renderModelPickerSheet() {
+      const aSel = $("mAlgoSel");
+      const fSel = $("mFamSel");
+      const list = $("mModelPickerList");
+      if (!aSel || !list) return;
+      const famName = fSel?.selectedOptions?.[0]?.textContent || "MODELOS";
+      if ($("mModelPickerFam")) $("mModelPickerFam").textContent = famName.toUpperCase();
+      const q = ($("mModelPickerSearch")?.value || "").trim().toLowerCase();
+      const curVal = String(aSel.value);
+      const favs = getFavModelsSet();
+      const frag = document.createDocumentFragment();
+      Array.from(aSel.options).forEach((opt) => {
+        const key = `${fSel?.value || 0}:${opt.value}`;
+        const isFav = favs.has(key);
+        if (_mModelFavOnly && !isFav) return;
+        if (q && !opt.textContent.toLowerCase().includes(q)) return;
+        const row = document.createElement("div");
+        row.className = "m-model-row" + (String(opt.value) === curVal ? " active" : "");
+        const lbl = document.createElement("span");
+        lbl.textContent = opt.textContent;
+        lbl.style.flex = "1";
+        row.addEventListener("click", () => {
+          aSel.value = opt.value;
+          aSel.dispatchEvent(new Event("change", { bubbles: true }));
+          $("mModelPickerOverlay")?.classList.add("hidden");
+          haptic();
+        });
+        const stBtn = document.createElement("button");
+        stBtn.type = "button";
+        stBtn.className = "m-fav-star" + (isFav ? " on" : "");
+        stBtn.innerHTML = `<svg class="m-ico" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+        stBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const s = getFavModelsSet();
+          if (s.has(key)) s.delete(key); else s.add(key);
+          try { localStorage.setItem(M_FAV_MODELS_KEY, JSON.stringify(Array.from(s))); } catch (_) {}
+          haptic();
+          renderModelPickerSheet();
+        });
+        row.append(lbl, stBtn);
+        frag.appendChild(row);
+      });
+      if (!frag.childNodes.length) {
+        const em = document.createElement("div");
+        em.className = "hint";
+        em.style.padding = "12px";
+        em.textContent = "Sin modelos que coincidan.";
+        frag.appendChild(em);
+      }
+      list.replaceChildren(frag);
+    }
+    $("mBtnAlgoSearch")?.addEventListener("click", () => {
+      const ov = $("mModelPickerOverlay");
+      if (!ov) return;
+      _mModelFavOnly = false;
+      $("mModelPickerFavOnly")?.classList.remove("active");
+      if ($("mModelPickerSearch")) $("mModelPickerSearch").value = "";
+      renderModelPickerSheet();
+      ov.classList.remove("hidden");
+      setTimeout(() => $("mModelPickerSearch")?.focus(), 40);
+    });
+    $("mCloseModelPicker")?.addEventListener("click", () => $("mModelPickerOverlay")?.classList.add("hidden"));
+    $("mModelPickerOverlay")?.addEventListener("click", (e) => {
+      if (e.target === $("mModelPickerOverlay")) $("mModelPickerOverlay").classList.add("hidden");
+    });
+    $("mModelPickerSearch")?.addEventListener("input", renderModelPickerSheet);
+    $("mModelPickerFavOnly")?.addEventListener("click", () => {
+      _mModelFavOnly = !_mModelFavOnly;
+      $("mModelPickerFavOnly")?.classList.toggle("active", _mModelFavOnly);
+      renderModelPickerSheet();
+    });
+
+    // 3. Copy / Paste Block across presets (Wi-Fi, USB-C OTG, Demo & Offline)
+    let _mCopiedBlock = null;
+    $("mBtnCopyBlock")?.addEventListener("click", () => {
+      const p = activePreset();
+      const ef = p?.effects?.[M.selMod];
+      if (!ef) return;
+      _mCopiedBlock = {
+        family: ef.family,
+        ordinal: ef.ordinal,
+        enabled: !!ef.enabled,
+        code: ef.code || ef.nativeCode || 0,
+        parameters: Array.isArray(ef.parameters) ? [...ef.parameters] : [],
+        name: ef.algorithmName || ef.familyName || "Bloque",
+      };
+      const pb = $("mBtnPasteBlock");
+      if (pb) { pb.disabled = false; pb.classList.add("has-clip"); }
+      haptic();
+      toast(`Bloque copiado: ${_mCopiedBlock.name}`);
+    });
+    $("mBtnPasteBlock")?.addEventListener("click", async () => {
+      if (!_mCopiedBlock) return;
+      const p = activePreset();
+      const ef = p?.effects?.[M.selMod];
+      if (!ef) return;
+      if (typeof mPushUndoSnap === "function") mPushUndoSnap();
+      ef.family = _mCopiedBlock.family;
+      ef.ordinal = _mCopiedBlock.ordinal;
+      ef.enabled = _mCopiedBlock.enabled;
+      ef.code = _mCopiedBlock.code;
+      ef.parameters = [..._mCopiedBlock.parameters];
+      hydrateEffect(ef);
+      if (isOffline()) {
+        markOfflineDirty();
+        renderAll();
+        haptic();
+        toast(`Bloque pegado: ${_mCopiedBlock.name}`);
+        return;
+      }
+      setMobileLiveDirty(true);
+      renderAll();
+      haptic();
+      try {
+        const body = {
+          module: M.selMod,
+          family: ef.family,
+          ordinal: ef.ordinal,
+          enabled: ef.enabled,
+          parameters: ef.parameters,
+        };
+        if (_mCopiedBlock.code) { body.nativeCode = _mCopiedBlock.code; body.code = _mCopiedBlock.code; }
+        const upd = await api("/api/effect/paste", { method: "POST", body });
+        if (upd && upd.preset) M.dev = upd;
+        renderAll();
+        toast(`Bloque pegado: ${_mCopiedBlock.name}`);
+      } catch (err) {
+        toast(err.message || "No se pudo pegar el bloque", true);
+      }
+    });
+
+    // 4. 1-Tap Studio Tuner toggle (GP-200 hardware tuner via CC 58, or native mic tuner offline)
+    let _mStudioTunerOn = false;
+    $("mBtnStudioTuner")?.addEventListener("click", () => {
+      haptic();
+      if (isHardwareLive()) {
+        _mStudioTunerOn = !_mStudioTunerOn;
+        $("mBtnStudioTuner")?.classList.toggle("tuner-on", _mStudioTunerOn);
+        void api("/api/midi/cc", { method: "POST", body: { cc: 58, value: _mStudioTunerOn ? 127 : 0 } }).catch(() => {});
+        toast(_mStudioTunerOn ? "Afinador GP-200 activado" : "Afinador desactivado");
+      } else {
+        // Offline -> jump to Global tab where native mic tuner lives
+        document.querySelector('.bnav button[data-pg="io"]')?.click();
+        toast("Afinador disponible en Global");
+      }
+    });
+
+    // 5. Natural One-Thumb Swipe Gestures (Preset cards + Knobs pager)
+    function attachHorizontalSwipe(el, onLeft, onRight, guardFn = null) {
+      if (!el) return;
+      let sx = 0, sy = 0, tracking = false;
+      el.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1 || (guardFn && !guardFn())) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+      el.addEventListener("touchend", (e) => {
+        if (!tracking || !e.changedTouches.length) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.65) {
+          haptic();
+          if (dx < 0) onLeft(); else onRight();
+        }
+      }, { passive: true });
+    }
+    attachHorizontalSwipe(
+      $("mLivePresetCard"),
+      () => $("mNext")?.click(),
+      () => $("mPrev")?.click(),
+      () => !isOffline()
+    );
+    attachHorizontalSwipe(
+      document.querySelector("#mGigOverlay .m-gig-preset-card"),
+      () => $("mGigNext")?.click(),
+      () => $("mGigPrev")?.click(),
+      () => !isOffline() && !_gigStageLocked
+    );
+    attachHorizontalSwipe(
+      $("mKnobsGrid"),
+      () => { if (!$("mBtnKnobNext")?.disabled) $("mBtnKnobNext")?.click(); },
+      () => { if (!$("mBtnKnobPrev")?.disabled) $("mBtnKnobPrev")?.click(); },
+      () => !M.dragging && !M.armedKnobKey
+    );
   </script>
 </body>
 </html>

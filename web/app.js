@@ -7394,7 +7394,8 @@ function wireEvents() {
   let presetReqSeq = 0;
   async function selectPresetFast(slot) {
     if (state.device?.offlineMode) return;
-    if (slot < 0 || slot > 255) return;
+    if (!Number.isFinite(slot)) return;
+    slot = ((Math.trunc(slot) % 256) + 256) % 256;
     resetToneHistory();
     state.lastPollFp = null;
     updatePresetPickerLabel(slot, state.presetNames[String(slot)] || "", false);
