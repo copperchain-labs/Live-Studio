@@ -2958,13 +2958,24 @@ class Gp200Device:
                                 snap_bytes = None
 
                         with self.midi.lock:
-                            sc_ok = self._write_slot_package_locked(
-                                target_slot,
-                                {"doc": doc, "sceneSnap": snap_bytes},
-                                include_scenes=bool(want_scenes and snap_bytes is not None),
-                            )
-                            if sc_ok:
-                                scenes_restored += 1
+                            last_slot_err = None
+                            for _att in range(2):
+                                try:
+                                    sc_ok = self._write_slot_package_locked(
+                                        target_slot,
+                                        {"doc": doc, "sceneSnap": snap_bytes},
+                                        include_scenes=bool(want_scenes and snap_bytes is not None),
+                                    )
+                                    if sc_ok:
+                                        scenes_restored += 1
+                                    last_slot_err = None
+                                    break
+                                except Exception as se:
+                                    last_slot_err = se
+                                    time.sleep(0.12)
+                            if last_slot_err is not None:
+                                raise last_slot_err
+                            time.sleep(0.03)
                     except Exception:
                         err_count += 1
 
@@ -4652,6 +4663,50 @@ class Gp200Device:
                 f.write(raw)
             return fname, raw
 
+    @classmethod
+    def _prepare_mx42_scene_restore_bytes(cls, cur_snap: bytes, bak_snap: bytes, target_slot: int) -> bytes:
+        """Build a firmware-accepted 4144-byte MBS1 restore snapshot from live cur_snap + backup scenes A-D.
+
+        Goaltoday MX42 Service 2 Op 4 (Commit) rejects with status=5 if Generation, Mode, Active,
+        Identity/Ownership, or LiveWords (e.g. physical EXP pedal M10.p0) deviate from the live DSP.
+        Starting from cur_snap and merging Scenes A..D (160..2816) + Presence guarantees status=0!
+        """
+        patched = bytearray(cur_snap)
+        bak_pres = struct.unpack_from("<I", bak_snap, 24)[0]
+        struct.pack_into("<I", patched, 16, int(target_slot))
+        struct.pack_into("<H", patched, 64, int(target_slot) & 0xFFFF)
+        if bak_pres == 15:
+            # Copy Scenes A..D (M0..M9 params + bypass mask; preserve M10 live vol/exp word if needed)
+            for sc_i in range(4):
+                base = 160 + sc_i * 664
+                patched[base : base + 10 * 60] = bak_snap[base : base + 10 * 60]
+                # Copy M10 non-EXP params (p1..p14) + bypass mask at +660, keeping live M10.p0
+                patched[base + 10 * 60 + 4 : base + 664] = bak_snap[base + 10 * 60 + 4 : base + 664]
+            struct.pack_into("<I", patched, 24, 15)
+        else:
+            patched[160:2816] = bytes(2816 - 160)
+            struct.pack_into("<I", patched, 24, 0)
+            struct.pack_into("<I", patched, 28, 255)
+        struct.pack_into("<I", patched, 36, cls._scene_snapshot_crc(bytes(patched)))
+        return bytes(patched)
+
+    def _persist_slot_to_flash_locked(self, slot: int, name: str | None = None) -> None:
+        """Persist the active slot's RAM preset + MX42 scene bank permanently into GP-200 Flash (TLV 0x2003)."""
+        clean = (name or "").strip()
+        if not clean:
+            try:
+                clean = self._read_active_doc().name.strip()
+            except Exception:
+                clean = f"Preset {int(slot) + 1:03d}"
+        clean = "".join(c for c in clean if 32 <= ord(c) <= 126)[:16] or "Preset"
+        name_val = bytearray(20)
+        struct.pack_into("<H", name_val, 0, int(slot) & 0xFFFF)
+        name_b = clean.encode("ascii")
+        name_val[4 : 4 + len(name_b)] = name_b
+        self.midi.write_records([(0x2003, bytes(name_val))])
+        self._wait_idle()
+        self._remember_preset_name(int(slot), clean, flush=False)
+
     def import_scene_bundle(self, raw_bytes: bytes) -> dict:
         if not self.connected or self.offline_mode:
             raise RuntimeError("Conectá la GP-200 en vivo para restaurar un paquete .gpscene.")
@@ -4669,16 +4724,9 @@ class Gp200Device:
             raise ValueError("CRC interno del snapshot .gpscene corrupto.")
 
         with self.midi.lock:
-            # First get live revision & slot from device
             cur_snap, live_rev = self._read_full_scene_snapshot_bytes()
             live_slot = struct.unpack_from("<I", cur_snap, 16)[0]
-            # Adapt slot header in snapshot to active slot & recompute CRC if needed
-            patched = bytearray(snap)
-            struct.pack_into("<I", patched, 16, live_slot)
-            struct.pack_into("<H", patched, 64, live_slot & 0xFFFF)
-            new_crc = self._scene_snapshot_crc(bytes(patched))
-            struct.pack_into("<I", patched, 36, new_crc)
-            final_snap = bytes(patched)
+            final_snap = self._prepare_mx42_scene_restore_bytes(cur_snap, snap, live_slot)
 
             # Begin restore (Service 2, Op 2)
             st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
@@ -4695,6 +4743,7 @@ class Gp200Device:
             if mst != 0:
                 raise IOError(f"Commit de Escenas rechazado por la GP-200 (status={mst}).")
             self._wait_idle()
+            self._persist_slot_to_flash_locked(live_slot)
             return self.get_full_state()
 
     # ---------- PRESET, BANK & SCENE ORGANIZER ----------
@@ -4730,18 +4779,15 @@ class Gp200Device:
                 time.sleep(0.06 * (i + 1))
         raise last_err if last_err else IOError(f"No se pudo leer el preset en slot {slot}.")
 
-    def _commit_mx42_scene_snapshot_locked(self, target_slot: int, snap: bytes) -> bool:
+    def _commit_mx42_scene_snapshot_locked(self, target_slot: int, snap: bytes, preset_name: str | None = None) -> bool:
         if not (self.supports(16) and self.supports(32)) or len(snap) != 4144:
             return False
         try:
             self.midi.write_records([(0x1008, struct.pack("<HH", 0, target_slot))])
             self._wait_idle()
-            _, live_rev = self._read_full_scene_snapshot_bytes()
-            patched = bytearray(snap)
-            struct.pack_into("<I", patched, 16, int(target_slot))
-            struct.pack_into("<H", patched, 64, int(target_slot) & 0xFFFF)
-            struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
-            final_snap = bytes(patched)
+            time.sleep(0.04)
+            cur_snap, live_rev = self._read_full_scene_snapshot_bytes()
+            final_snap = self._prepare_mx42_scene_restore_bytes(cur_snap, snap, int(target_slot))
             st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
             if st != 0 or token == 0:
                 return False
@@ -4754,6 +4800,8 @@ class Gp200Device:
             if mst != 0:
                 return False
             self._wait_idle()
+            # CRITICAL: TLV 0x2003 flushes the restored MX42 RAM scene bank permanently into GP-200 Flash!
+            self._persist_slot_to_flash_locked(int(target_slot), preset_name)
             return True
         except Exception:
             return False
@@ -4810,7 +4858,7 @@ class Gp200Device:
         self._remember_preset_name(target_slot, doc.name, flush=False)
         snap = pkg.get("sceneSnap")
         if include_scenes and snap and self.supports(16) and self.supports(32):
-            return self._commit_mx42_scene_snapshot_locked(target_slot, snap)
+            return self._commit_mx42_scene_snapshot_locked(target_slot, snap, preset_name=doc.name)
         if include_scenes and self.gpsnap_info is not None:
             try:
                 from . import gpsnap as gpsnap_mod
@@ -5095,6 +5143,7 @@ class Gp200Device:
                 if mst != 0:
                     raise IOError(f"Commit de Escenas rechazado (status={mst}).")
                 self._wait_idle()
+                self._persist_slot_to_flash_locked(cur_slot)
                 return {
                     "ok": True,
                     "kind": "scenes",

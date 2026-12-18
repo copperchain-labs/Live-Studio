@@ -523,9 +523,8 @@ class Gp200UsbMidi(private val context: Context) {
             lastTraceNote = "claimInterface(${intf.id}) falló"
             return false to "No se pudo reclamar la interfaz USB-MIDI (¿otra app la está usando?)."
         }
-        if (intf.alternateSetting != 0) {
-            try { conn.setInterface(intf) } catch (_: Exception) {}
-        }
+        // Always select interface (even altSetting 0) to reset endpoint DATA0 toggle on Exynos/MediaTek OTG stacks
+        try { conn.setInterface(intf) } catch (_: Exception) {}
 
         // Drain any stale endpoint bytes left in host controller FIFO
         try {
@@ -544,6 +543,8 @@ class Gp200UsbMidi(private val context: Context) {
         connectedName = (dev.productName ?: "").trim().ifEmpty { "Valeton GP-200" }
         lastTraceNote = "USB Bulk abierto (if=${intf.id}/a${intf.alternateSetting} out=${epOut.maxPacketSize} in=${epIn.maxPacketSize})"
         startUsbBulkReaderLocked(conn, epIn, dev.deviceId)
+        // Give RX thread + USB host controller a moment to arm bulk IN before firing first SysEx
+        try { Thread.sleep(120) } catch (_: Exception) {}
         return true to "Conectado directo por USB-C a $connectedName"
     }
 
@@ -617,21 +618,26 @@ class Gp200UsbMidi(private val context: Context) {
     /** Fast bidirectional handshake to verify SysEx actually flows on the opened transport. */
     private fun probeAliveLocked(): Boolean {
         initialPresetRaw = null
-        // 1. Fast identity query (0x2001) — also capture 4-byte hardware/fw identity tag
+        // 1. Identity query (0x2001) with 1 quick retry — some Android OTG hosts drop the first bulk packet after claim
         usbIdentityHex = ""
-        try {
-            val idRecs = exchangeRecords(0x11, listOf(0x2001 to ByteArray(0)), 480) { list ->
-                list.any { it.first == 0x2001 }
-            }
-            if (idRecs != null) {
-                val idBytes = idRecs.firstOrNull { it.first == 0x2001 }?.second
-                if (idBytes != null && idBytes.isNotEmpty()) {
-                    usbIdentityHex = idBytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        for (attempt in 0 until 2) {
+            try {
+                val idRecs = exchangeRecords(0x11, listOf(0x2001 to ByteArray(0)), 750) { list ->
+                    list.any { it.first == 0x2001 }
                 }
-                lastTraceNote = "Handshake OK ($connectedEngine)"
-                return true
+                if (idRecs != null) {
+                    val idBytes = idRecs.firstOrNull { it.first == 0x2001 }?.second
+                    if (idBytes != null && idBytes.isNotEmpty()) {
+                        usbIdentityHex = idBytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+                    }
+                    lastTraceNote = "Handshake OK ($connectedEngine, try=${attempt + 1})"
+                    return true
+                }
+            } catch (_: Exception) {}
+            if (attempt == 0) {
+                try { Thread.sleep(150) } catch (_: Exception) {}
             }
-        } catch (_: Exception) {}
+        }
 
         // 2. Fallback: request active preset directly (also warms cache for immediate /api/state!)
         try {
@@ -640,7 +646,7 @@ class Gp200UsbMidi(private val context: Context) {
                 rxQueue.clear()
             }
             sendRawSysex(buildActivePresetReqFrame())
-            val deadline = SystemClock.elapsedRealtime() + 950L
+            val deadline = SystemClock.elapsedRealtime() + 1150L
             synchronized(rxLock) {
                 while (true) {
                     val frame = rxQueue.removeFirstOrNull()
@@ -679,6 +685,18 @@ class Gp200UsbMidi(private val context: Context) {
                 requestUsbPermissionSync(mgr, preTarget)
             }
         }
+        /** Request USB permission WITHOUT holding ioLock so Android's 20s popup never stalls UI/disconnect. */
+        fun ensureUsbPermUnlocked(dev: UsbDevice): Boolean {
+            val m = usbManager ?: return false
+            if (m.hasPermission(dev)) return true
+            ioLock.unlock()
+            return try {
+                requestUsbPermissionSync(m, dev)
+            } finally {
+                ioLock.lock()
+            }
+        }
+
         ioLock.lock()
         try {
             disconnectLocked()
@@ -699,12 +717,22 @@ class Gp200UsbMidi(private val context: Context) {
             if (preferredId >= USB_ID_OFFSET) {
                 val targetUsb = usbDevs.firstOrNull { USB_ID_OFFSET + it.deviceId == preferredId }
                 if (targetUsb != null) {
+                    if (!ensureUsbPermUnlocked(targetUsb)) {
+                        lastTraceNote = "Permiso USB denegado"
+                        return false to "Permiso USB denegado. Aceptá el diálogo de Android para conectar la GP-200."
+                    }
                     val r = connectUsbBulkLocked(targetUsb)
                     if (r.first) {
-                        if (probeAliveLocked()) {
-                            try { probeModProfileLocked() } catch (_: Exception) {}
+                        var alive = probeAliveLocked()
+                        if (!alive) {
+                            try { Thread.sleep(240) } catch (_: Exception) {}
+                            alive = probeAliveLocked()
                         }
-                        return true to "Conectado directo por USB-C a $connectedName (${fwModeLabel()})"
+                        if (alive) {
+                            try { probeModProfileLocked() } catch (_: Exception) {}
+                            return true to "Conectado directo por USB-C a $connectedName (${fwModeLabel()})"
+                        }
+                        return true to "Conectado por USB-C a $connectedName (esperando respuesta SysEx)"
                     }
                     return r
                 }
@@ -720,13 +748,25 @@ class Gp200UsbMidi(private val context: Context) {
                         // Explicit MidiManager stayed silent — auto-fallback to USB Direct if Valeton USB is present!
                         if (anyUsb != null) {
                             disconnectLocked()
-                            try { Thread.sleep(130) } catch (_: Exception) {}
-                            val fb = connectUsbBulkLocked(anyUsb)
-                            if (fb.first && probeAliveLocked()) {
-                                try { probeModProfileLocked() } catch (_: Exception) {}
-                                return true to "Conectado por USB Directo a $connectedName (${fwModeLabel()})"
+                            if (!ensureUsbPermUnlocked(anyUsb)) {
+                                lastTraceNote = "Permiso USB denegado en fallback"
+                                return false to "Permiso USB denegado. Aceptá el diálogo de Android para conectar la GP-200."
                             }
-                            if (!fb.first) return fb
+                            try { Thread.sleep(220) } catch (_: Exception) {}
+                            val fb = connectUsbBulkLocked(anyUsb)
+                            if (fb.first) {
+                                var alive = probeAliveLocked()
+                                if (!alive) {
+                                    try { Thread.sleep(240) } catch (_: Exception) {}
+                                    alive = probeAliveLocked()
+                                }
+                                if (alive) {
+                                    try { probeModProfileLocked() } catch (_: Exception) {}
+                                    return true to "Conectado por USB Directo a $connectedName (${fwModeLabel()})"
+                                }
+                                return true to "Conectado por USB Directo a $connectedName (esperando respuesta SysEx)"
+                            }
+                            return fb
                         }
                     }
                     return r
@@ -748,7 +788,11 @@ class Gp200UsbMidi(private val context: Context) {
                     // automatically close MidiManager and fall back to Direct USB Bulk!
                     if (anyUsb != null) {
                         disconnectLocked()
-                        try { Thread.sleep(140) } catch (_: Exception) {}
+                        if (!ensureUsbPermUnlocked(anyUsb)) {
+                            lastTraceNote = "Permiso USB denegado en fallback"
+                            return false to "Permiso USB denegado. Aceptá el diálogo de Android para conectar la GP-200."
+                        }
+                        try { Thread.sleep(220) } catch (_: Exception) {}
                     } else {
                         try { probeModProfileLocked() } catch (_: Exception) {}
                         return mmRes
@@ -758,9 +802,17 @@ class Gp200UsbMidi(private val context: Context) {
 
             // 2) Direct UsbManager USB-MIDI Bulk (universal Android OTG driver)
             if (anyUsb != null) {
+                if (!ensureUsbPermUnlocked(anyUsb)) {
+                    lastTraceNote = "Permiso USB denegado"
+                    return false to "Permiso USB denegado. Aceptá el diálogo de Android para conectar la GP-200."
+                }
                 val bulkRes = connectUsbBulkLocked(anyUsb)
                 if (bulkRes.first) {
-                    val alive = probeAliveLocked()
+                    var alive = probeAliveLocked()
+                    if (!alive) {
+                        try { Thread.sleep(240) } catch (_: Exception) {}
+                        alive = probeAliveLocked()
+                    }
                     if (alive) {
                         try { probeModProfileLocked() } catch (_: Exception) {}
                         return true to "Conectado por USB-C a $connectedName (${fwModeLabel()})"
@@ -1033,13 +1085,16 @@ class Gp200UsbMidi(private val context: Context) {
             if (conn != null && epOut != null) {
                 val usbBuf = packSysexToUsbMidi(frame)
                 var off = 0
-                val maxChunk = maxOf(64, epOut.maxPacketSize)
+                val maxChunk = if (epOut.maxPacketSize in 4..64) (epOut.maxPacketSize / 4) * 4 else 64
                 while (off < usbBuf.size) {
                     val len = minOf(maxChunk, usbBuf.size - off)
                     val slice = if (off == 0 && len == usbBuf.size) usbBuf else usbBuf.copyOfRange(off, off + len)
                     val sent = conn.bulkTransfer(epOut, slice, len, 1200)
                     if (sent < 0) throw IllegalStateException("Error enviando SysEx por USB OTG (cable desconectado).")
                     off += len
+                    if (off < usbBuf.size) {
+                        try { Thread.sleep(1) } catch (_: Exception) {}
+                    }
                 }
                 return
             }
@@ -1167,18 +1222,37 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun commitMx42SceneSnapshotLocked(snap: ByteArray) {
-        val (_, liveRev) = readMx42SceneSnapshotLocked()
+        val (curSnap, liveRev) = readMx42SceneSnapshotLocked()
+        val finalSnap = if (snap.size == 4144 && curSnap.size == 4144) {
+            val out = curSnap.copyOf()
+            val bakPres = ByteBuffer.wrap(snap).order(ByteOrder.LITTLE_ENDIAN).getInt(24)
+            val bb = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+            if (bakPres == 15) {
+                for (sc in 0 until 4) {
+                    val base = 160 + sc * 664
+                    System.arraycopy(snap, base, out, base, 10 * 60)
+                    System.arraycopy(snap, base + 10 * 60 + 4, out, base + 10 * 60 + 4, 664 - (10 * 60 + 4))
+                }
+                bb.putInt(24, 15)
+            } else {
+                java.util.Arrays.fill(out, 160, 2816, 0.toByte())
+                bb.putInt(24, 0)
+                bb.putInt(28, 255)
+            }
+            bb.putInt(36, sceneSnapshotCrc(out))
+            out
+        } else snap
         val chunk = maxOf(64, usbMaxChunk)
-        val b0 = mxeRequest(2, 2, revision = liveRev, arg0 = snap.size, timeoutMs = 2000L)
+        val b0 = mxeRequest(2, 2, revision = liveRev, arg0 = finalSnap.size, timeoutMs = 2000L)
             ?: throw RuntimeException("Timeout iniciando commit de Escenas.")
         if (b0.status != 0 || b0.arg1 == 0) {
             throw RuntimeException("La GP-200 rechazó actualizar Escenas (status=${b0.status}).")
         }
         val token = b0.arg1
         var off = 0
-        while (off < snap.size) {
-            val end = minOf(snap.size, off + chunk)
-            val part = snap.copyOfRange(off, end)
+        while (off < finalSnap.size) {
+            val end = minOf(finalSnap.size, off + chunk)
+            val part = finalSnap.copyOfRange(off, end)
             val cr = mxeRequest(2, 3, revision = liveRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 2000L)
                 ?: throw RuntimeException("Timeout enviando bloque de Escenas en offset $off.")
             if (cr.status != 0) throw RuntimeException("Bloque de Escenas rechazado en offset $off (status=${cr.status}).")
@@ -1187,7 +1261,18 @@ class Gp200UsbMidi(private val context: Context) {
         val cm = mxeRequest(2, 4, revision = liveRev, arg0 = 0, arg1 = token, timeoutMs = 2500L)
             ?: throw RuntimeException("Timeout confirmando Escenas.")
         if (cm.status != 0) throw RuntimeException("Commit de Escenas rechazado (status=${cm.status}).")
-        Thread.sleep(100)
+        Thread.sleep(80)
+        // Flush restored MX42 RAM scene bank permanently into Flash (TLV 0x2003)
+        try {
+            val targetSlot = if (curSnap.size >= 20) ByteBuffer.wrap(curSnap).order(ByteOrder.LITTLE_ENDIAN).getInt(16).coerceIn(0, 255) else activeSlot
+            val nm = activeName.trim().take(16).ifEmpty { "Preset" }
+            val sv = ByteArray(20)
+            ByteBuffer.wrap(sv).order(ByteOrder.LITTLE_ENDIAN).putShort(0, targetSlot.toShort())
+            val nb = nm.toByteArray(Charsets.US_ASCII)
+            System.arraycopy(nb, 0, sv, 4, minOf(16, nb.size))
+            writeRecords(listOf(0x2003 to sv))
+            Thread.sleep(160)
+        } catch (_: Exception) {}
     }
 
     private fun organizeSlotsLocked(

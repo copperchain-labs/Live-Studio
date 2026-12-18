@@ -53,7 +53,7 @@ def _check_pc_app_update(force: bool = False) -> dict:
     now = time.monotonic()
     if not force and _PC_UPDATE_CACHE["data"] is not None and (now - _PC_UPDATE_CACHE["ts"]) < 900.0:
         return _PC_UPDATE_CACHE["data"]
-    local_ver, local_build = "2.0.0", 90
+    local_ver, local_build = "2.0.0", 91
     vpath = os.path.join(BASE_DIR, "version.json")
     try:
         if os.path.isfile(vpath):
