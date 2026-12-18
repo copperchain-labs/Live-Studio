@@ -492,6 +492,9 @@ def detect_usb_mode() -> dict:
     """Detect whether a Valeton GP-200 is attached in Normal (84EF:002A) or Bootloader (84EF:002B) mode."""
     if sys.platform == "win32":
         return _detect_usb_mode_windows()
+    if sys.platform == "darwin":
+        from .coremidi_mac import detect_usb_mode_macos
+        return detect_usb_mode_macos()
     if not sys.platform.startswith("linux"):
         return {
             "platformSupported": False,
@@ -501,7 +504,7 @@ def detect_usb_mode() -> dict:
             "midiPath": None,
             "vidPid": None,
             "productName": None,
-            "message": "El actualizador nativo está disponible en Linux y Windows.",
+            "message": "El actualizador nativo está disponible en Linux, Windows y macOS.",
         }
 
     found_boot = None
@@ -1074,10 +1077,87 @@ class WinMmBootloaderIo(BootloaderIo):
             return None
 
 
+class CoreMidiBootloaderIo(BootloaderIo):
+    """Native macOS CoreMIDI SysEx I/O for GP-200 Bootloader flashing."""
+
+    def __init__(self, midi_path: str):
+        self.midi_path = str(midi_path or "")
+        self._be = None
+        self._rx_buf = bytearray()
+        self._in_sysex = False
+
+    def open(self):
+        from .coremidi_mac import CoreMidiBackend
+
+        explicit = None
+        want_boot = True
+        if self.midi_path.startswith("coremidi:"):
+            parts = self.midi_path.split(":", 4)
+            if len(parts) >= 4:
+                want_boot = (parts[1] == "boot")
+                try:
+                    src_ref = int(parts[2])
+                    dst_ref = int(parts[3])
+                    lbl = parts[4] if len(parts) > 4 else "GP-200"
+                    explicit = (src_ref, dst_ref, lbl)
+                except ValueError:
+                    explicit = None
+        self._be = CoreMidiBackend(want_bootloader=want_boot, explicit_refs=explicit)
+        self._be.open()
+        self._rx_buf.clear()
+        self._in_sysex = False
+
+    def close(self):
+        if self._be is not None:
+            try:
+                self._be.close()
+            except Exception:
+                pass
+            self._be = None
+
+    def drain_input(self):
+        if self._be is not None:
+            self._be.drain()
+        self._rx_buf.clear()
+        self._in_sysex = False
+
+    def write_frame(self, frame: bytes, timeout: float = ACTION_TIMEOUT_SEC):
+        if self._be is None:
+            raise IOError("Puerto CoreMIDI cerrado.")
+        self._be.write(frame, timeout=max(1.0, timeout))
+
+    def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
+        if self._be is None:
+            raise IOError("Puerto CoreMIDI cerrado.")
+        deadline = time.monotonic() + max(0.05, timeout)
+        while time.monotonic() < deadline:
+            rem = max(0.01, deadline - time.monotonic())
+            chunk = self._be.read(min(rem, 0.08))
+            if not chunk:
+                continue
+            for b in chunk:
+                if b >= 0xF8:
+                    continue
+                if b == 0xF0:
+                    self._in_sysex = True
+                    self._rx_buf = bytearray([0xF0])
+                elif self._in_sysex:
+                    self._rx_buf.append(b)
+                    if b == 0xF7:
+                        self._in_sysex = False
+                        return bytes(self._rx_buf)
+                    elif b >= 0x80:
+                        self._in_sysex = False
+                        self._rx_buf.clear()
+        return None
+
+
 def create_bootloader_io(midi_path: str) -> BootloaderIo:
-    """Create platform-native SysEx bootloader I/O (Windows WinMM or Linux ALSA rawmidi)."""
+    """Create platform-native SysEx bootloader I/O (Windows WinMM, macOS CoreMIDI, or Linux ALSA rawmidi)."""
     if sys.platform == "win32" or str(midi_path or "").startswith("winmm:"):
         return WinMmBootloaderIo(midi_path)
+    if sys.platform == "darwin" or str(midi_path or "").startswith("coremidi:"):
+        return CoreMidiBootloaderIo(midi_path)
     return RawMidiBootloaderIo(midi_path)
 
 

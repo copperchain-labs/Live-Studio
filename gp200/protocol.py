@@ -11,6 +11,8 @@ import time
 import zlib
 
 IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
+USE_MIDI_BACKEND = IS_WINDOWS or IS_MACOS
 
 MAGIC = bytes([0x21, 0x25, 0x7E, 0x47, 0x50, 0x2D, 0x32])
 MXE_RECORD_TYPE = 0x1009
@@ -196,6 +198,10 @@ def _card_usb_pid(card_path: str) -> tuple[str, str]:
 def find_gp200_midi() -> str:
     if IS_WINDOWS:
         _, _, label = _winmm_find_ports()
+        return label
+    if IS_MACOS:
+        from . import coremidi_mac
+        _, _, label = coremidi_mac.find_gp200_ports(want_bootloader=False)
         return label
     saw_bootloader = False
     for card_path in sorted(glob.glob("/sys/class/sound/card*")):
@@ -568,15 +574,19 @@ class RawMidiTransport:
 
     @property
     def is_open(self) -> bool:
-        return (self.winmm is not None) if IS_WINDOWS else (self.fd is not None)
+        return (self.winmm is not None) if USE_MIDI_BACKEND else (self.fd is not None)
 
     def open(self, force: bool = False) -> str:
         with self.lock:
-            if IS_WINDOWS:
+            if USE_MIDI_BACKEND:
                 if not force and self.winmm is not None and self.dev_path:
                     return self.dev_path
                 self.close()
-                be = _WinMmMidiBackend()
+                if IS_WINDOWS:
+                    be = _WinMmMidiBackend()
+                else:
+                    from .coremidi_mac import CoreMidiBackend
+                    be = CoreMidiBackend(want_bootloader=False)
                 dev = be.open()
                 self.winmm = be
                 self.dev_path = dev
@@ -647,7 +657,7 @@ class RawMidiTransport:
                     in_sx = False
 
     def _drain(self):
-        if IS_WINDOWS:
+        if USE_MIDI_BACKEND:
             if self.winmm is not None:
                 if self.on_unsolicited is not None:
                     drained = bytearray()
@@ -677,9 +687,9 @@ class RawMidiTransport:
             self._dispatch_unsolicited_bytes(bytes(drained))
 
     def _write_all(self, data: bytes):
-        if IS_WINDOWS:
+        if USE_MIDI_BACKEND:
             if self.winmm is None:
-                raise IOError("Puerto MIDI Windows cerrado")
+                raise IOError("Puerto MIDI cerrado")
             self.winmm.write(data)
             return
         if self.fd is None:
@@ -700,14 +710,14 @@ class RawMidiTransport:
 
     def send_cc(self, cc: int, value: int, channel: int = 0):
         with self.lock:
-            if (IS_WINDOWS and self.winmm is None) or (not IS_WINDOWS and self.fd is None):
+            if (USE_MIDI_BACKEND and self.winmm is None) or (not USE_MIDI_BACKEND and self.fd is None):
                 self.open()
             status = 0xB0 | (int(channel) & 0x0F)
             d1 = int(cc) & 0x7F
             d2 = int(value) & 0x7F
-            if IS_WINDOWS:
+            if USE_MIDI_BACKEND:
                 if self.winmm is None:
-                    raise IOError("Puerto MIDI Windows cerrado")
+                    raise IOError("Puerto MIDI cerrado")
                 self.winmm.write_short(status, d1, d2)
             else:
                 self._write_all(bytes([status, d1, d2]))
@@ -720,7 +730,7 @@ class RawMidiTransport:
         frame_delay: float = 0.004,
     ) -> list[tuple[int, bytes]]:
         with self.lock:
-            if (IS_WINDOWS and self.winmm is None) or (not IS_WINDOWS and self.fd is None):
+            if (USE_MIDI_BACKEND and self.winmm is None) or (not USE_MIDI_BACKEND and self.fd is None):
                 self.open()
             self._drain()
             for idx, f in enumerate(frames):
@@ -738,7 +748,7 @@ class RawMidiTransport:
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 rem = max(0.01, deadline - time.monotonic())
-                if IS_WINDOWS:
+                if USE_MIDI_BACKEND:
                     data = self.winmm.read(min(rem, 0.1)) if self.winmm else b""
                     if not data:
                         continue
