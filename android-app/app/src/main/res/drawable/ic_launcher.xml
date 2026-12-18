@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Fallback vector icon: Dual Chain Titanium & Amber -->
+    <path
+        android:fillColor="#111216"
+        android:pathData="M0,0h256v256h-256z" />
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.76"
+        android:scaleY="0.76">
+        <path
+            android:strokeColor="#CBD5E1"
+            android:strokeWidth="8.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M28,128 L54,128 C68,128 70,84 88,84 L168,84 C186,84 188,128 202,128 L228,128" />
+        <path
+            android:strokeColor="#D99748"
+            android:strokeWidth="8.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M54,128 C68,128 70,172 88,172 L168,172 C186,172 188,128 202,128" />
+        <path
+            android:fillColor="#F8FAFC"
+            android:pathData="M54,119.5 A8.5,8.5 0 1,0 54,136.5 A8.5,8.5 0 1,0 54,119.5 Z" />
+        <path
+            android:fillColor="#F8FAFC"
+            android:pathData="M202,119.5 A8.5,8.5 0 1,0 202,136.5 A8.5,8.5 0 1,0 202,119.5 Z" />
+        <path
+            android:fillColor="#D8DCE4"
+            android:pathData="M108,56 L148,56 Q164,56 164,72 L164,96 Q164,112 148,112 L108,112 Q92,112 92,96 L92,72 Q92,56 108,56 Z" />
+        <path
+            android:fillColor="#18191E"
+            android:pathData="M114,77.2 A6.8,6.8 0 1,0 114,90.8 A6.8,6.8 0 1,0 114,77.2 Z" />
+        <path
+            android:fillColor="#18191E"
+            android:pathData="M142,77.2 A6.8,6.8 0 1,0 142,90.8 A6.8,6.8 0 1,0 142,77.2 Z" />
+        <path
+            android:fillColor="#CF8A3E"
+            android:pathData="M108,144 L148,144 Q164,144 164,160 L164,184 Q164,200 148,200 L108,200 Q92,200 92,184 L92,160 Q92,144 108,144 Z" />
+        <path
+            android:fillColor="#1C140C"
+            android:pathData="M114,165.2 A6.8,6.8 0 1,0 114,178.8 A6.8,6.8 0 1,0 114,165.2 Z" />
+        <path
+            android:fillColor="#1C140C"
+            android:pathData="M142,165.2 A6.8,6.8 0 1,0 142,178.8 A6.8,6.8 0 1,0 142,165.2 Z" />
+    </group>
+</vector>

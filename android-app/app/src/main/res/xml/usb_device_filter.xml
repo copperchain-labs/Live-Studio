@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exact match for Valeton GP-200 / GP-200X / GP-200R normal mode (0x84EF:0x002A) so Android offers "Always open Live Studio" -->
+    <usb-device vendor-id="34031" product-id="42" />
+    <!-- Fallback for other Valeton GP-200 family variants (GP-200LT / GP-200JR, VID 0x84EF = 34031) -->
+    <usb-device vendor-id="34031" />
+    <!-- Standard USB Audio Class (1) / MIDI Streaming Subclass (3) for universal OTG detection -->
+    <usb-device class="1" subclass="3" />
+</resources>

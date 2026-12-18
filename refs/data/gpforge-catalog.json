@@ -1,0 +1,7176 @@
+{
+  "mod": "gpforge",
+  "version": "v12",
+  "count": 80,
+  "effects": {
+    "117440631": {
+      "name": "Octopus",
+      "group": "Bass",
+      "replaces": "Mess Bass",
+      "family": 3,
+      "ordinal": 66,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Comp",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Low Pass",
+          "min": 70.0,
+          "max": 400.0,
+          "step": 1.0,
+          "default": 200.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Low Level",
+          "min": -48.0,
+          "max": 0.0,
+          "step": 1.0,
+          "default": -12.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mid Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Mid Level",
+          "min": -48.0,
+          "max": 0.0,
+          "step": 1.0,
+          "default": -12.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "High Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "High Pass",
+          "min": 100.0,
+          "max": 2000.0,
+          "step": 1.0,
+          "default": 800.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "High Level",
+          "min": -48.0,
+          "max": 0.0,
+          "step": 1.0,
+          "default": -12.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Low On",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Mid On",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "High On",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 11,
+          "name": "Input",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 12,
+          "name": "Output",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 13,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 14,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "%",
+          "menus": []
+        }
+      ]
+    },
+    "16777267": {
+      "name": "GPF Transpose",
+      "group": "Pitch",
+      "replaces": "Saturate",
+      "family": 0,
+      "ordinal": 27,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Transpose",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "st",
+          "menus": []
+        }
+      ]
+    },
+    "16777276": {
+      "name": "GPF EQ6",
+      "group": "EQ",
+      "replaces": "Mess EQ",
+      "family": 6,
+      "ordinal": 4,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Low Shelf",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "250Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "500Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "1kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "1.5kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "High Shelf",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        }
+      ]
+    },
+    "16777252": {
+      "name": "EQ - FORTIN",
+      "group": "EQ",
+      "replaces": "P-Bend",
+      "family": 0,
+      "ordinal": 22,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "65Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "125Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "250Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "500Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "1kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "2kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "4kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "8kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "16kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Hi Pass",
+          "min": 20.0,
+          "max": 500.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Low Pass",
+          "min": 1000.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "default": 20000.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        }
+      ]
+    },
+    "50331693": {
+      "name": "GP GRIND",
+      "group": "Boost",
+      "replaces": "Chief",
+      "family": 2,
+      "ordinal": 22,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Boost",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331689": {
+      "name": "GP HEXDRIVE",
+      "group": "OD",
+      "replaces": "Plustortion",
+      "family": 2,
+      "ordinal": 19,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440627": {
+      "name": "GP - FORTIN",
+      "group": "Hi Gain",
+      "replaces": "Classic Bass",
+      "family": 3,
+      "ordinal": 64,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Low In",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Pull",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Gain I",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 62.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Gain II",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 75.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 18.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Output",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "134217850": {
+      "name": "GP ASATO",
+      "group": "Clean",
+      "replaces": "AC Pre",
+      "family": 3,
+      "ordinal": 69,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 13.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 74.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 65.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Input",
+          "min": -24.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": -6.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        }
+      ]
+    },
+    "201326604": {
+      "name": "ECHO REVERB - ASATO",
+      "group": "Reverb",
+      "replaces": "Club",
+      "family": 9,
+      "ordinal": 8,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 29.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Pre Delay",
+          "min": 1.0,
+          "max": 200.0,
+          "step": 1.0,
+          "default": 25.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 14.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Low Cut",
+          "min": 20.0,
+          "max": 500.0,
+          "step": 1.0,
+          "default": 208.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "High Cut",
+          "min": 800.0,
+          "max": 5000.0,
+          "step": 1.0,
+          "default": 4000.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mode",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Plate",
+              "value": 1.0
+            },
+            {
+              "label": "Hall",
+              "value": 2.0
+            }
+          ]
+        }
+      ]
+    },
+    "184549388": {
+      "name": "GP ASATO ECHO",
+      "group": "Delay",
+      "replaces": "M-Echo",
+      "family": 8,
+      "ordinal": 13,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 27.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 20.0,
+          "max": 2500.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "FdBk",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 24.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Mode",
+          "min": 1.0,
+          "max": 4.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "1 cabeça",
+              "value": 1.0
+            },
+            {
+              "label": "T/2 + T",
+              "value": 2.0
+            },
+            {
+              "label": "2T/3 + T",
+              "value": 3.0
+            },
+            {
+              "label": "3 cabeças",
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "slot": 5,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Tape Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 47.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Width",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 17.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440570": {
+      "name": "GP PETRUCCI",
+      "group": "Hi Gain",
+      "replaces": "Mess2C+ 2",
+      "family": 3,
+      "ordinal": 47,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 76.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bite",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Tight",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 46.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 54.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 23.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Mid Boost",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 67.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 70.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 58.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 32.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331652": {
+      "name": "GP-PETRUCCI DRIVE",
+      "group": "OD",
+      "replaces": "Swarm",
+      "family": 2,
+      "ordinal": 4,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 95.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 69.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 49.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777270": {
+      "name": "GPF EQ9",
+      "group": "EQ",
+      "replaces": "Guitar EQ 2",
+      "family": 6,
+      "ordinal": 1,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "63Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "125Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "250Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "500Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "1kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "2kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "4kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "8kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "16kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        }
+      ]
+    },
+    "67108909": {
+      "name": "GPF Gate SC",
+      "group": "Gate",
+      "replaces": "Auto Swell",
+      "family": 4,
+      "ordinal": 3,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Threshold",
+          "min": -80.0,
+          "max": 0.0,
+          "step": 1.0,
+          "default": -50.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Attack",
+          "min": 1.0,
+          "max": 50.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 1000.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Release",
+          "min": 10.0,
+          "max": 2000.0,
+          "step": 1.0,
+          "default": 150.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Sidechain",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777294": {
+      "name": "GPF Pitch Fix",
+      "group": "Pitch",
+      "replaces": "Harmony 2",
+      "family": 0,
+      "ordinal": 25,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Key",
+          "min": 0.0,
+          "max": 11.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "C",
+              "value": 0.0
+            },
+            {
+              "label": "C#",
+              "value": 1.0
+            },
+            {
+              "label": "D",
+              "value": 2.0
+            },
+            {
+              "label": "D#",
+              "value": 3.0
+            },
+            {
+              "label": "E",
+              "value": 4.0
+            },
+            {
+              "label": "F",
+              "value": 5.0
+            },
+            {
+              "label": "F#",
+              "value": 6.0
+            },
+            {
+              "label": "G",
+              "value": 7.0
+            },
+            {
+              "label": "G#",
+              "value": 8.0
+            },
+            {
+              "label": "A",
+              "value": 9.0
+            },
+            {
+              "label": "A#",
+              "value": 10.0
+            },
+            {
+              "label": "B",
+              "value": 11.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Chromatic",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Speed",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Amount",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "%",
+          "menus": []
+        }
+      ]
+    },
+    "3": {
+      "name": "DG Comp",
+      "group": "Comp",
+      "replaces": "S-Comp",
+      "family": 0,
+      "ordinal": 2,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Compression",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Blend",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777241": {
+      "name": "DG Auto Wah",
+      "group": "Filter",
+      "replaces": "Step Filter",
+      "family": 0,
+      "ordinal": 19,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Sensitivity",
+          "min": 18.0,
+          "max": 54.0,
+          "step": 1.0,
+          "default": 36.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Range",
+          "min": 600.0,
+          "max": 1700.0,
+          "step": 1.0,
+          "default": 1150.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Attack",
+          "min": 100.0,
+          "max": 1000.0,
+          "step": 1.0,
+          "default": 550.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Decay",
+          "min": 100.0,
+          "max": 1000.0,
+          "step": 1.0,
+          "default": 550.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        }
+      ]
+    },
+    "16777293": {
+      "name": "DG Octaver",
+      "group": "Pitch",
+      "replaces": "Harmony 1",
+      "family": 0,
+      "ordinal": 24,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Oct 1",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Oct 2",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331682": {
+      "name": "DG Fuzz",
+      "group": "Fuzz",
+      "replaces": "Lazaro",
+      "family": 2,
+      "ordinal": 16,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331716": {
+      "name": "DG B7K",
+      "group": "Bass Preamp",
+      "replaces": "Black Bass",
+      "family": 2,
+      "ordinal": 29,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Blend",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 77.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 83.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 66.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Low Mids",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 33.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "High Mids",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 69.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Lo Mid Freq",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "250 Hz",
+              "value": 0.0
+            },
+            {
+              "label": "500 Hz",
+              "value": 1.0
+            },
+            {
+              "label": "1 kHz",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Hi Mid Freq",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "750 Hz",
+              "value": 0.0
+            },
+            {
+              "label": "1,5 kHz",
+              "value": 1.0
+            },
+            {
+              "label": "3 kHz",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Grunt",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Cut",
+              "value": 0.0
+            },
+            {
+              "label": "Neutral",
+              "value": 1.0
+            },
+            {
+              "label": "Boost",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 11,
+          "name": "Attack",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Cut",
+              "value": 0.0
+            },
+            {
+              "label": "Neutral",
+              "value": 1.0
+            },
+            {
+              "label": "Boost",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 12,
+          "name": "Distortion",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331729": {
+      "name": "DG VDU",
+      "group": "Bass Preamp",
+      "replaces": "Bass Hammer",
+      "family": 2,
+      "ordinal": 30,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Blend",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 77.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 83.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 66.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Low Mids",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 33.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "High Mids",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 69.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Lo Mid Freq",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "250 Hz",
+              "value": 0.0
+            },
+            {
+              "label": "500 Hz",
+              "value": 1.0
+            },
+            {
+              "label": "1 kHz",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Hi Mid Freq",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "750 Hz",
+              "value": 0.0
+            },
+            {
+              "label": "1,5 kHz",
+              "value": 1.0
+            },
+            {
+              "label": "3 kHz",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Grunt",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Cut",
+              "value": 0.0
+            },
+            {
+              "label": "Neutral",
+              "value": 1.0
+            },
+            {
+              "label": "Boost",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 11,
+          "name": "Attack",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Cut",
+              "value": 0.0
+            },
+            {
+              "label": "Neutral",
+              "value": 1.0
+            },
+            {
+              "label": "Boost",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 12,
+          "name": "Distortion",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777273": {
+      "name": "DG EQ",
+      "group": "EQ",
+      "replaces": "Bass EQ 1",
+      "family": 6,
+      "ordinal": 2,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "32Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "65Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "125Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "250Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "500Hz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "1kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "2kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "3.5kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "5kHz",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "HPF",
+          "min": 19.0,
+          "max": 500.0,
+          "step": 1.0,
+          "default": 19.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "LPF",
+          "min": 800.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "default": 20000.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        }
+      ]
+    },
+    "67108872": {
+      "name": "DG Chorus",
+      "group": "Chorus",
+      "replaces": "B-Chorus",
+      "family": 7,
+      "ordinal": 3,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Rate",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 11.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Stereo",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549409": {
+      "name": "DG Delay",
+      "group": "Delay",
+      "replaces": "Tape Delay S",
+      "family": 8,
+      "ordinal": 2,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 7.0,
+          "max": 6000.0,
+          "step": 1.0,
+          "default": 500.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Modulation",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Tape Sat",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Ping Pong",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777217": {
+      "name": "GPF Mono Synth",
+      "group": "Synth",
+      "replaces": "AC Sim",
+      "family": 0,
+      "ordinal": 16,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Sensitivity",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 40.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Osc 1 Wave",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Saw",
+              "value": 0.0
+            },
+            {
+              "label": "Square",
+              "value": 1.0
+            },
+            {
+              "label": "Triangle",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 2,
+          "name": "Osc 2 Wave",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Saw",
+              "value": 0.0
+            },
+            {
+              "label": "Square",
+              "value": 1.0
+            },
+            {
+              "label": "Triangle",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Osc 2 Vol",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Osc 2 Semi",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "st",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Osc 2 Fine",
+          "min": -50.0,
+          "max": 50.0,
+          "step": 1.0,
+          "default": -12.0,
+          "kind": "Knob",
+          "unit": "cents",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Sub Vol",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Cutoff",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 55.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Resonance",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 40.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Envelope",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 55.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 11,
+          "name": "Attack",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 12,
+          "name": "Release",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 13,
+          "name": "Blend",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 14,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440533": {
+      "name": "GP PLINI CLEAN",
+      "group": "Clean",
+      "replaces": "Match CL",
+      "family": 3,
+      "ordinal": 13,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440606": {
+      "name": "GP GOJIRA HOT",
+      "group": "Hi Gain",
+      "replaces": "Flagman+ 2",
+      "family": 3,
+      "ordinal": 45,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 72.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Low",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 49.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mid",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 66.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "High",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 67.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 69.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 67.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 1.0,
+          "default": -2.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "67108889": {
+      "name": "GP GOJIRA PHASER",
+      "group": "Phaser",
+      "replaces": "O-Phase",
+      "family": 7,
+      "ordinal": 13,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Rate",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 44.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331676": {
+      "name": "GP GOJIRA OD",
+      "group": "OD",
+      "replaces": "Precise OD",
+      "family": 2,
+      "ordinal": 14,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 70.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 53.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "67108865": {
+      "name": "GP GOJIRA CHORUS",
+      "group": "Chorus",
+      "replaces": "G-Chorus",
+      "family": 7,
+      "ordinal": 1,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Rate",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 32.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 47.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 31.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 21.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777249": {
+      "name": "GP GOJIRA OCT",
+      "group": "Pitch",
+      "replaces": "OCTA",
+      "family": 0,
+      "ordinal": 20,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Oct 1",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 51.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Oct 2",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Direct",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 57.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777289": {
+      "name": "GP GOJIRA WOW",
+      "group": "Pitch",
+      "replaces": "Hammy",
+      "family": 0,
+      "ordinal": 23,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Type",
+          "min": 1.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 3.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "FATSO",
+              "value": 1.0
+            },
+            {
+              "label": "BLADE 1",
+              "value": 2.0
+            },
+            {
+              "label": "BLADE 2",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Position",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Dry/Wet",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "1": {
+      "name": "GP ABASI LOGOS",
+      "group": "Comp",
+      "replaces": "COMP4",
+      "family": 0,
+      "ordinal": 1,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Compression",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 13.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "11": {
+      "name": "GP MISHA COMP",
+      "group": "Comp",
+      "replaces": "B-Boost",
+      "family": 0,
+      "ordinal": 5,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Compression",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 52.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Detail",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 59.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 51.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 22.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Intensity",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331668": {
+      "name": "GP MISHA LASER",
+      "group": "Filter",
+      "replaces": "Penesas",
+      "family": 0,
+      "ordinal": 12,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Preset",
+          "min": 0.0,
+          "max": 18.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "PITCH - Dissonant Wham",
+              "value": 0.0
+            },
+            {
+              "label": "PITCH - Dual Wham",
+              "value": 1.0
+            },
+            {
+              "label": "PITCH - Inv 5th Chord",
+              "value": 2.0
+            },
+            {
+              "label": "PITCH - Inverted Atonal",
+              "value": 3.0
+            },
+            {
+              "label": "PITCH - Inverted Wham",
+              "value": 4.0
+            },
+            {
+              "label": "PITCH - Inverted Wham2",
+              "value": 5.0
+            },
+            {
+              "label": "PITCH - Lead FX",
+              "value": 6.0
+            },
+            {
+              "label": "PITCH - Lead FX2",
+              "value": 7.0
+            },
+            {
+              "label": "PITCH - Low to High 5th",
+              "value": 8.0
+            },
+            {
+              "label": "PITCH - Oct + 5th up",
+              "value": 9.0
+            },
+            {
+              "label": "PITCH - Off-Key Drop1",
+              "value": 10.0
+            },
+            {
+              "label": "PITCH - Off-Key Drop2",
+              "value": 11.0
+            },
+            {
+              "label": "PITCH - Super Wham",
+              "value": 12.0
+            },
+            {
+              "label": "RING - Crazy",
+              "value": 13.0
+            },
+            {
+              "label": "RING - Extreme Lasers",
+              "value": 14.0
+            },
+            {
+              "label": "RING - Faux Vibe",
+              "value": 15.0
+            },
+            {
+              "label": "RING - Pitch Tracked",
+              "value": 16.0
+            },
+            {
+              "label": "RING - Pure RingMod",
+              "value": 17.0
+            },
+            {
+              "label": "RING - Sanity",
+              "value": 18.0
+            }
+          ]
+        },
+        {
+          "slot": 2,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Pedal",
+              "value": 0.0
+            },
+            {
+              "label": "Auto",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Pedal",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Speed",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 87.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Sensitivity",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 66.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549382": {
+      "name": "GP MISHA GLITCH",
+      "group": "Glitch",
+      "replaces": "Sweep Echo",
+      "family": 8,
+      "ordinal": 10,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Sequence",
+              "value": 0.0
+            },
+            {
+              "label": "Pitch Delay",
+              "value": 1.0
+            },
+            {
+              "label": "Interfere",
+              "value": 2.0
+            },
+            {
+              "label": "Texturizer",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Tempo",
+          "min": 40.0,
+          "max": 240.0,
+          "step": 1.0,
+          "default": 120.0,
+          "kind": "Knob",
+          "unit": "BPM",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Grain",
+          "min": 0.0,
+          "max": 6.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "1/64",
+              "value": 0.0
+            },
+            {
+              "label": "1/32",
+              "value": 1.0
+            },
+            {
+              "label": "1/16",
+              "value": 2.0
+            },
+            {
+              "label": "1/8",
+              "value": 3.0
+            },
+            {
+              "label": "1/4",
+              "value": 4.0
+            },
+            {
+              "label": "1/2",
+              "value": 5.0
+            },
+            {
+              "label": "1/1",
+              "value": 6.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Occurrence",
+          "min": 0.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "1/4",
+              "value": 0.0
+            },
+            {
+              "label": "1/8",
+              "value": 1.0
+            },
+            {
+              "label": "1/16",
+              "value": 2.0
+            },
+            {
+              "label": "1/32",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "name": "Loop",
+          "min": 0.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "1/2",
+              "value": 0.0
+            },
+            {
+              "label": "1/1",
+              "value": 1.0
+            },
+            {
+              "label": "2/1",
+              "value": 2.0
+            },
+            {
+              "label": "4/1",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 5,
+          "name": "Pitch",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Pattern",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Up",
+              "value": 0.0
+            },
+            {
+              "label": "UpDown",
+              "value": 1.0
+            },
+            {
+              "label": "Down",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 7,
+          "name": "Chaos",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Filter",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549418": {
+      "name": "GP MISHA DELAY",
+      "group": "Delay",
+      "replaces": "Ambience 1",
+      "family": 8,
+      "ordinal": 3,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 48.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 7.0,
+          "max": 3000.0,
+          "step": 1.0,
+          "default": 300.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 33.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Stereo",
+              "value": 0.0
+            },
+            {
+              "label": "Inv. Phase",
+              "value": 1.0
+            },
+            {
+              "label": "Ping Pong",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "name": "Low Cut",
+          "min": 20.0,
+          "max": 800.0,
+          "step": 1.0,
+          "default": 70.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "High Cut",
+          "min": 1000.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "default": 6010.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Ducker",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "201326605": {
+      "name": "GP MISHA REVERB",
+      "group": "Reverb",
+      "replaces": "Concert",
+      "family": 9,
+      "ordinal": 9,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 33.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 200.0,
+          "step": 1.0,
+          "default": 35.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 69.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Low Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 18.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "High Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "201326606": {
+      "name": "GP GOJIRA REVERB",
+      "group": "Reverb",
+      "replaces": "Arena",
+      "family": 9,
+      "ordinal": 10,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 33.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 39.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Low Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 8.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "High Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 78.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440621": {
+      "name": "GP NOLLY",
+      "group": "Hi Gain",
+      "replaces": "Bog RedV",
+      "family": 3,
+      "ordinal": 21,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Resonance",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 0.1,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440583": {
+      "name": "GP SOLDANO",
+      "group": "Hi Gain",
+      "replaces": "Solo100 OD",
+      "family": 3,
+      "ordinal": 31,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 62.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 65.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 63.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 45.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 26.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440539": {
+      "name": "GP ABASI CLEAN",
+      "group": "Clean",
+      "replaces": "Z38 CL",
+      "family": 3,
+      "ordinal": 23,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 37.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 31.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 0.1,
+          "default": 1.8,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440543": {
+      "name": "GP ASATO 2",
+      "group": "Crunch",
+      "replaces": "Knights CL",
+      "family": 3,
+      "ordinal": 25,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Normal",
+              "value": 0.0
+            },
+            {
+              "label": "Thick",
+              "value": 1.0
+            },
+            {
+              "label": "Thicker",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 15.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 49.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mid",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 23.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 47.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 80.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440516": {
+      "name": "GP ASATO 3",
+      "group": "Hi Gain",
+      "replaces": "Dark Twin",
+      "family": 3,
+      "ordinal": 3,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 37.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 60.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Shift",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 78.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 65.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 38.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440521": {
+      "name": "GP MISHA CLEAN",
+      "group": "Clean",
+      "replaces": "Dark Vibra",
+      "family": 3,
+      "ordinal": 5,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 59.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 34.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 70.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 75.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 63.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Voice",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Boost",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440585": {
+      "name": "GP MISHA RHYTHM",
+      "group": "Hi Gain",
+      "replaces": "Z38 OD",
+      "family": 3,
+      "ordinal": 24,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 49.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 61.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 44.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 59.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 57.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Voice",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440636": {
+      "name": "GP NTS",
+      "group": "Hi Gain",
+      "replaces": "Knights OD",
+      "family": 3,
+      "ordinal": 27,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 92.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 60.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 77.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440635": {
+      "name": "GP NTS CLEAN",
+      "group": "Clean",
+      "replaces": "Knights CL+",
+      "family": 3,
+      "ordinal": 26,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 77.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440546": {
+      "name": "GP MGF",
+      "group": "Hi Gain",
+      "replaces": "Bad-KT CL",
+      "family": 3,
+      "ordinal": 28,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 49.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 66.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 22.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440552": {
+      "name": "GP AC20",
+      "group": "Clean",
+      "replaces": "SUPDual OD",
+      "family": 3,
+      "ordinal": 8,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Power",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331696": {
+      "name": "GP PATHOS",
+      "group": "Distortion",
+      "replaces": "La Charger",
+      "family": 2,
+      "ordinal": 24,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 83.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 39.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mids",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 59.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Voicing",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331650": {
+      "name": "GP MISHA DRIVE",
+      "group": "OD",
+      "replaces": "Yellow OD",
+      "family": 2,
+      "ordinal": 2,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Attack",
+          "min": 1.0,
+          "max": 6.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "67108888": {
+      "name": "GP ASATO MOD",
+      "group": "Chorus",
+      "replaces": "Vibrato T",
+      "family": 7,
+      "ordinal": 12,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Speed",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Intensity",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 61.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Tremolo",
+              "value": 0.0
+            },
+            {
+              "label": "Chorus",
+              "value": 1.0
+            },
+            {
+              "label": "Vibrato",
+              "value": 2.0
+            }
+          ]
+        }
+      ]
+    },
+    "67108904": {
+      "name": "GP MISHA MOD",
+      "group": "Phaser",
+      "replaces": "Bias Trem",
+      "family": 7,
+      "ordinal": 22,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Chorus",
+              "value": 0.0
+            },
+            {
+              "label": "Flanger",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Rate",
+          "min": 0.0,
+          "max": 5.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549385": {
+      "name": "GP MISHA ECHO",
+      "group": "Delay",
+      "replaces": "Ring Echo",
+      "family": 8,
+      "ordinal": 11,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 41.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 11.0,
+          "max": 1000.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 56.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777216": {
+      "name": "GP RABEA SYNTH",
+      "group": "Synth",
+      "replaces": "AC Refiner",
+      "family": 0,
+      "ordinal": 15,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Sensitivity",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Osc 1 Wave",
+          "min": 0.0,
+          "max": 6.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Sine",
+              "value": 0.0
+            },
+            {
+              "label": "Triangle",
+              "value": 1.0
+            },
+            {
+              "label": "Sawtooth",
+              "value": 2.0
+            },
+            {
+              "label": "Square",
+              "value": 3.0
+            },
+            {
+              "label": "Pulse",
+              "value": 4.0
+            },
+            {
+              "label": "White",
+              "value": 5.0
+            },
+            {
+              "label": "Pink",
+              "value": 6.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Osc 1 Semi",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": -12.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Osc 2 Wave",
+          "min": 0.0,
+          "max": 7.0,
+          "step": 1.0,
+          "default": 3.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Off",
+              "value": 0.0
+            },
+            {
+              "label": "Sine",
+              "value": 1.0
+            },
+            {
+              "label": "Triangle",
+              "value": 2.0
+            },
+            {
+              "label": "Sawtooth",
+              "value": 3.0
+            },
+            {
+              "label": "Square",
+              "value": 4.0
+            },
+            {
+              "label": "Pulse",
+              "value": 5.0
+            },
+            {
+              "label": "White",
+              "value": 6.0
+            },
+            {
+              "label": "Pink",
+              "value": 7.0
+            }
+          ]
+        },
+        {
+          "slot": 5,
+          "name": "Osc 2 Semi",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 19.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Osc 2 Level",
+          "min": -48.0,
+          "max": 12.0,
+          "step": 0.1,
+          "default": -6.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Unison",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 4.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Glide",
+          "min": 0.0,
+          "max": 500.0,
+          "step": 1.0,
+          "default": 58.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Cutoff",
+          "min": 20.0,
+          "max": 20000.0,
+          "step": 1.0,
+          "default": 4670.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Resonance",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 11,
+          "name": "Filter Mode",
+          "min": 0.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "6 dB",
+              "value": 0.0
+            },
+            {
+              "label": "12 dB",
+              "value": 1.0
+            },
+            {
+              "label": "18 dB",
+              "value": 2.0
+            },
+            {
+              "label": "24 dB",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 12,
+          "name": "Env Amount",
+          "min": -100.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": -42.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 13,
+          "name": "Filter Env",
+          "min": -100.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": -83.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 14,
+          "name": "Amp Env",
+          "min": -100.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440608": {
+      "name": "GP MISHA LEAD",
+      "group": "Hi Gain",
+      "replaces": "Eagle 120+",
+      "family": 3,
+      "ordinal": 58,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 69.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 78.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 70.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 66.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 53.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Voice",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440607": {
+      "name": "GP GOJIRA RUST",
+      "group": "Hi Gain",
+      "replaces": "Eagle 120",
+      "family": 3,
+      "ordinal": 57,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Low",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mid",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "High",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 49.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 0.1,
+          "default": 2.5,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440590": {
+      "name": "GP ABASI RHYTHM",
+      "group": "Hi Gain",
+      "replaces": "UK 900",
+      "family": 3,
+      "ordinal": 41,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 61.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Tight",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 32.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 0.1,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Low Boost",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440565": {
+      "name": "GP ABASI LEAD",
+      "group": "Hi Gain",
+      "replaces": "UK 800",
+      "family": 3,
+      "ordinal": 40,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 60.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Mid",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 71.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 36.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Level",
+          "min": -12.0,
+          "max": 12.0,
+          "step": 0.1,
+          "default": -4.4,
+          "kind": "Knob",
+          "unit": "dB",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Bright",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Low Boost",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440517": {
+      "name": "GP HENSON CHERUBS",
+      "group": "Crunch",
+      "replaces": "Dark DLX",
+      "family": 3,
+      "ordinal": 4,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440529": {
+      "name": "GP HENSON PINK",
+      "group": "Crunch",
+      "replaces": "Foxy 30N",
+      "family": 3,
+      "ordinal": 10,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440527": {
+      "name": "GP HENSON ROSES",
+      "group": "Clean",
+      "replaces": "SUPDual CL",
+      "family": 3,
+      "ordinal": 7,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Output",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331664": {
+      "name": "GP ASATO DRIVE 1",
+      "group": "OD",
+      "replaces": "TaiChi OD",
+      "family": 2,
+      "ordinal": 12,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Mid Boost",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 29.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 44.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 56.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331690": {
+      "name": "GP ASATO DRIVE 2",
+      "group": "OD",
+      "replaces": "SM Dist",
+      "family": 2,
+      "ordinal": 20,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 33.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 67.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 71.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331662": {
+      "name": "GP GOJIRA DRT",
+      "group": "Distortion",
+      "replaces": "Blues Master",
+      "family": 2,
+      "ordinal": 10,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Dist",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 36.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Filter",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 93.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Vol",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 62.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331649": {
+      "name": "GP PLINI OD",
+      "group": "OD",
+      "replaces": "OD 9",
+      "family": 2,
+      "ordinal": 1,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "50331656": {
+      "name": "GP HENSON OD",
+      "group": "OD",
+      "replaces": "Scream OD",
+      "family": 2,
+      "ordinal": 6,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Drive",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "12": {
+      "name": "GP ASATO COMP",
+      "group": "Comp",
+      "replaces": "P-Boost",
+      "family": 0,
+      "ordinal": 6,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Comp",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "EQ",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 42.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 57.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 53.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "20": {
+      "name": "GP MISHA OCTAVER",
+      "group": "Pitch",
+      "replaces": "Micro Boost",
+      "family": 0,
+      "ordinal": 3,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Oct Down",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 85.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Oct Up",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 24.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Direct",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 87.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549396": {
+      "name": "GP GOJIRA DELAY",
+      "group": "Delay",
+      "replaces": "Vintage Rack",
+      "family": 8,
+      "ordinal": 16,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Dry/Wet",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 20.0,
+          "max": 2900.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 35.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Tape",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Ping Pong",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "67108883": {
+      "name": "GP PETRUCCI FLANGER",
+      "group": "Flanger",
+      "replaces": "N-Jet",
+      "family": 7,
+      "ordinal": 7,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Rate",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Depth",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Range",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549422": {
+      "name": "GP PLINI DELAY",
+      "group": "Delay",
+      "replaces": "Ambience 2",
+      "family": 8,
+      "ordinal": 4,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Dry/Wet",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 20.0,
+          "max": 2900.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 35.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Tape",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Ping Pong",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "184549387": {
+      "name": "GP ABASI DELAY",
+      "group": "Delay",
+      "replaces": "Tube",
+      "family": 8,
+      "ordinal": 12,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 20.0,
+          "max": 2900.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 70.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Low Cut",
+          "min": 60.0,
+          "max": 500.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "High Cut",
+          "min": 500.0,
+          "max": 5000.0,
+          "step": 1.0,
+          "default": 3000.0,
+          "kind": "Knob",
+          "unit": "Hz",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mod On",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Ping Pong",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "201326603": {
+      "name": "GP PLINI REVERB",
+      "group": "Reverb",
+      "replaces": "Studio",
+      "family": 9,
+      "ordinal": 7,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 55.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Low Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 37.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "High Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 63.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Space",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "201326609": {
+      "name": "GP ABASI REVERB",
+      "group": "Reverb",
+      "replaces": "Amp Spring",
+      "family": 9,
+      "ordinal": 6,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 30.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Pre Delay",
+          "min": 46.0,
+          "max": 250.0,
+          "step": 1.0,
+          "default": 102.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 55.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Low Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 37.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "High Cut",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 63.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440640": {
+      "name": "GP MORELLO",
+      "group": "Crunch",
+      "replaces": "None",
+      "family": 3,
+      "ordinal": 77,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Gain",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 71.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 64.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "117440641": {
+      "name": "GP MORELLO CLEAN",
+      "group": "Clean",
+      "replaces": "None",
+      "family": 3,
+      "ordinal": 78,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Volume",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 40.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Presence",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Master",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Cab",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": []
+        }
+      ]
+    },
+    "16777312": {
+      "name": "GP MORELLO WHAMMY",
+      "group": "Pitch",
+      "replaces": "None",
+      "family": 0,
+      "ordinal": 32,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Type",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Whammy",
+              "value": 0.0
+            },
+            {
+              "label": "Detune",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Position",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Blend",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Heel",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Toe",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Detune",
+          "min": -100.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "cents",
+          "menus": []
+        }
+      ]
+    },
+    "16777313": {
+      "name": "GP MORELLO DIVE",
+      "group": "Pitch",
+      "replaces": "None",
+      "family": 0,
+      "ordinal": 33,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mode",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": [
+            {
+              "label": "Down",
+              "value": 0.0
+            },
+            {
+              "label": "Up",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 0.0,
+          "max": 610.0,
+          "step": 1.0,
+          "default": 140.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        }
+      ]
+    }
+  }
+}
