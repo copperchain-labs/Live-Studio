@@ -1887,7 +1887,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun usbRequest(reqId: Int, path: String, bodyJson: String) {
             val preSeq = if (path == "/api/preset/select") usbMidi.markPresetSelectQueued() else -1
-            val exec = if (path == "/api/midi/cc" || path == "/api/poll" || path == "/api/usb/meta") ioPool else usbApiExec
+            val exec = if (path == "/api/midi/cc" || path == "/api/poll" || path == "/api/usb/meta" || path.startsWith("/api/backups/restore")) ioPool else usbApiExec
             exec.execute {
                 try {
                     val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()

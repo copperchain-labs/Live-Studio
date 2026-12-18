@@ -2782,9 +2782,24 @@ class Gp200UsbMidi(private val context: Context) {
             return refreshAllMetaCooperative()
         }
         // Lightweight non-blocking live hardware poll so physical GP-200 footswitches sync to Android over USB-OTG!
+        if (path == "/api/backups/restore/status") {
+            return getRestoreStatusJson()
+        }
+        if (path == "/api/backups/restore/cancel") {
+            restoreCancel.set(true)
+            return getRestoreStatusJson()
+        }
+        if (path == "/api/backups/restore-zip/start") {
+            if (!isConnected) throw IllegalStateException("GP-200 USB no conectada.")
+            val b64 = body.optString("contentBase64", "")
+            if (b64.isBlank()) throw IllegalArgumentException("Archivo .zip vacío.")
+            val raw = Base64.decode(b64, Base64.DEFAULT)
+            val wantScenes = body.optBoolean("restoreScenes", true)
+            return startRestoreZipBackup(raw, wantScenes)
+        }
         if (path == "/api/poll") {
             if (!isConnected) return JSONObject().put("changed", false).put("connected", false)
-            if (interactivePending.get() > 0 || !ioLock.tryLock()) return JSONObject().put("changed", false).put("busy", true)
+            if (restoreRunning.get() || interactivePending.get() > 0 || !ioLock.tryLock()) return JSONObject().put("changed", false).put("busy", true)
             try {
                 val raw = readActivePresetRaw(maxAttempts = 1, firstTimeoutMs = 450L)
                 parseAndBuildState(raw)
@@ -3779,6 +3794,227 @@ class Gp200UsbMidi(private val context: Context) {
         out[out.size - 2] = ((sum ushr 8) and 0xFF).toByte()
         out[out.size - 1] = (sum and 0xFF).toByte()
         return out
+    }
+
+    private val restoreRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val restoreCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val restoreLock = Any()
+    private var restoreDone = false
+    private var restoreCancelled = false
+    private var restoreError: String? = null
+    private var restoreCurrent = 0
+    private var restoreTotal = 0
+    private var restorePct = 0
+    private var restoreLabel = ""
+    private var restoreScenesCount = 0
+    private var restoreErrorsCount = 0
+
+    private fun getRestoreStatusJson(): JSONObject = synchronized(restoreLock) {
+        JSONObject().apply {
+            put("running", restoreRunning.get())
+            put("done", restoreDone)
+            put("cancelled", restoreCancelled)
+            put("error", restoreError ?: JSONObject.NULL)
+            put("current", restoreCurrent)
+            put("total", restoreTotal)
+            put("pct", restorePct)
+            put("currentLabel", restoreLabel)
+            put("scenesRestored", restoreScenesCount)
+            put("errors", restoreErrorsCount)
+        }
+    }
+
+    private fun parsePrstBytesToRecords(prst: ByteArray): List<Pair<Int, ByteArray>> {
+        if (prst.size < 56 || prst[0] != 'T'.code.toByte() || prst[1] != 'S'.code.toByte() || prst[2] != 'R'.code.toByte() || prst[3] != 'P'.code.toByte()) {
+            throw IllegalArgumentException("Archivo .prst inválido (falta cabecera TSRP).")
+        }
+        var mrapOff = -1
+        for (i in 32..minOf(prst.size - 8, 96)) {
+            if (prst[i] == 'M'.code.toByte() && prst[i + 1] == 'R'.code.toByte() && prst[i + 2] == 'A'.code.toByte() && prst[i + 3] == 'P'.code.toByte()) {
+                mrapOff = i
+                break
+            }
+        }
+        if (mrapOff < 0) throw IllegalArgumentException("Archivo .prst inválido (falta bloque MRAP).")
+        val bb = ByteBuffer.wrap(prst).order(ByteOrder.LITTLE_ENDIAN)
+        val blockLen = bb.getInt(mrapOff + 4)
+        var pos = mrapOff + 8
+        val endPos = minOf(prst.size - 8, mrapOff + 4 + blockLen)
+        val recs = ArrayList<Pair<Int, ByteArray>>()
+        while (pos + 4 <= endPos) {
+            val rtype = bb.getShort(pos).toInt() and 0xFFFF
+            val rlen = bb.getShort(pos + 2).toInt() and 0xFFFF
+            pos += 4
+            if (pos + rlen > endPos) break
+            val payload = prst.copyOfRange(pos, pos + rlen)
+            if (rtype != 0 && rtype != 1) recs.add(rtype to payload)
+            pos += rlen
+        }
+        if (recs.isEmpty()) throw IllegalArgumentException("Archivo .prst sin registros.")
+        return recs
+    }
+
+    private fun slotFromPrstFilename(name: String, fallback: Int): Int {
+        val base = name.substringAfterLast('/')
+        val m = Regex("^(\\d{2})-([ABCD])\\b", RegexOption.IGNORE_CASE).find(base)
+        if (m != null) {
+            val bank = m.groupValues[1].toInt() - 1
+            val ch = "ABCD".indexOf(m.groupValues[2].uppercase()[0])
+            val s = bank * 4 + ch
+            if (s in 0..255) return s
+        }
+        return fallback.coerceIn(0, 255)
+    }
+
+    private fun startRestoreZipBackup(zipBytes: ByteArray, wantScenes: Boolean): JSONObject {
+        if (restoreRunning.get()) return getRestoreStatusJson()
+        val prstMap = LinkedHashMap<String, ByteArray>()
+        val sceneMap = HashMap<String, ByteArray>()
+        var manifestJson: JSONObject? = null
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(zipBytes)).use { zis ->
+            while (true) {
+                val ent = zis.nextEntry ?: break
+                val nm = ent.name
+                if (!ent.isDirectory && !nm.startsWith("__MACOSX/")) {
+                    val data = zis.readBytes()
+                    val low = nm.lowercase()
+                    when {
+                        low == "manifest.json" || low.endsWith("/manifest.json") -> {
+                            try { manifestJson = JSONObject(String(data, Charsets.UTF_8)) } catch (_: Exception) {}
+                        }
+                        low.endsWith(".prst") -> prstMap[nm] = data
+                        low.endsWith(".gpscene") -> {
+                            sceneMap[nm] = data
+                            sceneMap[nm.substringAfterLast('/')] = data
+                        }
+                    }
+                }
+                zis.closeEntry()
+            }
+        }
+        if (prstMap.isEmpty()) throw IllegalArgumentException("El .zip no contiene archivos .prst válidos.")
+
+        data class RestoreItem(val slot: Int, val pos: String, val name: String, val prst: ByteArray, val sceneRaw: ByteArray?)
+        val items = ArrayList<RestoreItem>()
+        val manPresets = manifestJson?.optJSONArray("presets")
+        if (manPresets != null && manPresets.length() > 0) {
+            val byBase = prstMap.entries.associateBy { it.key.substringAfterLast('/') }
+            for (i in 0 until manPresets.length()) {
+                val o = manPresets.optJSONObject(i) ?: continue
+                val pf = o.optString("prstFile", o.optString("file", ""))
+                val raw = prstMap[pf] ?: byBase[pf.substringAfterLast('/')]?.value ?: continue
+                val sl = o.optInt("slot", slotFromPrstFilename(pf, i)).coerceIn(0, 255)
+                val pos = "%02d-%c".format((sl / 4) + 1, 'A' + (sl % 4))
+                val sf = o.optString("sceneFile", "")
+                val scRaw = if (wantScenes) {
+                    sceneMap[sf] ?: sceneMap[sf.substringAfterLast('/')] ?: sceneMap[pf.dropLast(5) + ".gpscene"] ?: sceneMap[pf.substringAfterLast('/').dropLast(5) + ".gpscene"]
+                } else null
+                items.add(RestoreItem(sl, pos, o.optString("name", pos), raw, scRaw))
+            }
+        }
+        if (items.isEmpty()) {
+            prstMap.keys.sorted().forEachIndexed { idx, fn ->
+                val raw = prstMap[fn]!!
+                val sl = slotFromPrstFilename(fn, idx)
+                val pos = "%02d-%c".format((sl / 4) + 1, 'A' + (sl % 4))
+                val base = fn.substringAfterLast('/').dropLast(5)
+                val nm = if (base.length > 5 && base[4] == '_') base.substring(5) else base
+                val scRaw = if (wantScenes) (sceneMap[fn.dropLast(5) + ".gpscene"] ?: sceneMap["$base.gpscene"]) else null
+                items.add(RestoreItem(sl, pos, nm, raw, scRaw))
+            }
+        }
+        items.sortBy { it.slot }
+
+        val total = items.size
+        synchronized(restoreLock) {
+            restoreCancel.set(false)
+            restoreRunning.set(true)
+            restoreDone = false
+            restoreCancelled = false
+            restoreError = null
+            restoreCurrent = 0
+            restoreTotal = total
+            restorePct = 0
+            restoreLabel = "Preparando restauración..."
+            restoreScenesCount = 0
+            restoreErrorsCount = 0
+        }
+
+        Thread {
+            val origSlot = activeSlot
+            val canScenes = wantScenes && ((usbCapabilities and 48) == 48)
+            var scRestored = 0
+            var errs = 0
+            try {
+                for ((idx, it) in items.withIndex()) {
+                    if (restoreCancel.get()) {
+                        synchronized(restoreLock) {
+                            restoreRunning.set(false)
+                            restoreCancelled = true
+                            restoreLabel = "Cancelado ($idx/$total)."
+                        }
+                        return@Thread
+                    }
+                    ioLock.lock()
+                    try {
+                        val recs = parsePrstBytesToRecords(it.prst)
+                        writeSavedSlotRecordsLocked(it.slot, recs)
+                        if (canScenes && it.sceneRaw != null) {
+                            try {
+                                val obj = JSONObject(String(it.sceneRaw, Charsets.UTF_8))
+                                val sb64 = obj.optString("sceneSnapshotBase64", "")
+                                if (sb64.isNotEmpty() && obj.optBoolean("hasScenes", true)) {
+                                    val scBytes = Base64.decode(sb64, Base64.DEFAULT)
+                                    val selB = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(it.slot.toShort()).array()
+                                    writeRecords(listOf(0x1008 to selB))
+                                    Thread.sleep(70)
+                                    commitMx42SceneSnapshotLocked(scBytes)
+                                    scRestored++
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    } catch (_: Exception) {
+                        errs++
+                    } finally {
+                        ioLock.unlock()
+                    }
+                    val cur = idx + 1
+                    synchronized(restoreLock) {
+                        restoreCurrent = cur
+                        restorePct = ((cur * 100) / maxOf(1, total))
+                        restoreLabel = "${it.pos} · ${it.name}"
+                        restoreScenesCount = scRestored
+                        restoreErrorsCount = errs
+                    }
+                }
+                ioLock.lock()
+                try {
+                    val selB = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(origSlot.toShort()).array()
+                    writeRecords(listOf(0x1008 to selB))
+                    Thread.sleep(80)
+                    readFullStateLocked(useCachedInitial = false)
+                } catch (_: Exception) {
+                } finally {
+                    ioLock.unlock()
+                }
+                synchronized(restoreLock) {
+                    restoreRunning.set(false)
+                    restoreDone = true
+                    restorePct = 100
+                    restoreScenesCount = scRestored
+                    restoreErrorsCount = errs
+                    restoreLabel = "✓ Restaurados ${total - errs}/$total presets" + if (scRestored > 0) " ($scRestored con Escenas)" else ""
+                }
+            } catch (e: Exception) {
+                synchronized(restoreLock) {
+                    restoreRunning.set(false)
+                    restoreDone = false
+                    restoreError = e.message ?: "Error restaurando backup"
+                    restoreLabel = "Error: ${e.message}"
+                }
+            }
+        }.start()
+        return getRestoreStatusJson()
     }
 
     private fun backupSlotsZipLocked(start: Int, count: Int): JSONObject {

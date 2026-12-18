@@ -843,9 +843,23 @@
           <h3>Backups Automáticos <span class="badge" id="backupsHubBadge">0</span></h3>
         </div>
         <div class="row-gap" style="flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos">⬆ Importar backup (.zip)</button>
+          <input type="file" id="hubImportBackupZipInput" accept=".zip,application/zip" class="hidden">
           <button type="button" class="btn btn-ghost btn-sm" id="btnHubBackupPresets">${ICO.shield} Solo Presets (256)</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnHubBackupScenes">${ICO.shield} Backup Presets + Escenas</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBackupsHub" title="Actualizar backups">↻</button>
+        </div>
+      </div>
+      <div class="lib-bk-card hidden" id="bkRestoreProgressBox" style="padding:12px 14px;margin-bottom:10px;border-color:rgba(217,155,67,0.45);">
+        <div class="lib-bk-row" style="align-items:center;">
+          <div style="flex:1;min-width:0;">
+            <strong id="bkRestoreTitle" style="font-size:13px;">Restaurando bancos en la GP-200...</strong>
+            <div class="hint" id="bkRestoreSub" style="margin-top:3px;font-size:12px;">Preparando restauración...</div>
+            <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;margin-top:8px;">
+              <div id="bkRestoreBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c97a34,#e5a958);transition:width 0.2s ease;"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnBkRestoreCancel">✕ Cancelar</button>
         </div>
       </div>
       <div class="lib-backups-list" id="backupsHubList"></div>
@@ -997,6 +1011,7 @@
               </div>
               <div class="lib-bk-actions">
                 <button type="button" class="btn btn-ghost btn-sm btn-bk-browse">${ICO.folder} Ver / Importar presets</button>
+                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets de este backup en tu GP-200">⬆ Restaurar todos (${bk.presetCount})</button>
                 <button type="button" class="btn btn-primary btn-sm btn-bk-zip">${ICO.dl} Guardar .zip...</button>
               </div>
             </div>
@@ -1011,6 +1026,10 @@
               <div class="lib-bk-presets-grid"></div>
             </div>
           `;
+
+          card.querySelector(".btn-bk-restore-all")?.addEventListener("click", () => {
+            void startFullBackupRestore(bk.id, bk.presetCount, bk.scenesCount || 0);
+          });
 
           card.querySelector(".btn-bk-zip").addEventListener("click", async () => {
             try {
@@ -1261,6 +1280,122 @@
     document.getElementById("cloudLocalSearch")?.addEventListener("input", renderCloudLocal);
     document.getElementById("btnRefreshCloudLocal")?.addEventListener("click", () => void loadCloudLocal());
     document.getElementById("btnGoExploreCloud")?.addEventListener("click", () => setLibMode("cloud"));
+    let restorePollTimer = null;
+    const stopRestorePoll = () => {
+      if (restorePollTimer) { clearInterval(restorePollTimer); restorePollTimer = null; }
+    };
+    const renderRestoreProgress = (st) => {
+      const box = document.getElementById("bkRestoreProgressBox");
+      const title = document.getElementById("bkRestoreTitle");
+      const sub = document.getElementById("bkRestoreSub");
+      const bar = document.getElementById("bkRestoreBar");
+      const cancelBtn = document.getElementById("btnBkRestoreCancel");
+      if (!box) return;
+      if (!st || (!st.running && !st.done && !st.cancelled && !st.error)) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      const pct = Math.max(0, Math.min(100, Number(st.pct || 0)));
+      if (bar) bar.style.width = `${pct}%`;
+      if (cancelBtn) cancelBtn.classList.toggle("hidden", !st.running);
+      if (st.running) {
+        if (title) title.textContent = `Restaurando bancos en la GP-200... ${st.current || 0}/${st.total || 0} (${pct}%)`;
+        if (sub) sub.textContent = st.currentLabel || "Escribiendo presets en Flash...";
+      } else if (st.done) {
+        if (title) title.textContent = "✓ Restauración completa";
+        if (sub) sub.textContent = st.currentLabel || `Restaurados ${st.total || 0} presets`;
+      } else if (st.cancelled) {
+        if (title) title.textContent = "Restauración cancelada";
+        if (sub) sub.textContent = st.currentLabel || "";
+      } else if (st.error) {
+        if (title) title.textContent = "Error al restaurar backup";
+        if (sub) sub.textContent = st.error;
+      }
+    };
+
+    const startFullBackupRestore = async (backupId, presetCount, scenesCount) => {
+      const scNote = scenesCount > 0 ? ` (+ ${scenesCount} con Escenas)` : "";
+      if (!confirm(`¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`)) {
+        return;
+      }
+      try {
+        const st = await getAppApi()("/api/backups/restore/start", {
+          method: "POST",
+          body: { backupId, restoreScenes: true },
+        });
+        renderRestoreProgress(st);
+        if (st.done) {
+          try {
+            const devSt = await getAppApi()("/api/state");
+            if (devSt) getAppState().device = devSt;
+            callRenderAll();
+          } catch (_) {}
+          window.toast?.(st.currentLabel || "✓ Backup restaurado en la GP-200", "ok");
+          return;
+        }
+        stopRestorePoll();
+        restorePollTimer = setInterval(async () => {
+          try {
+            const cur = await getAppApi()("/api/backups/restore/status");
+            renderRestoreProgress(cur);
+            if (!cur.running) {
+              stopRestorePoll();
+              if (cur.done) {
+                try {
+                  const devSt = await getAppApi()("/api/state");
+                  if (devSt) getAppState().device = devSt;
+                  callRenderAll();
+                } catch (_) {}
+                window.toast?.(cur.currentLabel || "✓ Todos los bancos restaurados en la GP-200", "ok");
+              } else if (cur.error) {
+                window.toast?.(cur.error, "error");
+              } else if (cur.cancelled) {
+                window.toast?.("Restauración cancelada");
+              }
+            }
+          } catch (_) {
+            stopRestorePoll();
+          }
+        }, 350);
+      } catch (err) {
+        window.toast?.(err.message || "No se pudo iniciar la restauración", "error");
+      }
+    };
+
+    document.getElementById("btnBkRestoreCancel")?.addEventListener("click", async () => {
+      try { await getAppApi()("/api/backups/restore/cancel", { method: "POST", body: {} }); } catch (_) {}
+    });
+
+    document.getElementById("btnHubImportBackupZip")?.addEventListener("click", () => {
+      document.getElementById("hubImportBackupZipInput")?.click();
+    });
+
+    document.getElementById("hubImportBackupZipInput")?.addEventListener("change", async (ev) => {
+      const f = ev.target.files?.[0];
+      ev.target.value = "";
+      if (!f) return;
+      try {
+        window.toast?.(`Leyendo ${f.name}...`);
+        const buf = await f.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        const b64 = btoa(bin);
+        const up = await getAppApi()("/api/backups/upload-zip", {
+          method: "POST",
+          body: { filename: f.name, contentBase64: b64 },
+        });
+        await loadBackupsHub();
+        window.toast?.(`✓ Backup importado (${up.count} presets)`, "ok");
+        void startFullBackupRestore(up.id, up.count, up.scenesCount || 0);
+      } catch (err) {
+        window.toast?.(err.message || "No se pudo importar el .zip", "error");
+      }
+    });
+
     document.getElementById("btnRefreshBackupsHub")?.addEventListener("click", () => void loadBackupsHub());
     document.getElementById("btnHubBackupPresets")?.addEventListener("click", () => document.getElementById("btnFullBackup")?.click());
     document.getElementById("btnHubBackupScenes")?.addEventListener("click", () => document.getElementById("btnFullBackupScenes")?.click());

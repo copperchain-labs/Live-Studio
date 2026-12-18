@@ -1469,6 +1469,41 @@
     "— vacío —": ["— empty —", "— vazio —"],
     "● Demo Activo · Salir": ["● Demo Active · Exit", "● Demo Ativo · Sair"],
     "✓ Todo sincronizado · Re-enviar a PC": ["✓ All synced · Re-send to PC", "✓ Tudo sincronizado · Reenviar ao PC"],
+    "⬆ Importar backup (.zip)": ["⬆ Import backup (.zip)", "⬆ Importar backup (.zip)"],
+    "Importar un archivo .zip de respaldo y restaurar todos sus bancos": [
+      "Import a backup .zip file and restore all its banks",
+      "Importar um arquivo .zip de backup e restaurar todos os bancos",
+    ],
+    "Importar un archivo .zip de respaldo y restaurar todos sus bancos en la GP-200": [
+      "Import a backup .zip file and restore all its banks to your GP-200",
+      "Importar um arquivo .zip de backup e restaurar todos os bancos na GP-200",
+    ],
+    "⬆ Restaurar .zip": ["⬆ Restore .zip", "⬆ Restaurar .zip"],
+    "⬆ Restaurar todos": ["⬆ Restore all", "⬆ Restaurar todos"],
+    "Restaurar todos los bancos y presets de este backup en tu GP-200": [
+      "Restore all banks and presets from this backup to your GP-200",
+      "Restaurar todos os bancos e presets deste backup na sua GP-200",
+    ],
+    "Restaurar todos los bancos de este backup en la GP-200": [
+      "Restore all banks from this backup to your GP-200",
+      "Restaurar todos os bancos deste backup na GP-200",
+    ],
+    "Restaurando bancos en la GP-200...": ["Restoring banks to GP-200...", "Restaurando bancos na GP-200..."],
+    "Restaurando bancos...": ["Restoring banks...", "Restaurando bancos..."],
+    "Preparando restauración...": ["Preparing restore...", "Preparando restauração..."],
+    "Escribiendo presets en Flash...": ["Writing presets to Flash...", "Gravando presets na Flash..."],
+    "✓ Restauración completa": ["✓ Restore complete", "✓ Restauração concluída"],
+    "Restauración cancelada": ["Restore cancelled", "Restauração cancelada"],
+    "Error al restaurar backup": ["Error restoring backup", "Erro ao restaurar backup"],
+    "No se pudo iniciar la restauración": ["Could not start restore", "Não foi possível iniciar a restauração"],
+    "No se pudo restaurar el backup .zip": ["Could not restore backup .zip", "Não foi possível restaurar o backup .zip"],
+    "No se pudo importar el .zip": ["Could not import .zip", "Não foi possível importar o .zip"],
+    "✓ Todos los bancos restaurados en la GP-200": ["✓ All banks restored to GP-200", "✓ Todos os bancos restaurados na GP-200"],
+    "✓ Backup restaurado en la GP-200": ["✓ Backup restored to GP-200", "✓ Backup restaurado na GP-200"],
+    "Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.": [
+      "Connect your GP-200 via USB-C OTG or your PC via Wi-Fi first.",
+      "Conecte sua GP-200 via USB-C OTG ou seu PC via Wi-Fi primeiro.",
+    ],
   };
 
   // Build normalized lookup (whitespace-normalized lowercase Spanish -> entry) + reverse lookup
@@ -1535,6 +1570,12 @@
         .replace(/^GP-200 conectada por USB \(([^)]+)\) · Elegí un \.bin y tocá «Actualizar Firmware»\.$/i, "GP-200 connected over USB ($1) · Pick a .bin and click 'Update Firmware'.")
         .replace(/^Color visual del aro LED \((.+)\) — click para cambiar$/i, (_, m) => `Visual LED ring color (${m.replace(/función/gi, "function")}) — click to change`)
         .replace(/^Última copia: (.+) · (\d+) presets con escenas · Disponible aunque la GP-200 esté desenchufada\.$/i, "Last backup: $1 · $2 presets with scenes · Available even when GP-200 is unplugged.")
+        .replace(/^⬆ Restaurar todos \((\d+)\)$/i, "⬆ Restore all ($1)")
+        .replace(/^Restaurando bancos(?: en la GP-200)?\.\.\. (\d+)\/(\d+) \((\d+)%\)$/i, "Restoring banks to GP-200... $1/$2 ($3%)")
+        .replace(/^✓ Restaurados (\d+)\/(\d+) presets(.*)$/i, (_, a, b, r) => `✓ Restored ${a}/${b} presets${r.replace(/con Escenas/gi, "with Scenes")}`)
+        .replace(/^✓ Backup importado \((\d+) presets\)$/i, "✓ Backup imported ($1 presets)")
+        .replace(/^¿Restaurar todos los bancos de este backup \((\d+) presets(.*)\) en tu GP-200\? Esto sobrescribirá esos slots en la pedalera\.$/i, (_, n, r) => `Restore all banks from this backup (${n} presets${r.replace(/con Escenas/gi, "with Scenes")}) to your GP-200? This will overwrite those slots on the pedal.`)
+        .replace(/^¿Importar y restaurar todos los bancos de "(.+)" en tu GP-200\? Esto sobrescribirá los slots incluidos en el backup\.$/i, 'Import and restore all banks from "$1" to your GP-200? This will overwrite the slots included in the backup.')
         .replace(/^Sincronizando Banco (\S+) → Banco (\S+)\.\.\.$/i, "Syncing Bank $1 → Bank $2...")
         .replace(/^✓ Banco (\S+) → Banco (\S+) listo$/i, "✓ Bank $1 → Bank $2 ready")
         .replace(/^Slot físico (\S+) · Arrastrá perillas · Doble click = Reset$/i, "Physical slot $1 · Drag knobs · Double-click = Reset")
@@ -1598,6 +1639,12 @@
         .replace(/^GP-200 conectada por USB \(([^)]+)\) · Elegí un \.bin y tocá «Actualizar Firmware»\.$/i, "GP-200 conectada via USB ($1) · Escolha um .bin e clique em 'Atualizar Firmware'.")
         .replace(/^Color visual del aro LED \((.+)\) — click para cambiar$/i, (_, m) => `Cor visual do anel LED (${m.replace(/función/gi, "função")}) — clique para mudar`)
         .replace(/^Última copia: (.+) · (\d+) presets con escenas · Disponible aunque la GP-200 esté desenchufada\.$/i, "Última cópia: $1 · $2 presets com cenas · Disponível mesmo com a GP-200 desconectada.")
+        .replace(/^⬆ Restaurar todos \((\d+)\)$/i, "⬆ Restaurar todos ($1)")
+        .replace(/^Restaurando bancos en la GP-200\.\.\. (\d+)\/(\d+) \((\d+)%\)$/i, "Restaurando bancos na GP-200... $1/$2 ($3%)")
+        .replace(/^✓ Restaurados (\d+)\/(\d+) presets(.*)$/i, (_, a, b, r) => `✓ Restaurados ${a}/${b} presets${r.replace(/con Escenas/gi, "com Cenas")}`)
+        .replace(/^✓ Backup importado \((\d+) presets\)$/i, "✓ Backup importado ($1 presets)")
+        .replace(/^¿Restaurar todos los bancos de este backup \((\d+) presets(.*)\) en tu GP-200\? Esto sobrescribirá esos slots en la pedalera\.$/i, (_, n, r) => `Restaurar todos os bancos deste backup (${n} presets${r.replace(/con Escenas/gi, "com Cenas")}) na sua GP-200? Isso sobrescreverá esses slots na pedaleira.`)
+        .replace(/^¿Importar y restaurar todos los bancos de "(.+)" en tu GP-200\? Esto sobrescribirá los slots incluidos en el backup\.$/i, 'Importar e restaurar todos os bancos de "$1" na sua GP-200? Isso sobrescreverá os slots incluídos no backup.')
         .replace(/^Sincronizando Banco (\S+) → Banco (\S+)\.\.\.$/i, "Sincronizando Banco $1 → Banco $2...")
         .replace(/^✓ Banco (\S+) → Banco (\S+) listo$/i, "✓ Banco $1 → Banco $2 pronto")
         .replace(/^Slot físico (\S+) · Arrastrá perillas · Doble click = Reset$/i, "Slot físico $1 · Arraste knobs · Duplo clique = Reset")

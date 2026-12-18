@@ -5220,10 +5220,22 @@
               <button type="button" class="btn btn-primary btn-sm" id="mBtnBackupScenes" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Presets + Escenas</button>
               <button type="button" class="btn btn-sm" id="mBtnBackupQuick">Solo Presets</button>
               <button type="button" class="btn btn-amber btn-sm" id="mBtnBackupOtgBank" title="Respaldar el banco actual (4 presets .prst en .zip) por USB-C OTG"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Banco OTG</button>
+              <button type="button" class="btn btn-sm" id="mBtnRestoreZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos en la GP-200">⬆ Restaurar .zip</button>
+              <input type="file" id="mRestoreZipInput" accept=".zip,application/zip" class="hidden">
               <button type="button" class="btn btn-sm hidden" id="mBtnBackupScenesCancel">Cancelar</button>
               <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download>⬇ .zip</a>
             </div>
             <div class="hint hidden" id="mBackupScenesStatus" style="font-size:11.5px;"></div>
+            <div class="hidden" id="mBackupRestoreBox" style="padding:10px;border-radius:12px;background:rgba(217,155,67,0.10);border:1px solid rgba(217,155,67,0.35);">
+              <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
+                <strong id="mBkRestoreTitle" style="font-size:12px;">Restaurando bancos...</strong>
+                <button type="button" class="btn btn-sm" id="mBtnBackupRestoreCancel">Cancelar</button>
+              </div>
+              <div class="hint" id="mBkRestoreSub" style="font-size:11px;margin-top:3px;">Preparando restauración...</div>
+              <div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;margin-top:6px;">
+                <div id="mBkRestoreBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c97a34,#e5a958);transition:width 0.2s ease;"></div>
+              </div>
+            </div>
           </div>
           <div class="m-bk-list" id="mBackupsList"></div>
         </div>
@@ -10049,8 +10061,9 @@
               </div>
               <span class="m-folder-chip">${esc(bk.kindLabel)}</span>
             </div>
-            <div class="row" style="gap:6px;">
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-sm m-bk-view" style="flex:1;">${mIco("folder")} Ver presets</button>
+              <button type="button" class="btn btn-amber btn-sm m-bk-restore-all" title="Restaurar todos los bancos de este backup en la GP-200">⬆ Restaurar todos</button>
               <a class="btn btn-primary btn-sm" href="${apiUrl(`/api/backups/download?id=${encodeURIComponent(bk.id)}`)}" download="${esc(bk.zipName || `${bk.id}.zip`)}">⬇ .zip</a>
             </div>
             <div class="m-bk-drawer hidden">
@@ -10096,6 +10109,9 @@
               pRows.appendChild(row);
             });
           };
+          card.querySelector(".m-bk-restore-all")?.addEventListener("click", () => {
+            void startMobileFullRestore(bk.id, bk.presetCount, bk.scenesCount || 0);
+          });
           card.querySelector(".m-bk-view").addEventListener("click", async () => {
             const open = drawer.classList.toggle("hidden") === false;
             if (open && !pCache) {
@@ -10112,6 +10128,121 @@
         });
       } catch (err) { out.innerHTML = `<div class="card"><div class="hint">${esc(err.message)}</div></div>`; }
     }
+
+    let _mRestorePoll = null;
+    function stopMobileRestorePoll() {
+      if (_mRestorePoll) { clearInterval(_mRestorePoll); _mRestorePoll = null; }
+    }
+    function renderMobileRestoreStatus(st) {
+      const box = $("mBackupRestoreBox");
+      const ti = $("mBkRestoreTitle");
+      const sub = $("mBkRestoreSub");
+      const bar = $("mBkRestoreBar");
+      const cancelBtn = $("mBtnBackupRestoreCancel");
+      if (!box) return;
+      if (!st || (!st.running && !st.done && !st.cancelled && !st.error)) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      const pct = Math.max(0, Math.min(100, Number(st.pct || 0)));
+      if (bar) bar.style.width = `${pct}%`;
+      if (cancelBtn) cancelBtn.classList.toggle("hidden", !st.running);
+      if (st.running) {
+        if (ti) ti.textContent = `Restaurando bancos... ${st.current || 0}/${st.total || 0} (${pct}%)`;
+        if (sub) sub.textContent = st.currentLabel || "Escribiendo presets en Flash...";
+      } else if (st.done) {
+        if (ti) ti.textContent = "✓ Restauración completa";
+        if (sub) sub.textContent = st.currentLabel || `Restaurados ${st.total || 0} presets`;
+      } else if (st.cancelled) {
+        if (ti) ti.textContent = "Restauración cancelada";
+        if (sub) sub.textContent = st.currentLabel || "";
+      } else if (st.error) {
+        if (ti) ti.textContent = "Error al restaurar backup";
+        if (sub) sub.textContent = st.error;
+      }
+    }
+    function pollMobileRestoreUntilDone() {
+      stopMobileRestorePoll();
+      _mRestorePoll = setInterval(async () => {
+        try {
+          const cur = await api("/api/backups/restore/status");
+          renderMobileRestoreStatus(cur);
+          if (!cur.running) {
+            stopMobileRestorePoll();
+            if (cur.done) {
+              try { M.dev = await api("/api/state"); renderAll(); } catch (_) {}
+              toast(cur.currentLabel || "✓ Todos los bancos restaurados en la GP-200");
+            } else if (cur.error) {
+              toast(cur.error, true);
+            } else if (cur.cancelled) {
+              toast("Restauración cancelada");
+            }
+          }
+        } catch (_) {
+          stopMobileRestorePoll();
+        }
+      }, 400);
+    }
+    async function startMobileFullRestore(backupId, presetCount, scenesCount) {
+      const scNote = scenesCount > 0 ? ` (+ ${scenesCount} con Escenas)` : "";
+      if (!confirm(`¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`)) return;
+      try {
+        const st = await api("/api/backups/restore/start", { method: "POST", body: { backupId, restoreScenes: true } });
+        renderMobileRestoreStatus(st);
+        if (st.done) {
+          try { M.dev = await api("/api/state"); renderAll(); } catch (_) {}
+          toast(st.currentLabel || "✓ Todos los bancos restaurados en la GP-200");
+        } else {
+          pollMobileRestoreUntilDone();
+        }
+      } catch (err) {
+        toast(err.message || "No se pudo iniciar la restauración", true);
+      }
+    }
+    $("mBtnBackupRestoreCancel")?.addEventListener("click", async () => {
+      try { await api("/api/backups/restore/cancel", { method: "POST", body: {} }); } catch (_) {}
+    });
+    $("mBtnRestoreZip")?.addEventListener("click", () => {
+      if (!isUsbDirect() && !isPcConnected()) {
+        return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
+      }
+      $("mRestoreZipInput")?.click();
+    });
+    $("mRestoreZipInput")?.addEventListener("change", async (ev) => {
+      const f = ev.target.files?.[0];
+      ev.target.value = "";
+      if (!f) return;
+      if (!confirm(`¿Importar y restaurar todos los bancos de "${f.name}" en tu GP-200? Esto sobrescribirá los slots incluidos en el backup.`)) return;
+      try {
+        toast(`Leyendo ${f.name}...`);
+        const buf = await f.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        const b64 = btoa(bin);
+        if (isUsbDirect()) {
+          const st = await api("/api/backups/restore-zip/start", { method: "POST", body: { contentBase64: b64, restoreScenes: true }, timeout: 30000 });
+          renderMobileRestoreStatus(st);
+          pollMobileRestoreUntilDone();
+        } else {
+          const up = await api("/api/backups/upload-zip", { method: "POST", body: { filename: f.name, contentBase64: b64 }, timeout: 30000 });
+          void loadMobileBackups();
+          const st = await api("/api/backups/restore/start", { method: "POST", body: { backupId: up.id, restoreScenes: true } });
+          renderMobileRestoreStatus(st);
+          if (st.done) {
+            try { M.dev = await api("/api/state"); renderAll(); } catch (_) {}
+            toast(st.currentLabel || "✓ Todos los bancos restaurados en la GP-200");
+          } else {
+            pollMobileRestoreUntilDone();
+          }
+        }
+      } catch (err) {
+        toast(err.message || "No se pudo restaurar el backup .zip", true);
+      }
+    });
 
     function renderOfflineLibrary() {
       updateOfflineBadges();

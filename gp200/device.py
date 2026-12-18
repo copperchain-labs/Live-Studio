@@ -118,6 +118,22 @@ class Gp200Device:
             "zipPath": "",
             "zipName": "",
         }
+        self._restore_lock = threading.RLock()
+        self._restore_cancel = threading.Event()
+        self._restore_state: dict = {
+            "running": False,
+            "done": False,
+            "cancelled": False,
+            "error": None,
+            "backupId": "",
+            "current": 0,
+            "total": 0,
+            "pct": 0,
+            "currentLabel": "",
+            "scenesRestored": 0,
+            "errors": 0,
+            "restoreScenes": True,
+        }
 
     def _bump_revision(self, payload: dict | None = None) -> dict | None:
         self.ui_revision += 1
@@ -2504,7 +2520,10 @@ class Gp200Device:
     # --- Native Presets + Scenes Full Backup (Background Job with Progress + ZIP) ---
     def is_backup_running(self) -> bool:
         with self._backup_lock:
-            return bool(self._backup_state.get("running"))
+            b_run = bool(self._backup_state.get("running"))
+        with self._restore_lock:
+            r_run = bool(self._restore_state.get("running"))
+        return b_run or r_run
 
     def get_presets_scenes_backup_status(self) -> dict:
         with self._backup_lock:
@@ -2694,6 +2713,18 @@ class Gp200Device:
 
         raise FileNotFoundError(f"Archivo ZIP de respaldo no encontrado: {safe}")
 
+    @staticmethod
+    def _slot_from_prst_name(filename: str, fallback_idx: int) -> int:
+        base = os.path.basename(filename or "")
+        m = re.match(r"^(\d{2})-([ABCD])\b", base, re.I)
+        if m:
+            bank = int(m.group(1)) - 1
+            letter = "ABCD".index(m.group(2).upper())
+            slot = bank * 4 + letter
+            if 0 <= slot <= 255:
+                return slot
+        return max(0, min(255, int(fallback_idx)))
+
     def list_backup_presets(self, backup_id: str) -> dict:
         """List all presets (and scene files) stored inside a backup folder or .zip."""
         kind, path = self._resolve_backup_source(backup_id)
@@ -2723,9 +2754,10 @@ class Gp200Device:
                 for idx, fn in enumerate(sorted(f for f in files if f.lower().endswith(".prst"))):
                     base = fn[:-5]
                     sc = f"{base}.gpscene" if f"{base}.gpscene" in files else None
-                    pos = fn[:4] if re.match(r"^\d{2}-[ABCD]$", fn[:4]) else f"{idx + 1:03d}"
+                    slot = self._slot_from_prst_name(fn, idx)
+                    pos = slot_label(slot)
                     entries.append({
-                        "slot": idx,
+                        "slot": slot,
                         "position": pos,
                         "name": base[5:] if len(base) > 5 and base[4] == "_" else base,
                         "prstFile": fn,
@@ -2755,15 +2787,237 @@ class Gp200Device:
                     for idx, fn in enumerate(sorted(f for f in names if f.lower().endswith(".prst"))):
                         base = os.path.basename(fn)[:-5]
                         sc = f"{fn[:-5]}.gpscene" if f"{fn[:-5]}.gpscene" in names else None
+                        slot = self._slot_from_prst_name(fn, idx)
                         entries.append({
-                            "slot": idx,
-                            "position": base[:4] if re.match(r"^\d{2}-[ABCD]$", base[:4]) else f"{idx + 1:03d}",
+                            "slot": slot,
+                            "position": slot_label(slot),
                             "name": base[5:] if len(base) > 5 and base[4] == "_" else base,
                             "prstFile": fn,
                             "sceneFile": sc,
                             "hasScenes": bool(sc),
                         })
+        entries.sort(key=lambda e: int(e.get("slot", 0)))
         return {"id": os.path.basename(path), "count": len(entries), "presets": entries}
+
+    def save_uploaded_backup_zip(self, filename: str, raw_bytes: bytes) -> dict:
+        """Validate and store an external GP-200 backup .zip inside BACKUP_ROOT for browsing or full restore."""
+        if not raw_bytes or len(raw_bytes) < 64:
+            raise ValueError("Archivo .zip vacío o inválido.")
+        if len(raw_bytes) > 64 * 1024 * 1024:
+            raise ValueError("El archivo .zip supera el tamaño máximo permitido (64 MB).")
+        import io
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes), "r") as zf:
+                prst_members = [n for n in zf.namelist() if n.lower().endswith(".prst") and not n.startswith("__MACOSX/")]
+                if not prst_members:
+                    raise ValueError("El .zip no contiene ningún archivo .prst válido de GP-200.")
+                PresetDocument(zf.read(prst_members[0]))
+        except zipfile.BadZipFile as exc:
+            raise ValueError("El archivo no es un .zip válido.") from exc
+
+        os.makedirs(BACKUP_ROOT, exist_ok=True)
+        ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        stem = os.path.splitext(os.path.basename(filename or "backup.zip"))[0]
+        clean = "".join(c if c.isalnum() or c in "_-" else "_" for c in stem).strip("_")[:48] or "Backup"
+        dest_name = f"imported-{ts}_{clean}.zip"
+        dest_path = os.path.join(BACKUP_ROOT, dest_name)
+        with open(dest_path, "wb") as f:
+            f.write(raw_bytes)
+        listed = self.list_backup_presets(dest_name)
+        scenes_cnt = sum(1 for p in listed["presets"] if p.get("hasScenes"))
+        return {
+            "ok": True,
+            "id": dest_name,
+            "count": listed["count"],
+            "scenesCount": scenes_cnt,
+            "presets": listed["presets"],
+        }
+
+    def get_backup_restore_status(self) -> dict:
+        with self._restore_lock:
+            return dict(self._restore_state)
+
+    def cancel_backup_restore(self) -> dict:
+        self._restore_cancel.set()
+        return self.get_backup_restore_status()
+
+    def start_backup_restore_all(
+        self,
+        backup_id: str,
+        restore_scenes: bool = True,
+        bank_only: int | None = None,
+    ) -> dict:
+        """Restore all banks/presets (and optional MX42/GP-Snap scenes) from a saved backup folder or .zip."""
+        if self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 en vivo para restaurar bancos del backup.")
+        if not self.connected:
+            self.connect()
+        if self.is_backup_running():
+            with self._restore_lock:
+                if self._restore_state.get("running"):
+                    return self.get_backup_restore_status()
+            raise RuntimeError("Hay un respaldo o restauración en curso. Esperá a que termine o cancelalo.")
+
+        kind, src_path = self._resolve_backup_source(backup_id)
+        listed = self.list_backup_presets(backup_id)
+        entries = list(listed.get("presets") or [])
+        if bank_only is not None:
+            b = int(bank_only)
+            if not (1 <= b <= 64):
+                raise ValueError("Banco fuera de rango (1..64).")
+            lo, hi = (b - 1) * 4, (b - 1) * 4 + 3
+            entries = [e for e in entries if lo <= int(e.get("slot", -1)) <= hi]
+        if not entries:
+            raise ValueError("El backup seleccionado no contiene presets para restaurar.")
+
+        total = len(entries)
+        want_scenes = bool(restore_scenes)
+        with self._restore_lock:
+            self._restore_cancel.clear()
+            self._restore_state = {
+                "running": True,
+                "done": False,
+                "cancelled": False,
+                "error": None,
+                "backupId": os.path.basename(src_path),
+                "current": 0,
+                "total": total,
+                "pct": 0,
+                "currentLabel": "Preparando restauración...",
+                "scenesRestored": 0,
+                "errors": 0,
+                "restoreScenes": want_scenes,
+            }
+
+        def worker():
+            orig_slot = None
+            scenes_restored = 0
+            err_count = 0
+            zf_obj = None
+            zf_names: dict[str, str] = {}
+            try:
+                if kind != "dir":
+                    zf_obj = zipfile.ZipFile(src_path, "r")
+                    for n in zf_obj.namelist():
+                        zf_names[n] = n
+                        zf_names.setdefault(os.path.basename(n), n)
+
+                with self.midi.lock:
+                    try:
+                        orig_slot = self._read_active_doc().index
+                    except Exception:
+                        orig_slot = 0
+
+                for idx_i, entry in enumerate(entries, start=1):
+                    if self._restore_cancel.is_set():
+                        with self._restore_lock:
+                            self._restore_state.update({
+                                "running": False,
+                                "cancelled": True,
+                                "currentLabel": f"Cancelado ({idx_i - 1}/{total}).",
+                            })
+                        return
+
+                    target_slot = max(0, min(255, int(entry.get("slot", idx_i - 1))))
+                    pos = slot_label(target_slot)
+                    pf = str(entry.get("prstFile") or "")
+                    sf = entry.get("sceneFile")
+                    try:
+                        if kind == "dir":
+                            prst_fp = os.path.join(src_path, os.path.basename(pf))
+                            with open(prst_fp, "rb") as f:
+                                prst_bytes = f.read()
+                            scene_bytes = None
+                            if want_scenes:
+                                sc_cand = os.path.join(src_path, os.path.basename(sf)) if sf else os.path.join(src_path, os.path.basename(pf)[:-5] + ".gpscene")
+                                if os.path.isfile(sc_cand):
+                                    with open(sc_cand, "rb") as sfd:
+                                        scene_bytes = sfd.read()
+                        else:
+                            assert zf_obj is not None
+                            member = zf_names.get(pf) or zf_names.get(os.path.basename(pf))
+                            if not member:
+                                raise FileNotFoundError(pf)
+                            prst_bytes = zf_obj.read(member)
+                            scene_bytes = None
+                            if want_scenes:
+                                sc_key = sf or (member[:-5] + ".gpscene")
+                                sc_member = zf_names.get(sc_key) or zf_names.get(os.path.basename(sc_key))
+                                if sc_member:
+                                    scene_bytes = zf_obj.read(sc_member)
+
+                        doc = PresetDocument(prst_bytes)
+                        snap_bytes = None
+                        if scene_bytes:
+                            try:
+                                bundle = json.loads(scene_bytes.decode("utf-8"))
+                                b64 = bundle.get("sceneSnapshotBase64")
+                                if b64 and bundle.get("hasScenes", True):
+                                    snap_bytes = base64.b64decode(b64)
+                            except Exception:
+                                snap_bytes = None
+
+                        with self.midi.lock:
+                            sc_ok = self._write_slot_package_locked(
+                                target_slot,
+                                {"doc": doc, "sceneSnap": snap_bytes},
+                                include_scenes=bool(want_scenes and snap_bytes is not None),
+                            )
+                            if sc_ok:
+                                scenes_restored += 1
+                    except Exception:
+                        err_count += 1
+
+                    pct = int(round((idx_i / total) * 100))
+                    with self._restore_lock:
+                        self._restore_state.update({
+                            "current": idx_i,
+                            "pct": pct,
+                            "currentLabel": f"{pos} · {entry.get('name') or pos}",
+                            "scenesRestored": scenes_restored,
+                            "errors": err_count,
+                        })
+
+                try:
+                    self._save_name_cache()
+                except Exception:
+                    pass
+                if orig_slot is not None:
+                    try:
+                        with self.midi.lock:
+                            self.midi.write_records([(0x1008, struct.pack("<HH", 0, orig_slot))])
+                            self._wait_idle(timeout=2.0)
+                    except Exception:
+                        pass
+                self._last_state_cache = None
+                self.ui_revision += 1
+
+                with self._restore_lock:
+                    self._restore_state.update({
+                        "running": False,
+                        "done": True,
+                        "pct": 100,
+                        "scenesRestored": scenes_restored,
+                        "errors": err_count,
+                        "currentLabel": f"✓ Restaurados {total - err_count}/{total} presets" + (f" ({scenes_restored} con Escenas)" if scenes_restored else ""),
+                    })
+            except Exception as e:
+                with self._restore_lock:
+                    self._restore_state.update({
+                        "running": False,
+                        "done": False,
+                        "error": str(e),
+                        "currentLabel": f"Error: {e}",
+                    })
+            finally:
+                if zf_obj is not None:
+                    try:
+                        zf_obj.close()
+                    except Exception:
+                        pass
+
+        threading.Thread(target=worker, name="gp200-backup-restore", daemon=True).start()
+        return self.get_backup_restore_status()
 
     def import_backup_preset(
         self,

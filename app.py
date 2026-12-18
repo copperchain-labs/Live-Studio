@@ -356,6 +356,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/backups/presets":
                 bid = qs.get("id", [""])[0]
                 return self._send_json(DEVICE.list_backup_presets(bid))
+            if path == "/api/backups/restore/status":
+                return self._send_json(DEVICE.get_backup_restore_status())
             if path == "/api/backups/download":
                 bid = qs.get("id", qs.get("name", [""]))[0]
                 fname, data = DEVICE.get_backup_zip(bid)
@@ -1347,6 +1349,21 @@ class Handler(BaseHTTPRequestHandler):
                         restore_scenes=bool(body.get("restoreScenes", True)),
                     )
                 )
+            if path == "/api/backups/upload-zip":
+                raw = base64.b64decode(body["contentBase64"])
+                fname = str(body.get("filename") or "backup.zip")
+                return self._send_json(DEVICE.save_uploaded_backup_zip(fname, raw))
+            if path == "/api/backups/restore/start":
+                bank_raw = body.get("bank")
+                return self._send_json(
+                    DEVICE.start_backup_restore_all(
+                        backup_id=str(body.get("backupId") or ""),
+                        restore_scenes=bool(body.get("restoreScenes", True)),
+                        bank_only=int(bank_raw) if bank_raw is not None and str(bank_raw).strip() != "" else None,
+                    )
+                )
+            if path == "/api/backups/restore/cancel":
+                return self._send_json(DEVICE.cancel_backup_restore())
             if path == "/api/offline/sync-mobile":
                 presets_list = body.get("presets")
                 if not isinstance(presets_list, list):

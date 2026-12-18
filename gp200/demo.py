@@ -1040,3 +1040,76 @@ class DemoDeviceProxy:
         self.list_snaptones()
         self._demo_snaptones.pop(s, None)
         return {"ok": True, "slot": s, "slots": self.list_snaptones()["slots"]}
+
+    def get_backup_restore_status(self) -> dict:
+        if not self.demo_enabled:
+            return self._real.get_backup_restore_status()
+        return dict(getattr(self, "_demo_restore_state", {
+            "running": False, "done": False, "cancelled": False, "error": None,
+            "backupId": "", "current": 0, "total": 0, "pct": 0, "currentLabel": "",
+            "scenesRestored": 0, "errors": 0, "restoreScenes": True,
+        }))
+
+    def cancel_backup_restore(self) -> dict:
+        if not self.demo_enabled:
+            return self._real.cancel_backup_restore()
+        st = self.get_backup_restore_status()
+        st.update({"running": False, "cancelled": True})
+        self._demo_restore_state = st
+        return dict(st)
+
+    def start_backup_restore_all(self, backup_id: str, restore_scenes: bool = True, bank_only: int | None = None) -> dict:
+        if not self.demo_enabled:
+            return self._real.start_backup_restore_all(backup_id, restore_scenes=restore_scenes, bank_only=bank_only)
+        import zipfile
+        kind, src_path = self._real._resolve_backup_source(backup_id)
+        listed = self._real.list_backup_presets(backup_id)
+        entries = list(listed.get("presets") or [])
+        if bank_only is not None:
+            b = int(bank_only)
+            lo, hi = (b - 1) * 4, (b - 1) * 4 + 3
+            entries = [e for e in entries if lo <= int(e.get("slot", -1)) <= hi]
+        if not entries:
+            raise ValueError("El backup seleccionado no contiene presets para restaurar.")
+        zf_obj = zipfile.ZipFile(src_path, "r") if kind != "dir" else None
+        scenes_restored = 0
+        try:
+            zf_names = {}
+            if zf_obj is not None:
+                for n in zf_obj.namelist():
+                    zf_names[n] = n
+                    zf_names.setdefault(os.path.basename(n), n)
+            for idx_i, e in enumerate(entries):
+                slot = max(0, min(255, int(e.get("slot", idx_i))))
+                pf = str(e.get("prstFile") or "")
+                if kind == "dir":
+                    raw = open(os.path.join(src_path, os.path.basename(pf)), "rb").read()
+                else:
+                    member = zf_names.get(pf) or zf_names.get(os.path.basename(pf))
+                    raw = zf_obj.read(member)
+                doc = PresetDocument(raw)
+                self._presets[slot] = doc
+                self._names[str(slot)] = doc.name
+                if slot == int(self._slot):
+                    self._doc = PresetDocument(raw)
+                if restore_scenes and e.get("hasScenes"):
+                    scenes_restored += 1
+        finally:
+            if zf_obj is not None:
+                zf_obj.close()
+        total = len(entries)
+        self._demo_restore_state = {
+            "running": False,
+            "done": True,
+            "cancelled": False,
+            "error": None,
+            "backupId": os.path.basename(src_path),
+            "current": total,
+            "total": total,
+            "pct": 100,
+            "currentLabel": f"✓ Restaurados {total}/{total} presets" + (f" ({scenes_restored} con Escenas)" if scenes_restored else ""),
+            "scenesRestored": scenes_restored,
+            "errors": 0,
+            "restoreScenes": bool(restore_scenes),
+        }
+        return dict(self._demo_restore_state)
