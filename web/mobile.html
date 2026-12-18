@@ -12634,8 +12634,9 @@
             body: { kind: "captures", slots: usedSlots, files: [], snaptoneFiles: [] },
             timeout: 120000,
           });
-          if (res?.base64 && HAS_ANDROID && window.GP200Android?.shareFileBase64) {
-            window.GP200Android.shareFileBase64(res.filename || "GP200-NAM-Backup.zip", res.mime || "application/zip", res.base64);
+          if (res?.base64 && HAS_ANDROID && (window.GP200Android?.shareBinaryFile || window.GP200Android?.shareFileBase64)) {
+            const fn = window.GP200Android.shareBinaryFile || window.GP200Android.shareFileBase64;
+            fn.call(window.GP200Android, res.filename || "GP200-NAM-Backup.zip", res.mime || "application/zip", res.base64);
             haptic();
             toast(`✓ Backup de ${usedSlots.length} NAMs listo (${res.filename || "ZIP"})`);
           } else {

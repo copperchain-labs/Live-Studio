@@ -2297,6 +2297,10 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface
+        fun shareFileBase64(filename: String, mime: String, base64Content: String): Boolean =
+            shareBinaryFile(filename, mime, base64Content)
+
         /* ---------- PERSISTENT OFFLINE GP-200 VAULT ("MI GP-200 GUARDADA EN EL TELÉFONO") ---------- */
         private fun vaultDir(sub: String = ""): File {
             val base = File(filesDir, "gp200_vault")
