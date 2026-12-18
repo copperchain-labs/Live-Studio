@@ -106,7 +106,7 @@ Live Studio funciona tanto con el firmware oficial de Valeton como con los princ
 ## Guía rápida de instalación y atajos
 
 - **Windows 10 / 11:** descargá y ejecutá **`Live-Studio-Windows-Setup.exe`** (instalador completo, sin programas ni drivers extra).
-- **macOS *(Beta · Apple Silicon M1–M4 e Intel)*:** descargá el `.dmg` para tu Mac, arrastrá **Live Studio** a *Aplicaciones* y en el primer inicio habilitalo en *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente* (o ejecutá `xattr -cr "/Applications/Live Studio.app"` en Terminal).
+- **macOS *(Beta · Apple Silicon M1+ e Intel)*:** descargá el `.dmg` para tu Mac, arrastrá **Live Studio** a *Aplicaciones* y en el primer inicio habilitalo en *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente* (o ejecutá `xattr -cr "/Applications/Live Studio.app"` en Terminal).
 - **Linux (Arch / Ubuntu / Fedora):** instalá en una línea (agrega ícono de menú y comando `live-studio`; usá `--uninstall` para quitarlo):
   ```bash
   curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh | bash
@@ -181,7 +181,7 @@ launch_windows.bat   # Windows
 
 | Canal | Versión actual | Windows 10/11 (`.exe`) | macOS *Beta* (`.dmg`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|---|
-| **Estable (Recomendada)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1–M4)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
+| **Estable (Recomendada)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
 | **DEV (En desarrollo)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v2.0.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
