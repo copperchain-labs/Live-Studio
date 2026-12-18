@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import socket
 import sys
 import threading
 import time
@@ -1652,6 +1653,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # Skip socket.getfqdn() reverse-DNS lookup in HTTPServer.server_bind() which hangs 30-60s on macOS!
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.socket.bind(self.server_address)
+        self.server_address = self.socket.getsockname()
+        self.server_name = str(self.server_address[0] or "127.0.0.1")
+        self.server_port = int(self.server_address[1])
+
     def handle_error(self, request, client_address):
         import sys
         exc = sys.exc_info()[1]
