@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v2.0.0-10b981?style=for-the-badge" alt="Release v2.0.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk">
-    <img src="https://img.shields.io/badge/DEV-build_90-f59e0b?style=for-the-badge" alt="Build DEV 90" />
+    <img src="https://img.shields.io/badge/DEV-build_93-f59e0b?style=for-the-badge" alt="Build DEV 93" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -181,8 +181,8 @@ launch_windows.bat   # Windows
 
 | Canal | Versión actual | Windows 10/11 (`.exe`) | macOS *Beta* (`.dmg`) | Android (`.apk`) | Linux |
 |---|---|---|---|---|---|
-| **Estable (Recomendada)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v2.0.0** *(build 90)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **Estable (Recomendada)** | **v2.0.0** *(build 94)* | [Live-Studio-Windows-Setup.exe](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
+| **DEV (En desarrollo)** | **v2.0.0** *(build 93)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v2.0.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)
