@@ -6109,9 +6109,15 @@ function applyRemoteData(r) {
   const modeTxt = activeModes.length ? activeModes.join(" + ") : "red local";
   $("remoteStateLabel").textContent = state.remoteEnabled ? `Control Móvil ACTIVO (${modeTxt})` : "Control Móvil desactivado";
   $("remoteUfwCmd").textContent = r.ufwCmd || "";
-  $("remoteFwTitle").textContent = r.ufwActive
-    ? "Firewall ufw ACTIVO en Linux (requiere abrir el puerto 18420):"
-    : "Firewall (ufw inactivo / opcional):";
+  if (r.platform === "windows") {
+    $("remoteFwTitle").textContent = "Firewall de Windows (ejecutá en CMD/PowerShell como Administrador si el celular no conecta):";
+  } else if (r.platform === "macos") {
+    $("remoteFwTitle").textContent = "Firewall de macOS:";
+  } else {
+    $("remoteFwTitle").textContent = r.ufwActive
+      ? "Firewall ufw ACTIVO en Linux (requiere abrir el puerto 18420):"
+      : "Firewall (ufw inactivo / opcional):";
+  }
   $("btnRemoteModal").classList.toggle("btn-primary", state.remoteEnabled);
   $("btnRemoteModal").classList.toggle("btn-ghost", !state.remoteEnabled);
   renderSelectedRemoteInterface();

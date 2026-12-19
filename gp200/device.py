@@ -34,7 +34,7 @@ from .settings import (
     parse_state_records,
 )
 
-from .paths import BACKUP_ROOT, CLOUD_PRESETS_DIR, IR_LIB_DIR, NAM_LIB_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, VAULT_DIR
+from .paths import BACKUP_ROOT, CLOUD_PRESETS_DIR, IR_LIB_DIR, NAM_LIB_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, VAULT_DIR, atomic_replace
 PRESET_NAMES_CACHE = os.path.expanduser("~/.config/gp200-mod-studio/preset-names.json")
 
 
@@ -4405,8 +4405,25 @@ class Gp200Device:
         except Exception as e:
             err_l = str(e).lower()
             if (not self.midi.is_open) or any(
-                k in err_l for k in ("desconect", "cerrad", "no such device", "broken pipe", "timeout escribiendo", "enodev")
+                k in err_l
+                for k in (
+                    "desconect",
+                    "cerrad",
+                    "no such device",
+                    "broken pipe",
+                    "timeout escribiendo",
+                    "enodev",
+                    "winmm",
+                    "midiout",
+                    "midiin",
+                    "puerto midi",
+                    "inválido",
+                )
             ):
+                try:
+                    self.midi.close()
+                except Exception:
+                    pass
                 self.connected = False
                 return {"changed": True, "connected": False, "disconnected": True, "error": str(e)}
             return {"changed": False, "error": str(e)}
@@ -5586,7 +5603,7 @@ class Gp200Device:
             tmp = f"{fp}.{os.getpid()}.{threading.get_ident()}.tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(meta, f, indent=2, ensure_ascii=False)
-            os.replace(tmp, fp)
+            atomic_replace(tmp, fp)
 
     def _vault_save_preset_bytes(self, slot: int, name: str, prst_bytes: bytes, scene_bytes: bytes | None = None) -> None:
         try:

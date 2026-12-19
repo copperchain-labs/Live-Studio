@@ -69,7 +69,7 @@ def _winmm_find_ports() -> tuple[int, int, str]:
     import ctypes
     from ctypes import wintypes
 
-    winmm = ctypes.windll.winmm
+    winmm = ctypes.WinDLL("winmm")
     winmm.midiInGetNumDevs.argtypes = []
     winmm.midiInGetNumDevs.restype = wintypes.UINT
     winmm.midiOutGetNumDevs.argtypes = []
@@ -352,26 +352,28 @@ def validate_write_record(rtype: int, val: bytes):
 
 
 class _WinMmMidiBackend:
-    """Zero-dependency Windows WinMM SysEx transport using ctypes."""
+    """Zero-dependency Windows WinMM SysEx transport using ctypes (MOM_DONE callback + Win64-safe ABI)."""
 
     def __init__(self):
         import ctypes
         from ctypes import wintypes
 
         self.ctypes = ctypes
-        self.winmm = ctypes.windll.winmm
+        # Use a dedicated WinDLL instance so argtypes NEVER collide with flasher.py or other modules!
+        self.winmm = ctypes.WinDLL("winmm")
         self.h_in = ctypes.c_void_p()
         self.h_out = ctypes.c_void_p()
         self.rx_queue: queue.Queue[bytes] = queue.Queue()
         self._requeue_q: queue.Queue[int | None] = queue.Queue()
-        self._rx_lock = threading.Lock()
         self._requeue_thread: threading.Thread | None = None
+        self._tx_done = threading.Event()
         self._closed = False
+        self._disconnected = False
         self._in_hdrs = []
         self._in_bufs = []
 
         class MIDIHDR(ctypes.Structure):
-            _pack_ = 1  # Windows SDK mmeapi.h uses pshpack1.h (112 bytes on Win64, 44 on Win32)
+            _pack_ = 1  # Windows SDK mmsystem.h uses pshpack1.h (112 bytes on Win64, 64 on Win32)
 
         MIDIHDR._fields_ = [
             ("lpData", ctypes.c_void_p),  # MUST be c_void_p: c_char_p truncates SysEx at first 0x00 byte!
@@ -389,12 +391,13 @@ class _WinMmMidiBackend:
             None, ctypes.c_void_p, wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_size_t
         )
         self._cb_ref = self.CALLBACK_TYPE(self._on_midi_in)
+        self._out_cb_ref = self.CALLBACK_TYPE(self._on_midi_out)
 
         # Explicit Win64 pointer-safe ctypes signatures (prevents 64-bit HMIDIIN/LPMIDIHDR truncation!)
         w = self.winmm
         w.midiInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD]
         w.midiInOpen.restype = wintypes.UINT
-        w.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD]
+        w.midiOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.c_void_p, ctypes.c_size_t, wintypes.DWORD]
         w.midiOutOpen.restype = wintypes.UINT
         w.midiInPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
         w.midiInPrepareHeader.restype = wintypes.UINT
@@ -417,8 +420,21 @@ class _WinMmMidiBackend:
         w.midiOutReset.argtypes = [ctypes.c_void_p]
         w.midiOutClose.argtypes = [ctypes.c_void_p]
 
+    def _on_midi_out(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
+        # MOM_DONE = 0x3C9 — instant wakeup instead of 15.6ms Windows sleep timer polling!
+        if wmsg == 0x3C9:
+            self._tx_done.set()
+        elif wmsg == 0x3C8:  # MOM_CLOSE
+            self._disconnected = True
+            self._tx_done.set()
+
     def _on_midi_in(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
-        # MIM_LONGDATA = 0x3C4 — NEVER call midiInAddBuffer inside midiInProc (MSDN deadlock hazard)!
+        # MIM_CLOSE = 0x3C2 — USB device unplugged or closed
+        if wmsg == 0x3C2:
+            if not self._closed:
+                self._disconnected = True
+            return
+        # MIM_LONGDATA = 0x3C4 — NEVER call midiInAddBuffer or acquire blocking locks inside midiInProc!
         if self._closed or wmsg != 0x3C4 or not dwparam1:
             return
         try:
@@ -427,46 +443,50 @@ class _WinMmMidiBackend:
             if n > 0 and hdr.lpData:
                 raw = self.ctypes.string_at(hdr.lpData, n)
                 self.rx_queue.put(raw)
-            if not self._closed:
+            if not self._closed and not self._disconnected:
                 self._requeue_q.put(int(dwparam1))
         except Exception:
             pass
 
     def _requeue_loop(self):
-        while not self._closed:
+        while not self._closed and not self._disconnected:
             try:
                 ptr = self._requeue_q.get(timeout=0.1)
             except queue.Empty:
                 continue
-            if ptr is None or self._closed:
+            if ptr is None or self._closed or self._disconnected or not self.h_in.value:
                 break
-            with self._rx_lock:
-                if self._closed or not self.h_in.value:
+            try:
+                hdr = self.ctypes.cast(ptr, self.ctypes.POINTER(self.MIDIHDR)).contents
+                hdr.dwBytesRecorded = 0
+                rc = self.winmm.midiInAddBuffer(self.h_in, ptr, self.ctypes.sizeof(self.MIDIHDR))
+                if rc not in (0, 64):  # 64 = still playing / closing
+                    self._disconnected = True
                     break
-                try:
-                    hdr = self.ctypes.cast(ptr, self.ctypes.POINTER(self.MIDIHDR)).contents
-                    hdr.dwBytesRecorded = 0
-                    self.winmm.midiInAddBuffer(self.h_in, ptr, self.ctypes.sizeof(self.MIDIHDR))
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
     def open(self) -> str:
         in_idx, out_idx, label = _winmm_find_ports()
         self._closed = False
+        self._disconnected = False
+        self._tx_done.clear()
         CALLBACK_FUNCTION = 0x00030000
         rc_in = self.winmm.midiInOpen(
             self.ctypes.byref(self.h_in), in_idx, self._cb_ref, 0, CALLBACK_FUNCTION
         )
         if rc_in != 0:
             raise IOError(f"WinMM midiInOpen falló ({_winmm_err_desc(rc_in)})")
-        rc_out = self.winmm.midiOutOpen(self.ctypes.byref(self.h_out), out_idx, 0, 0, 0)
+        rc_out = self.winmm.midiOutOpen(
+            self.ctypes.byref(self.h_out), out_idx, self._out_cb_ref, 0, CALLBACK_FUNCTION
+        )
         if rc_out != 0:
             self.winmm.midiInClose(self.h_in)
             self.h_in = self.ctypes.c_void_p()
             raise IOError(f"WinMM midiOutOpen falló ({_winmm_err_desc(rc_out)})")
 
-        # Queue 8 x 4KB SysEx receive buffers
-        for _ in range(8):
+        # Queue 16 x 4KB SysEx receive buffers to handle full-bank/MXE1 bursts smoothly
+        for _ in range(16):
             buf = self.ctypes.create_string_buffer(4096)
             hdr = self.MIDIHDR()
             hdr.lpData = self.ctypes.addressof(buf)
@@ -494,8 +514,8 @@ class _WinMmMidiBackend:
                 break
 
     def write(self, data: bytes):
-        if not self.h_out.value:
-            raise IOError("Puerto MIDI Windows cerrado")
+        if self._closed or self._disconnected or not self.h_out.value:
+            raise IOError("Puerto MIDI Windows desconectado o cerrado")
         buf = self.ctypes.create_string_buffer(data, len(data))
         hdr = self.MIDIHDR()
         hdr.lpData = self.ctypes.addressof(buf)
@@ -503,56 +523,59 @@ class _WinMmMidiBackend:
         rc_p = self.winmm.midiOutPrepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
         if rc_p != 0:
             raise IOError(f"WinMM midiOutPrepareHeader falló ({_winmm_err_desc(rc_p)})")
+        self._tx_done.clear()
         rc = self.winmm.midiOutLongMsg(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
-        # Wait briefly for MHDR_DONE (0x01)
-        t0 = time.monotonic()
-        while (hdr.dwFlags & 0x01) == 0 and (time.monotonic() - t0) < 0.5:
-            time.sleep(0.001)
-
-        if (hdr.dwFlags & 0x01) == 0:
-            self.winmm.midiOutReset(self.h_out)
-            t1 = time.monotonic()
-            while (hdr.dwFlags & 0x01) == 0 and (time.monotonic() - t1) < 0.1:
-                time.sleep(0.001)
-
-        self.winmm.midiOutUnprepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
         if rc != 0:
+            self.winmm.midiOutUnprepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
             raise IOError(f"WinMM midiOutLongMsg falló ({_winmm_err_desc(rc)})")
 
+        # Event-driven MOM_DONE wait (<0.1ms latency instead of 15.6ms Windows sleep timer)
+        if not self._tx_done.wait(timeout=0.8) and (hdr.dwFlags & 0x01) == 0:
+            self.winmm.midiOutReset(self.h_out)
+            self._tx_done.wait(timeout=0.1)
+
+        self.winmm.midiOutUnprepareHeader(self.h_out, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+        if self._disconnected:
+            raise IOError("Se desconectó el puerto MIDI Windows (WinMM)")
+
     def write_short(self, status: int, data1: int, data2: int):
-        if not self.h_out.value:
-            raise IOError("Puerto MIDI Windows cerrado")
+        if self._closed or self._disconnected or not self.h_out.value:
+            raise IOError("Puerto MIDI Windows desconectado o cerrado")
         msg = (status & 0xFF) | ((data1 & 0x7F) << 8) | ((data2 & 0x7F) << 16)
         rc = self.winmm.midiOutShortMsg(self.h_out, msg)
         if rc != 0:
-            raise IOError(f"WinMM midiOutShortMsg falló (código {rc})")
+            raise IOError(f"WinMM midiOutShortMsg falló ({_winmm_err_desc(rc)})")
 
     def read(self, timeout: float = 0.1) -> bytes:
+        if self._disconnected:
+            raise IOError("Se desconectó el puerto MIDI Windows (WinMM)")
         try:
             return self.rx_queue.get(timeout=timeout)
         except queue.Empty:
+            if self._disconnected:
+                raise IOError("Se desconectó el puerto MIDI Windows (WinMM)")
             return b""
 
     def close(self):
         self._closed = True
+        self._tx_done.set()
         try:
             self._requeue_q.put(None)
         except Exception:
             pass
         if self._requeue_thread is not None and self._requeue_thread.is_alive():
-            self._requeue_thread.join(timeout=0.25)
+            self._requeue_thread.join(timeout=0.35)
         self._requeue_thread = None
-        with self._rx_lock:
-            if self.h_in.value:
-                try:
-                    self.winmm.midiInStop(self.h_in)
-                    self.winmm.midiInReset(self.h_in)
-                    for hdr in self._in_hdrs:
-                        self.winmm.midiInUnprepareHeader(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
-                    self.winmm.midiInClose(self.h_in)
-                except Exception:
-                    pass
-                self.h_in = self.ctypes.c_void_p()
+        if self.h_in.value:
+            try:
+                self.winmm.midiInStop(self.h_in)
+                self.winmm.midiInReset(self.h_in)
+                for hdr in self._in_hdrs:
+                    self.winmm.midiInUnprepareHeader(self.h_in, self.ctypes.byref(hdr), self.ctypes.sizeof(hdr))
+                self.winmm.midiInClose(self.h_in)
+            except Exception:
+                pass
+            self.h_in = self.ctypes.c_void_p()
         if self.h_out.value:
             try:
                 self.winmm.midiOutReset(self.h_out)
@@ -690,7 +713,11 @@ class RawMidiTransport:
         if USE_MIDI_BACKEND:
             if self.winmm is None:
                 raise IOError("Puerto MIDI cerrado")
-            self.winmm.write(data)
+            try:
+                self.winmm.write(data)
+            except OSError:
+                self.close()
+                raise
             return
         if self.fd is None:
             raise IOError("Puerto MIDI cerrado")
@@ -718,7 +745,11 @@ class RawMidiTransport:
             if USE_MIDI_BACKEND:
                 if self.winmm is None:
                     raise IOError("Puerto MIDI cerrado")
-                self.winmm.write_short(status, d1, d2)
+                try:
+                    self.winmm.write_short(status, d1, d2)
+                except OSError:
+                    self.close()
+                    raise
             else:
                 self._write_all(bytes([status, d1, d2]))
 
@@ -749,7 +780,11 @@ class RawMidiTransport:
             while time.monotonic() < deadline:
                 rem = max(0.01, deadline - time.monotonic())
                 if USE_MIDI_BACKEND:
-                    data = self.winmm.read(min(rem, 0.1)) if self.winmm else b""
+                    try:
+                        data = self.winmm.read(min(rem, 0.1)) if self.winmm else b""
+                    except OSError:
+                        self.close()
+                        raise
                     if not data:
                         continue
                 else:

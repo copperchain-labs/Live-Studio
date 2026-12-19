@@ -653,15 +653,18 @@ out.push('</svg>');
 process.stdout.write(out.join(''));
 """
     try:
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
         svg_str = subprocess.check_output(
             ["node", "-e", node_script, PEDAL_ART_JS, mode, json.dumps(entries)],
             text=True,
             timeout=15,
+            creationflags=cflags,
         )
         png_bytes = subprocess.check_output(
             ["rsvg-convert", "-w", str(sheet_w), "-h", str(sheet_h)],
             input=svg_str.encode("utf-8"),
             timeout=15,
+            creationflags=cflags,
         )
         sw, sh, sheet = _decode_png_rgba(png_bytes)
         if sw != sheet_w or sh != sheet_h:
@@ -1223,11 +1226,12 @@ def build_custom_firmware(
     clean_name = re.sub(r"[^A-Za-z0-9._-]", "_", (name or "GP200_Custom").strip())[:48] or "GP200_Custom"
     if not clean_name.lower().endswith(".bin"):
         clean_name += ".bin"
+    from .paths import atomic_replace
     dest = os.path.join(fw_mod.MOD_DIR, clean_name)
     tmp = dest + ".tmp"
     with open(tmp, "wb") as f:
         f.write(out)
-    os.replace(tmp, dest)
+    atomic_replace(tmp, dest)
 
     sha = hashlib.sha256(out).hexdigest()
     return {

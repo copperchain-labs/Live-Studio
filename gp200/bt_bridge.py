@@ -1,7 +1,8 @@
-"""Native Bluetooth RFCOMM (SPP) + UDP LAN Auto-Discovery bridge for Android <-> Linux GP-200 Mod Studio."""
+"""Native Bluetooth RFCOMM (SPP) + UDP LAN Auto-Discovery bridge for Android <-> PC GP-200 Mod Studio."""
 import json
 import os
 import socket
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -44,7 +45,8 @@ class BtDiscoveryBridge:
 
     def start(self):
         threading.Thread(target=self._udp_discovery_loop, name="gp200-udp-disc", daemon=True).start()
-        threading.Thread(target=self._bt_dbus_loop, name="gp200-bt-spp", daemon=True).start()
+        if sys.platform.startswith("linux"):
+            threading.Thread(target=self._bt_dbus_loop, name="gp200-bt-spp", daemon=True).start()
 
     def info(self) -> dict:
         return {
@@ -66,6 +68,12 @@ class BtDiscoveryBridge:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            if sys.platform == "win32" and hasattr(sock, "ioctl"):
+                # Disable Windows SIO_UDP_CONNRESET (0x9800000C) so ICMP Port Unreachable never kills UDP recvfrom!
+                try:
+                    sock.ioctl(0x9800000C, False)
+                except Exception:
+                    pass
             sock.bind(("0.0.0.0", DISCOVERY_UDP_PORT))
             sock.settimeout(2.0)
 
@@ -73,6 +81,10 @@ class BtDiscoveryBridge:
                 try:
                     data, addr = sock.recvfrom(512)
                 except socket.timeout:
+                    continue
+                except (ConnectionResetError, ConnectionAbortedError, OSError):
+                    if self._stop.is_set():
+                        break
                     continue
                 except Exception:
                     break
