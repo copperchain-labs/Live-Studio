@@ -42,11 +42,40 @@ def _hex_to_colorref(hex_color: str, fallback: int = 0x00140E0B) -> int:
         return fallback
 
 
+def _get_win32_apis():
+    """Return (user32, dwmapi, shell32) with explicit Win64 pointer-safe argtypes/restype."""
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.EnumWindows.argtypes = [ctypes.c_void_p, ctypes.c_ssize_t]
+    user32.EnumWindows.restype = wintypes.BOOL
+    user32.MessageBoxW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.UINT]
+    user32.MessageBoxW.restype = ctypes.c_int
+
+    dwmapi = ctypes.WinDLL("dwmapi")
+    dwmapi.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+
+    shell32 = ctypes.WinDLL("shell32")
+    shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [ctypes.c_wchar_p]
+    shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+    return user32, dwmapi, shell32
+
+
 def _set_app_user_model_id() -> None:
     if os.name != "nt":
         return
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LiveStageLabs.LiveStudio")
+        _, _, shell32 = _get_win32_apis()
+        shell32.SetCurrentProcessExplicitAppUserModelID("CopperChain.LiveStudio")
     except Exception:
         pass
 
@@ -56,11 +85,13 @@ def _find_live_studio_hwnds() -> list[int]:
         return []
     hwnds: list[int] = []
     try:
-        user32 = ctypes.windll.user32
-        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        from ctypes import wintypes
+
+        user32, _, _ = _get_win32_apis()
+        WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, ctypes.c_ssize_t)
 
         def _cb(hwnd, _lparam):
-            if not user32.IsWindowVisible(hwnd):
+            if not hwnd or not user32.IsWindowVisible(hwnd):
                 return True
             length = user32.GetWindowTextLengthW(hwnd)
             if length <= 0:
@@ -76,7 +107,8 @@ def _find_live_studio_hwnds() -> list[int]:
                     hwnds.append(int(hwnd))
             return True
 
-        user32.EnumWindows(WNDENUMPROC(_cb), 0)
+        cb_ref = WNDENUMPROC(_cb)
+        user32.EnumWindows(cb_ref, 0)
     except Exception:
         pass
     return hwnds
@@ -86,18 +118,18 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
     if os.name != "nt" or not hwnd:
         return False
     try:
-        dwmapi = ctypes.windll.dwmapi
+        _, dwmapi, _ = _get_win32_apis()
         dark_val = ctypes.c_int(1 if style.get("dark", True) else 0)
         hr = dwmapi.DwmSetWindowAttribute(
-            ctypes.c_void_p(hwnd),
-            ctypes.c_uint(_DWMWA_USE_IMMERSIVE_DARK_MODE),
+            hwnd,
+            _DWMWA_USE_IMMERSIVE_DARK_MODE,
             ctypes.byref(dark_val),
             ctypes.sizeof(dark_val),
         )
         if hr != 0:
             dwmapi.DwmSetWindowAttribute(
-                ctypes.c_void_p(hwnd),
-                ctypes.c_uint(_DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1),
+                hwnd,
+                _DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
                 ctypes.byref(dark_val),
                 ctypes.sizeof(dark_val),
             )
@@ -116,8 +148,8 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
         ):
             try:
                 dwmapi.DwmSetWindowAttribute(
-                    ctypes.c_void_p(hwnd),
-                    ctypes.c_uint(attr),
+                    hwnd,
+                    attr,
                     ctypes.byref(val),
                     ctypes.sizeof(val),
                 )
@@ -191,7 +223,8 @@ def _setup_windowed_stdio() -> str:
 
 def _msgbox(title: str, text: str, flags: int = 0x10):
     try:
-        ctypes.windll.user32.MessageBoxW(0, str(text), str(title), flags)
+        user32, _, _ = _get_win32_apis()
+        user32.MessageBoxW(None, str(text), str(title), flags)
     except Exception:
         pass
 
@@ -202,11 +235,17 @@ def _resource_root() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
+def _local_opener():
+    # Bypass Windows system proxy (VPN/IE/WinINET) for 127.0.0.1 health checks!
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _wait_health(timeout: float = 10.0) -> bool:
+    opener = _local_opener()
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/health", timeout=0.8) as r:
+            with opener.open(f"http://127.0.0.1:{PORT}/api/health", timeout=0.8) as r:
                 if r.status == 200:
                     return True
         except Exception:
@@ -233,11 +272,36 @@ def _find_chromium_app_browser() -> str | None:
     return None
 
 
+def _wait_while_ui_windows_open(proc, started_at: float) -> None:
+    """Wait until the launched browser exits AND any handed-off Live Studio window is closed.
+    Prevents Edge Startup Boost / single-instance handoff from killing the Python backend prematurely!
+    """
+    try:
+        proc.wait()
+    except KeyboardInterrupt:
+        return
+    elapsed = time.monotonic() - started_at
+    # If Edge/Chrome handed off to an existing process and exited fast (< 5s), wait for the window to appear first
+    if elapsed < 5.0:
+        appear_deadline = time.monotonic() + 10.0
+        while time.monotonic() < appear_deadline:
+            if _find_live_studio_hwnds():
+                break
+            time.sleep(0.25)
+    # Keep server alive as long as any Live Studio window is open
+    try:
+        while _find_live_studio_hwnds():
+            time.sleep(0.8)
+    except KeyboardInterrupt:
+        pass
+
+
 def _launch_ui(wait_for_close: bool) -> None:
     browser = _find_chromium_app_browser()
     if browser:
         profile_dir = os.path.join(_app_data_dir(), "WebProfile")
         os.makedirs(profile_dir, exist_ok=True)
+        started_at = time.monotonic()
         proc = subprocess.Popen([
             browser,
             f"--app={URL}",
@@ -245,13 +309,12 @@ def _launch_ui(wait_for_close: bool) -> None:
             "--window-size=1360,860",
             "--no-first-run",
             "--no-default-browser-check",
+            "--proxy-bypass-list=127.0.0.1;localhost",
+            "--disable-features=msEdgeStartupBoost",
         ])
         _start_titlebar_watcher(16.0)
         if wait_for_close:
-            try:
-                proc.wait()
-            except KeyboardInterrupt:
-                pass
+            _wait_while_ui_windows_open(proc, started_at)
     else:
         webbrowser.open(URL)
         if wait_for_close:
@@ -262,7 +325,84 @@ def _launch_ui(wait_for_close: bool) -> None:
                 pass
 
 
+def _run_self_test() -> int:
+    """Headless Windows CI self-test: verifies frozen bundle, WinMM 64-bit ABI, HTTP server & MIME types."""
+    import json
+
+    root = _resource_root()
+    os.chdir(root)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+
+    os.environ["GP200_PORT"] = "18499"
+    os.environ["GP200_HOST"] = "127.0.0.1"
+    import app as gp_app
+    from gp200 import flasher as fw_flasher, protocol as gp_proto, remote as gp_remote, paths as gp_paths
+
+    # 1. Verify WinMM 64-bit MIDIHDR ABI (112 bytes on x64, 64 on x86)
+    if os.name == "nt":
+        be = gp_proto._WinMmMidiBackend()
+        sz = ctypes.sizeof(be.MIDIHDR)
+        expected = 112 if ctypes.sizeof(ctypes.c_void_p) == 8 else 64
+        assert sz == expected, f"MIDIHDR sizeof mismatch: got {sz}, expected {expected}"
+        # Verify USB detection runs cleanly without crashing even with no GP-200 plugged in
+        usb = fw_flasher.detect_usb_mode()
+        assert usb.get("platformSupported") is True, usb
+
+    # 2. Verify paths & remote discovery (zero Linux subprocess errors)
+    assert gp_paths.GP200_ROOT, "GP200_ROOT empty"
+    rm = gp_remote.RemoteManager(port=18499)
+    rst = rm.status()
+    assert rst.get("platform") == ("windows" if os.name == "nt" else rst.get("platform")), rst
+    assert isinstance(rst.get("interfaces"), list), rst
+
+    # 3. Verify HTTP server startup, healthcheck, static JS/CSS/SVG MIME types (immune to broken Windows Registry!)
+    srv = gp_app.QuietThreadingHTTPServer(("127.0.0.1", 18499), gp_app.Handler)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    try:
+        opener = _local_opener()
+        with opener.open("http://127.0.0.1:18499/api/health", timeout=3.0) as r:
+            assert r.status == 200
+            body = json.loads(r.read().decode("utf-8"))
+            assert body.get("ok") is True
+        for asset, expect_ct in (
+            ("/", "text/html"),
+            ("/app.js", "application/javascript"),
+            ("/studio-pro.js", "application/javascript"),
+            ("/styles.css", "text/css"),
+            ("/icon.svg", "image/svg+xml"),
+            ("/manifest.json", "application/json"),
+            ("/manifest.webmanifest", "application/manifest+json"),
+        ):
+            with opener.open(f"http://127.0.0.1:18499{asset}", timeout=3.0) as r:
+                assert r.status == 200, f"{asset} returned {r.status}"
+                ct = (r.headers.get("Content-Type") or "").lower()
+                assert expect_ct in ct, f"{asset} bad Content-Type: {ct!r} (expected {expect_ct})"
+        with opener.open("http://127.0.0.1:18499/api/catalog", timeout=3.0) as r:
+            assert r.status == 200
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    print("Live Studio Windows --self-test PASSED!")
+    return 0
+
+
 def main():
+    if "--self-test" in sys.argv:
+        log_path = _setup_windowed_stdio()
+        try:
+            rc = _run_self_test()
+            sys.exit(rc)
+        except Exception:
+            traceback.print_exc()
+            try:
+                sys.stderr.flush()
+            except Exception:
+                pass
+            sys.exit(1)
+
     _set_app_user_model_id()
     log_path = _setup_windowed_stdio()
 

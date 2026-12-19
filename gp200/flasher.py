@@ -372,7 +372,7 @@ def _detect_usb_mode_windows() -> dict:
     import ctypes
     from ctypes import wintypes
 
-    winmm = ctypes.windll.winmm
+    winmm = ctypes.WinDLL("winmm")
     winmm.midiInGetNumDevs.argtypes = []
     winmm.midiInGetNumDevs.restype = wintypes.UINT
     winmm.midiOutGetNumDevs.argtypes = []
@@ -806,9 +806,10 @@ class WinMmBootloaderIo(BootloaderIo):
         self.h_in = None
         self.h_out = None
         self._closed = True
-        self._rx_frames: queue.Queue[bytes] = queue.Queue()
+        self._disconnected = False
+        self._rx_chunks: queue.Queue[bytes | None] = queue.Queue()
+        self._rx_frames: collections.deque[bytes] = collections.deque()
         self._requeue_q: queue.Queue[int | None] = queue.Queue()
-        self._rx_lock = threading.Lock()
         self._requeue_thread: threading.Thread | None = None
         self._rx_buf = bytearray()
         self._in_sysex = False
@@ -828,14 +829,16 @@ class WinMmBootloaderIo(BootloaderIo):
             return
         import ctypes
         from ctypes import wintypes
+        from .protocol import _winmm_err_desc
 
         self._ctypes = ctypes
-        self._winmm = ctypes.windll.winmm
+        # Dedicated WinDLL instance prevents global argtypes collisions with protocol.py!
+        self._winmm = ctypes.WinDLL("winmm")
         self.h_in = ctypes.c_void_p()
         self.h_out = ctypes.c_void_p()
 
         class MIDIHDR(ctypes.Structure):
-            _pack_ = 1  # Windows SDK mmeapi.h uses pshpack1.h (112 bytes on Win64, 44 on Win32)
+            _pack_ = 1  # Windows SDK mmsystem.h uses pshpack1.h (112 bytes on Win64, 64 on Win32)
 
         MIDIHDR._fields_ = [
             ("lpData", ctypes.c_void_p),  # MUST be c_void_p: c_char_p truncates SysEx at first 0x00 byte!
@@ -880,7 +883,9 @@ class WinMmBootloaderIo(BootloaderIo):
         w.midiOutReset.argtypes = [ctypes.c_void_p]
         w.midiOutClose.argtypes = [ctypes.c_void_p]
         self._closed = False
+        self._disconnected = False
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
         self._out_cache.clear()
         self._tx_done.clear()
@@ -898,14 +903,14 @@ class WinMmBootloaderIo(BootloaderIo):
         if rc_in != 0:
             self._closed = True
             self._end_timer_boost()
-            raise IOError(f"WinMM midiInOpen falló en {self.label} (código {rc_in})")
+            raise IOError(f"WinMM midiInOpen falló en {self.label} ({_winmm_err_desc(rc_in)})")
         rc_out = self._winmm.midiOutOpen(ctypes.byref(self.h_out), self.out_idx, self._out_cb_ref, 0, CALLBACK_FUNCTION)
         if rc_out != 0:
             self._winmm.midiInClose(self.h_in)
             self.h_in = ctypes.c_void_p()
             self._closed = True
             self._end_timer_boost()
-            raise IOError(f"WinMM midiOutOpen falló en {self.label} (código {rc_out})")
+            raise IOError(f"WinMM midiOutOpen falló en {self.label} ({_winmm_err_desc(rc_out)})")
 
         for _ in range(16):
             buf = ctypes.create_string_buffer(4096)
@@ -915,11 +920,11 @@ class WinMmBootloaderIo(BootloaderIo):
             rc_p = self._winmm.midiInPrepareHeader(self.h_in, ctypes.byref(hdr), ctypes.sizeof(hdr))
             if rc_p != 0:
                 self.close()
-                raise IOError(f"WinMM midiInPrepareHeader falló en {self.label} (código {rc_p})")
+                raise IOError(f"WinMM midiInPrepareHeader falló en {self.label} ({_winmm_err_desc(rc_p)})")
             rc_a = self._winmm.midiInAddBuffer(self.h_in, ctypes.byref(hdr), ctypes.sizeof(hdr))
             if rc_a != 0:
                 self.close()
-                raise IOError(f"WinMM midiInAddBuffer falló en {self.label} (código {rc_a})")
+                raise IOError(f"WinMM midiInAddBuffer falló en {self.label} ({_winmm_err_desc(rc_a)})")
             self._in_bufs.append(buf)
             self._in_hdrs.append(hdr)
         self._requeue_thread = threading.Thread(target=self._requeue_loop, name="winmm-boot-requeue", daemon=True)
@@ -939,27 +944,37 @@ class WinMmBootloaderIo(BootloaderIo):
         # MOM_DONE = 0x3C9 — instant wakeup instead of 1..15.6ms sleep polling!
         if wmsg == 0x3C9:
             self._tx_done.set()
+        elif wmsg == 0x3C8:  # MOM_CLOSE
+            self._disconnected = True
+            self._tx_done.set()
 
     def _requeue_loop(self):
-        while not self._closed:
+        while not self._closed and not self._disconnected:
             try:
                 ptr = self._requeue_q.get(timeout=0.1)
             except queue.Empty:
                 continue
-            if ptr is None or self._closed:
+            if ptr is None or self._closed or self._disconnected or not self.h_in or not self.h_in.value or self._winmm is None:
                 break
-            with self._rx_lock:
-                if self._closed or not self.h_in or not self.h_in.value or self._winmm is None:
+            try:
+                hdr = self._ctypes.cast(ptr, self._ctypes.POINTER(self._MIDIHDR)).contents
+                hdr.dwBytesRecorded = 0
+                rc = self._winmm.midiInAddBuffer(self.h_in, ptr, self._ctypes.sizeof(self._MIDIHDR))
+                if rc not in (0, 64):
+                    self._disconnected = True
+                    self._rx_chunks.put(None)
                     break
-                try:
-                    hdr = self._ctypes.cast(ptr, self._ctypes.POINTER(self._MIDIHDR)).contents
-                    hdr.dwBytesRecorded = 0
-                    self._winmm.midiInAddBuffer(self.h_in, ptr, self._ctypes.sizeof(self._MIDIHDR))
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
     def _on_midi_in(self, hmidi, wmsg, dwinst, dwparam1, dwparam2):
-        # MIM_LONGDATA = 0x3C4 — NEVER call midiInAddBuffer inside midiInProc (MSDN deadlock hazard)!
+        # MIM_CLOSE = 0x3C2 — USB disconnect
+        if wmsg == 0x3C2:
+            if not self._closed:
+                self._disconnected = True
+                self._rx_chunks.put(None)
+            return
+        # MIM_LONGDATA = 0x3C4 — lock-free queue push only (ZERO lock contention with close()/midiInReset!)
         if self._closed or wmsg != 0x3C4 or not dwparam1:
             return
         try:
@@ -967,24 +982,8 @@ class WinMmBootloaderIo(BootloaderIo):
             n = int(hdr.dwBytesRecorded)
             if n > 0 and hdr.lpData:
                 raw = self._ctypes.string_at(hdr.lpData, n)
-                with self._rx_lock:
-                    if not self._in_sysex and raw == PKT_ACK:
-                        self._rx_frames.put(PKT_ACK)
-                    else:
-                        for b in raw:
-                            if b == 0xF0:
-                                self._rx_buf = bytearray([0xF0])
-                                self._in_sysex = True
-                            elif self._in_sysex:
-                                self._rx_buf.append(b)
-                                if b == 0xF7:
-                                    self._in_sysex = False
-                                    self._rx_frames.put(bytes(self._rx_buf))
-                                    self._rx_buf.clear()
-                                elif len(self._rx_buf) > 4096:
-                                    self._in_sysex = False
-                                    self._rx_buf.clear()
-            if not self._closed:
+                self._rx_chunks.put(raw)
+            if not self._closed and not self._disconnected:
                 self._requeue_q.put(int(dwparam1))
         except Exception:
             pass
@@ -993,24 +992,27 @@ class WinMmBootloaderIo(BootloaderIo):
         self._closed = True
         self._tx_done.set()
         try:
+            self._rx_chunks.put(None)
+        except Exception:
+            pass
+        try:
             self._requeue_q.put(None)
         except Exception:
             pass
         if self._requeue_thread is not None and self._requeue_thread.is_alive():
-            self._requeue_thread.join(timeout=0.25)
+            self._requeue_thread.join(timeout=0.35)
         self._requeue_thread = None
         if self._winmm is not None:
-            with self._rx_lock:
-                if self.h_in and self.h_in.value:
-                    try:
-                        self._winmm.midiInStop(self.h_in)
-                        self._winmm.midiInReset(self.h_in)
-                        for hdr in self._in_hdrs:
-                            self._winmm.midiInUnprepareHeader(self.h_in, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
-                        self._winmm.midiInClose(self.h_in)
-                    except Exception:
-                        pass
-                    self.h_in = None
+            if self.h_in and self.h_in.value:
+                try:
+                    self._winmm.midiInStop(self.h_in)
+                    self._winmm.midiInReset(self.h_in)
+                    for hdr in self._in_hdrs:
+                        self._winmm.midiInUnprepareHeader(self.h_in, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
+                    self._winmm.midiInClose(self.h_in)
+                except Exception:
+                    pass
+                self.h_in = None
             if self.h_out and self.h_out.value:
                 try:
                     self._winmm.midiOutReset(self.h_out)
@@ -1028,20 +1030,24 @@ class WinMmBootloaderIo(BootloaderIo):
         self._in_hdrs.clear()
         self._in_bufs.clear()
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def drain_input(self):
         while True:
             try:
-                self._rx_frames.get_nowait()
+                self._rx_chunks.get_nowait()
             except queue.Empty:
                 break
+        self._rx_frames.clear()
         self._rx_buf.clear()
         self._in_sysex = False
 
     def write_frame(self, frame: bytes, timeout: float = ACTION_TIMEOUT_SEC):
-        if self._closed or not self.h_out or not self.h_out.value:
-            raise IOError("Puerto MIDI Windows cerrado.")
+        from .protocol import _winmm_err_desc
+
+        if self._closed or self._disconnected or not self.h_out or not self.h_out.value:
+            raise IOError("Puerto MIDI Windows cerrado o desconectado.")
         flen = len(frame)
         cached = self._out_cache.get(flen)
         if cached is None:
@@ -1051,7 +1057,7 @@ class WinMmBootloaderIo(BootloaderIo):
             hdr.dwBufferLength = flen
             rc_prep = self._winmm.midiOutPrepareHeader(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
             if rc_prep != 0:
-                raise IOError(f"WinMM midiOutPrepareHeader falló (código {rc_prep})")
+                raise IOError(f"WinMM midiOutPrepareHeader falló ({_winmm_err_desc(rc_prep)})")
             cached = (buf, hdr)
             self._out_cache[flen] = cached
         buf, hdr = cached
@@ -1059,7 +1065,7 @@ class WinMmBootloaderIo(BootloaderIo):
         self._tx_done.clear()
         rc = self._winmm.midiOutLongMsg(self.h_out, self._ctypes.byref(hdr), self._ctypes.sizeof(hdr))
         if rc != 0:
-            raise IOError(f"WinMM midiOutLongMsg falló (código {rc})")
+            raise IOError(f"WinMM midiOutLongMsg falló ({_winmm_err_desc(rc)})")
         if not self._tx_done.wait(timeout=max(0.5, timeout)) and (hdr.dwFlags & 0x01) == 0:
             try:
                 self._winmm.midiOutReset(self.h_out)
@@ -1069,12 +1075,42 @@ class WinMmBootloaderIo(BootloaderIo):
             raise TimeoutError("WinMM midiOutLongMsg expiró esperando MOM_DONE/MHDR_DONE.")
 
     def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
-        if self._closed:
-            raise IOError("Puerto MIDI Windows cerrado.")
-        try:
-            return self._rx_frames.get(timeout=max(0.05, timeout))
-        except queue.Empty:
-            return None
+        if self._rx_frames:
+            return self._rx_frames.popleft()
+        if self._closed or self._disconnected:
+            raise IOError("Puerto MIDI Windows cerrado o desconectado.")
+        deadline = time.monotonic() + max(0.05, timeout)
+        while True:
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                return None
+            try:
+                raw = self._rx_chunks.get(timeout=min(rem, 0.1))
+            except queue.Empty:
+                if self._disconnected:
+                    raise IOError("Se desconectó el puerto MIDI Windows durante la operación.")
+                continue
+            if raw is None:
+                if self._disconnected:
+                    raise IOError("Se desconectó el puerto MIDI Windows durante la operación.")
+                return None
+            if not self._in_sysex and raw == PKT_ACK:
+                return PKT_ACK
+            for b in raw:
+                if b == 0xF0:
+                    self._rx_buf = bytearray([0xF0])
+                    self._in_sysex = True
+                elif self._in_sysex:
+                    self._rx_buf.append(b)
+                    if b == 0xF7:
+                        self._in_sysex = False
+                        self._rx_frames.append(bytes(self._rx_buf))
+                        self._rx_buf.clear()
+                    elif len(self._rx_buf) > 4096:
+                        self._in_sysex = False
+                        self._rx_buf.clear()
+            if self._rx_frames:
+                return self._rx_frames.popleft()
 
 
 class CoreMidiBootloaderIo(BootloaderIo):

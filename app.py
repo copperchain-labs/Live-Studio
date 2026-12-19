@@ -22,7 +22,7 @@ from gp200 import firmware as fw
 from gp200 import flasher as fw_flasher
 from gp200 import fw_customizer as fw_custom
 from gp200.netsec import safe_urlopen, validate_public_http_url
-from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, SCENES_DIR, SNAPTONE_LIB_DIR
+from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
 from gp200.remote import RemoteManager, is_local_client
 from gp200.tone3000 import Tone3000Manager
 
@@ -46,6 +46,51 @@ _WINDOW_STYLE = {"dark": True, "bg": "#0b0e14", "text": "#eef2ff", "accent": "#c
 _WINDOW_STYLE_CALLBACKS = []
 _COMPRESSIBLE_TYPES = ("application/json", "application/javascript", "text/", "image/svg+xml")
 _PC_UPDATE_CACHE: dict = {"ts": 0.0, "data": None}
+# Authoritative static MIME table: NEVER rely on Windows Registry HKCR\.js (often returns text/plain,
+# which causes Edge/Chrome to block ALL scripts & styles when X-Content-Type-Options: nosniff is sent!).
+_STATIC_MIME_MAP = {
+    ".html": "text/html; charset=utf-8",
+    ".htm": "text/html; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".mjs": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".json": "application/json; charset=utf-8",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".ico": "image/x-icon",
+    ".wasm": "application/wasm",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
+    ".wav": "audio/wav",
+    ".webm": "audio/webm",
+    ".ogg": "audio/ogg",
+    ".mp4": "audio/mp4",
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+}
+
+
+def _guess_static_mime(filepath: str, default: str = "application/octet-stream") -> str:
+    ext = os.path.splitext(filepath)[1].lower()
+    if ext in _STATIC_MIME_MAP:
+        return _STATIC_MIME_MAP[ext]
+    ctype, _ = mimetypes.guess_type(filepath)
+    return ctype or default
+
+
+def _is_within_dir(full_path: str, base_dir: str) -> bool:
+    try:
+        a = os.path.normcase(os.path.abspath(full_path))
+        b = os.path.normcase(os.path.abspath(base_dir))
+        return os.path.commonpath([a, b]) == b
+    except ValueError:
+        return False
 
 
 def _check_pc_app_update(force: bool = False) -> dict:
@@ -53,7 +98,7 @@ def _check_pc_app_update(force: bool = False) -> dict:
     now = time.monotonic()
     if not force and _PC_UPDATE_CACHE["data"] is not None and (now - _PC_UPDATE_CACHE["ts"]) < 900.0:
         return _PC_UPDATE_CACHE["data"]
-    local_ver, local_build = "2.0.0", 92
+    local_ver, local_build = "2.0.0", 94
     vpath = os.path.join(BASE_DIR, "version.json")
     try:
         if os.path.isfile(vpath):
@@ -183,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
     def _send_bytes(self, data: bytes, ctype: str, filename: str | None = None, cache: bool = False):
@@ -202,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "public, max-age=86400" if cache else "no-store")
             self.end_headers()
             self.wfile.write(data)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
     MAX_BODY_BYTES = 48 * 1024 * 1024
@@ -419,9 +464,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"error": "Archivo inválido"}, 400)
                 if not os.path.isfile(fp):
                     return self._send_json({"error": "Riff no encontrado"}, 404)
-                ctype, _ = mimetypes.guess_type(fp)
-                if not ctype:
-                    ctype = "audio/webm" if fn.endswith(".webm") else ("audio/ogg" if fn.endswith(".ogg") else "audio/wav")
+                ctype = _guess_static_mime(fp, "audio/webm")
                 with open(fp, "rb") as f:
                     raw = f.read()
                 return self._send_bytes(raw, ctype, cache=True)
@@ -674,11 +717,11 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/artwork/"):
                 rel_art = unquote(path[len("/artwork/") :]).lstrip("/")
                 full = os.path.normpath(os.path.join(ARTWORK_DIR, rel_art))
-                if os.path.commonpath([full, ARTWORK_DIR]) != ARTWORK_DIR or not os.path.isfile(full):
+                if not _is_within_dir(full, ARTWORK_DIR) or not os.path.isfile(full):
                     return self._send_json({"error": "Artwork not found"}, 404)
-                ctype, _ = mimetypes.guess_type(full)
+                ctype = _guess_static_mime(full, "image/png")
                 with open(full, "rb") as f:
-                    return self._send_bytes(f.read(), ctype or "image/png", cache=True)
+                    return self._send_bytes(f.read(), ctype, cache=True)
 
             # Static files from web/
             if path in ("/mobile", "/mobile/"):
@@ -690,14 +733,18 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 rel = path.lstrip("/")
             full = os.path.normpath(os.path.join(WEB_DIR, rel))
-            if os.path.commonpath([full, WEB_DIR]) != WEB_DIR or not os.path.isfile(full):
+            if not _is_within_dir(full, WEB_DIR) or not os.path.isfile(full):
                 return self._send_json({"error": "Not found"}, 404)
-            ctype, _ = mimetypes.guess_type(full)
+            ctype = _guess_static_mime(full)
             with open(full, "rb") as f:
-                return self._send_bytes(f.read(), ctype or "application/octet-stream")
+                raw_bytes = f.read()
+            return self._send_bytes(raw_bytes, ctype)
         except FileNotFoundError as e:
             msg = str(e)
-            is_usb = ("GP-200" in msg and "USB" in msg) or "/dev/snd/midi" in msg
+            is_usb = (
+                ("GP-200" in msg and any(k in msg for k in ("USB", "WinMM", "CoreMIDI", "Bootloader", "Update")))
+                or "/dev/snd/midi" in msg
+            )
             return self._send_json({"error": msg, "disconnected": is_usb}, 503 if is_usb else 404)
         except OverflowError as e:
             return self._send_json({"error": str(e)}, 413)
@@ -1396,7 +1443,7 @@ class Handler(BaseHTTPRequestHandler):
                     tmp = sb_file + ".tmp"
                     with open(tmp, "w", encoding="utf-8") as f:
                         json.dump({"app": "gp200-mod-studio", "songs": songs, "setlists": setlists}, f, ensure_ascii=False, indent=2)
-                    os.replace(tmp, sb_file)
+                    atomic_replace(tmp, sb_file)
                 return self._send_json({"ok": True, "count": len(songs), "setlists": len(setlists), "path": sb_file})
             if path == "/api/riffs/save":
                 import time as _time
@@ -1445,7 +1492,7 @@ class Handler(BaseHTTPRequestHandler):
                     tmp = idx_file + ".tmp"
                     with open(tmp, "w", encoding="utf-8") as wf:
                         json.dump(items, wf, ensure_ascii=False, indent=2)
-                    os.replace(tmp, idx_file)
+                    atomic_replace(tmp, idx_file)
                 return self._send_json({"ok": True, "riff": item})
             if path == "/api/riffs/delete":
                 riffs_dir = os.path.join(GP200_ROOT, "riffs")
@@ -1471,7 +1518,7 @@ class Handler(BaseHTTPRequestHandler):
                     tmp = idx_file + ".tmp"
                     with open(tmp, "w", encoding="utf-8") as wf:
                         json.dump(kept, wf, ensure_ascii=False, indent=2)
-                    os.replace(tmp, idx_file)
+                    atomic_replace(tmp, idx_file)
                 return self._send_json({"ok": True, "count": len(kept)})
             if path == "/api/songbook/import-url":
                 import html as html_mod
@@ -1672,7 +1719,12 @@ class Handler(BaseHTTPRequestHandler):
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
     def server_bind(self):
         # Skip socket.getfqdn() reverse-DNS lookup in HTTPServer.server_bind() which hangs 30-60s on macOS!
-        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if os.name == "nt":
+            # On Windows, SO_REUSEADDR allows dual-binding the same port; SO_EXCLUSIVEADDRUSE prevents hijacking.
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.socket.bind(self.server_address)
         self.server_address = self.socket.getsockname()
         self.server_name = str(self.server_address[0] or "127.0.0.1")
@@ -1681,12 +1733,19 @@ class QuietThreadingHTTPServer(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         import sys
         exc = sys.exc_info()[1]
-        if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
             return
         super().handle_error(request, client_address)
 
 
 def main():
+    if sys.platform == "win32":
+        for _s in (sys.stdout, sys.stderr):
+            try:
+                if _s is not None and hasattr(_s, "reconfigure"):
+                    _s.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     fw.ensure_dirs()
     BT_BRIDGE.start()
     server = QuietThreadingHTTPServer((HOST, PORT), Handler)

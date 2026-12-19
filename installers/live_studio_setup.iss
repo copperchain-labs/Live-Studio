@@ -48,3 +48,14 @@ Name: "{autodesktop}\Live Studio"; Filename: "{app}\LiveStudio.exe"; IconFilenam
 
 [Run]
 Filename: "{app}\LiveStudio.exe"; Description: "{cm:LaunchProgram,Live Studio}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  // Gracefully terminate any running background LiveStudio.exe server before overwriting DLLs
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM LiveStudio.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(300);
+  Result := '';
+end;

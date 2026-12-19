@@ -25,18 +25,22 @@ def ensure_dirs():
 
 
 def _http_request(method: str, url: str, headers: dict | None = None, body: bytes | None = None, timeout: int = 25) -> tuple[int, bytes]:
+    from .netsec import _default_ssl_context
+
     hdrs = {"User-Agent": "GP200-Linux-Mod-Studio/2.0"}
     if headers:
         hdrs.update(headers)
     try:
         req = urllib.request.Request(url, data=body, headers=hdrs, method=method)
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_default_ssl_context()) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
     except Exception:
         # Fallback to curl -4 if Python DNS/IPv6 fails
         cmd = ["curl", "-4", "-sS", "-w", "\n%{http_code}", "--max-time", str(timeout), "-X", method]
+        if sys.platform == "win32":
+            cmd.append("--ssl-no-revoke")
         for k, v in hdrs.items():
             cmd += ["-H", f"{k}: {v}"]
         if body is not None:

@@ -130,17 +130,19 @@ def save_uploaded_bin(category: str, filename: str, content: bytes) -> dict:
 
 
 def _http_get_bytes(url: str, timeout: int = 20) -> bytes:
+    from .netsec import _default_ssl_context
+
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Live-Studio/1.8"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        req = urllib.request.Request(url, headers={"User-Agent": "Live-Studio/2.0"})
+        with urllib.request.urlopen(req, timeout=timeout, context=_default_ssl_context()) as resp:
             return resp.read()
     except Exception:
         cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
-        out = subprocess.check_output(
-            ["curl", "-4", "-fsSL", "--max-time", str(timeout), "-A", "Live-Studio/1.8", url],
-            stderr=subprocess.PIPE,
-            creationflags=cflags,
-        )
+        cmd = ["curl", "-4", "-fsSL", "--max-time", str(timeout), "-A", "Live-Studio/2.0"]
+        if sys.platform == "win32":
+            cmd.append("--ssl-no-revoke")
+        cmd.append(url)
+        out = subprocess.check_output(cmd, stderr=subprocess.PIPE, creationflags=cflags)
         return out
 
 
@@ -195,8 +197,10 @@ def check_goaltoday_updates(force: bool = False) -> dict:
             for v in vers[:4]:
                 cand = f"Custom{v}.html"
                 try:
-                    req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/1.9"})
-                    with urllib.request.urlopen(req, timeout=8) as r:
+                    from .netsec import _default_ssl_context
+
+                    req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.0"})
+                    with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
                         if r.status == 200:
                             cl = int(r.headers.get("Content-Length") or 0)
                             html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
@@ -253,22 +257,25 @@ def _version_tuple(text: str) -> tuple[int, ...]:
 
 def _download_url_follow_redirects(url: str, timeout: int = 90) -> bytes:
     """Download URL safely even when CDN redirect headers contain unencoded spaces."""
+    from .netsec import _default_ssl_context
+
     try:
         cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
-        return subprocess.check_output(
-            ["curl", "-4", "-fsSL", "--max-time", str(timeout), "-A", "Mozilla/5.0", url],
-            stderr=subprocess.PIPE,
-            creationflags=cflags,
-        )
+        cmd = ["curl", "-4", "-fsSL", "--max-time", str(timeout), "-A", "Mozilla/5.0"]
+        if sys.platform == "win32":
+            cmd.append("--ssl-no-revoke")
+        cmd.append(url)
+        return subprocess.check_output(cmd, stderr=subprocess.PIPE, creationflags=cflags)
     except Exception:
         # Fallback to urllib with manual Location space-encoding
         cur = url
+        ssl_ctx = _default_ssl_context()
         for _ in range(5):
             req = urllib.request.Request(cur, headers={"User-Agent": "Mozilla/5.0"})
             class _NoRedir(urllib.request.HTTPRedirectHandler):
                 def redirect_request(self, req, fp, code, msg, headers, newurl):
                     return None
-            opener = urllib.request.build_opener(_NoRedir)
+            opener = urllib.request.build_opener(_NoRedir, urllib.request.HTTPSHandler(context=ssl_ctx))
             try:
                 with opener.open(req, timeout=timeout) as resp:
                     return resp.read()
