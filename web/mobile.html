@@ -16832,9 +16832,14 @@
           }
         } catch (_) {}
       }
-      window.__onGDriveAuth = (res) => {
+      window.__onGDriveAuth = (rawRes) => {
+        let res = rawRes;
+        if (typeof res === "string") {
+          try { res = JSON.parse(res); } catch (_) {}
+        }
         if (res && res.ok) {
           toast(`✓ Conectado a Google Drive${res.email ? ` (${res.email})` : ""}`);
+          if (res.status) renderMobileGdrive(res.status);
           void loadMobileGdrive(true);
         } else {
           toast(res?.error || "Error conectando Google Drive", true);
