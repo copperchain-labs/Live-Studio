@@ -386,7 +386,8 @@ const $ = (id) => document.getElementById(id);
 
 function toast(msg, kind = "") {
   const el = $("toast");
-  el.textContent = msg;
+  const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(String(msg || "")) : String(msg || "");
+  el.textContent = txt;
   el.className = "toast " + kind;
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.add("hidden"), 3800);
@@ -9958,15 +9959,198 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     });
     grid.replaceChildren(frag);
   }
+  let _pcSlotVaultTab = "ir";
+  let _pcSlotLinkPending = null;
+  function renderPcSlotVault() {
+    const grid = $("pcSlotVaultGrid");
+    const v = _pcVaultCache;
+    if (!grid || !v) return;
+    const sumEl = $("pcVaultSlotSummary");
+    if (sumEl) {
+      sumEl.textContent = `IR ${v.irSlotCount || 0}/20 · SnapTone ${v.snaptoneSlotCount || 0}/10 · NAM ${v.namCount || 0}/32 · Globales ${v.hasGlobals ? "✓" : "—"}`;
+    }
+    document.querySelectorAll("#pcSlotVaultTabs button[data-svtab]").forEach((b) => {
+      const active = b.dataset.svtab === _pcSlotVaultTab;
+      b.classList.toggle("btn-primary", active);
+      b.classList.toggle("btn-ghost", !active);
+    });
+    const list = _pcSlotVaultTab === "ir"
+      ? (v.irSlots || [])
+      : (_pcSlotVaultTab === "snaptone" ? (v.snaptoneSlots || []) : (v.namSlots || []));
+    const frag = document.createDocumentFragment();
+    list.forEach((item) => {
+      const card = document.createElement("div");
+      card.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid var(--border,rgba(255,255,255,0.1));background:var(--surface-2,rgba(255,255,255,0.03));";
+      const badgeHtml = item.verified
+        ? `<span class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;border-color:rgba(16,185,129,0.4);">✓ Verificado</span>`
+        : (item.archived
+          ? `<span class="badge" style="background:rgba(217,144,68,0.16);color:#f0b26b;border-color:rgba(217,144,68,0.35);">En Bóveda</span>`
+          : `<span class="hint" style="font-size:11px;">Sin archivo</span>`);
+      const titleTxt = item.archived ? (item.name || item.filename || item.label) : (item.hwUsed && item.hwName ? item.hwName : "Vacío");
+      const subTxt = item.archived && item.hwUsed && item.hwName && item.hwName !== item.name
+        ? `GP-200: ${item.hwName}`
+        : (item.archived ? (item.filename || "Guardado en Bóveda") : (item.hwUsed ? "En GP-200 · sin respaldo local" : "Slot vacío"));
+      card.innerHTML = `
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:11px;font-family:ui-monospace,monospace;opacity:.85;">${escHtml(item.label)}</strong>
+            ${badgeHtml}
+          </div>
+          <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escHtml(titleTxt)}</div>
+          <div class="hint" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(subTxt)}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button type="button" class="btn btn-ghost btn-sm sv-link" style="padding:4px 8px;font-size:11px;" title="Vincular archivo local a este slot">Vincular</button>
+          ${item.archived ? `<button type="button" class="btn btn-primary btn-sm sv-up" style="padding:4px 8px;font-size:11px;" title="Subir este archivo al slot de la GP-200">⬆</button><button type="button" class="btn btn-ghost btn-sm sv-del" style="padding:4px 7px;font-size:11px;" title="Quitar de la Bóveda">✕</button>` : ""}
+        </div>
+      `;
+      card.querySelector(".sv-link")?.addEventListener("click", () => {
+        _pcSlotLinkPending = { kind: _pcSlotVaultTab, slot: item.slot, label: item.label };
+        const inp = $("pcSlotLinkInput");
+        if (!inp) return;
+        inp.value = "";
+        inp.accept = _pcSlotVaultTab === "ir" ? ".wav,audio/wav" : (_pcSlotVaultTab === "snaptone" ? ".clo,.snt,.snaptone" : ".nam,.json,.bin");
+        inp.click();
+      });
+      card.querySelector(".sv-up")?.addEventListener("click", async () => {
+        try {
+          const ep = _pcSlotVaultTab === "ir" ? "/api/vault/restore-ir" : (_pcSlotVaultTab === "snaptone" ? "/api/vault/restore-snaptone" : "/api/vault/restore-nam");
+          toast(`Subiendo ${item.label} a tu GP-200...`);
+          await api(ep, { method: "POST", body: { slot: item.slot }, timeout: 45000 });
+          toast(`✓ ${item.label} restaurado en tu GP-200`, "ok");
+          await loadPcVaultStatus();
+        } catch (err) { toast(err.message, "error"); }
+      });
+      card.querySelector(".sv-del")?.addEventListener("click", async () => {
+        try {
+          const ep = _pcSlotVaultTab === "ir" ? "/api/vault/unlink-ir" : (_pcSlotVaultTab === "snaptone" ? "/api/vault/unlink-snaptone" : "/api/vault/unlink-nam");
+          await api(ep, { method: "POST", body: { slot: item.slot } });
+          toast(`${item.label} quitado de la Bóveda`, "ok");
+          await loadPcVaultStatus();
+        } catch (err) { toast(err.message, "error"); }
+      });
+      frag.appendChild(card);
+    });
+    grid.replaceChildren(frag);
+  }
+  document.querySelectorAll("#pcSlotVaultTabs button[data-svtab]").forEach((b) => {
+    b.addEventListener("click", () => { _pcSlotVaultTab = b.dataset.svtab; renderPcSlotVault(); });
+  });
+  $("pcSlotLinkInput")?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    const p = _pcSlotLinkPending;
+    if (!f || !p) return;
+    try {
+      const b64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || "").split(",")[1] || "");
+        r.onerror = () => rej(new Error("No se pudo leer el archivo"));
+        r.readAsDataURL(f);
+      });
+      const ep = p.kind === "ir" ? "/api/vault/link-ir" : (p.kind === "snaptone" ? "/api/vault/link-snaptone" : "/api/vault/link-nam");
+      const out = await api(ep, { method: "POST", body: { slot: p.slot, name: f.name.replace(/\.[^.]+$/, ""), filename: f.name, contentBase64: b64 }, timeout: 30000 });
+      if (out?.vault) _pcVaultCache = out.vault;
+      renderPcSlotVault();
+      if (p.kind === "ir" && out?.verified) {
+        toast(`✓ ${p.label} vinculado y verificado con la GP-200`, "ok");
+      } else {
+        toast(`✓ ${p.label} archivado en la Bóveda`, "ok");
+      }
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcSnapGlobals")?.addEventListener("click", async () => {
+    try {
+      const out = await api("/api/vault/snapshot-globals", { method: "POST", body: {} });
+      if (out?.vault) _pcVaultCache = out.vault;
+      renderPcSlotVault();
+      toast("✓ Ajustes Globales, EQ y Footswitches guardados en la Bóveda", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcRigExport")?.addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = "/api/vault/rig-export";
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast("Exportando Rig Completo (.zip)...", "ok");
+  });
+  $("btnPcRigImport")?.addEventListener("click", () => {
+    const inp = $("pcRigImportInput");
+    if (inp) { inp.value = ""; inp.click(); }
+  });
+  $("pcRigImportInput")?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      toast("Importando Rig Completo a la Bóveda...");
+      const b64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || "").split(",")[1] || "");
+        r.onerror = () => rej(new Error("No se pudo leer el archivo"));
+        r.readAsDataURL(f);
+      });
+      const out = await api("/api/vault/rig-import", { method: "POST", body: { filename: f.name, contentBase64: b64 }, timeout: 60000 });
+      if (out?.vault) _pcVaultCache = out.vault;
+      await loadPcVaultStatus();
+      const c = out?.imported || {};
+      toast(`✓ Rig importado: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} SnapTone · ${c.nams || 0} NAM`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcRigRestoreToggle")?.addEventListener("click", () => $("pcRigRestorePanel")?.classList.toggle("hidden"));
+  $("btnPcRigRestoreClose")?.addEventListener("click", () => $("pcRigRestorePanel")?.classList.add("hidden"));
+  $("btnPcRigRestoreCancel")?.addEventListener("click", async () => {
+    await api("/api/vault/rig-restore/cancel", { method: "POST", body: {} }).catch(() => {});
+  });
+  $("btnPcRigRestoreStart")?.addEventListener("click", async () => {
+    const body = {
+      globals: !!$("pcRigChkGlobals")?.checked,
+      irs: !!$("pcRigChkIrs")?.checked,
+      snaptones: !!$("pcRigChkSnaptones")?.checked,
+      nams: !!$("pcRigChkNams")?.checked,
+      presets: !!$("pcRigChkPresets")?.checked,
+      scenes: !!$("pcRigChkPresets")?.checked,
+    };
+    if (!confirm("¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.")) return;
+    const startBtn = $("btnPcRigRestoreStart");
+    const cancelBtn = $("btnPcRigRestoreCancel");
+    const wrap = $("pcRigRestoreProgWrap");
+    const fill = $("pcRigRestoreFill");
+    const txt = $("pcRigRestoreText");
+    if (startBtn) startBtn.disabled = true;
+    cancelBtn?.classList.remove("hidden");
+    wrap?.classList.remove("hidden");
+    try {
+      await api("/api/vault/rig-restore/start", { method: "POST", body });
+      while (true) {
+        await new Promise((r) => setTimeout(r, 450));
+        const st = await api("/api/vault/rig-restore/status");
+        if (fill) fill.style.width = `${Math.max(4, st.pct || 0)}%`;
+        if (txt) txt.textContent = st.detail ? `${st.stage} · ${st.detail}` : (st.stage || "Restaurando...");
+        if (!st.running) {
+          if (st.error) toast(st.error, "error");
+          else if (st.cancelled) toast("Restauración cancelada", "ok");
+          else toast(st.stage || "✓ Restauración del Rig completada", "ok");
+          break;
+        }
+      }
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      if (startBtn) startBtn.disabled = false;
+      cancelBtn?.classList.add("hidden");
+    }
+  });
   async function loadPcVaultStatus() {
     try {
       const v = await api("/api/vault/status", { timeout: 6000 });
       _pcVaultCache = v;
-      if ($("pcVaultCountBadge")) $("pcVaultCountBadge").textContent = `${v.presetCount || 0} presets · ${v.namCount || 0} NAM · ${v.irCount || 0} IR`;
+      if ($("pcVaultCountBadge")) $("pcVaultCountBadge").textContent = `${v.presetCount || 0} presets · ${v.namCount || 0} NAM · ${v.irSlotCount || 0} IR`;
       if ($("pcVaultSub") && v.syncedAt) {
         const dt = v.syncedAt === "demo" ? "Modo Demo" : new Date(v.syncedAt).toLocaleString();
         $("pcVaultSub").textContent = `Última copia: ${dt} · ${v.scenesCount || 0} presets con escenas · Disponible aunque la GP-200 esté desenchufada.`;
       }
+      renderPcSlotVault();
       renderPcVaultGrid();
     } catch (_) {}
   }

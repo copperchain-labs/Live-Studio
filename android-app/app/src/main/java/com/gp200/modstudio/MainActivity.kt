@@ -2462,9 +2462,78 @@ class MainActivity : Activity() {
                         val safe = key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "Capture.nam" }
                         File(vaultDir("namlib"), safe).writeBytes(raw)
                     }
+                    "ir-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 19) ?: return false
+                        File(vaultDir("ir-slots"), "%02d.wav".format(s)).writeBytes(raw)
+                        val irSlots = meta.optJSONObject("irSlots") ?: JSONObject().also { meta.put("irSlots", it) }
+                        val parts = name.split("|", limit = 3)
+                        val irNm = parts.getOrElse(0) { "IR %02d".format(s + 1) }.trim().ifEmpty { "IR %02d".format(s + 1) }.take(16)
+                        val irFn = parts.getOrElse(1) { "IR_%02d.wav".format(s + 1) }.trim().ifEmpty { "IR_%02d.wav".format(s + 1) }
+                        val irSum = parts.getOrElse(2) { "0" }.trim().toLongOrNull() ?: 0L
+                        irSlots.put(s.toString(), JSONObject().apply {
+                            put("slot", s)
+                            put("name", irNm)
+                            put("filename", irFn)
+                            put("checksum", irSum)
+                            put("size", raw.size)
+                            put("updatedAt", System.currentTimeMillis())
+                        })
+                    }
+                    "snaptone-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 9) ?: return false
+                        val blob = if (raw.size >= 0x1288) raw.copyOfRange(0, 0x1288) else raw
+                        if (blob.size != 0x1288 || blob[0] != 'V'.code.toByte() || blob[1] != 'T'.code.toByte() || blob[2] != 'S'.code.toByte() || blob[3] != 'I'.code.toByte()) return false
+                        File(vaultDir("snaptone-slots"), "%02d.clo".format(s)).writeBytes(blob)
+                        val stSlots = meta.optJSONObject("snaptoneSlots") ?: JSONObject().also { meta.put("snaptoneSlots", it) }
+                        val parts = name.split("|", limit = 2)
+                        val stNm = parts.getOrElse(0) { "SnapTone %02d".format(s + 1) }.trim().ifEmpty { "SnapTone %02d".format(s + 1) }.take(15)
+                        val stFn = parts.getOrElse(1) { "SnapTone_%02d.clo".format(s + 1) }.trim().ifEmpty { "SnapTone_%02d.clo".format(s + 1) }
+                        stSlots.put(s.toString(), JSONObject().apply {
+                            put("slot", s)
+                            put("block", if (s < 5) "AMP" else "DST")
+                            put("name", stNm)
+                            put("filename", stFn)
+                            put("size", blob.size)
+                            put("updatedAt", System.currentTimeMillis())
+                        })
+                    }
+                    "globals" -> {
+                        File(vaultDir(), "globals.json").writeBytes(raw)
+                        meta.put("globalsSavedAt", System.currentTimeMillis())
+                    }
                     else -> return false
                 }
                 meta.put("syncedAt", System.currentTimeMillis())
+                vaultSaveMeta(meta)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultDeleteItem(category: String, key: String): Boolean {
+            return try {
+                val cat = category.trim().lowercase()
+                val meta = vaultLoadMeta()
+                when (cat) {
+                    "ir-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 19) ?: return false
+                        File(vaultDir("ir-slots"), "%02d.wav".format(s)).delete()
+                        meta.optJSONObject("irSlots")?.remove(s.toString())
+                    }
+                    "snaptone-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 9) ?: return false
+                        File(vaultDir("snaptone-slots"), "%02d.clo".format(s)).delete()
+                        meta.optJSONObject("snaptoneSlots")?.remove(s.toString())
+                    }
+                    "nams" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 31) ?: return false
+                        File(vaultDir("nams"), "%02d.bin".format(s)).delete()
+                        meta.optJSONObject("nams")?.remove(s.toString())
+                    }
+                    else -> return false
+                }
                 vaultSaveMeta(meta)
                 true
             } catch (_: Exception) {
@@ -2533,15 +2602,74 @@ class MainActivity : Activity() {
                         })
                     }
                 }
+                val irSlotsMeta = meta.optJSONObject("irSlots") ?: JSONObject()
+                val irSlotDir = vaultDir("ir-slots")
+                val irSlotsArr = JSONArray()
+                var irSlotCnt = 0
+                for (s in 0 until 20) {
+                    val f = File(irSlotDir, "%02d.wav".format(s))
+                    val archived = f.isFile
+                    if (archived) irSlotCnt++
+                    val e = irSlotsMeta.optJSONObject(s.toString())
+                    irSlotsArr.put(JSONObject().apply {
+                        put("slot", s)
+                        put("label", "IR %02d".format(s + 1))
+                        put("archived", archived)
+                        put("name", if (archived) (e?.optString("name", "")?.ifEmpty { "IR %02d".format(s + 1) } ?: "IR %02d".format(s + 1)) else "")
+                        put("filename", if (archived) (e?.optString("filename", "") ?: f.name) else "")
+                        put("checksum", if (archived) (e?.optLong("checksum", 0L) ?: 0L) else 0L)
+                        put("size", if (archived) f.length() else 0L)
+                    })
+                }
+                val stSlotsMeta = meta.optJSONObject("snaptoneSlots") ?: JSONObject()
+                val stSlotDir = vaultDir("snaptone-slots")
+                val stSlotsArr = JSONArray()
+                var stSlotCnt = 0
+                for (s in 0 until 10) {
+                    val f = File(stSlotDir, "%02d.clo".format(s))
+                    val archived = f.isFile
+                    if (archived) stSlotCnt++
+                    val e = stSlotsMeta.optJSONObject(s.toString())
+                    val blk = if (s < 5) "AMP" else "DST"
+                    stSlotsArr.put(JSONObject().apply {
+                        put("slot", s)
+                        put("block", blk)
+                        put("label", "$blk ${(s % 5) + 1}")
+                        put("archived", archived)
+                        put("name", if (archived) (e?.optString("name", "")?.ifEmpty { "$blk ${(s % 5) + 1}" } ?: "$blk ${(s % 5) + 1}") else "")
+                        put("filename", if (archived) (e?.optString("filename", "") ?: f.name) else "")
+                        put("size", if (archived) f.length() else 0L)
+                    })
+                }
+                val namSlotsFull = JSONArray()
+                for (s in 0 until 32) {
+                    val f = File(nDir, "%02d.bin".format(s))
+                    val archived = f.isFile
+                    namSlotsFull.put(JSONObject().apply {
+                        put("slot", s)
+                        put("label", "NAM %02d".format(s + 1))
+                        put("archived", archived)
+                        put("name", if (archived) namNames.optString(s.toString(), "NAM %02d".format(s + 1)) else "")
+                    })
+                }
+                val hasGlobals = File(vaultDir(), "globals.json").isFile
                 JSONObject().apply {
                     put("ok", true)
                     put("syncedAt", meta.optLong("syncedAt", 0L))
                     put("presetCount", pArr.length())
                     put("scenesCount", scCnt)
                     put("namCount", nArr.length() + nlArr.length())
+                    put("namSlotCount", nArr.length())
                     put("irCount", iArr.length())
+                    put("irSlotCount", irSlotCnt)
+                    put("snaptoneSlotCount", stSlotCnt)
+                    put("hasGlobals", hasGlobals)
+                    put("globalsSavedAt", if (hasGlobals) meta.optLong("globalsSavedAt", 0L) else 0L)
                     put("presets", pArr)
                     put("nams", nArr)
+                    put("namSlots", namSlotsFull)
+                    put("irSlots", irSlotsArr)
+                    put("snaptoneSlots", stSlotsArr)
                     put("namLib", nlArr)
                     put("irs", iArr)
                     put("names", names)
@@ -2568,11 +2696,191 @@ class MainActivity : Activity() {
                         if (safe.isEmpty() || safe == "." || safe == "..") return ""
                         File(vaultDir("namlib"), safe)
                     }
+                    "ir-slots" -> File(vaultDir("ir-slots"), "%02d.wav".format(key.toInt()))
+                    "snaptone-slots" -> File(vaultDir("snaptone-slots"), "%02d.clo".format(key.toInt()))
+                    "globals" -> File(vaultDir(), "globals.json")
                     else -> return ""
                 }
                 if (!f.isFile) "" else Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
             } catch (_: Exception) {
                 ""
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultExportRigZip(): String {
+            return try {
+                val meta = vaultLoadMeta()
+                val pDir = vaultDir("presets")
+                val sDir = vaultDir("scenes")
+                val nDir = vaultDir("nams")
+                val irDir = vaultDir("ir-slots")
+                val stDir = vaultDir("snaptone-slots")
+                val glFile = File(vaultDir(), "globals.json")
+                val bos = java.io.ByteArrayOutputStream()
+                var pCnt = 0; var sCnt = 0; var nCnt = 0; var irCnt = 0; var stCnt = 0; var hasGl = false
+                java.util.zip.ZipOutputStream(bos).use { zos ->
+                    fun addDir(dir: File, prefix: String, ext: String): Int {
+                        var c = 0
+                        (dir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                            if (f.isFile && f.name.endsWith(ext)) {
+                                zos.putNextEntry(java.util.zip.ZipEntry("$prefix/${f.name}"))
+                                zos.write(f.readBytes())
+                                zos.closeEntry()
+                                c++
+                            }
+                        }
+                        return c
+                    }
+                    pCnt = addDir(pDir, "presets", ".prst")
+                    sCnt = addDir(sDir, "scenes", ".gpscene")
+                    nCnt = addDir(nDir, "nams", ".bin")
+                    irCnt = addDir(irDir, "ir-slots", ".wav")
+                    stCnt = addDir(stDir, "snaptone-slots", ".clo")
+                    if (glFile.isFile) {
+                        zos.putNextEntry(java.util.zip.ZipEntry("globals.json"))
+                        zos.write(glFile.readBytes())
+                        zos.closeEntry()
+                        hasGl = true
+                    }
+                    val manifest = JSONObject().apply {
+                        put("format", "live-studio-rig-v1")
+                        put("exportedAt", System.currentTimeMillis())
+                        put("counts", JSONObject().apply {
+                            put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
+                            put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                        })
+                        put("names", meta.optJSONObject("names") ?: JSONObject())
+                        put("nams", meta.optJSONObject("nams") ?: JSONObject())
+                        put("irSlots", meta.optJSONObject("irSlots") ?: JSONObject())
+                        put("snaptoneSlots", meta.optJSONObject("snaptoneSlots") ?: JSONObject())
+                    }
+                    zos.putNextEntry(java.util.zip.ZipEntry("rig-manifest.json"))
+                    zos.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+                }
+                val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                val fn = "GP200_Rig_Completo_$ts.zip"
+                JSONObject().apply {
+                    put("ok", true)
+                    put("filename", fn)
+                    put("mime", "application/zip")
+                    put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
+                    put("counts", JSONObject().apply {
+                        put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
+                        put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                    })
+                }.toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error exportando Rig").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultImportRigZip(base64Zip: String): String {
+            return try {
+                val rawZip = Base64.decode(base64Zip, Base64.DEFAULT)
+                val meta = vaultLoadMeta()
+                val names = meta.optJSONObject("names") ?: JSONObject().also { meta.put("names", it) }
+                val nams = meta.optJSONObject("nams") ?: JSONObject().also { meta.put("nams", it) }
+                val irSlots = meta.optJSONObject("irSlots") ?: JSONObject().also { meta.put("irSlots", it) }
+                val stSlots = meta.optJSONObject("snaptoneSlots") ?: JSONObject().also { meta.put("snaptoneSlots", it) }
+                var manifest: JSONObject? = null
+                val entries = LinkedHashMap<String, ByteArray>()
+                java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(rawZip)).use { zis ->
+                    var e = zis.nextEntry
+                    while (e != null) {
+                        if (!e.isDirectory && !e.name.contains("..")) {
+                            val bytes = zis.readBytes()
+                            entries[e.name] = bytes
+                            if (e.name == "rig-manifest.json") {
+                                manifest = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (_: Exception) { null }
+                            }
+                        }
+                        zis.closeEntry()
+                        e = zis.nextEntry
+                    }
+                }
+                var pCnt = 0; var sCnt = 0; var nCnt = 0; var irCnt = 0; var stCnt = 0; var hasGl = false
+                val mNames = manifest?.optJSONObject("names")
+                val mNams = manifest?.optJSONObject("nams")
+                val mIrs = manifest?.optJSONObject("irSlots")
+                val mSts = manifest?.optJSONObject("snaptoneSlots")
+                for ((entryName, bytes) in entries) {
+                    val base = File(entryName).name
+                    when {
+                        entryName.startsWith("presets/") && base.endsWith(".prst") && base.length >= 8 -> {
+                            val s = base.substring(0, 3).toIntOrNull()
+                            if (s != null && s in 0..255) {
+                                File(vaultDir("presets"), "%03d.prst".format(s)).writeBytes(bytes)
+                                names.put(s.toString(), mNames?.optString(s.toString(), "")?.ifEmpty { "Preset %03d".format(s + 1) } ?: "Preset %03d".format(s + 1))
+                                pCnt++
+                            }
+                        }
+                        entryName.startsWith("scenes/") && base.endsWith(".gpscene") && base.length >= 11 -> {
+                            val s = base.substring(0, 3).toIntOrNull()
+                            if (s != null && s in 0..255) {
+                                File(vaultDir("scenes"), "%03d.gpscene".format(s)).writeBytes(bytes)
+                                sCnt++
+                            }
+                        }
+                        entryName.startsWith("nams/") && base.endsWith(".bin") && base.length >= 6 -> {
+                            val s = base.substring(0, 2).toIntOrNull()
+                            if (s != null && s in 0..31 && bytes.size == 7552) {
+                                File(vaultDir("nams"), "%02d.bin".format(s)).writeBytes(bytes)
+                                nams.put(s.toString(), mNams?.optString(s.toString(), "")?.ifEmpty { "NAM %02d".format(s + 1) } ?: "NAM %02d".format(s + 1))
+                                nCnt++
+                            }
+                        }
+                        entryName.startsWith("ir-slots/") && base.endsWith(".wav") && base.length >= 6 -> {
+                            val s = base.substring(0, 2).toIntOrNull()
+                            if (s != null && s in 0..19) {
+                                File(vaultDir("ir-slots"), "%02d.wav".format(s)).writeBytes(bytes)
+                                val me = mIrs?.optJSONObject(s.toString())
+                                irSlots.put(s.toString(), JSONObject().apply {
+                                    put("slot", s)
+                                    put("name", me?.optString("name", "")?.ifEmpty { "IR %02d".format(s + 1) } ?: "IR %02d".format(s + 1))
+                                    put("filename", me?.optString("filename", "")?.ifEmpty { base } ?: base)
+                                    put("checksum", me?.optLong("checksum", 0L) ?: 0L)
+                                    put("size", bytes.size)
+                                })
+                                irCnt++
+                            }
+                        }
+                        entryName.startsWith("snaptone-slots/") && base.endsWith(".clo") && base.length >= 6 -> {
+                            val s = base.substring(0, 2).toIntOrNull()
+                            if (s != null && s in 0..9 && bytes.size >= 0x1288) {
+                                val blob = bytes.copyOfRange(0, 0x1288)
+                                File(vaultDir("snaptone-slots"), "%02d.clo".format(s)).writeBytes(blob)
+                                val me = mSts?.optJSONObject(s.toString())
+                                stSlots.put(s.toString(), JSONObject().apply {
+                                    put("slot", s)
+                                    put("block", if (s < 5) "AMP" else "DST")
+                                    put("name", me?.optString("name", "")?.ifEmpty { "SnapTone %02d".format(s + 1) } ?: "SnapTone %02d".format(s + 1))
+                                    put("filename", me?.optString("filename", "")?.ifEmpty { base } ?: base)
+                                    put("size", blob.size)
+                                })
+                                stCnt++
+                            }
+                        }
+                        entryName == "globals.json" -> {
+                            File(vaultDir(), "globals.json").writeBytes(bytes)
+                            meta.put("globalsSavedAt", System.currentTimeMillis())
+                            hasGl = true
+                        }
+                    }
+                }
+                meta.put("syncedAt", System.currentTimeMillis())
+                vaultSaveMeta(meta)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("imported", JSONObject().apply {
+                        put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
+                        put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                    })
+                }.toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error importando Rig").toString()
             }
         }
 

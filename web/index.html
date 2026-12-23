@@ -1125,12 +1125,59 @@
             <button type="button" class="btn btn-ghost btn-sm" id="btnPcVaultShare">Compartir guardados</button>
           </div>
         </div>
+        <div class="row-gap" style="flex-wrap:wrap;margin-bottom:10px;gap:8px;align-items:center;">
+          <button type="button" class="btn btn-accent btn-sm" id="btnPcRigExport" title="Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip">⬇ Rig Completo (.zip)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigImport" title="Importar un .zip de Rig Completo a tu Bóveda">⬆ Importar Rig (.zip)</button>
+          <input type="file" id="pcRigImportInput" accept=".zip,application/zip" class="hidden">
+          <button type="button" class="btn btn-primary btn-sm" id="btnPcRigRestoreToggle" title="Restaurar en la GP-200 los elementos guardados en tu Bóveda">⚡ Restaurar Rig</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnPcSnapGlobals" title="Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda">Guardar Globales</button>
+          <span class="badge" id="pcVaultSlotSummary" style="margin-left:auto;">IR 0/20 · SnapTone 0/10 · Globales —</span>
+        </div>
+        <div id="pcRigRestorePanel" class="hidden" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border-strong,rgba(255,255,255,0.14));background:var(--surface-2,rgba(255,255,255,0.04));display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong>Restaurar Rig Completo en la GP-200</strong>
+            <span class="hint">Elegí qué secciones de la Bóveda escribir en tu pedalera</span>
+          </div>
+          <div class="row-gap" style="flex-wrap:wrap;gap:12px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkGlobals" checked> Globales, EQ y Footswitches</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkIrs" checked> User IR por slot (01–20)</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkSnaptones" checked> SnapTones por slot (01–10)</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkNams" checked> Capturas NAM (01–32)</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkPresets" checked> Presets y Escenas</label>
+          </div>
+          <div id="pcRigRestoreProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
+            <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
+              <div id="pcRigRestoreFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .2s;"></div>
+            </div>
+            <div class="hint" id="pcRigRestoreText" style="font-size:12px;font-weight:700;">Preparando restauración del Rig...</div>
+          </div>
+          <div class="row-gap" style="gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnPcRigRestoreStart">⚡ Iniciar Restauración</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcRigRestoreCancel">✕ Cancelar</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreClose">Cerrar</button>
+          </div>
+        </div>
         <div id="pcVaultProgWrap" class="hidden" style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px;">
           <div style="height:7px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
             <div id="pcVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .22s;"></div>
           </div>
           <div class="hint" id="pcVaultProgText" style="font-size:12px;font-weight:700;">Preparando sincronización...</div>
         </div>
+        <details id="pcSlotVaultDetails" style="margin-bottom:12px;border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:10px 12px;background:var(--surface-1,rgba(255,255,255,0.02));">
+          <summary style="cursor:pointer;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
+            <span>Bóveda por Slots (User IR 01–20 · SnapTone 01–10 · NAM 01–32)</span>
+            <span class="hint" style="font-weight:500;">Auto-guardado al subir · Vinculación manual disponible ▾</span>
+          </summary>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
+            <div class="row-gap" id="pcSlotVaultTabs" style="gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" data-svtab="ir">User IR (01–20)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-svtab="snaptone">SnapTone (01–10)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-svtab="nam">NAM (01–32)</button>
+            </div>
+            <input type="file" id="pcSlotLinkInput" class="hidden">
+            <div id="pcSlotVaultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;max-height:310px;overflow-y:auto;padding-right:2px;"></div>
+          </div>
+        </details>
         <div class="pc-vault-grid" id="pcVaultGrid"></div>
       </div>
 

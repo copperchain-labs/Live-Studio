@@ -182,6 +182,7 @@ class Gp200UsbMidi(private val context: Context) {
 
     private var usbCabMap: IntArray? = null
     private val usbUserIrs = Array(20) { i -> Triple(i, 1, "") }
+    private val usbUserIrChecksums = LongArray(20)
     private val usbNamSlots = Array(32) { i -> Pair(false, "") }
     private var mxeNonceSeq = 1001
     private var gpSnapSeq = 1
@@ -911,7 +912,10 @@ class Gp200UsbMidi(private val context: Context) {
         usbDualChain = null
         usbSceneStatus = null
         usbCabMap = null
-        for (i in 0 until 20) usbUserIrs[i] = Triple(i, 1, "")
+        for (i in 0 until 20) {
+            usbUserIrs[i] = Triple(i, 1, "")
+            usbUserIrChecksums[i] = 0L
+        }
         for (i in 0 until 32) usbNamSlots[i] = Pair(false, "")
         synchronized(sysexLock) {
             inSysex = false
@@ -2060,10 +2064,12 @@ class Gp200UsbMidi(private val context: Context) {
                     (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
             }?.second ?: continue
             val stateVal = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(2).toInt() and 0xFFFF
+            val csum = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getInt(4).toLong() and 0xFFFFFFFFL
             val rawNm = rv.copyOfRange(8, 24)
             val z = rawNm.indexOf(0.toByte())
             val nm = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
             usbUserIrs[slot] = Triple(slot, stateVal, nm)
+            usbUserIrChecksums[slot] = csum
         }
     }
 
@@ -2226,6 +2232,7 @@ class Gp200UsbMidi(private val context: Context) {
                 put("name", if (used) nm else "User IR")
                 put("used", used)
                 put("state", stateVal)
+                put("checksum", usbUserIrChecksums[i])
             })
         }
         return JSONObject().put("slots", arr)
@@ -3690,17 +3697,36 @@ class Gp200UsbMidi(private val context: Context) {
         if ((usbCapabilities and 1536) != 1536) {
             throw UnsupportedOperationException("Tu firmware actual no expone subida NAM por USB-OTG (requiere Goaltoday MX42/MX43).")
         }
-        val cleanName = sanitizeAscii16(name, "NAM_${slot + 1}").replace('.', '_')
-        val weights = parseNamA2LiteWeights(rawJson)
-        val record = ByteArray(7552)
-        val bb = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
-        bb.putInt(0, 0x314D414E) // "NAM1"
-        bb.putInt(4, slot)
-        bb.putInt(8, crc32Bytes(weights))
-        bb.putInt(12, 0x41324C31) // "A2L1"
-        val nb = cleanName.toByteArray(Charsets.US_ASCII)
-        System.arraycopy(nb, 0, record, 16, minOf(16, nb.size))
-        System.arraycopy(weights, 0, record, 64, weights.size)
+        val record: ByteArray
+        val cleanName: String
+        if (rawJson.size == 7552 && rawJson[0] == 'N'.code.toByte() && rawJson[1] == 'A'.code.toByte() && rawJson[2] == 'M'.code.toByte() && rawJson[3] == '1'.code.toByte()) {
+            record = rawJson.copyOf()
+            val bb = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
+            bb.putInt(4, slot)
+            val reqName = name.trim()
+            if (reqName.isNotEmpty()) {
+                cleanName = sanitizeAscii16(reqName, "NAM_${slot + 1}").replace('.', '_')
+                java.util.Arrays.fill(record, 16, 48, 0.toByte())
+                val nb = cleanName.toByteArray(Charsets.US_ASCII)
+                System.arraycopy(nb, 0, record, 16, minOf(16, nb.size))
+            } else {
+                val rawNm = record.copyOfRange(16, 48)
+                val z = rawNm.indexOf(0.toByte())
+                cleanName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.US_ASCII).trim().ifEmpty { "NAM_${slot + 1}" }
+            }
+        } else {
+            cleanName = sanitizeAscii16(name, "NAM_${slot + 1}").replace('.', '_')
+            val weights = parseNamA2LiteWeights(rawJson)
+            record = ByteArray(7552)
+            val bb = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
+            bb.putInt(0, 0x314D414E) // "NAM1"
+            bb.putInt(4, slot)
+            bb.putInt(8, crc32Bytes(weights))
+            bb.putInt(12, 0x41324C31) // "A2L1"
+            val nb = cleanName.toByteArray(Charsets.US_ASCII)
+            System.arraycopy(nb, 0, record, 16, minOf(16, nb.size))
+            System.arraycopy(weights, 0, record, 64, weights.size)
+        }
         val recCrc = crc32Bytes(record)
 
         // Ensure target NAM slot is not selected in active preset

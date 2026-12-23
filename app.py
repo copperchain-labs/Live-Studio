@@ -687,6 +687,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"files": st_files, "dir": SNAPTONE_LIB_DIR})
             if path == "/api/vault/status":
                 return self._send_json(DEVICE.get_vault_status())
+            if path == "/api/vault/rig-export":
+                fname, data = DEVICE.export_rig_vault_zip()
+                return self._send_bytes(data, "application/zip", filename=fname)
+            if path == "/api/vault/rig-restore/status":
+                return self._send_json(DEVICE.get_rig_restore_status())
             if path == "/api/vault/item":
                 from gp200.paths import VAULT_DIR
                 cat = qs.get("cat", [""])[0].strip().lower()
@@ -697,6 +702,12 @@ class Handler(BaseHTTPRequestHandler):
                     fp = self._safe_join(os.path.join(VAULT_DIR, "scenes"), f"{int(key):03d}.gpscene")
                 elif cat == "nams":
                     fp = self._safe_join(os.path.join(VAULT_DIR, "nams"), f"{int(key):02d}.bin")
+                elif cat == "ir-slots":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "ir-slots"), f"{int(key):02d}.wav")
+                elif cat == "snaptone-slots":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "snaptone-slots"), f"{int(key):02d}.clo")
+                elif cat == "globals":
+                    fp = os.path.join(VAULT_DIR, "globals.json")
                 elif cat == "irs":
                     ir_dir = T3K.status().get("irLibraryDir") or os.path.join(os.path.dirname(T3K.status()["libraryDir"]), "ir-library")
                     fp = self._safe_join(ir_dir, key)
@@ -1134,6 +1145,43 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.sync_vault_from_device(start=start, count=count, include_scenes=inc_sc, include_nams=inc_nam))
             if path == "/api/vault/open-preset":
                 return self._send_json(DEVICE.open_vault_preset_offline(int(body["slot"])))
+            if path == "/api/vault/link-ir":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.vault_link_ir_slot(int(body["slot"]), str(body.get("name") or ""), raw, str(body.get("filename") or "User_IR.wav")))
+            if path == "/api/vault/unlink-ir":
+                return self._send_json(DEVICE.vault_unlink_ir_slot(int(body["slot"])))
+            if path == "/api/vault/restore-ir":
+                return self._send_json(DEVICE.vault_restore_ir_slot(int(body["slot"])))
+            if path == "/api/vault/link-snaptone":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.vault_link_snaptone_slot(int(body["slot"]), str(body.get("name") or ""), raw, str(body.get("filename") or "SnapTone.clo")))
+            if path == "/api/vault/unlink-snaptone":
+                return self._send_json(DEVICE.vault_unlink_snaptone_slot(int(body["slot"])))
+            if path == "/api/vault/restore-snaptone":
+                return self._send_json(DEVICE.vault_restore_snaptone_slot(int(body["slot"])))
+            if path == "/api/vault/link-nam":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.vault_link_nam_slot(int(body["slot"]), str(body.get("name") or ""), raw, str(body.get("filename") or "Capture.nam")))
+            if path == "/api/vault/unlink-nam":
+                return self._send_json(DEVICE.vault_unlink_nam_slot(int(body["slot"])))
+            if path == "/api/vault/restore-nam":
+                return self._send_json(DEVICE.vault_restore_nam_slot(int(body["slot"])))
+            if path == "/api/vault/snapshot-globals":
+                return self._send_json(DEVICE.vault_snapshot_globals())
+            if path == "/api/vault/rig-import":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.import_rig_vault_zip(raw))
+            if path == "/api/vault/rig-restore/start":
+                return self._send_json(DEVICE.start_rig_restore(
+                    restore_globals=bool(body.get("globals", True)),
+                    restore_irs=bool(body.get("irs", True)),
+                    restore_snaptones=bool(body.get("snaptones", True)),
+                    restore_nams=bool(body.get("nams", True)),
+                    restore_presets=bool(body.get("presets", True)),
+                    restore_scenes=bool(body.get("scenes", True)),
+                ))
+            if path == "/api/vault/rig-restore/cancel":
+                return self._send_json(DEVICE.cancel_rig_restore())
             if path == "/api/share/bundle":
                 import io
                 import zipfile

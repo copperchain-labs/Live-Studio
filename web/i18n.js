@@ -1524,6 +1524,832 @@
     "Afinador desactivado": ["Tuner OFF", "Afinador desativado"],
     "Afinador disponible en Global": ["Tuner available in Global", "Afinador disponível em Global"],
     "No se pudo pegar el bloque": ["Could not paste block", "Não foi possível colar o bloco"],
+
+    // === Full EN / PT Coverage Audit (Android + PC + Flasher + Share + Songbook + Pro) ===
+    // Navigation, Buttons & General Actions
+    "Cambiar": ["Change", "Alterar"],
+    "Acordes": ["Chords", "Acordes"],
+    "Setlists": ["Setlists", "Setlists"],
+    "Cuenta": ["Account", "Conta"],
+    "Compartir": ["Share", "Compartilhar"],
+    "Compartir IRs": ["Share IRs", "Compartilhar IRs"],
+    "Compartir NAMs": ["Share NAMs", "Compartilhar NAMs"],
+    "Compartir Capturas": ["Share Captures", "Compartilhar Capturas"],
+    "Compartir guardados": ["Share saved", "Compartilhar salvos"],
+    "Compartir seleccionados": ["Share selected", "Compartilhar selecionados"],
+    "Compartir Presets Offline": ["Share Offline Presets", "Compartilhar Presets Offline"],
+    "Compartir de Librería": ["Share from Library", "Compartilhar da Biblioteca"],
+    "Compartir desde Librería": ["Share from Library", "Compartilhar da Biblioteca"],
+    "Compartir preset offline": ["Share offline preset", "Compartilhar preset offline"],
+    "Compartir presets guardados": ["Share saved presets", "Compartilhar presets salvos"],
+    "Compartir presets offline": ["Share offline presets", "Compartilhar presets offline"],
+    "Compartir .prst o Pack completo": ["Share .prst or full Pack", "Compartilhar .prst ou Pack completo"],
+    "Centro de Compartir": ["Share Center", "Central de Compartilhamento"],
+    "Compartí el sonido actual o armá un paquete seleccionando varios elementos.": [
+      "Share your current tone or bundle multiple items into a package.",
+      "Compartilhe seu timbre atual ou monte um pacote selecionando vários itens.",
+    ],
+    "Elegí categoría y tildá lo que quieras enviar": [
+      "Pick a category and check the items you want to send",
+      "Escolha uma categoria e marque o que deseja enviar",
+    ],
+    "Elegí 1 o más": ["Pick 1 or more", "Escolha 1 ou mais"],
+    "Seleccioná al menos 1 elemento": ["Select at least 1 item", "Selecione pelo menos 1 item"],
+    "Seleccioná uno o varios presets offline para exportar juntos.": [
+      "Select one or more offline presets to export together.",
+      "Selecione um ou mais presets offline para exportar juntos.",
+    ],
+    "Tildá los presets guardados en este teléfono": [
+      "Check the presets saved on this phone",
+      "Marque os presets salvos neste celular",
+    ],
+    "Elegí slots NAM de tu GP-200 o archivos locales .nam y .clo.": [
+      "Pick NAM slots from your GP-200 or local .nam and .clo files.",
+      "Escolha slots NAM da sua GP-200 ou arquivos locais .nam e .clo.",
+    ],
+    "Elegí uno o varios impulsos .wav de tu biblioteca local.": [
+      "Pick one or more .wav impulses from your local library.",
+      "Escolha um ou mais impulsos .wav da sua biblioteca local.",
+    ],
+    "No se pudo compartir": ["Could not share", "Não foi possível compartilhar"],
+    "En Modo Offline usá '↗ .prst' para compartir el borrador.": [
+      "In Offline Mode use '↗ .prst' to share the draft.",
+      "No Modo Offline use '↗ .prst' para compartilhar o rascunho.",
+    ],
+    "Confirmar acción": ["Confirm action", "Confirmar ação"],
+    "¿Querés continuar?": ["Do you want to continue?", "Deseja continuar?"],
+    "Sí": ["Yes", "Sim"],
+    "Vacío": ["Empty", "Vazio"],
+    "VACÍO": ["EMPTY", "VAZIO"],
+    "Slot vacío": ["Empty slot", "Slot vazio"],
+    "Sin ampli": ["No amp", "Sem amp"],
+    "Sin AMP": ["No AMP", "Sem AMP"],
+    "Sin lectura": ["No readout", "Sem leitura"],
+    "Sin coincidencias.": ["No matches.", "Sem correspondências."],
+    "Sin resultados para esa búsqueda.": ["No results for that search.", "Nenhum resultado para essa busca."],
+    "Sin coincidencias. Tocá '↻ 256' para leer todos los nombres de la GP-200.": [
+      "No matches. Tap '↻ 256' to read all preset names from your GP-200.",
+      "Sem correspondências. Toque em '↻ 256' para ler todos os nomes da GP-200.",
+    ],
+    "No se encontraron presets para esa búsqueda.": [
+      "No presets found for that search.",
+      "Nenhum preset encontrado para essa busca.",
+    ],
+    "No aparecieron resultados para esa búsqueda. Probá desactivar el filtro 'Solo NAM A2 Lite' o usar otro nombre.": [
+      "No results found for that search. Try turning off the 'NAM A2 Lite only' filter or using another name.",
+      "Nenhum resultado para essa busca. Tente desativar o filtro 'Apenas NAM A2 Lite' ou usar outro nome.",
+    ],
+    "(apagado = todos)": ["(off = all)", "(desligado = todos)"],
+    "Valor por defecto": ["Default value", "Valor padrão"],
+    "Mover izquierda": ["Move left", "Mover à esquerda"],
+    "Mover derecha": ["Move right", "Mover à direita"],
+    "Mapa de cadena": ["Chain map", "Mapa da cadeia"],
+    "Niveles del banco": ["Bank levels", "Níveis do banco"],
+    "Copiar A a B": ["Copy A to B", "Copiar A para B"],
+    "Copiar versión A↔B": ["Copy A↔B version", "Copiar versão A↔B"],
+    "Cambiar familia (Universal Block)": ["Change family (Universal Block)", "Alterar família (Universal Block)"],
+    "Clic para editar offline": ["Click to edit offline", "Clique para editar offline"],
+    "Click para tipear valor exacto": ["Click to type exact value", "Clique para digitar o valor exato"],
+    "Arrastrá acá": ["Drag here", "Arraste aqui"],
+    "Arrastrá o tocá RAMA A": ["Drag or tap BRANCH A", "Arraste ou toque RAMO A"],
+    "Arrastrá o tocá RAMA B": ["Drag or tap BRANCH B", "Arraste ou toque RAMO B"],
+    "Ruta A vacía": ["Branch A empty", "Ramo A vazio"],
+    "Ruta B vacía": ["Branch B empty", "Ramo B vazio"],
+    "Abrir mezclador Dual Chain": ["Open Dual Chain mixer", "Abrir mixer Dual Chain"],
+    "Ajustes Dual Chain": ["Dual Chain Settings", "Ajustes Dual Chain"],
+    "Dual Chain activado · Arrastrá pedales entre A y B": [
+      "Dual Chain enabled · Drag pedals between A and B",
+      "Dual Chain ativado · Arraste pedais entre A e B",
+    ],
+    "Cortes de Dual Chain aplicados": ["Dual Chain splits applied", "Cortes de Dual Chain aplicados"],
+    "Fase Cadena B normal": ["Chain B phase normal", "Fase Cadeia B normal"],
+    "PAN ESTÉREO": ["STEREO PAN", "PAN ESTÉREO"],
+    "Paneo estéreo L100 · R100": ["Stereo pan L100 · R100", "Pan estéreo L100 · R100"],
+    "Paneo estéreo L65 · R65": ["Stereo pan L65 · R65", "Pan estéreo L65 · R65"],
+    "Requiere Dual Chain activo.": ["Requires Dual Chain active.", "Requer Dual Chain ativo."],
+    "Orden SEND/RETURN inválido.": ["Invalid SEND/RETURN order.", "Ordem SEND/RETURN inválida."],
+    "Aplicar CHAIN + FX Loop": ["Apply CHAIN + FX Loop", "Aplicar CHAIN + FX Loop"],
+    "Tocá «Aplicar CHAIN + FX Loop» para grabarlo en la GP-200.": [
+      "Tap «Apply CHAIN + FX Loop» to save it on your GP-200.",
+      "Toque em «Aplicar CHAIN + FX Loop» para gravar na GP-200.",
+    ],
+
+    // Refresh / Reload Buttons & Tooltips
+    "↻ Leer": ["↻ Read", "↻ Ler"],
+    "Leyendo...": ["Reading...", "Lendo..."],
+    "Leyendo…": ["Reading…", "Lendo…"],
+    "Verificando...": ["Verifying...", "Verificando..."],
+    "Releer ajustes": ["Reload settings", "Recarregar ajustes"],
+    "Releer ajustes globales": ["Reload global settings", "Recarregar ajustes globais"],
+    "Releer cabinas IR": ["Reload IR cabinets", "Recarregar gabinetes IR"],
+    "Releer footswitches y sistema": ["Reload footswitches & system", "Recarregar footswitches e sistema"],
+    "Releer sistema": ["Reload system", "Recarregar sistema"],
+    "Actualizar biblioteca IR": ["Refresh IR library", "Atualizar biblioteca IR"],
+    "Actualizar biblioteca NAM": ["Refresh NAM library", "Atualizar biblioteca NAM"],
+    "Actualizar descargados": ["Refresh downloads", "Atualizar baixados"],
+    "Actualizar estado USB": ["Refresh USB status", "Atualizar status USB"],
+    "Actualizar respaldos": ["Refresh backups", "Atualizar backups"],
+
+    // Android USB-C OTG Firmware Flasher & PC Firmware Updater
+    "Actualizar GP-200": ["Update GP-200", "Atualizar GP-200"],
+    "Actualizar Firmware GP-200": ["Update GP-200 Firmware", "Atualizar Firmware GP-200"],
+    "Flasheador nativo USB-C OTG (solo Valeton GP-200)": [
+      "Native USB-C OTG flasher (Valeton GP-200 only)",
+      "Gravador nativo USB-C OTG (apenas Valeton GP-200)",
+    ],
+    "Firmware Oficial Valeton": ["Official Valeton Firmware", "Firmware Oficial Valeton"],
+    "Firmware Oficial Valeton Stock V1.8.2": ["Official Valeton Stock V1.8.2 Firmware", "Firmware Oficial Valeton Stock V1.8.2"],
+    "Imagen .bin Personalizada": ["Custom .bin Image", "Imagem .bin Personalizada"],
+    ".BIN LOCAL": ["LOCAL .BIN", ".BIN LOCAL"],
+    "Archivo .bin Local (GP Forge / GP-Snap / Mod)": [
+      "Local .bin File (GP Forge / GP-Snap / Mod)",
+      "Arquivo .bin Local (GP Forge / GP-Snap / Mod)",
+    ],
+    "Elegir archivo .bin de GP-200...": ["Choose GP-200 .bin file...", "Escolher arquivo .bin da GP-200..."],
+    "Elegí GP200_GPForge_v21.bin, GP-Snap o cualquier imagen .bin de GP-200 guardada en tu teléfono.": [
+      "Pick GP200_GPForge_v21.bin, GP-Snap, or any GP-200 .bin image saved on your phone.",
+      "Escolha GP200_GPForge_v21.bin, GP-Snap ou qualquer imagem .bin de GP-200 salva no seu celular.",
+    ],
+    "Descarga la última versión desde GitHub (32 NAMs, Parametric EQ, Dual Chain y Escenas) conservando tus NAMs.": [
+      "Downloads the latest release from GitHub (32 NAMs, Parametric EQ, Dual Chain & Scenes) while keeping your NAMs.",
+      "Baixa a versão mais recente do GitHub (32 NAMs, Parametric EQ, Dual Chain e Cenas) preservando seus NAMs.",
+    ],
+    "Descarga y verifica por SHA-256 el firmware original de fábrica V1.8.2 desde valeton.net.": [
+      "Downloads and SHA-256 verifies the original factory V1.8.2 firmware from valeton.net.",
+      "Baixa e verifica via SHA-256 o firmware original de fábrica V1.8.2 de valeton.net.",
+    ],
+    "GitHub oficial · Goaltoday ↗": ["Official GitHub · Goaltoday ↗", "GitHub oficial · Goaltoday ↗"],
+    "GitHub oficial · Groove Gurus (GP-Snap) ↗": ["Official GitHub · Groove Gurus (GP-Snap) ↗", "GitHub oficial · Groove Gurus (GP-Snap) ↗"],
+    "Sitio oficial · Valeton Firmware ↗": ["Official site · Valeton Firmware ↗", "Site oficial · Valeton Firmware ↗"],
+    "• Vuelve al firmware de fábrica oficial de valeton.net": [
+      "• Restores official factory firmware from valeton.net",
+      "• Volta ao firmware oficial de fábrica de valeton.net",
+    ],
+    "Todavía no guardaste ningún firmware .bin Mod acá.": [
+      "You haven't saved any Mod .bin firmware here yet.",
+      "Você ainda não salvou nenhum firmware .bin Mod aqui.",
+    ],
+    "Todavía no guardaste tu firmware .bin Stock original acá.": [
+      "You haven't saved your original Stock .bin firmware here yet.",
+      "Você ainda não salvou seu firmware .bin Stock original aqui.",
+    ],
+    "Ningún archivo .bin verificado todavía.": ["No verified .bin file yet.", "Nenhum arquivo .bin verificado ainda."],
+    "la imagen .bin local verificada": ["the verified local .bin image", "a imagem .bin local verificada"],
+    "Primero elegí y verificá un archivo .bin de GP-200.": [
+      "First choose and verify a GP-200 .bin file.",
+      "Primeiro escolha e verifique um arquivo .bin de GP-200.",
+    ],
+    "Archivo .bin inválido": ["Invalid .bin file", "Arquivo .bin inválido"],
+    "No se pudo cargar el archivo .bin recibido": [
+      "Could not load received .bin file",
+      "Não foi possível carregar o arquivo .bin recebido",
+    ],
+    "Entrar a Modo Update": ["Enter Update Mode", "Entrar em Modo Update"],
+    "Entrando a Modo Update": ["Entering Update Mode", "Entrando em Modo Update"],
+    "Enviando señal para pasar la GP-200 a Modo Update...": [
+      "Sending signal to reboot GP-200 into Update Mode...",
+      "Enviando sinal para colocar a GP-200 em Modo Update...",
+    ],
+    "Pasando la GP-200 a Modo Update...": [
+      "Switching GP-200 to Update Mode...",
+      "Colocando a GP-200 em Modo Update...",
+    ],
+    "✓ En Modo Update": ["✓ In Update Mode", "✓ Em Modo Update"],
+    "Esperando Modo Update": ["Waiting for Update Mode", "Aguardando Modo Update"],
+    "Esperando Modo Normal": ["Waiting for Normal Mode", "Aguardando Modo Normal"],
+    "Esperando bootloader 84EF:002B...": ["Waiting for bootloader 84EF:002B...", "Aguardando bootloader 84EF:002B..."],
+    "Esperando reinicio en Modo Normal...": ["Waiting for Normal Mode reboot...", "Aguardando reinício em Modo Normal..."],
+    "Verificando Bootloader": ["Checking Bootloader", "Verificando Bootloader"],
+    "Verificando bootloader...": ["Checking bootloader...", "Verificando bootloader..."],
+    "Verificando cierre...": ["Verifying completion...", "Verificando encerramento..."],
+    "✓ Bootloader respondió OK (0 bytes escritos)": [
+      "✓ Bootloader responded OK (0 bytes written)",
+      "✓ Bootloader respondeu OK (0 bytes gravados)",
+    ],
+    "No se pudo consultar el bootloader": ["Could not query bootloader", "Não foi possível consultar o bootloader"],
+    "No se pudo entrar a Modo Update automáticamente": [
+      "Could not enter Update Mode automatically",
+      "Não foi possível entrar em Modo Update automaticamente",
+    ],
+    "Descargando firmware": ["Downloading firmware", "Baixando firmware"],
+    "Descargando y preparando firmware...": ["Downloading & preparing firmware...", "Baixando e preparando firmware..."],
+    "Preparando archivo...": ["Preparing file...", "Preparando arquivo..."],
+    "Preparando sección...": ["Preparing section...", "Preparando seção..."],
+    "Respuesta inválida al preparar el archivo.": [
+      "Invalid response while preparing file.",
+      "Resposta inválida ao preparar o arquivo.",
+    ],
+    "Sí, actualizar ahora": ["Yes, update now", "Sim, atualizar agora"],
+    "No se pudo iniciar la actualización": ["Could not start update", "Não foi possível iniciar a atualização"],
+    "Actualización detenida": ["Update stopped", "Atualização interrompida"],
+    "Error de actualización": ["Update error", "Erro de atualização"],
+    "¡Actualización completada!": ["Update complete!", "Atualização concluída!"],
+    "¡Firmware GP-200 actualizado con éxito!": [
+      "GP-200 firmware updated successfully!",
+      "Firmware da GP-200 atualizado com sucesso!",
+    ],
+    "✓ ¡Completado!": ["✓ Complete!", "✓ Concluído!"],
+    "Batería: —": ["Battery: —", "Bateria: —"],
+    "USB-C: verificando...": ["USB-C: checking...", "USB-C: verificando..."],
+    "USB-C: Desconectada": ["USB-C: Disconnected", "USB-C: Desconectada"],
+    "✓ Permiso USB activo": ["✓ USB permission active", "✓ Permissão USB ativa"],
+    "El flasheador USB-OTG solo está disponible dentro de la app Android Live Studio.": [
+      "The USB-OTG flasher is only available inside the Live Studio Android app.",
+      "O gravador USB-OTG está disponível apenas no app Android Live Studio.",
+    ],
+    "Solo en APK Android": ["Android APK only", "Apenas no APK Android"],
+    "Disponible en la app Android instalada.": [
+      "Available in the installed Android app.",
+      "Disponível no app Android instalado.",
+    ],
+    "Timeout esperando al flasheador nativo USB-OTG.": [
+      "Timed out waiting for native USB-OTG flasher.",
+      "Tempo esgotado aguardando o gravador nativo USB-OTG.",
+    ],
+    "Respuesta inválida del puente nativo": ["Invalid native bridge response", "Resposta inválida da ponte nativa"],
+    "Seguridad: requiere batería ≥ 25% (o cargando), mantiene la pantalla encendida y valida cabecera FRMW + checksum antes de escribir. Si se mueve el cable, encendé la GP-200 manteniendo los 2 footswitches centrales superiores + PARA para entrar a Modo Update y reintentar.": [
+      "Safety: requires battery ≥ 25% (or charging), keeps screen awake, and validates FRMW header + checksum before writing. If the cable disconnects, power on the GP-200 holding the 2 upper center footswitches + PARA to enter Update Mode and retry.",
+      "Segurança: requer bateria ≥ 25% (ou carregando), mantém a tela acesa e valida o cabeçalho FRMW + checksum antes de gravar. Se o cabo soltar, ligue a GP-200 segurando os 2 footswitches centrais superiores + PARA para entrar em Modo Update e tentar novamente.",
+    ],
+    "No se detectó la Valeton GP-200 por USB-MIDI (/dev/snd/midiC*D0).": [
+      "Valeton GP-200 not detected over USB-MIDI (/dev/snd/midiC*D0).",
+      "Valeton GP-200 não detectada via USB-MIDI (/dev/snd/midiC*D0).",
+    ],
+    "Muchos cables USB-C a USB-C directos que funcionan en PC no activan modo OTG en celulares; usá un": [
+      "Many direct USB-C to USB-C cables that work on PC do not trigger OTG mode on phones; use an",
+      "Muitos cabos USB-C para USB-C diretos que funcionam no PC não ativam o modo OTG em celulares; use um",
+    ],
+
+    // Library, Downloads, Backups & Vault
+    "Descargados": ["Downloads", "Baixados"],
+    "Filtrar descargados...": ["Filter downloads...", "Filtrar baixados..."],
+    "Filtrar presets descargados...": ["Filter downloaded presets...", "Filtrar presets baixados..."],
+    "Explorar con banners": ["Browse with banners", "Explorar com banners"],
+    "Lista compacta": ["Compact list", "Lista compacta"],
+    "Fuente de presets": ["Preset source", "Fonte de presets"],
+    "Respaldar Presets": ["Backup Presets", "Fazer Backup de Presets"],
+    "Iniciar Backup": ["Start Backup", "Iniciar Backup"],
+    "Backup completo por USB-C OTG": ["Full USB-C OTG backup", "Backup completo via USB-C OTG"],
+    "Respaldo completado": ["Backup completed", "Backup concluído"],
+    "Respaldo finalizado": ["Backup finished", "Backup finalizado"],
+    "Respaldo parcial guardado en tu biblioteca local": [
+      "Partial backup saved to your local library",
+      "Backup parcial salvo na sua biblioteca local",
+    ],
+    "⬇ Descargar .zip": ["⬇ Download .zip", "⬇ Baixar .zip"],
+    "No se pudo guardar el archivo .zip": ["Could not save .zip file", "Não foi possível salvar o arquivo .zip"],
+    "No se pudo guardar el .zip": ["Could not save .zip", "Não foi possível salvar o .zip"],
+    "No se pudo generar el archivo ZIP de respaldo.": [
+      "Could not generate backup ZIP file.",
+      "Não foi possível gerar o arquivo ZIP de backup.",
+    ],
+    "No se pudo generar el archivo.": ["Could not generate file.", "Não foi possível gerar o arquivo."],
+    "MI GP-200 GUARDADA SIN ENCHUFAR": ["MY SAVED GP-200 (OFFLINE VAULT)", "MINHA GP-200 SALVA OFFLINE"],
+    "Mi GP-200 Guardada en este Teléfono": ["My Saved GP-200 on this Phone", "Minha GP-200 Salva neste Celular"],
+    "Consultando Bóveda de la PC...": ["Querying PC Vault...", "Consultando Cofre do PC..."],
+    "Error sincronizando Bóveda": ["Vault sync error", "Erro ao sincronizar Cofre"],
+    "No se pudo empaquetar desde tu Bóveda.": [
+      "Could not package from your Vault.",
+      "Não foi possível empacotar a partir do seu Cofre.",
+    ],
+    "Sincronizá tu GP-200 una vez en Librería → Mi GP-200 Guardada para poder compartir presets sin pedalera.": [
+      "Sync your GP-200 once in Library → My Saved GP-200 to share presets without the pedal.",
+      "Sincronize sua GP-200 uma vez em Biblioteca → Minha GP-200 Salva para compartilhar presets sem pedaleira.",
+    ],
+    "Sincronizá tu GP-200 una vez para compartir bancos completos sin pedalera.": [
+      "Sync your GP-200 once to share full banks without the pedal.",
+      "Sincronize sua GP-200 uma vez para compartilhar bancos completos sem pedaleira.",
+    ],
+    "Sincronizá tu GP-200 una vez para guardar y compartir tus capturas NAM sin pedalera.": [
+      "Sync your GP-200 once to save and share your NAM captures without the pedal.",
+      "Sincronize sua GP-200 uma vez para salvar e compartilhar suas capturas NAM sem pedaleira.",
+    ],
+    "Sincronizá tus IRs desde la PC o subí un .wav en el teléfono para compartirlos sin pedalera.": [
+      "Sync your IRs from PC or upload a .wav on your phone to share them without the pedal.",
+      "Sincronize seus IRs do PC ou envie um .wav no celular para compartilhá-los sem pedaleira.",
+    ],
+    "Guardado en teléfono": ["Saved on phone", "Salvo no celular"],
+    "Guardado en teléfono · con Escenas": ["Saved on phone · with Scenes", "Salvo no celular · com Cenas"],
+    "Con Escenas · Editar offline": ["With Scenes · Edit offline", "Com Cenas · Editar offline"],
+    "Guardar en Biblioteca Offline": ["Save to Offline Library", "Salvar na Biblioteca Offline"],
+    "Guardar Offline (.prst)": ["Save Offline (.prst)", "Salvar Offline (.prst)"],
+    "MODO OFFLINE": ["OFFLINE MODE", "MODO OFFLINE"],
+    "Modo Offline Studio activo": ["Offline Studio Mode active", "Modo Estúdio Offline ativo"],
+    "Modo Offline Studio · Preset nuevo sin guardar": [
+      "Offline Studio Mode · Unsaved new preset",
+      "Modo Estúdio Offline · Novo preset não salvo",
+    ],
+    "Preset nuevo sin guardar": ["Unsaved new preset", "Novo preset não salvo"],
+    "Preset clonado a Modo Offline Studio": [
+      "Preset cloned to Offline Studio Mode",
+      "Preset clonado para o Modo Estúdio Offline",
+    ],
+    "Archivo .prst individual": ["Single .prst file", "Arquivo .prst individual"],
+    "Archivo .prst muy corto.": [".prst file is too short.", "Arquivo .prst muito curto."],
+    "El archivo no es un preset .prst válido de GP-200.": [
+      "File is not a valid GP-200 .prst preset.",
+      "O arquivo não é um preset .prst válido de GP-200.",
+    ],
+    "No hay preset activo.": ["No active preset.", "Nenhum preset ativo."],
+    "No hay elementos disponibles en esta carpeta.": [
+      "No items available in this folder.",
+      "Nenhum item disponível nesta pasta.",
+    ],
+    "Todavía no tenés presets guardados en tu biblioteca Offline.": [
+      "You don't have any saved presets in your Offline library yet.",
+      "Você ainda não tem presets salvos na sua biblioteca Offline.",
+    ],
+    "Se borrará este preset de tu biblioteca del celular y no se puede deshacer.": [
+      "This preset will be permanently deleted from your phone library.",
+      "Este preset será excluído permanentemente da biblioteca do seu celular.",
+    ],
+    "Se borrará este preset de tu biblioteca descargada en la PC y no se puede deshacer.": [
+      "This preset will be permanently deleted from your PC downloads folder.",
+      "Este preset será excluído permanentemente da pasta de downloads no PC.",
+    ],
+    "Se borrará este preset descargado de tu carpeta local y no se puede deshacer.": [
+      "This downloaded preset will be permanently deleted from your local folder.",
+      "Este preset baixado será excluído permanentemente da sua pasta local.",
+    ],
+    "Se borrará este archivo .prst de tu biblioteca local y no se puede deshacer.": [
+      "This .prst file will be permanently deleted from your local library.",
+      "Este arquivo .prst será excluído permanentemente da sua biblioteca local.",
+    ],
+    "de la nube": ["from the cloud", "da nuvem"],
+    "este teléfono": ["this phone", "este celular"],
+    "tu PC": ["your PC", "seu PC"],
+    "1 pendiente PC": ["1 pending PC", "1 pendente PC"],
+    "✓ Guardado en PC y cargado en tu GP-200!": [
+      "✓ Saved on PC & loaded to your GP-200!",
+      "✓ Salvo no PC e carregado na sua GP-200!",
+    ],
+    "⬆ Conectar y Enviar": ["⬆ Connect & Send", "⬆ Conectar e Enviar"],
+
+    // NAM, SnapTone, IR & TONE3000
+    "Elegir .nam": ["Choose .nam", "Escolher .nam"],
+    "Elegir reemplazo": ["Choose replacement", "Escolher substituto"],
+    "Abrir TONE3000 en navegador": ["Open TONE3000 in browser", "Abrir TONE3000 no navegador"],
+    "Abrir web TONE3000": ["Open TONE3000 web", "Abrir site TONE3000"],
+    "Este modelo requiere descarga desde la web de TONE3000.": [
+      "This model requires downloading from the TONE3000 website.",
+      "Este modelo precisa ser baixado pelo site do TONE3000.",
+    ],
+    "CABINAS DE FÁBRICA (70) + IR SLOTS": ["FACTORY CABS (70) + IR SLOTS", "GABINETES DE FÁBRICA (70) + IR SLOTS"],
+    "★ MIS CABINAS CARGADAS (USER IR)": ["★ MY LOADED CABS (USER IR)", "★ MEUS GABINETES CARREGADOS (USER IR)"],
+    "Impulsos guardados en tu biblioteca ir-library": [
+      "Impulses saved in your ir-library folder",
+      "Impulsos salvos na sua pasta ir-library",
+    ],
+    "No tenés archivos .wav en tu carpeta ir-library todavía.": [
+      "You don't have any .wav files in your ir-library folder yet.",
+      "Você ainda não tem arquivos .wav na sua pasta ir-library.",
+    ],
+    "Sin archivos .wav locales todavía. Importá desde Archivos/WhatsApp o bajá desde TONE3000.": [
+      "No local .wav files yet. Import from Files/WhatsApp or download from TONE3000.",
+      "Nenhum arquivo .wav local ainda. Importe de Arquivos/WhatsApp ou baixe do TONE3000.",
+    ],
+    "Sin cabinas User IR cargadas todavía. Subí un archivo .wav arriba o desde TONE3000.": [
+      "No User IR cabs loaded yet. Upload a .wav file above or from TONE3000.",
+      "Nenhum gabinete User IR carregado ainda. Envie um .wav acima ou pelo TONE3000.",
+    ],
+    "Sin capturas locales todavía. Importá un .nam/.clo desde WhatsApp/Archivos o bajá desde TONE3000.": [
+      "No local captures yet. Import a .nam/.clo from Files/WhatsApp or download from TONE3000.",
+      "Nenhuma captura local ainda. Importe um .nam/.clo de Arquivos/WhatsApp ou baixe do TONE3000.",
+    ],
+    "Todavía no tenés capturas NAM cargadas en los 32 slots. Subí una desde tu biblioteca o TONE3000.": [
+      "No NAM captures loaded in the 32 slots yet. Upload one from your library or TONE3000.",
+      "Você ainda não tem capturas NAM carregadas nos 32 slots. Envie uma da biblioteca ou do TONE3000.",
+    ],
+    "Tu biblioteca local está vacía. Guardá o descargá capturas .nam acá.": [
+      "Your local library is empty. Save or download .nam captures here.",
+      "Sua biblioteca local está vazia. Salve ou baixe capturas .nam aqui.",
+    ],
+    "Slots NAM de tu GP-200 y capturas locales": [
+      "Your GP-200 NAM slots & local captures",
+      "Slots NAM da sua GP-200 e capturas locais",
+    ],
+    "Slot destino en la GP-200": ["Target slot on GP-200", "Slot de destino na GP-200"],
+    "Elegir un slot de la GP-200 y grabarlo": [
+      "Pick a GP-200 slot and flash it",
+      "Escolher um slot da GP-200 e gravar",
+    ],
+    "Subiendo SnapTone a la GP-200...": ["Uploading SnapTone to GP-200...", "Enviando SnapTone para a GP-200..."],
+    "Conversión automática a SnapTone en el bloque de distorsión/overdrive.": [
+      "Automatic SnapTone conversion for the distortion/overdrive block.",
+      "Conversão automática para SnapTone no bloco de distorção/overdrive.",
+    ],
+    "Conversión automática a SnapTone para usar en bloque AMP/DST.": [
+      "Automatic SnapTone conversion for use in AMP/DST blocks.",
+      "Conversão automática para SnapTone para usar no bloco AMP/DST.",
+    ],
+    "No es NAM A2 Lite: el bloque NAM solo acepta A2 Lite. Se convierte automáticamente a SnapTone.": [
+      "Not NAM A2 Lite: the NAM block only accepts A2 Lite. Converting automatically to SnapTone.",
+      "Não é NAM A2 Lite: o bloco NAM aceita apenas A2 Lite. Convertendo automaticamente para SnapTone.",
+    ],
+    "Archivo .nam inválido": ["Invalid .nam file", "Arquivo .nam inválido"],
+    "Archivo .nam no compatible": ["Unsupported .nam file", "Arquivo .nam incompatível"],
+    "Conversor NAM no disponible.": ["NAM converter unavailable.", "Conversor NAM indisponível."],
+    "Error en la conversión NAM": ["NAM conversion error", "Erro na conversão NAM"],
+    "Error en la conversión": ["Conversion error", "Erro na conversão"],
+    "Error convirtiendo archivo NAM": ["Error converting NAM file", "Erro ao converter arquivo NAM"],
+    "Error interno en el motor NAM WASM": ["Internal NAM WASM engine error", "Erro interno no motor NAM WASM"],
+    "No se pudo leer el archivo": ["Could not read file", "Não foi possível ler o arquivo"],
+    "No se pudo leer el archivo IR local.": ["Could not read local IR file.", "Não foi possível ler o arquivo IR local."],
+    "Ya descargado": ["Already downloaded", "Já baixado"],
+
+    // Connection, USB, Wi-Fi, Bluetooth & Network
+    "Conectá tu GP-200 por cable USB-C OTG.": [
+      "Connect your GP-200 via USB-C OTG cable.",
+      "Conecte sua GP-200 por cabo USB-C OTG.",
+    ],
+    "Conectá tu Valeton GP-200 por cable USB-C OTG.": [
+      "Connect your Valeton GP-200 via USB-C OTG cable.",
+      "Conecte sua Valeton GP-200 por cabo USB-C OTG.",
+    ],
+    "Conectá tu Valeton GP-200 por USB.": [
+      "Connect your Valeton GP-200 over USB.",
+      "Conecte sua Valeton GP-200 via USB.",
+    ],
+    "GP-200 conectada directo por USB-C": ["GP-200 connected directly via USB-C", "GP-200 conectada direto via USB-C"],
+    "GP-200 USB desconectada · Modo Offline": ["GP-200 USB disconnected · Offline Mode", "GP-200 USB desconectada · Modo Offline"],
+    "· Modo Directo OTG": ["· Direct OTG Mode", "· Modo Direto OTG"],
+    "● GP-200 CONECTADA": ["● GP-200 CONNECTED", "● GP-200 CONECTADA"],
+    "CONECTADO · NAM A2": ["CONNECTED · NAM A2", "CONECTADO · NAM A2"],
+    "USB · SIN CONEXIÓN": ["USB · DISCONNECTED", "USB · DESCONECTADO"],
+    "No se detectó la GP-200 por USB": ["GP-200 not detected over USB", "GP-200 não detectada via USB"],
+    "No se pudo conectar con la GP-200": ["Could not connect to GP-200", "Não foi possível conectar à GP-200"],
+    "Tiempo de espera agotado comunicando con la GP-200.": [
+      "Timed out communicating with GP-200.",
+      "Tempo esgotado ao comunicar com a GP-200.",
+    ],
+    "Tiempo agotado esperando respuesta": ["Timed out waiting for response", "Tempo esgotado aguardando resposta"],
+    "Conectado a tu PC por Wi-Fi": ["Connected to your PC over Wi-Fi", "Conectado ao seu PC via Wi-Fi"],
+    "PC Sin GP-200": ["PC (No GP-200)", "PC (Sem GP-200)"],
+    "PC (SIN GP)": ["PC (NO GP)", "PC (SEM GP)"],
+    "RED LOCAL · WI-FI": ["LOCAL NETWORK · WI-FI", "REDE LOCAL · WI-FI"],
+    "Buscando PC Linux en tu Wi-Fi / Hotspot Android...": [
+      "Scanning for PC on your Wi-Fi / Android Hotspot...",
+      "Procurando PC no seu Wi-Fi / Hotspot Android...",
+    ],
+    "Buscando PC Linux en tu Wi-Fi...": ["Scanning for PC on your Wi-Fi...", "Procurando PC no seu Wi-Fi..."],
+    "Buscando tu PC en la red local...": ["Scanning for your PC on local network...", "Procurando seu PC na rede local..."],
+    "Escaneando red de Hotspot Android buscando tu PC...": [
+      "Scanning Android Hotspot network for your PC...",
+      "Escaneando rede Hotspot Android procurando seu PC...",
+    ],
+    "Configurá primero la IP/URL de tu PC en Conectar.": [
+      "Configure your PC IP/URL in Connect first.",
+      "Configure primeiro o IP/URL do seu PC em Conectar.",
+    ],
+    "Conectate una vez para cachear efectos": [
+      "Connect once to cache effects",
+      "Conecte uma vez para salvar efeitos em cache",
+    ],
+    "Bluetooth desconectado · pasando a Offline": [
+      "Bluetooth disconnected · switching to Offline",
+      "Bluetooth desconectado · mudando para Offline",
+    ],
+    "No se pudo conectar por Bluetooth": ["Could not connect via Bluetooth", "Não foi possível conectar via Bluetooth"],
+    "Control Móvil activado": ["Mobile Control enabled", "Controle Móvel ativado"],
+    "Hotspot GP-200 activo": ["GP-200 Hotspot active", "Hotspot GP-200 ativo"],
+    "Sin interfaz de red activa (conectá Wi-Fi o red local).": [
+      "No active network interface (connect to Wi-Fi or local network).",
+      "Nenhuma interface de rede ativa (conecte-se ao Wi-Fi ou rede local).",
+    ],
+    "SOLO LINUX": ["LINUX ONLY", "APENAS LINUX"],
+    "Firewall de macOS:": ["macOS Firewall:", "Firewall do macOS:"],
+    "✓ Live Studio se abrirá al enchufar la GP-200": [
+      "✓ Live Studio will auto-open when GP-200 is plugged in",
+      "✓ Live Studio abrirá automaticamente ao conectar a GP-200",
+    ],
+    "Apertura automática al enchufar USB desactivada": [
+      "Auto-open on USB plug-in disabled",
+      "Abertura automática ao conectar USB desativada",
+    ],
+
+    // Tuner, Global, Scenes, Drums & Organize
+    "Afinador · ON": ["Tuner · ON", "Afinador · ON"],
+    "Afinador abierto en tu GP-200 · Tocá de nuevo para salir": [
+      "Tuner open on your GP-200 · Tap again to exit",
+      "Afinador aberto na sua GP-200 · Toque novamente para sair",
+    ],
+    "Afinador cerrado en GP-200": ["Tuner closed on GP-200", "Afinador fechado na GP-200"],
+    "Global EQ ACTIVO": ["Global EQ ACTIVE", "Global EQ ATIVO"],
+    "Fuente de Clock MIDI": ["MIDI Clock Source", "Fonte de Clock MIDI"],
+    "Restablecer footswitches": ["Reset footswitches", "Redefinir footswitches"],
+    "Se volverán los 8 footswitches de esta plantilla a los valores de fábrica.": [
+      "All 8 footswitches in this template will be reset to factory defaults.",
+      "Todos os 8 footswitches deste modelo voltarão aos valores de fábrica.",
+    ],
+    "Firmware Stock estándar (sin extensiones MX42 activas).": [
+      "Standard Stock firmware (no MX42 extensions active).",
+      "Firmware Stock padrão (sem extensões MX42 ativas).",
+    ],
+    "Requiere Goaltoday Custom Firmware v0.8+": [
+      "Requires Goaltoday Custom Firmware v0.8+",
+      "Requer Goaltoday Custom Firmware v0.8+",
+    ],
+    "Escena BASE": ["BASE Scene", "Cena BASE"],
+    "Escena BASE cargada": ["BASE Scene loaded", "Cena BASE carregada"],
+    "Modo Escenas desactivado": ["Scene Mode disabled", "Modo Cenas desativado"],
+    "Escena copiada": ["Scene copied", "Cena copiada"],
+    "Escena movida": ["Scene moved", "Cena movida"],
+    "Escenas intercambiadas": ["Scenes swapped", "Cenas trocadas"],
+    "Selección de escena cancelada.": ["Scene selection cancelled.", "Seleção de cena cancelada."],
+    "Error guardando escena en GP-Snap": ["Error saving scene on GP-Snap", "Erro ao salvar cena no GP-Snap"],
+    "No se pudieron leer las escenas de GP-Snap": [
+      "Could not read GP-Snap scenes",
+      "Não foi possível ler as cenas do GP-Snap",
+    ],
+    "Banco copiado": ["Bank copied", "Banco copiado"],
+    "Banco movido": ["Bank moved", "Banco movido"],
+    "Bancos intercambiados": ["Banks swapped", "Bancos trocados"],
+    "Elegí dos bancos distintos.": ["Choose two different banks.", "Escolha dois bancos diferentes."],
+    "Elegí dos presets distintos.": ["Choose two different presets.", "Escolha dois presets diferentes."],
+    "Máximo 32 presets al desplazar.": ["Maximum 32 presets when shifting.", "Máximo de 32 presets ao deslocar."],
+    "Máximo 8 bancos al desplazar.": ["Maximum 8 banks when shifting.", "Máximo de 8 bancos ao deslocar."],
+    "Modo Clic→Clic activo: hacé clic en el preset o banco origen y luego en el destino.": [
+      "Click→Click mode active: click the source preset or bank, then click the destination.",
+      "Modo Clique→Clique ativo: clique no preset ou banco de origem e depois no destino.",
+    ],
+    "Selección cancelada.": ["Selection cancelled.", "Seleção cancelada."],
+    "■ Detener Ritmo": ["■ Stop Beat", "■ Parar Ritmo"],
+    "Grabar patrón en Flash": ["Write pattern to Flash", "Gravar ritmo na Flash"],
+    "Se grabará este patrón en la memoria Flash de la GP-200. Detené antes la batería y el looper.": [
+      "This pattern will be written to GP-200 Flash memory. Stop drums and looper first.",
+      "Este ritmo será gravado na memória Flash da GP-200. Pare a bateria e o looper antes.",
+    ],
+    "Banco de batería guardado y verificado en Flash.": [
+      "Drum bank saved and verified in Flash.",
+      "Banco de bateria salvo e verificado na Flash.",
+    ],
+    "El patrón ya coincide con la Flash.": [
+      "Pattern already matches Flash memory.",
+      "O ritmo já coincide com a Flash.",
+    ],
+    "Error grabando banco de batería": ["Error writing drum bank", "Erro ao gravar banco de bateria"],
+    "No se pudo aplicar el patrón": ["Could not apply pattern", "Não foi possível aplicar o ritmo"],
+    "No se pudo leer el patrón.": ["Could not read pattern.", "Não foi possível ler o ritmo."],
+    "Sin lectura de Drum Live.": ["No Drum Live readout.", "Sem leitura de Drum Live."],
+    "Aplicando duración…": ["Applying length…", "Aplicando duração…"],
+    "Error aplicando duración": ["Error applying length", "Erro ao aplicar duração"],
+
+    // Editor Status, Lock, Undo & Appearance
+    "Activo en la GP-200.": ["Active on GP-200.", "Ativo na GP-200."],
+    "Aplicado en la GP-200": ["Applied on GP-200", "Aplicado na GP-200"],
+    "Sincronizado con la GP-200": ["Synced with GP-200", "Sincronizado com a GP-200"],
+    "Listo para aplicar en la GP-200.": ["Ready to apply on GP-200.", "Pronto para aplicar na GP-200."],
+    "Error cambiando en la GP-200": ["Error updating GP-200", "Erro ao alterar na GP-200"],
+    "Error cargando lista": ["Error loading list", "Erro ao carregar lista"],
+    "Deshaciendo el último movimiento en la GP-200...": [
+      "Undoing last move on GP-200...",
+      "Desfazendo o último movimento na GP-200...",
+    ],
+    "Listo · Respaldo automático guardado. Podés usar ↶ Deshacer si querés revertir.": [
+      "Done · Auto-backup saved. You can use ↶ Undo to revert.",
+      "Pronto · Backup automático salvo. Você pode usar ↶ Desfazer para reverter.",
+    ],
+    "Bloquear salida y edición accidental": [
+      "Lock exit and accidental edits",
+      "Bloquear saída e edição acidental",
+    ],
+    "Escenario bloqueado · Tocá para desbloquear": [
+      "Stage locked · Tap to unlock",
+      "Palco bloqueado · Toque para desbloquear",
+    ],
+    "Cambiar a Modo Claro": ["Switch to Light Mode", "Mudar para Modo Claro"],
+    "Cambiar a Modo Oscuro": ["Switch to Dark Mode", "Mudar para Modo Escuro"],
+    "Elegí modo oscuro o claro, idioma y perillas — todo se aplica en vivo.": [
+      "Pick dark or light mode, language & knobs — changes apply live.",
+      "Escolha modo escuro ou claro, idioma e knobs — tudo aplica ao vivo.",
+    ],
+    "Volumen Preset": ["Preset Volume", "Volume do Preset"],
+    "MIN · TALÓN": ["MIN · HEEL", "MÍN · CALCANHAR"],
+    "· SOLO FREQ": ["· FREQ ONLY", "· SÓ FREQ"],
+    "· SOLO GAIN": ["· GAIN ONLY", "· SÓ GAIN"],
+    "Barra de Preset": ["Preset Bar", "Barra de Preset"],
+    "Selector, Nombre, Vol, BPM, TAP, A/B, Guardar": [
+      "Selector, Name, Vol, BPM, TAP, A/B, Save",
+      "Seletor, Nome, Vol, BPM, TAP, A/B, Salvar",
+    ],
+    "Barra de Escenas": ["Scenes Bar", "Barra de Cenas"],
+    "BASE, Escenas A–D, Capturar y .gpscene": [
+      "BASE, Scenes A–D, Capture & .gpscene",
+      "BASE, Cenas A–D, Capturar e .gpscene",
+    ],
+    "11 bloques arrastrables, Monitor DSP y Dual Chain": [
+      "11 draggable blocks, DSP Monitor & Dual Chain",
+      "11 blocos arrastáveis, Monitor DSP e Dual Chain",
+    ],
+    "Inspector & Perillas": ["Inspector & Knobs", "Inspetor e Knobs"],
+    "Pedal grande, Perillas y Ficha Técnica": [
+      "Large pedal, Knobs & Tech Sheet",
+      "Pedal grande, Knobs e Ficha Técnica",
+    ],
+
+    // OTA & Self-Update (Android + PC Native)
+    "APK descargada · Tocá para abrir instalador": [
+      "APK downloaded · Tap to open installer",
+      "APK baixado · Toque para abrir o instalador",
+    ],
+    "Activá permisos de instalación y tocá Instalar": [
+      "Enable install permission and tap Install",
+      "Ative a permissão de instalação e toque em Instalar",
+    ],
+    "¡Interfaz actualizada!": ["Interface updated!", "Interface atualizada!"],
+    "Error consultando la nube.": ["Error checking cloud.", "Erro ao consultar a nuvem."],
+    "Timeout descargando archivo desde la nube.": [
+      "Timed out downloading file from cloud.",
+      "Tempo esgotado ao baixar arquivo da nuvem.",
+    ],
+    "URL inválida": ["Invalid URL", "URL inválida"],
+    "URL inválida o no es un .prst de GP-200": [
+      "Invalid URL or not a GP-200 .prst file",
+      "URL inválida ou não é um .prst de GP-200",
+    ],
+    "Actualización disponible": ["Update available", "Atualização disponível"],
+    "Actualizar Live Studio": ["Update Live Studio", "Atualizar Live Studio"],
+    "Actualizar ahora": ["Update now", "Atualizar agora"],
+    "Nueva versión de Live Studio": ["New version of Live Studio", "Nova versão do Live Studio"],
+    "Más tarde": ["Later", "Mais tarde"],
+    "Cerrar (Esc)": ["Close (Esc)", "Fechar (Esc)"],
+    "Abrir portal de descargas": ["Open download portal", "Abrir portal de downloads"],
+    "Descarga manual desde el portal": ["Manual download from portal", "Download manual pelo portal"],
+    "Actualización nativa": ["Native update", "Atualização nativa"],
+    "Actualización instantánea · sin reinstalar": [
+      "Instant update · no reinstall needed",
+      "Atualização instantânea · sem reinstalar",
+    ],
+    "Actualización directa · Linux": ["Direct update · Linux", "Atualização direta · Linux"],
+    "Actualización silenciosa nativa · Windows": [
+      "Silent native update · Windows",
+      "Atualização silenciosa nativa · Windows",
+    ],
+    "Actualización automática nativa · macOS": [
+      "Automatic native update · macOS",
+      "Atualização automática nativa · macOS",
+    ],
+    "Sin conexión para consultar actualizaciones.": [
+      "Offline — unable to check for updates.",
+      "Sem conexão para verificar atualizações.",
+    ],
+    "No se pudo completar la actualización.": [
+      "Could not complete update.",
+      "Não foi possível concluir a atualização.",
+    ],
+    "Se perdió la conexión con el servidor local de actualización.": [
+      "Lost connection to local update server.",
+      "Conexão perdida com o servidor local de atualização.",
+    ],
+    "Error de conexión local.": ["Local connection error.", "Erro de conexão local."],
+    "Error consultando la nube de presets.": [
+      "Error querying preset cloud.",
+      "Erro ao consultar a nuvem de presets.",
+    ],
+    "Abrir en el Editor": ["Open in Editor", "Abrir no Editor"],
+    "Enviar ahora mismo a tu GP-200 en vivo": [
+      "Send right now to your GP-200 live",
+      "Enviar agora mesmo para sua GP-200 ao vivo",
+    ],
+    "Enviar en vivo a tu GP-200 sin sobrescribir": [
+      "Send live to your GP-200 without overwriting",
+      "Enviar ao vivo para sua GP-200 sem sobrescrever",
+    ],
+    "Guardar archivo .prst eligiendo carpeta": [
+      "Save .prst file choosing folder",
+      "Salvar arquivo .prst escolhendo pasta",
+    ],
+    "Escenas .gpscene": [".gpscene Scenes", "Cenas .gpscene"],
+    "Incluye Escenas .gpscene": ["Includes .gpscene Scenes", "Inclui Cenas .gpscene"],
+    "Ver publicación original": ["View original post", "Ver publicação original"],
+    "Selector visual de modelos": ["Visual model selector", "Seletor visual de modelos"],
+    "No se pudo aplicar el modelo": ["Could not apply model", "Não foi possível aplicar o modelo"],
+    "No se pudo importar este preset": ["Could not import this preset", "Não foi possível importar este preset"],
+    "✓ Preset guardado en Descargados Nube y abierto en el Editor": [
+      "✓ Preset saved to Cloud Downloads & opened in Editor",
+      "✓ Preset salvo em Baixados da Nuvem e aberto no Editor",
+    ],
+
+    // PC Studio / Songbook / Chords
+    "Afinador USB / Strobe": ["USB / Strobe Tuner", "Afinador USB / Strobe"],
+    "CANCIÓN": ["SONG", "MÚSICA"],
+    "Nueva Canción": ["New Song", "Nova Música"],
+    "Canción guardada": ["Song saved", "Música salva"],
+    "Sin título": ["Untitled", "Sem título"],
+    "Diccionario de Acordes": ["Chord Dictionary", "Dicionário de Acordes"],
+    "Círculo de Quintas": ["Circle of Fifths", "Círculo de Quintas"],
+    "Tríadas": ["Triads", "Tríades"],
+    "Conectá la GP-200 para vincular el preset actual": [
+      "Connect GP-200 to link the current preset",
+      "Conecte a GP-200 para vincular o preset atual",
+    ],
+    "Tocá una cuerda para escuchar su tono de referencia": [
+      "Tap a string to hear its reference pitch",
+      "Toque em uma corda para ouvir seu tom de referência",
+    ],
+    "Grabación no disponible": ["Recording unavailable", "Gravação indisponível"],
+    "Error guardando Songbook:": ["Error saving Songbook:", "Erro ao salvar Songbook:"],
+    "para empezar.": ["to get started.", "para começar."],
+
+    // Theme & Mood Labels
+    "Acústica Índigo": ["Indigo Acoustic", "Acústica Índigo"],
+    "Atmósfera Violeta": ["Violet Atmosphere", "Atmosfera Violeta"],
+    "Brasas del Vivo": ["Live Embers", "Brasas ao Vivo"],
+    "Bruma Nórdica": ["Nordic Mist", "Bruma Nórdica"],
+    "Fuego de Altar": ["Altar Fire", "Fogo de Altar"],
+    "Horizonte Neón": ["Neon Horizon", "Horizonte Neon"],
+    "Menta Eléctrica": ["Electric Mint", "Menta Elétrica"],
+    "Noche Carmesí": ["Crimson Night", "Noite Carmesim"],
+    "Obsidiana Carmesí": ["Crimson Obsidian", "Obsidiana Carmesim"],
+    "Rosa Neón": ["Neon Rose", "Rosa Neon"],
+    "Rock Clásico": ["Classic Rock", "Rock Clássico"],
+
+    // === Slot-Mapped Rig Vault & Full Rig Backup/Restore ===
+    "⬇ Rig Completo (.zip)": ["⬇ Full Rig (.zip)", "⬇ Rig Completo (.zip)"],
+    "⬇ Rig .zip": ["⬇ Rig .zip", "⬇ Rig .zip"],
+    "⬆ Importar Rig (.zip)": ["⬆ Import Rig (.zip)", "⬆ Importar Rig (.zip)"],
+    "⬆ Importar Rig": ["⬆ Import Rig", "⬆ Importar Rig"],
+    "⚡ Restaurar Rig": ["⚡ Restore Rig", "⚡ Restaurar Rig"],
+    "Guardar Globales": ["Save Globals", "Salvar Globais"],
+    "Guardar Globales y Footswitches": ["Save Globals & Footswitches", "Salvar Globais e Footswitches"],
+    "Restaurar Rig Completo en la GP-200": ["Restore Full Rig to GP-200", "Restaurar Rig Completo na GP-200"],
+    "Elegí qué secciones de la Bóveda escribir en tu pedalera": [
+      "Choose which Vault sections to write to your pedal",
+      "Escolha quais seções do Cofre gravar na sua pedaleira",
+    ],
+    "Globales, EQ y Footswitches": ["Globals, EQ & Footswitches", "Globais, EQ e Footswitches"],
+    "User IR por slot (01–20)": ["User IR by slot (01–20)", "User IR por slot (01–20)"],
+    "SnapTones por slot (01–10)": ["SnapTones by slot (01–10)", "SnapTones por slot (01–10)"],
+    "Capturas NAM (01–32)": ["NAM Captures (01–32)", "Capturas NAM (01–32)"],
+    "Presets y Escenas": ["Presets & Scenes", "Presets e Cenas"],
+    "Preparando restauración del Rig...": ["Preparing Rig restore...", "Preparando restauração do Rig..."],
+    "⚡ Iniciar Restauración": ["⚡ Start Restore", "⚡ Iniciar Restauração"],
+    "Bóveda por Slots (User IR 01–20 · SnapTone 01–10 · NAM 01–32)": [
+      "Slot Vault (User IR 01–20 · SnapTone 01–10 · NAM 01–32)",
+      "Cofre por Slots (User IR 01–20 · SnapTone 01–10 · NAM 01–32)",
+    ],
+    "Bóveda por Slots (IR · SnapTone · NAM)": [
+      "Slot Vault (IR · SnapTone · NAM)",
+      "Cofre por Slots (IR · SnapTone · NAM)",
+    ],
+    "Auto-guardado al subir · Vinculación manual disponible ▾": [
+      "Auto-archived on upload · Manual linking available ▾",
+      "Salvo automaticamente ao enviar · Vinculação manual disponível ▾",
+    ],
+    "User IR (01–20)": ["User IR (01–20)", "User IR (01–20)"],
+    "SnapTone (01–10)": ["SnapTone (01–10)", "SnapTone (01–10)"],
+    "NAM (01–32)": ["NAM (01–32)", "NAM (01–32)"],
+    "✓ Verificado": ["✓ Verified", "✓ Verificado"],
+    "En Bóveda": ["In Vault", "No Cofre"],
+    "Sin archivo": ["No file", "Sem arquivo"],
+    "Vincular": ["Link", "Vincular"],
+    "Vincular archivo local a este slot": ["Link local file to this slot", "Vincular arquivo local a este slot"],
+    "Subir este archivo al slot de la GP-200": ["Upload this file to GP-200 slot", "Enviar este arquivo ao slot da GP-200"],
+    "Quitar de la Bóveda": ["Remove from Vault", "Remover do Cofre"],
+    "En GP-200 · sin respaldo local": ["On GP-200 · no local backup", "Na GP-200 · sem backup local"],
+    "Guardado en Bóveda": ["Saved in Vault", "Salvo no Cofre"],
+    "Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip": [
+      "Export presets, scenes, NAMs, IRs, SnapTones & Globals into one .zip",
+      "Exportar presets, cenas, NAMs, IRs, SnapTones e Globais em um único .zip",
+    ],
+    "Importar un .zip de Rig Completo a tu Bóveda": [
+      "Import a Full Rig .zip into your Vault",
+      "Importar um .zip de Rig Completo para seu Cofre",
+    ],
+    "Restaurar en la GP-200 los elementos guardados en tu Bóveda": [
+      "Restore items saved in your Vault to your GP-200",
+      "Restaurar na GP-200 os itens salvos no seu Cofre",
+    ],
+    "Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda": [
+      "Save current Global settings, Global EQ & Footswitches to Vault",
+      "Salvar ajustes Globais, Global EQ e Footswitches atuais no Cofre",
+    ],
+    "✓ Ajustes Globales, EQ y Footswitches guardados en la Bóveda": [
+      "✓ Global settings, EQ & Footswitches saved to Vault",
+      "✓ Ajustes Globais, EQ e Footswitches salvos no Cofre",
+    ],
+    "✓ Ajustes Globales y Footswitches guardados": [
+      "✓ Global settings & Footswitches saved",
+      "✓ Ajustes Globais e Footswitches salvos",
+    ],
+    "Exportando Rig Completo (.zip)...": ["Exporting Full Rig (.zip)...", "Exportando Rig Completo (.zip)..."],
+    "Importando Rig Completo a la Bóveda...": ["Importing Full Rig to Vault...", "Importando Rig Completo no Cofre..."],
+    "¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.": [
+      "Restore the selected sections from your Vault to your GP-200? This will overwrite those slots on the pedal.",
+      "Restaurar as seções selecionadas do Cofre na sua GP-200? Isso sobrescreverá esses slots na pedaleira.",
+    ],
+    "✓ Restauración del Rig completada": ["✓ Rig restore complete", "✓ Restauração do Rig concluída"],
+    "Restaurando Ajustes Globales, EQ y Footswitches...": [
+      "Restoring Global settings, EQ & Footswitches...",
+      "Restaurando Ajustes Globais, EQ e Footswitches...",
+    ],
+    "Restaurando presets y escenas...": ["Restoring presets & scenes...", "Restaurando presets e cenas..."],
+    "Formato de archivo no válido para este slot.": [
+      "Invalid file format for this slot.",
+      "Formato de arquivo inválido para este slot.",
+    ],
+    "Archivo no encontrado en Bóveda": ["File not found in Vault", "Arquivo não encontrado no Cofre"],
+    "Bóveda vacía": ["Vault is empty", "Cofre vazio"],
   };
 
   // Build normalized lookup (whitespace-normalized lowercase Spanish -> entry) + reverse lookup
@@ -1629,8 +2455,91 @@
         .replace(/^(\d+) presets?$/i, "$1 presets")
         .replace(/^(\d+) modelos?$/i, "$1 models")
         .replace(/^(\d+) resultados?$/i, "$1 results")
+        .replace(/^No se detectó la Valeton GP-200 por USB-MIDI en (Windows|macOS) \(([^)]+)\)\.(.*)$/i, "Valeton GP-200 not detected over USB-MIDI on $1 ($2).$3")
         .replace(/^(\d+) archivos?$/i, "$1 files")
         .replace(/^(\d+) bloques? activos?$/i, "$1 active blocks")
+        .replace(/^En vivo: (\d+)% · Margen libre: (\d+)% · Si prendés los (\d+): (\d+)%$/i, "Live: $1% · Headroom: $2% · All $3 on: $4%")
+        .replace(/^Nuevo preset offline · "(.+)" \(sin guardar\)$/i, 'New offline preset · "$1" (unsaved)')
+        .replace(/^Modo Offline Studio · (.+)$/i, "Offline Studio Mode · $1")
+        .replace(/^Compartir \((\d+)\)$/i, "Share ($1)")
+        .replace(/^Exportar \/ Compartir \((\d+)\)$/i, "Export / Share ($1)")
+        .replace(/^Batería: (.+?)( \(mín 25%\))?$/i, (_, lv, min) => `Battery: ${lv}${min ? " (min 25%)" : ""}`)
+        .replace(/^Bloque copiado: (.+)$/i, "Block copied: $1")
+        .replace(/^Bloque pegado: (.+)$/i, "Block pasted: $1")
+        .replace(/^Guardar en (.+)$/i, "Save to $1")
+        .replace(/^Guardado en (.+) \(backup previo automático hecho\)$/i, "Saved to $1 (auto backup created)")
+        .replace(/^Guardado en (.+) \((\d+) presets con Escenas activas\)$/i, "Saved in $1 ($2 presets with active Scenes)")
+        .replace(/^Guardado en (.+) · Listo para exportar \.zip$/i, "Saved in $1 · Ready to export .zip")
+        .replace(/^Guardado en el teléfono, error al enviar a PC: (.+)$/i, "Saved on phone, failed to send to PC: $1")
+        .replace(/^Revertido al guardado \((.+)\)$/i, "Reverted to saved ($1)")
+        .replace(/^Tono copiado de (.+) → (.+)$/i, "Tone copied from $1 → $2")
+        .replace(/^Comparando [Bb]anco (.+)$/i, "Comparing Bank $1")
+        .replace(/^Banco (\S+) inicializado con tu tono actual\. Editá y volvé a pulsar A\/B para comparar\.$/i, "Bank $1 initialized with your current tone. Edit and press A/B again to compare.")
+        .replace(/^Alineación: (.+)$/i, "Alignment: $1")
+        .replace(/^Backup listo: (\d+) presets \((\d+) con Escenas\)$/i, "Backup ready: $1 presets ($2 with Scenes)")
+        .replace(/^Respaldo completo: (\d+) presets \+ (\d+) con Escenas$/i, "Full backup: $1 presets + $2 with Scenes")
+        .replace(/^Respaldo completo: (\d+) presets$/i, "Full backup: $1 presets")
+        .replace(/^Respaldando Banco (\S+) por USB-C OTG\.\.\.$/i, "Backing up Bank $1 over USB-C OTG...")
+        .replace(/^Empaquetando (\d+) banco\(s\)\.\.\.$/i, "Packaging $1 bank(s)...")
+        .replace(/^Empaquetando Banco (\S+)\.\.\.$/i, "Packaging Bank $1...")
+        .replace(/^Exportando Banco (\S+) \(\.zip\)\.\.\.$/i, "Exporting Bank $1 (.zip)...")
+        .replace(/^Exportando escenas de (\d+) preset\(s\)\.\.\.$/i, "Exporting scenes for $1 preset(s)...")
+        .replace(/^Enviando "(.+)" a la GP-200\.\.\.$/i, 'Sending "$1" to GP-200...')
+        .replace(/^Enviando '(.+)' en vivo a la GP-200\.\.\.$/i, "Sending '$1' live to GP-200...")
+        .replace(/^Enviando (.+)\.\.\.$/i, "Sending $1...")
+        .replace(/^Verificando (.+)\.\.\.$/i, "Verifying $1...")
+        .replace(/^Preparando sección (\d+\/\d+)$/i, "Preparing section $1")
+        .replace(/^Cargando página (\d+)\.\.\.$/i, "Loading page $1...")
+        .replace(/^Sin conexión \((.+)\)$/i, "Offline ($1)")
+        .replace(/^Conectate a tu PC primero \((.+)\)$/i, "Connect to your PC first ($1)")
+        .replace(/^PC no accesible \((.+)\)\. Presets seguros en el celu\.$/i, "PC unreachable ($1). Presets are safe on your phone.")
+        .replace(/^PC leyendo GP-200: (.+)\.\.\.$/i, "PC reading GP-200: $1...")
+        .replace(/^USB-C · Presets (.+) \(con escenas\)\.\.\.$/i, "USB-C · Presets $1 (with scenes)...")
+        .replace(/^Copiando presets al teléfono: (.+)\.\.\.$/i, "Copying presets to phone: $1...")
+        .replace(/^Leyendo y empaquetando (\d+) NAM\(s\) desde tu GP-200 por USB-C\.\.\.$/i, "Reading & packaging $1 NAM(s) from your GP-200 over USB-C...")
+        .replace(/^Sincronización detenida \((.+)\)$/i, (_, rest) => `Sync stopped (${rest.replace(/presets guardados en Bóveda/gi, "presets saved to Vault").replace(/presets guardados/gi, "presets saved")})`)
+        .replace(/^Copia del (.+) · (\d+) con escenas$/i, "Backup from $1 · $2 with scenes")
+        .replace(/^(\d+) archivo\(s\) IR \.wav en (este teléfono|tu PC)\.$/i, (_, n, src) => `${n} IR .wav file(s) on ${src === "este teléfono" ? "this phone" : "your PC"}.`)
+        .replace(/^NAM (\d+) vacío$/i, "NAM $1 empty")
+        .replace(/^NAM (\d+) · vacío$/i, "NAM $1 · empty")
+        .replace(/^User IR (\d+) vacío$/i, "User IR $1 empty")
+        .replace(/^Subiendo SnapTone '(.+)' al slot (\d+)\.\.\.$/i, "Uploading SnapTone '$1' to slot $2...")
+        .replace(/^Subiendo '(.+)' desde biblioteca al slot NAM (\d+)\.\.\. No desconectes la GP-200\.$/i, "Uploading '$1' from library to NAM slot $2... Do not disconnect GP-200.")
+        .replace(/^Validando A2 Lite, respaldando slot (\d+) y subiendo '(.+)'\.\.\. No desconectes la GP-200\.$/i, "Validating A2 Lite, backing up slot $1 & uploading '$2'... Do not disconnect GP-200.")
+        .replace(/^Respaldando y renombrando (.+) a «(.+)»\.\.\. No desconectes la GP-200\.$/i, "Backing up & renaming $1 to '$2'... Do not disconnect GP-200.")
+        .replace(/^¿En qué slot NAM \(1[–-]32\) querés (?:cargar|subir) "(.+)"\?$/i, 'Which NAM slot (1–32) should "$1" be loaded into?')
+        .replace(/^¿En qué slot NAM \(1[–-]32\) subir "(.+)"\?$/i, 'Which NAM slot (1–32) should "$1" be uploaded to?')
+        .replace(/^¿En qué slot SnapTone \(1[–-]5 AMP, 6[–-]10 DST\) cargar "(.+)"\?$/i, 'Which SnapTone slot (1–5 AMP, 6–10 DST) should "$1" be loaded into?')
+        .replace(/^Nuevo nombre para NAM (\d+) \(1[–-]16 caracteres ASCII\):$/i, "New name for NAM $1 (1–16 ASCII characters):")
+        .replace(/^Se sobrescribirá el preset "(.+)" en la memoria Flash de tu GP-200\.$/i, 'This will overwrite preset "$1" in your GP-200 Flash memory.')
+        .replace(/^Acortar a (\d+) compás\(es\) eliminará (\d+) golpe\(s\) fuera del nuevo final\. ¿Continuar\?$/i, "Shortening to $1 bar(s) will remove $2 hit(s) past the new end. Continue?")
+        .replace(/^Nueva v(\S+) \(build (\d+) > (\d+)\) · Descargando última versión\.\.\.$/i, "New v$1 (build $2 > $3) · Downloading latest version...")
+        .replace(/^Actualizando automáticamente a UI (\S+)\.\.\.$/i, "Auto-updating UI to $1...")
+        .replace(/^Actualización automática iniciada \((.+)\)$/i, "Automatic update started ($1)")
+        .replace(/^Listo para actualizar: (.+)$/i, "Ready to update: $1")
+        .replace(/^GP-200 en Modo Update \(([^)]+)\) · Lista para escribir firmware\.$/i, "GP-200 in Update Mode ($1) · Ready to flash firmware.")
+        .replace(/^Conectada · (.+)$/i, "Connected · $1")
+        .replace(/^Control Móvil ACTIVO \((.+)\)$/i, "Mobile Control ACTIVE ($1)")
+        .replace(/^Escena ([A-D]) capturada\. Recordá pulsar "Guardar en GP-200"\.$/i, 'Scene $1 captured. Remember to press "Save to GP-200".')
+        .replace(/^Escena ([A-D]) borrada$/i, "Scene $1 cleared")
+        .replace(/^Aplicando Escena (.+) → (.+)\.\.\.$/i, "Applying Scene $1 → $2...")
+        .replace(/^Listo · Escena (.+) → (.+) aplicada\. Podés usar ↶ Deshacer\.$/i, "Done · Scene $1 → $2 applied. You can use ↶ Undo.")
+        .replace(/^FS (\d+) \((.+)\) no tiene función asignada$/i, "FS $1 ($2) has no assigned function")
+        .replace(/^FS (\d+) · Afinador (ON|OFF)$/i, "FS $1 · Tuner $2")
+        .replace(/^FS (\d+) · Batería (PLAY|STOP)$/i, "FS $1 · Drums $2")
+        .replace(/^FS (\d+) · Ritmo #(\d+)$/i, "FS $1 · Beat #$2")
+        .replace(/^Parámetro (\d+)$/i, "Parameter $1")
+        .replace(/^Acción (\d+)$/i, "Action $1")
+        .replace(/^Cab IR '(.+)' listo para embeber en SnapTone$/i, "Cab IR '$1' ready to embed in SnapTone")
+        .replace(/^Stock Oficial Valeton \((.+)\)$/i, (_, v) => `Official Valeton Stock (${v === "último" ? "latest" : v})`)
+        .replace(/^Slot (\S+): (.+) \(solo lectura \/ exportación\)$/i, "Slot $1: $2 (read-only / export)")
+        .replace(/^(\d+)% · (\d+)\/(\d+) \(([^)]+)\) · (\d+) con Escenas$/i, "$1% · $2/$3 ($4) · $5 with Scenes")
+        .replace(/^\(\+ (\d+) con Escenas\)$/i, "(+ $1 with Scenes)")
+        .replace(/^· ★ (\d+) Escenas$/i, "· ★ $1 Scenes")
+        .replace(/^Banco (\d+) \((\d+-[A-D]) a (\d+-[A-D]) \+ (?:sus )?escenas\)$/i, "Bank $1 ($2 to $3 + scenes)")
+        .replace(/^2\. ELEGÍ EL PARÁMETRO DE (.+)$/i, "2. PICK PARAMETER FOR $1")
+        .replace(/^Al inicio \(antes de (.+)\)$/i, "At start (before $1)")
+        .replace(/^Al final \(después de (.+)\)$/i, "At end (after $1)")
         .replace(/^(Intercambiado|Movido|Copiado): Banco (\S+) → Banco (\S+) \((\d+) presets(.*)\)$/i, (_, v, a, b, n, rest) => {
           const vm = { intercambiado: "Swapped", movido: "Moved", copiado: "Copied" }[v.toLowerCase()] || v;
           return `${vm}: Bank ${a} → Bank ${b} (${n} presets${rest.replace(/escenas/gi, "scenes")})`;
@@ -1691,8 +2600,81 @@
         .replace(/^Guardando /i, "Salvando ")
         .replace(/^Intercambiando /i, "Trocando ")
         .replace(/^Error al /i, "Erro ao ")
+        .replace(/^No se detectó la Valeton GP-200 por USB-MIDI en (Windows|macOS) \(([^)]+)\)\.(.*)$/i, "Valeton GP-200 não detectada via USB-MIDI no $1 ($2).$3")
         .replace(/^(\d+) archivos?$/i, "$1 arquivos")
         .replace(/^(\d+) bloques? activos?$/i, "$1 blocos ativos")
+        .replace(/^En vivo: (\d+)% · Margen libre: (\d+)% · Si prendés los (\d+): (\d+)%$/i, "Ao vivo: $1% · Margem livre: $2% · Todos $3 ligados: $4%")
+        .replace(/^Nuevo preset offline · "(.+)" \(sin guardar\)$/i, 'Novo preset offline · "$1" (não salvo)')
+        .replace(/^Modo Offline Studio · (.+)$/i, "Modo Estúdio Offline · $1")
+        .replace(/^Compartir \((\d+)\)$/i, "Compartilhar ($1)")
+        .replace(/^Exportar \/ Compartir \((\d+)\)$/i, "Exportar / Compartilhar ($1)")
+        .replace(/^Batería: (.+?)( \(mín 25%\))?$/i, (_, lv, min) => `Bateria: ${lv}${min ? " (mín 25%)" : ""}`)
+        .replace(/^Bloque copiado: (.+)$/i, "Bloco copiado: $1")
+        .replace(/^Bloque pegado: (.+)$/i, "Bloco colado: $1")
+        .replace(/^Guardar en (.+)$/i, "Salvar em $1")
+        .replace(/^Guardado en (.+) \(backup previo automático hecho\)$/i, "Salvo em $1 (backup automático criado)")
+        .replace(/^Guardado en (.+) \((\d+) presets con Escenas activas\)$/i, "Salvo em $1 ($2 presets com Cenas ativas)")
+        .replace(/^Guardado en (.+) · Listo para exportar \.zip$/i, "Salvo em $1 · Pronto para exportar .zip")
+        .replace(/^Guardado en el teléfono, error al enviar a PC: (.+)$/i, "Salvo no celular, erro ao enviar ao PC: $1")
+        .replace(/^Revertido al guardado \((.+)\)$/i, "Revertido para o salvo ($1)")
+        .replace(/^Tono copiado de (.+) → (.+)$/i, "Timbre copiado de $1 → $2")
+        .replace(/^Alineación: (.+)$/i, "Alinhamento: $1")
+        .replace(/^Backup listo: (\d+) presets \((\d+) con Escenas\)$/i, "Backup pronto: $1 presets ($2 com Cenas)")
+        .replace(/^Respaldo completo: (\d+) presets \+ (\d+) con Escenas$/i, "Backup completo: $1 presets + $2 com Cenas")
+        .replace(/^Respaldo completo: (\d+) presets$/i, "Backup completo: $1 presets")
+        .replace(/^Respaldando Banco (\S+) por USB-C OTG\.\.\.$/i, "Fazendo backup do Banco $1 via USB-C OTG...")
+        .replace(/^Empaquetando (\d+) banco\(s\)\.\.\.$/i, "Empacotando $1 banco(s)...")
+        .replace(/^Empaquetando Banco (\S+)\.\.\.$/i, "Empacotando Banco $1...")
+        .replace(/^Exportando Banco (\S+) \(\.zip\)\.\.\.$/i, "Exportando Banco $1 (.zip)...")
+        .replace(/^Exportando escenas de (\d+) preset\(s\)\.\.\.$/i, "Exportando cenas de $1 preset(s)...")
+        .replace(/^Enviando "(.+)" a la GP-200\.\.\.$/i, 'Enviando "$1" para a GP-200...')
+        .replace(/^Enviando '(.+)' en vivo a la GP-200\.\.\.$/i, "Enviando '$1' ao vivo para a GP-200...")
+        .replace(/^Preparando sección (\d+\/\d+)$/i, "Preparando seção $1")
+        .replace(/^Cargando página (\d+)\.\.\.$/i, "Carregando página $1...")
+        .replace(/^Sin conexión \((.+)\)$/i, "Sem conexão ($1)")
+        .replace(/^Conectate a tu PC primero \((.+)\)$/i, "Conecte-se ao seu PC primeiro ($1)")
+        .replace(/^PC no accesible \((.+)\)\. Presets seguros en el celu\.$/i, "PC inacessível ($1). Presets seguros no celular.")
+        .replace(/^PC leyendo GP-200: (.+)\.\.\.$/i, "PC lendo GP-200: $1...")
+        .replace(/^USB-C · Presets (.+) \(con escenas\)\.\.\.$/i, "USB-C · Presets $1 (com cenas)...")
+        .replace(/^Copiando presets al teléfono: (.+)\.\.\.$/i, "Copiando presets para o celular: $1...")
+        .replace(/^Leyendo y empaquetando (\d+) NAM\(s\) desde tu GP-200 por USB-C\.\.\.$/i, "Lendo e empacotando $1 NAM(s) da sua GP-200 via USB-C...")
+        .replace(/^Sincronización detenida \((.+)\)$/i, (_, rest) => `Sincronização interrompida (${rest.replace(/presets guardados en Bóveda/gi, "presets salvos no Cofre").replace(/presets guardados/gi, "presets salvos")})`)
+        .replace(/^Copia del (.+) · (\d+) con escenas$/i, "Cópia de $1 · $2 com cenas")
+        .replace(/^(\d+) archivo\(s\) IR \.wav en (este teléfono|tu PC)\.$/i, (_, n, src) => `${n} arquivo(s) IR .wav em ${src === "este teléfono" ? "este celular" : "seu PC"}.`)
+        .replace(/^NAM (\d+) vacío$/i, "NAM $1 vazio")
+        .replace(/^NAM (\d+) · vacío$/i, "NAM $1 · vazio")
+        .replace(/^User IR (\d+) vacío$/i, "User IR $1 vazio")
+        .replace(/^Subiendo SnapTone '(.+)' al slot (\d+)\.\.\.$/i, "Enviando SnapTone '$1' para o slot $2...")
+        .replace(/^Subiendo '(.+)' desde biblioteca al slot NAM (\d+)\.\.\. No desconectes la GP-200\.$/i, "Enviando '$1' da biblioteca para o slot NAM $2... Não desconecte a GP-200.")
+        .replace(/^Validando A2 Lite, respaldando slot (\d+) y subiendo '(.+)'\.\.\. No desconectes la GP-200\.$/i, "Validando A2 Lite, salvando slot $1 e enviando '$2'... Não desconecte a GP-200.")
+        .replace(/^Respaldando y renombrando (.+) a «(.+)»\.\.\. No desconectes la GP-200\.$/i, "Salvando e renomeando $1 para '$2'... Não desconecte a GP-200.")
+        .replace(/^¿En qué slot NAM \(1[–-]32\) querés (?:cargar|subir) "(.+)"\?$/i, 'Em qual slot NAM (1–32) deseja carregar "$1"?')
+        .replace(/^¿En qué slot NAM \(1[–-]32\) subir "(.+)"\?$/i, 'Em qual slot NAM (1–32) deseja enviar "$1"?')
+        .replace(/^¿En qué slot SnapTone \(1[–-]5 AMP, 6[–-]10 DST\) cargar "(.+)"\?$/i, 'Em qual slot SnapTone (1–5 AMP, 6–10 DST) deseja carregar "$1"?')
+        .replace(/^Nuevo nombre para NAM (\d+) \(1[–-]16 caracteres ASCII\):$/i, "Novo nome para NAM $1 (1–16 caracteres ASCII):")
+        .replace(/^Se sobrescribirá el preset "(.+)" en la memoria Flash de tu GP-200\.$/i, 'O preset "$1" será sobrescrito na memória Flash da sua GP-200.')
+        .replace(/^Acortar a (\d+) compás\(es\) eliminará (\d+) golpe\(s\) fuera del nuevo final\. ¿Continuar\?$/i, "Encurtar para $1 compasso(s) removerá $2 batida(s) após o novo fim. Continuar?")
+        .replace(/^Nueva v(\S+) \(build (\d+) > (\d+)\) · Descargando última versión\.\.\.$/i, "Nova v$1 (build $2 > $3) · Baixando última versão...")
+        .replace(/^Actualizando automáticamente a UI (\S+)\.\.\.$/i, "Atualizando automaticamente a UI para $1...")
+        .replace(/^Actualización automática iniciada \((.+)\)$/i, "Atualização automática iniciada ($1)")
+        .replace(/^Listo para actualizar: (.+)$/i, "Pronto para atualizar: $1")
+        .replace(/^GP-200 en Modo Update \(([^)]+)\) · Lista para escribir firmware\.$/i, "GP-200 em Modo Update ($1) · Pronta para gravar firmware.")
+        .replace(/^Control Móvil ACTIVO \((.+)\)$/i, "Controle Móvel ATIVO ($1)")
+        .replace(/^Escena ([A-D]) capturada\. Recordá pulsar "Guardar en GP-200"\.$/i, 'Cena $1 capturada. Lembre-se de clicar em "Salvar na GP-200".')
+        .replace(/^Escena ([A-D]) borrada$/i, "Cena $1 apagada")
+        .replace(/^Aplicando Escena (.+) → (.+)\.\.\.$/i, "Aplicando Cena $1 → $2...")
+        .replace(/^Listo · Escena (.+) → (.+) aplicada\. Podés usar ↶ Deshacer\.$/i, "Pronto · Cena $1 → $2 aplicada. Você pode usar ↶ Desfazer.")
+        .replace(/^FS (\d+) \((.+)\) no tiene función asignada$/i, "FS $1 ($2) não tem função atribuída")
+        .replace(/^FS (\d+) · Batería (PLAY|STOP)$/i, "FS $1 · Bateria $2")
+        .replace(/^Parámetro (\d+)$/i, "Parâmetro $1")
+        .replace(/^Acción (\d+)$/i, "Ação $1")
+        .replace(/^Cab IR '(.+)' listo para embeber en SnapTone$/i, "Cab IR '$1' pronto para embutir no SnapTone")
+        .replace(/^(\d+)% · (\d+)\/(\d+) \(([^)]+)\) · (\d+) con Escenas$/i, "$1% · $2/$3 ($4) · $5 com Cenas")
+        .replace(/^\(\+ (\d+) con Escenas\)$/i, "(+ $1 com Cenas)")
+        .replace(/^· ★ (\d+) Escenas$/i, "· ★ $1 Cenas")
+        .replace(/^2\. ELEGÍ EL PARÁMETRO DE (.+)$/i, "2. ESCOLHA O PARÂMETRO DE $1")
+        .replace(/^Al inicio \(antes de (.+)\)$/i, "No início (antes de $1)")
+        .replace(/^Al final \(después de (.+)\)$/i, "No final (após $1)")
         .replace(/^(Intercambiado|Movido|Copiado): Banco (\S+) → Banco (\S+) \((\d+) presets(.*)\)$/i, (_, v, a, b, n, rest) => {
           const vm = { intercambiado: "Trocado", movido: "Movido", copiado: "Copiado" }[v.toLowerCase()] || v;
           return `${vm}: Banco ${a} → Banco ${b} (${n} presets${rest.replace(/escenas/gi, "cenas")})`;
@@ -1710,12 +2692,27 @@
   if (!["es", "en", "pt"].includes(currentLang)) currentLang = "es";
   let applying = false;
 
-  // Wrap window.confirm so native confirmation dialogs also honor active language
-  if (typeof window !== "undefined" && typeof window.confirm === "function") {
-    const _nativeConfirm = window.confirm.bind(window);
-    window.confirm = function (msg) {
-      return _nativeConfirm(currentLang === "es" ? msg : translateString(String(msg || ""), currentLang));
-    };
+  // Wrap window.confirm, alert & prompt so native dialogs also honor active language
+  if (typeof window !== "undefined") {
+    if (typeof window.confirm === "function") {
+      const _nativeConfirm = window.confirm.bind(window);
+      window.confirm = function (msg) {
+        return _nativeConfirm(currentLang === "es" ? msg : translateString(String(msg || ""), currentLang));
+      };
+    }
+    if (typeof window.alert === "function") {
+      const _nativeAlert = window.alert.bind(window);
+      window.alert = function (msg) {
+        return _nativeAlert(currentLang === "es" ? msg : translateString(String(msg || ""), currentLang));
+      };
+    }
+    if (typeof window.prompt === "function") {
+      const _nativePrompt = window.prompt.bind(window);
+      window.prompt = function (msg, defVal) {
+        const tMsg = currentLang === "es" ? msg : translateString(String(msg || ""), currentLang);
+        return _nativePrompt(tMsg, defVal);
+      };
+    }
   }
 
   function canonicalEs(val) {

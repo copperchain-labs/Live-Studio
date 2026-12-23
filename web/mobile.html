@@ -5909,6 +5909,41 @@
               <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:40px;">✕ Cancelar</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnVaultShare" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="mBtnRigExport" style="flex:1;min-height:40px;">⬇ Rig .zip</button>
+              <button type="button" class="btn btn-sm" id="mBtnRigImport" style="flex:1;min-height:40px;">⬆ Importar Rig</button>
+              <input type="file" id="mRigImportInput" accept=".zip,application/zip" class="hidden">
+              <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="flex:1;min-height:40px;">⚡ Restaurar Rig</button>
+            </div>
+            <div id="mRigRestorePanel" class="hidden" style="padding:10px;border-radius:12px;border:1px solid var(--s2);background:var(--bg);display:flex;flex-direction:column;gap:8px;">
+              <strong style="font-size:12px;">Restaurar Rig Completo en la GP-200</strong>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Globales, EQ y Footswitches</span><input type="checkbox" class="m-switch" id="mRigChkGlobals" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>User IR por slot (01–20)</span><input type="checkbox" class="m-switch" id="mRigChkIrs" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>SnapTones por slot (01–10)</span><input type="checkbox" class="m-switch" id="mRigChkSnaptones" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Capturas NAM (01–32)</span><input type="checkbox" class="m-switch" id="mRigChkNams" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Presets y Escenas</span><input type="checkbox" class="m-switch" id="mRigChkPresets" checked></label>
+              <div id="mRigRestoreProg" class="hidden hint" style="font-size:11px;font-weight:700;">Preparando restauración del Rig...</div>
+              <div class="row" style="gap:6px;">
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:40px;">⚡ Iniciar Restauración</button>
+                <button type="button" class="btn btn-sm" id="mBtnRigRestoreClose" style="min-height:40px;">Cerrar</button>
+              </div>
+            </div>
+            <details id="mSlotVaultDetails" style="border:1px solid var(--s2);border-radius:12px;padding:8px 10px;background:var(--bg);">
+              <summary style="cursor:pointer;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+                <span>Bóveda por Slots (IR · SnapTone · NAM)</span>
+                <span class="hint" id="mVaultSlotSummary" style="font-size:11px;">IR 0/20 · ST 0/10 ▾</span>
+              </summary>
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+                <div class="row" id="mSlotVaultTabs" style="gap:6px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-msvtab="ir" style="flex:1;">User IR</button>
+                  <button type="button" class="btn btn-sm" data-msvtab="snaptone" style="flex:1;">SnapTone</button>
+                  <button type="button" class="btn btn-sm" data-msvtab="nam" style="flex:1;">NAM</button>
+                </div>
+                <button type="button" class="btn btn-sm" id="mBtnSnapGlobals" style="width:100%;min-height:38px;">Guardar Globales y Footswitches</button>
+                <input type="file" id="mSlotLinkInput" class="hidden">
+                <div id="mSlotVaultList" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
+              </div>
+            </details>
             <div id="mVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
               <div style="height:7px;border-radius:999px;background:var(--bg);border:1px solid var(--s2);overflow:hidden;">
                 <div id="mVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--green,#10b981));transition:width .2s;"></div>
@@ -7166,7 +7201,8 @@
 
     function toast(msg, err = false) {
       const t = $("mToast");
-      t.textContent = msg;
+      const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(String(msg || "")) : String(msg || "");
+      t.textContent = txt;
       t.className = "toast" + (err ? " err" : "");
       clearTimeout(t._t);
       t._t = setTimeout(() => t.classList.add("hidden"), 2700);
@@ -8339,6 +8375,24 @@
       }
     }
 
+    function autoArchiveSlotOnAndroid(path, body, res) {
+      if (!HAS_ANDROID || !window.GP200Android?.vaultSaveItem || !body) return;
+      try {
+        if (path === "/api/ir/upload" && body.contentBase64 != null) {
+          const s = Number(body.slot ?? 0);
+          const nm = String(body.name || `IR_${s + 1}`);
+          const fn = String(body.filename || `${nm}.wav`);
+          const csum = Number(res?.checksum ?? 0);
+          window.GP200Android.vaultSaveItem("ir-slots", String(s), `${nm}|${fn}|${csum}`, body.contentBase64);
+        } else if (path === "/api/snaptone/upload" && body.blobBase64 != null) {
+          const s = Number(body.slot ?? 0);
+          const nm = String(body.name || `SnapTone_${s + 1}`);
+          const fn = `${nm}.clo`;
+          window.GP200Android.vaultSaveItem("snaptone-slots", String(s), `${nm}|${fn}`, body.blobBase64);
+        }
+      } catch (_) {}
+    }
+
     async function api(path, opts = {}) {
       const method = (opts.method || "GET").toUpperCase();
       const transport = opts.forceTransport || M.transport;
@@ -8350,12 +8404,14 @@
       if (transport === "usb" && HAS_ANDROID && window.GP200Android.usbRequest) {
         const { status, data } = await callNative("usb", { path, body: opts.body }, opts.timeout || 9000);
         if (status >= 400 || data.error) throw new Error(data.error || "Error USB GP-200");
+        autoArchiveSlotOnAndroid(path, opts.body, data);
         return data.usbDirect ? hydrateUsbState(data) : data;
       }
       // 2. Direct Bluetooth RFCOMM SPP to Linux PC
       if (transport === "bt" && HAS_ANDROID && window.GP200Android.btRequest) {
         const { status, data } = await callNative("bt", { method, path, body: opts.body }, opts.timeout || 9000);
         if (status >= 400 || data.error) throw new Error(data.error || `BT ${status}`);
+        autoArchiveSlotOnAndroid(path, opts.body, data);
         return data;
       }
       // 3. Native Android HTTP proxy (LAN Wi-Fi, zero CORS issues)
@@ -8364,6 +8420,7 @@
         if (!/^https?:\/\//i.test(targetUrl)) throw new Error("Configurá primero la IP/URL de tu PC en Conectar.");
         const { status, data } = await callNative("http", { url: targetUrl, method, body: opts.body }, opts.timeout || 7000);
         if (status >= 400 || data.error) throw new Error(data.error || `HTTP ${status}`);
+        autoArchiveSlotOnAndroid(path, opts.body, data);
         return data;
       }
       // 4. Browser fetch
@@ -16328,6 +16385,13 @@
               setProg((doneP / TOTAL) * 100, `${doneP} / ${TOTAL} presets guardados`);
               renderMobileVaultCard();
             }
+            if (!_mVaultCancel && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+              try {
+                const gl = await api("/api/settings", { timeout: 9000 });
+                const snap = { format: "gp200-globals-v1", savedAt: Date.now(), globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+                window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
+              } catch (_) {}
+            }
             haptic();
             if (_mVaultCancel) {
               toast(`Sincronización detenida (${doneP}/${TOTAL} presets guardados)`);
@@ -16387,6 +16451,26 @@
                 setProg((doneItems / totalItems) * 100, `Copiando IRs: ${savedI}/${irlist.length}...`);
               }
             }
+            for (const s of (vs.irSlots || []).filter((x) => x.archived)) {
+              if (_mVaultCancel) break;
+              try {
+                const it = await api(`/api/vault/item?cat=ir-slots&key=${s.slot}`, { timeout: 8000 });
+                if (it?.base64) window.GP200Android.vaultSaveItem("ir-slots", String(s.slot), `${s.name}|${s.filename}|${s.checksum || 0}`, it.base64);
+              } catch (_) {}
+            }
+            for (const s of (vs.snaptoneSlots || []).filter((x) => x.archived)) {
+              if (_mVaultCancel) break;
+              try {
+                const it = await api(`/api/vault/item?cat=snaptone-slots&key=${s.slot}`, { timeout: 8000 });
+                if (it?.base64) window.GP200Android.vaultSaveItem("snaptone-slots", String(s.slot), `${s.name}|${s.filename}`, it.base64);
+              } catch (_) {}
+            }
+            if (vs.hasGlobals && !_mVaultCancel) {
+              try {
+                const gl = await api("/api/vault/item?cat=globals&key=0", { timeout: 8000 });
+                if (gl?.base64) window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", gl.base64);
+              } catch (_) {}
+            }
             renderMobileVaultCard();
             haptic();
             if (_mVaultCancel) {
@@ -16406,7 +16490,270 @@
           setTimeout(() => pWrap?.classList.add("hidden"), 1800);
         }
       });
-      setTimeout(renderMobileVaultCard, 900);
+      let _mSlotVaultTab = "ir";
+      let _mSlotLinkPending = null;
+      function renderMobileSlotVault() {
+        const listEl = $("mSlotVaultList");
+        const v = getAndroidVaultSummary();
+        if (!listEl) return;
+        const sumEl = $("mVaultSlotSummary");
+        if (sumEl && v) {
+          sumEl.textContent = `IR ${v.irSlotCount || 0}/20 · ST ${v.snaptoneSlotCount || 0}/10 · G ${v.hasGlobals ? "✓" : "—"} ▾`;
+        }
+        document.querySelectorAll("#mSlotVaultTabs button[data-msvtab]").forEach((b) => {
+          b.classList.toggle("btn-primary", b.dataset.msvtab === _mSlotVaultTab);
+        });
+        if (!v) {
+          listEl.innerHTML = `<div class="hint">Disponible en la app Android instalada.</div>`;
+          return;
+        }
+        const hwIrs = M.irSlots || [];
+        const list = _mSlotVaultTab === "ir"
+          ? (v.irSlots || [])
+          : (_mSlotVaultTab === "snaptone" ? (v.snaptoneSlots || []) : (v.namSlots || []));
+        const frag = document.createDocumentFragment();
+        list.forEach((item) => {
+          const hwIr = _mSlotVaultTab === "ir" ? hwIrs.find((x) => Number(x.slot) === Number(item.slot)) : null;
+          const verified = !!(item.archived && hwIr && Number(item.checksum) > 0 && Number(hwIr.checksum) === Number(item.checksum));
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;border:1px solid var(--s2);background:var(--s1);";
+          const stBadge = verified
+            ? `<span style="font-size:10px;font-weight:800;color:#34d399;">✓ Verificado</span>`
+            : (item.archived ? `<span style="font-size:10px;font-weight:800;color:var(--accent-copper,#d99044);">En Bóveda</span>` : `<span class="hint" style="font-size:10px;">Sin archivo</span>`);
+          const titleTxt = item.archived ? (item.name || item.filename || item.label) : (hwIr?.used ? hwIr.name : "Vacío");
+          row.innerHTML = `
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;"><strong style="font-size:11px;font-family:ui-monospace,monospace;">${esc(item.label)}</strong>${stBadge}</div>
+              <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(titleTxt)}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button type="button" class="btn btn-sm msv-link" style="min-height:34px;padding:0 8px;font-size:11px;">Vincular</button>
+              ${item.archived ? `<button type="button" class="btn btn-primary btn-sm msv-up" style="min-height:34px;padding:0 8px;font-size:11px;">⬆</button><button type="button" class="btn btn-sm msv-del" style="min-height:34px;padding:0 7px;font-size:11px;">✕</button>` : ""}
+            </div>
+          `;
+          row.querySelector(".msv-link")?.addEventListener("click", () => {
+            _mSlotLinkPending = { kind: _mSlotVaultTab, slot: item.slot, label: item.label };
+            const inp = $("mSlotLinkInput");
+            if (!inp) return;
+            inp.value = "";
+            inp.accept = _mSlotVaultTab === "ir" ? ".wav,audio/wav" : (_mSlotVaultTab === "snaptone" ? ".clo,.snt,.snaptone" : ".bin");
+            inp.click();
+          });
+          row.querySelector(".msv-up")?.addEventListener("click", async () => {
+            if (!isHardwareLive()) return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
+            try {
+              const cat = _mSlotVaultTab === "ir" ? "ir-slots" : (_mSlotVaultTab === "snaptone" ? "snaptone-slots" : "nams");
+              const b64 = window.GP200Android.vaultReadBase64(cat, String(item.slot));
+              if (!b64) throw new Error("Archivo no encontrado en Bóveda");
+              toast(`Subiendo ${item.label}...`);
+              if (_mSlotVaultTab === "ir") {
+                await api("/api/ir/upload", { method: "POST", body: { slot: item.slot, name: item.name || item.label, filename: item.filename || `${item.label}.wav`, contentBase64: b64 }, timeout: 35000 });
+              } else if (_mSlotVaultTab === "snaptone") {
+                await api("/api/snaptone/upload", { method: "POST", body: { slot: item.slot, name: item.name || item.label, blobBase64: b64 }, timeout: 45000 });
+              } else {
+                await api("/api/nam/upload", { method: "POST", body: { slot: item.slot, name: item.name || item.label, contentBase64: b64 }, timeout: 45000 });
+              }
+              toast(`✓ ${item.label} restaurado en tu GP-200`);
+            } catch (err) { toast(err.message, true); }
+          });
+          row.querySelector(".msv-del")?.addEventListener("click", () => {
+            const cat = _mSlotVaultTab === "ir" ? "ir-slots" : (_mSlotVaultTab === "snaptone" ? "snaptone-slots" : "nams");
+            if (window.GP200Android?.vaultDeleteItem?.(cat, String(item.slot))) {
+              toast(`${item.label} quitado de la Bóveda`);
+              renderMobileSlotVault();
+            }
+          });
+          frag.appendChild(row);
+        });
+        listEl.replaceChildren(frag);
+      }
+      document.querySelectorAll("#mSlotVaultTabs button[data-msvtab]").forEach((b) => {
+        b.addEventListener("click", () => { _mSlotVaultTab = b.dataset.msvtab; renderMobileSlotVault(); });
+      });
+      $("mSlotLinkInput")?.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        const p = _mSlotLinkPending;
+        if (!f || !p || !HAS_ANDROID || !window.GP200Android?.vaultSaveItem) return;
+        try {
+          const b64 = await new Promise((res, rej) => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result || "").split(",")[1] || "");
+            r.onerror = () => rej(new Error("No se pudo leer el archivo"));
+            r.readAsDataURL(f);
+          });
+          const cleanNm = f.name.replace(/\.[^.]+$/, "").slice(0, 16) || p.label;
+          const cat = p.kind === "ir" ? "ir-slots" : (p.kind === "snaptone" ? "snaptone-slots" : "nams");
+          const metaNm = p.kind === "ir" ? `${cleanNm}|${f.name}|0` : (p.kind === "snaptone" ? `${cleanNm}|${f.name}` : cleanNm);
+          const ok = window.GP200Android.vaultSaveItem(cat, String(p.slot), metaNm, b64);
+          if (!ok) throw new Error("Formato de archivo no válido para este slot.");
+          toast(`✓ ${p.label} archivado en la Bóveda`);
+          renderMobileSlotVault();
+        } catch (err) { toast(err.message, true); }
+      });
+      $("mBtnSnapGlobals")?.addEventListener("click", async () => {
+        if (!isHardwareLive()) return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
+        try {
+          const gl = await api("/api/settings", { timeout: 9000 });
+          const snap = { format: "gp200-globals-v1", savedAt: Date.now(), globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+          if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+            window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
+          } else {
+            await api("/api/vault/snapshot-globals", { method: "POST", body: {} });
+          }
+          toast("✓ Ajustes Globales y Footswitches guardados");
+          renderMobileSlotVault();
+        } catch (err) { toast(err.message, true); }
+      });
+      $("mBtnRigExport")?.addEventListener("click", async () => {
+        try {
+          if (HAS_ANDROID && typeof window.GP200Android?.vaultExportRigZip === "function") {
+            const res = JSON.parse(window.GP200Android.vaultExportRigZip() || "{}");
+            if (!res.ok || !res.base64) throw new Error(res.error || "No se pudo exportar el Rig.");
+            if (typeof window.GP200Android?.shareFileBase64 === "function") {
+              window.GP200Android.shareFileBase64(res.filename, res.mime || "application/zip", res.base64);
+            } else {
+              const a = document.createElement("a");
+              a.href = `data:application/zip;base64,${res.base64}`;
+              a.download = res.filename;
+              a.click();
+            }
+            toast(`✓ Rig exportado (${res.filename})`);
+          } else {
+            window.open(apiUrl("/api/vault/rig-export"), "_blank");
+          }
+        } catch (err) { toast(err.message, true); }
+      });
+      $("mBtnRigImport")?.addEventListener("click", () => {
+        const inp = $("mRigImportInput");
+        if (inp) { inp.value = ""; inp.click(); }
+      });
+      $("mRigImportInput")?.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          const b64 = await new Promise((res, rej) => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result || "").split(",")[1] || "");
+            r.onerror = () => rej(new Error("No se pudo leer el archivo"));
+            r.readAsDataURL(f);
+          });
+          if (HAS_ANDROID && typeof window.GP200Android?.vaultImportRigZip === "function") {
+            const res = JSON.parse(window.GP200Android.vaultImportRigZip(b64) || "{}");
+            if (!res.ok) throw new Error(res.error || "Error importando Rig");
+            const c = res.imported || {};
+            toast(`✓ Rig importado: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`);
+            renderMobileVaultCard();
+            renderMobileSlotVault();
+          } else {
+            const out = await api("/api/vault/rig-import", { method: "POST", body: { filename: f.name, contentBase64: b64 }, timeout: 60000 });
+            const c = out?.imported || {};
+            toast(`✓ Rig importado: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`);
+          }
+        } catch (err) { toast(err.message, true); }
+      });
+      $("mBtnRigRestoreToggle")?.addEventListener("click", () => $("mRigRestorePanel")?.classList.toggle("hidden"));
+      $("mBtnRigRestoreClose")?.addEventListener("click", () => $("mRigRestorePanel")?.classList.add("hidden"));
+      $("mBtnRigRestoreStart")?.addEventListener("click", async () => {
+        if (!isHardwareLive()) return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
+        if (!confirm("¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.")) return;
+        const prog = $("mRigRestoreProg");
+        const startBtn = $("mBtnRigRestoreStart");
+        if (startBtn) startBtn.disabled = true;
+        prog?.classList.remove("hidden");
+        const setMsg = (m) => { if (prog) prog.textContent = m; };
+        try {
+          if (M.transport !== "usb" && isPcConnected()) {
+            await api("/api/vault/rig-restore/start", {
+              method: "POST",
+              body: {
+                globals: !!$("mRigChkGlobals")?.checked,
+                irs: !!$("mRigChkIrs")?.checked,
+                snaptones: !!$("mRigChkSnaptones")?.checked,
+                nams: !!$("mRigChkNams")?.checked,
+                presets: !!$("mRigChkPresets")?.checked,
+                scenes: !!$("mRigChkPresets")?.checked,
+              },
+            });
+            while (true) {
+              await new Promise((r) => setTimeout(r, 500));
+              const st = await api("/api/vault/rig-restore/status");
+              setMsg(`${st.pct || 0}% · ${st.stage || ""}`);
+              if (!st.running) {
+                if (st.error) throw new Error(st.error);
+                toast(st.stage || "✓ Restauración del Rig completada");
+                break;
+              }
+            }
+          } else if (HAS_ANDROID) {
+            const v = getAndroidVaultSummary();
+            if (!v) throw new Error("Bóveda vacía");
+            if ($("mRigChkGlobals")?.checked && v.hasGlobals) {
+              setMsg("Restaurando Ajustes Globales, EQ y Footswitches...");
+              const b64 = window.GP200Android.vaultReadBase64("globals", "globals");
+              if (b64) {
+                const gl = JSON.parse(decodeURIComponent(escape(atob(b64))));
+                for (const [sel, val] of Object.entries(gl.globalsMap || {})) {
+                  await api("/api/settings/global", { method: "POST", body: { selector: Number(sel), value: Number(val) } }).catch(() => {});
+                }
+                for (const [sel, val] of Object.entries(gl.eqMap || {})) {
+                  await api("/api/settings/eq", { method: "POST", body: { selector: Number(sel), value: Number(val) } }).catch(() => {});
+                }
+                (gl.footswitchTemplates || []).forEach((acts, ti) => {
+                  if (Array.isArray(acts)) acts.forEach((act, si) => {
+                    api("/api/settings/footswitch", { method: "POST", body: { template: ti, slot: si, action: Number(act) } }).catch(() => {});
+                  });
+                });
+                if (Array.isArray(gl.sceneFootswitches?.actions)) {
+                  for (let si = 0; si < gl.sceneFootswitches.actions.length; si++) {
+                    await api("/api/scenes/footswitch", { method: "POST", body: { slot: si, action: Number(gl.sceneFootswitches.actions[si]) } }).catch(() => {});
+                  }
+                }
+              }
+            }
+            if ($("mRigChkIrs")?.checked) {
+              for (const s of (v.irSlots || []).filter((x) => x.archived)) {
+                setMsg(`Subiendo User IR ${s.label}...`);
+                const b64 = window.GP200Android.vaultReadBase64("ir-slots", String(s.slot));
+                if (b64) await api("/api/ir/upload", { method: "POST", body: { slot: s.slot, name: s.name || s.label, filename: s.filename, contentBase64: b64 }, timeout: 35000 }).catch(() => {});
+              }
+            }
+            if ($("mRigChkSnaptones")?.checked) {
+              for (const s of (v.snaptoneSlots || []).filter((x) => x.archived)) {
+                setMsg(`Subiendo SnapTone ${s.label}...`);
+                const b64 = window.GP200Android.vaultReadBase64("snaptone-slots", String(s.slot));
+                if (b64) await api("/api/snaptone/upload", { method: "POST", body: { slot: s.slot, name: s.name || s.label, blobBase64: b64 }, timeout: 45000 }).catch(() => {});
+              }
+            }
+            if ($("mRigChkNams")?.checked) {
+              for (const s of (v.namSlots || []).filter((x) => x.archived)) {
+                setMsg(`Subiendo NAM ${s.label}...`);
+                const b64 = window.GP200Android.vaultReadBase64("nams", String(s.slot));
+                if (b64) await api("/api/nam/upload", { method: "POST", body: { slot: s.slot, name: s.name || s.label, contentBase64: b64 }, timeout: 45000 }).catch(() => {});
+              }
+            }
+            if ($("mRigChkPresets")?.checked && v.presetCount > 0) {
+              setMsg("Restaurando presets y escenas...");
+              const exp = JSON.parse(window.GP200Android.vaultExportRigZip() || "{}");
+              if (exp.ok && exp.base64) {
+                await api("/api/backups/restore-zip/start", { method: "POST", body: { filename: exp.filename, contentBase64: exp.base64, restoreScenes: true }, timeout: 30000 });
+                while (true) {
+                  await new Promise((r) => setTimeout(r, 500));
+                  const st = await api("/api/backups/restore/status");
+                  setMsg(`Presets ${st.current || 0}/${st.total || 0} (${st.pct || 0}%)`);
+                  if (!st.running) break;
+                }
+              }
+            }
+            setMsg("✓ Restauración del Rig completada");
+            toast("✓ Restauración del Rig completada");
+          }
+        } catch (err) {
+          toast(err.message, true);
+        } finally {
+          if (startBtn) startBtn.disabled = false;
+        }
+      });
+      setTimeout(() => { renderMobileVaultCard(); renderMobileSlotVault(); }, 900);
     })();
 
     $("mBtnGigView")?.addEventListener("click", openGigView);
