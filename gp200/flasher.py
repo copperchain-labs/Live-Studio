@@ -1623,11 +1623,23 @@ class NativeFirmwareFlasher:
                         phase="entering_bootloader",
                         message="Enviando señal para reiniciar la GP-200 en Modo Update automáticamente...",
                     )
-                    try:
-                        self._trigger_bootloader_entry(normal_path)
-                    except Exception:
-                        # If normal write fails, fall through to waiting for bootloader seamlessly
-                        pass
+                    for attempt in range(2):
+                        try:
+                            self._trigger_bootloader_entry(normal_path)
+                        except Exception:
+                            pass
+                        t_chk = time.monotonic()
+                        switched = False
+                        while time.monotonic() - t_chk < 3.0:
+                            u_chk = detect_usb_mode()
+                            if u_chk.get("bootloaderReady") or not u_chk.get("normalReady"):
+                                switched = True
+                                break
+                            time.sleep(0.15)
+                        if switched:
+                            break
+                        u_now = detect_usb_mode()
+                        normal_path = u_now.get("midiPath") or normal_path
                 boot_midi_path = self._wait_for_bootloader_usb()
             io = create_bootloader_io(boot_midi_path)
             self.execute_flash_sync(image, io, wait_for_usb_return=True)

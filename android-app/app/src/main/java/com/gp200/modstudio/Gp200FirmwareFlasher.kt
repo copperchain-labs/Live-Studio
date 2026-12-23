@@ -1369,32 +1369,62 @@ class Gp200FirmwareFlasher(
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun findNormalMidiDevice(): MidiDeviceInfo? {
+        val mm = midiManager ?: return null
+        val all = try { mm.devices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
+        val usbMids = all.filter {
+            it.type == MidiDeviceInfo.TYPE_USB &&
+                it.inputPortCount > 0 && it.outputPortCount > 0
+        }
+        return usbMids.firstOrNull { d ->
+            val s = (d.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "") + " " +
+                (d.properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER) ?: "") + " " +
+                (d.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "")
+            (s.contains("GP-200", true) || s.contains("Valeton", true) || s.contains("Hotone", true)) &&
+                !s.contains("Update", true) && !s.contains("Boot", true)
+        } ?: usbMids.singleOrNull()
+    }
+
+    private fun isBootloaderPresent(): Boolean =
+        usbManager?.deviceList?.values?.any { it.vendorId == VALETON_VID && it.productId == PID_BOOT } == true
+
+    private fun isNormalPresent(): Boolean =
+        usbManager?.deviceList?.values?.any { it.vendorId == VALETON_VID && it.productId == PID_NORMAL } == true
+
+    private fun waitBriefModeSwitch(timeoutMs: Long = 2600L): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (isBootloaderPresent() || !isNormalPresent()) return true
+            Thread.sleep(120)
+        }
+        return isBootloaderPresent() || !isNormalPresent()
+    }
+
     private fun triggerBootloaderFromNormal() {
-        // 1. Best path: send the 2 official Valeton enter-bootloader SysEx frames through the already-open
-        //    Android MidiManager or USB Bulk session (zero extra USB permission popup & zero driver conflict!)
-        var sent = false
+        if (isBootloaderPresent()) return
+
+        // 1. If editor MIDI session is already open, send the 2 official Valeton SysEx frames first
         if (usbMidi.isConnected) {
-            sent = usbMidi.sendBootloaderTriggerFrames()
+            val sent = try { usbMidi.sendBootloaderTriggerFrames() } catch (_: Exception) { false }
+            if (sent) Thread.sleep(280)
             try { usbMidi.disconnect() } catch (_: Exception) {}
-            if (sent) {
-                Thread.sleep(220)
-                return
-            }
+            if (sent && waitBriefModeSwitch(2600L)) return
         }
 
-        // 2. If editor wasn't connected yet, try opening MidiManager/USB cleanly via usbMidi first
-        try {
-            val (ok, _) = usbMidi.connect(-1)
-            if (ok) {
-                sent = usbMidi.sendBootloaderTriggerFrames()
-                try { usbMidi.disconnect() } catch (_: Exception) {}
-                if (sent) {
-                    Thread.sleep(220)
-                    return
+        // 2. Direct Android MidiManager open on 84EF:002A (no full editor handshake needed!)
+        val normMidi = findNormalMidiDevice()
+        if (normMidi != null) {
+            try {
+                MidiManagerBootloaderSession(normMidi).use { s ->
+                    s.open()
+                    s.writeFrame(PKT_ENTER_BOOT_1)
+                    Thread.sleep(100)
+                    s.writeFrame(PKT_ENTER_BOOT_2)
+                    Thread.sleep(320)
                 }
-            }
-        } catch (_: Exception) {
-            try { usbMidi.disconnect() } catch (_: Exception) {}
+                if (waitBriefModeSwitch(2800L)) return
+            } catch (_: Exception) {}
         }
 
         // 3. Final fallback: direct USB Bulk session on 84EF:002A
@@ -1404,9 +1434,9 @@ class Gp200FirmwareFlasher(
             UsbBootloaderSession(normDev).use { s ->
                 s.open()
                 s.writeFrame(PKT_ENTER_BOOT_1)
-                Thread.sleep(80)
+                Thread.sleep(100)
                 s.writeFrame(PKT_ENTER_BOOT_2)
-                Thread.sleep(140)
+                Thread.sleep(260)
             }
         } catch (_: Exception) {}
     }

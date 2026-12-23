@@ -2439,6 +2439,9 @@
     "Validando imagen FRMW": ["Validating FRMW image", "Validando imagem FRMW"],
     "✓ ¡Actualización completada!": ["✓ Update completed!", "✓ Atualização concluída!"],
     "✕ Error al actualizar": ["✕ Update failed", "✕ Erro ao atualizar"],
+    "Opciones avanzadas de Bootloader": ["Advanced Bootloader Options", "Opções avançadas do Bootloader"],
+    "Entrar a Modo Update manualmente": ["Enter Update Mode manually", "Entrar no Modo Update manualmente"],
+    "✓ Ya está en Modo Update": ["✓ Already in Update Mode", "✓ Já está no Modo Update"],
     "⚡ Restaurar": ["⚡ Restore", "⚡ Restaurar"],
     "Eliminar de Drive": ["Delete from Drive", "Excluir do Drive"],
     "¿Eliminar este backup de tu Google Drive?": [

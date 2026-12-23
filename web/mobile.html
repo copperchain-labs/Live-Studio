@@ -5989,12 +5989,8 @@
               <div class="hint" id="mFwLocalInfo" style="font-size:11.5px;line-height:1.4;">Ningún archivo .bin verificado todavía.</div>
             </div>
 
-            <!-- Action buttons -->
-            <div class="row" style="gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" id="mBtnFwEnterBoot" style="flex:1;height:42px;">Entrar a Modo Update</button>
-              <button type="button" class="btn btn-primary" id="mBtnFwStart" style="flex:1.4;height:42px;font-weight:800;">Actualizar GP-200</button>
-            </div>
-            <button type="button" class="btn btn-sm" id="mBtnFwProbe" style="width:100%;height:34px;opacity:0.85;">Probar Bootloader (solo lectura)</button>
+            <!-- Action button (1-click auto enters Update Mode & flashes) -->
+            <button type="button" class="btn btn-primary" id="mBtnFwStart" style="width:100%;height:46px;font-weight:800;font-size:14px;">Actualizar GP-200</button>
 
             <!-- Live Flash Progress (PC-grade stepper + live bar) -->
             <div id="mFwProgBox" class="hidden" style="display:flex;flex-direction:column;gap:9px;padding:13px;border-radius:15px;background:var(--bg);border:1px solid rgba(227,168,87,0.34);box-shadow:0 8px 24px rgba(0,0,0,0.28);">
@@ -6015,6 +6011,17 @@
                 <button type="button" class="btn btn-red btn-sm" id="mBtnFwCancel" style="height:32px;padding:0 11px;flex-shrink:0;">Cancelar</button>
               </div>
             </div>
+
+            <details class="card" style="padding:10px 12px;background:var(--bg);">
+              <summary style="cursor:pointer;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;list-style:none;color:var(--grey);">
+                <span>Opciones avanzadas de Bootloader</span>
+                <span>▾</span>
+              </summary>
+              <div style="margin-top:9px;display:flex;flex-direction:column;gap:7px;">
+                <button type="button" class="btn btn-sm" id="mBtnFwEnterBoot" style="width:100%;height:38px;">Entrar a Modo Update manualmente</button>
+                <button type="button" class="btn btn-sm" id="mBtnFwProbe" style="width:100%;height:36px;opacity:0.9;">Probar Bootloader (solo lectura)</button>
+              </div>
+            </details>
 
             <div class="hint" style="font-size:10.8px;line-height:1.42;opacity:0.84;">
               Seguridad: requiere batería ≥ 25% (o cargando), mantiene la pantalla encendida y valida cabecera FRMW + checksum antes de escribir. Si se mueve el cable, encendé la GP-200 manteniendo los 2 footswitches centrales superiores + PARA para entrar a Modo Update y reintentar.
@@ -13570,7 +13577,7 @@
       document.querySelectorAll("#mFwSrcGrid .mfw-src-card").forEach((c) => { c.disabled = !!st.running; });
       if ($("mBtnFwEnterBoot")) {
         $("mBtnFwEnterBoot").disabled = !!st.running || !!usb.bootloaderReady;
-        $("mBtnFwEnterBoot").textContent = usb.bootloaderReady ? "✓ En Modo Update" : "Entrar a Modo Update";
+        $("mBtnFwEnterBoot").textContent = usb.bootloaderReady ? "✓ Ya está en Modo Update" : "Entrar a Modo Update manualmente";
       }
     }
 
@@ -13726,7 +13733,7 @@
         : (_mFwSelectedSrc === "stock" ? "Firmware Oficial Valeton Stock V1.8.2" : "la imagen .bin local verificada");
       const ok = await mConfirm(
         "Actualizar Firmware GP-200",
-        `Vas a grabar ${desc} en tu Valeton GP-200 por USB-C OTG.\n\nNo desconectes el cable ni apagues la pedalera hasta que llegue al 100%. ¿Continuar?`,
+        `Vas a instalar ${desc} en tu Valeton GP-200 por USB-C OTG.\n\nLive Studio pasará tu pedalera a Modo Update automáticamente, grabará el firmware y la reiniciará. No desconectes el cable hasta llegar al 100%. ¿Continuar?`,
         "Sí, actualizar ahora"
       );
       if (!ok) return;
