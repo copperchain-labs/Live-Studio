@@ -5586,7 +5586,10 @@
             <button type="button" class="btn btn-primary btn-sm" id="mBtnEnableUsbMidi">Activar USB-MIDI (Mixed)</button>
           </div>
           <div class="card" style="display:flex;flex-direction:column;gap:9px;">
-            <span class="eyebrow">AFINADOR &amp; NAVEGACIÓN (MIDI CC)</span>
+            <div class="row" style="justify-content:space-between;align-items:center;">
+              <span class="eyebrow">AFINADOR &amp; NAVEGACIÓN (MIDI CC)</span>
+              <span class="hint hidden" id="mTunerCfgBadge" style="font-family:ui-monospace,monospace;font-size:11px;font-weight:800;color:var(--accent);"></span>
+            </div>
             <div class="row" style="gap:6px;">
               <button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-mcc="58" data-mval="127" data-mlbl="Afinador ON"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg> Afinador ON</button>
               <button type="button" class="btn btn-sm" style="flex:1;" data-mcc="58" data-mval="0" data-mlbl="Afinador OFF">✕ Salir</button>
@@ -8434,7 +8437,11 @@
       ef.ordinal = alg ? alg.ordinal : (ef.ordinal || 0);
       ef.algorithmName = alg ? alg.name : (ef.algorithmName || "—");
       ef.isNone = !!(alg && alg.isNone);
-      ef.paramDefs = alg ? (alg.parameters || []) : (ef.paramDefs || []);
+      let hydratedDefs = alg ? (alg.parameters || []) : (ef.paramDefs || []);
+      if (Number(ef.module) === 10 && Number(ef.family) === 6 && Number(ef.ordinal) === 6) {
+        hydratedDefs = hydratedDefs.filter((pd) => Number(pd.slot) < 13);
+      }
+      ef.paramDefs = hydratedDefs;
       if (!Array.isArray(ef.parameters) || ef.parameters.length < 15) {
         const p = new Array(15).fill(0);
         ef.paramDefs.forEach((pd) => { p[pd.slot] = pd.default; });
@@ -12766,14 +12773,25 @@
         if (extraItems.length) renderMobileSettingGroup("mGlobalSysList", extraItems);
         else extraHost.innerHTML = "";
       }
-      // 8. System info & capabilities badges
+      // 8. System info, tuner config (TLV 0x1010) & capabilities badges
+      const tc = s.tunerConfig || null;
+      const tcBadge = $("mTunerCfgBadge");
+      if (tcBadge) {
+        if (tc && tc.refHz) {
+          tcBadge.textContent = `${tc.refHz} Hz · ${tc.modeLabel || "Mute"}`;
+          tcBadge.classList.remove("hidden");
+        } else {
+          tcBadge.textContent = "";
+          tcBadge.classList.add("hidden");
+        }
+      }
       const sysBox = $("mSysInfoBox");
       if (sysBox) {
         const sys = s.system || {};
         const caps = Array.isArray(sys.capabilities) ? sys.capabilities : [];
         sysBox.innerHTML = `
           <div><strong>${esc(sys.firmwareMode || "GP-200")}</strong></div>
-          <div style="margin-top:3px;">Auto CAB Match: <strong>${sys.autoCabMatch ? "ON" : "OFF"}</strong>${sys.modProfile ? ` · Overlay: <strong>${esc(sys.modProfile)}</strong>` : ""}</div>
+          <div style="margin-top:3px;">Auto CAB Match: <strong>${sys.autoCabMatch ? "ON" : "OFF"}</strong>${sys.modProfile ? ` · Overlay: <strong>${esc(sys.modProfile)}</strong>` : ""}${tc && tc.refHz ? ` · Afinador: <strong>${esc(String(tc.refHz))} Hz (${esc(tc.modeLabel || "Mute")})</strong>` : ""}</div>
           ${caps.length ? `<div class="m-sys-caps">${caps.map((c) => `<span class="m-sys-cap">${esc(c)}</span>`).join("")}</div>` : ""}
         `;
       }
@@ -14071,10 +14089,18 @@
         const fam = M.cat?.families?.find((f) => f.id === family);
         const alg = fam?.algorithms?.find((a) => a.ordinal === ordinal) || fam?.algorithms?.[0];
         if (!ef || !fam || !alg) return;
+        const prevParams = Array.isArray(ef.parameters) ? ef.parameters : [];
         ef.family = fam.id; ef.familyName = fam.name; ef.ordinal = alg.ordinal; ef.algorithmName = alg.name; ef.isNone = !!alg.isNone;
-        ef.paramDefs = alg.parameters || [];
+        const rawDefs = alg.parameters || [];
+        ef.paramDefs = (Number(M.selMod) === 10 && Number(fam.id) === 6 && Number(alg.ordinal) === 6)
+          ? rawDefs.filter((pd) => Number(pd.slot) < 13)
+          : rawDefs;
         const params = new Array(15).fill(0);
         ef.paramDefs.forEach((pd) => { params[pd.slot] = pd.default; });
+        if (Number(M.selMod) === 10) {
+          if (prevParams.length > 13) params[13] = prevParams[13];
+          if (prevParams.length > 14) params[14] = prevParams[14];
+        }
         ef.parameters = params; M.offDirty = true;
         renderChainAndHeader(); renderKnobDeck();
         return;

@@ -3580,6 +3580,17 @@ function renderGlobalSystemInfo(s) {
   const sys = s.system || {};
   const dispChoices = ["Footswitch", "Patch", "Signal Chain"];
   const midiInChoices = ["DIN Only", "USB Only", "Mixed"];
+  const tc = s.tunerConfig || null;
+  const tcBadge = $("gTunerCfgBadge");
+  if (tcBadge) {
+    if (tc && tc.refHz) {
+      tcBadge.textContent = `${tc.refHz} Hz · ${tc.modeLabel || "Mute"}`;
+      tcBadge.classList.remove("hidden");
+    } else {
+      tcBadge.textContent = "";
+      tcBadge.classList.add("hidden");
+    }
+  }
   const tiles = [
     ["Conexión USB-MIDI", (sys.devPath || state.device?.connected) ? "Conectada (Activa)" : "Desconectada"],
     ["Firmware Detectado", sys.firmwareMode || (s.scenesSupported ? "Mod Goaltoday (MX42)" : "Stock Valeton")],
@@ -3588,6 +3599,9 @@ function renderGlobalSystemInfo(s) {
     ["Entrada MIDI", midiInChoices[s.globalsMap?.[14] ?? 2] || "Mixed"],
     ["Global EQ", (s.globalsMap?.[30] ?? 0) ? "Activado (ON)" : "Bypass (OFF)"],
   ];
+  if (tc && tc.refHz) {
+    tiles.push(["Afinador (HW)", `${tc.refHz} Hz · ${tc.modeLabel || "Mute"}`]);
+  }
   grid.innerHTML = tiles.map(([k, v]) => `<div class="sys-info-tile"><span>${escHtml(k)}</span><strong>${escHtml(v)}</strong></div>`).join("");
 
   const caps = Array.isArray(sys.capabilities) ? sys.capabilities : [];
@@ -8319,9 +8333,17 @@ function wireEvents() {
     ef.ordinal = alg.ordinal;
     ef.isNone = !!alg.isNone;
     ef.algorithmName = alg.name;
-    ef.paramDefs = alg.parameters || [];
+    const prevParams = Array.isArray(ef.parameters) ? ef.parameters : [];
+    const rawDefs = alg.parameters || [];
+    ef.paramDefs = (Number(modIdx) === 10 && Number(fam.id) === 6 && Number(alg.ordinal) === 6)
+      ? rawDefs.filter((pd) => Number(pd.slot) < 13)
+      : rawDefs;
     const params = new Array(15).fill(0);
     ef.paramDefs.forEach((pd) => { params[pd.slot] = pd.default; });
+    if (Number(modIdx) === 10) {
+      if (prevParams.length > 13) params[13] = prevParams[13];
+      if (prevParams.length > 14) params[14] = prevParams[14];
+    }
     ef.parameters = params;
     renderChain(p, state.device.dualChain);
     renderInspector(p);

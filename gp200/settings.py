@@ -139,6 +139,18 @@ def parse_state_records(records: list[tuple[int, bytes]]) -> dict:
         "playing": (struct.unpack_from("<H", play_rec, 0)[0] != 0) if play_rec else False,
     }
 
+    # Tuner configuration (0x1010, 4B: u16 refHz@0, u16 mode@2 -> 0 Mute, 1 Bypass, 2 Thru; read-only per 1.2.6)
+    tuner_rec = next((v for t, v in records if t == 0x1010 and len(v) == 4), None)
+    tuner_cfg = None
+    if tuner_rec is not None:
+        ref_hz, t_mode = struct.unpack_from("<HH", tuner_rec, 0)
+        mode_labels = {0: "Mute", 1: "Bypass", 2: "Thru"}
+        tuner_cfg = {
+            "refHz": int(ref_hz),
+            "mode": int(t_mode),
+            "modeLabel": mode_labels.get(int(t_mode), f"Modo {t_mode}"),
+        }
+
     return {
         "globals": globals_out,
         "globalsMap": globals_map,
@@ -146,6 +158,7 @@ def parse_state_records(records: list[tuple[int, bytes]]) -> dict:
         "eqMap": eq_map,
         "footswitchTemplates": templates,
         "drum": drum,
+        "tunerConfig": tuner_cfg,
         "standardActions": STANDARD_ACTIONS,
         "sceneActions": SCENE_ACTIONS,
         "comboNames": FOOTSWITCH_COMBOS,

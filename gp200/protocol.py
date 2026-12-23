@@ -40,6 +40,7 @@ CAP_FLAGS = {
     8192: "DrumLive",
     16384: "DrumBank",
     32768: "DrumLength",
+    131072: "AutoCabMatch",
 }
 
 # Servicio MXE1 del secuenciador de batería (Mod 0.8.1+)

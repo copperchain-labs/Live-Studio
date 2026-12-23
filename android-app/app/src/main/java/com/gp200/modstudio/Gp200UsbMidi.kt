@@ -218,7 +218,8 @@ class Gp200UsbMidi(private val context: Context) {
             1 to "CoherentActive", 2 to "UniversalSlotSix", 4 to "SlotElevenParameter12",
             8 to "Chain", 16 to "SceneSnapshot", 32 to "SceneRestore", 64 to "SceneBase",
             128 to "NamNames", 256 to "PresetAdmission", 512 to "NamUpload", 1024 to "NamRecovery",
-            2048 to "CabMap", 4096 to "BranchPan", 8192 to "DrumLive", 16384 to "DrumBank", 32768 to "DrumLength"
+            2048 to "CabMap", 4096 to "BranchPan", 8192 to "DrumLive", 16384 to "DrumBank", 32768 to "DrumLength",
+            131072 to "AutoCabMatch"
         )
         val out = mutableListOf<String>()
         for ((bit, nm) in defs) if ((mask and bit) != 0) out.add(nm)
@@ -2522,6 +2523,53 @@ class Gp200UsbMidi(private val context: Context) {
         Triple(92, "0-100", "Drum Menu ON/OFF"), Triple(93, "0-127", "Drum Play/Stop"), Triple(94, "0-99", "Drum Pattern"), Triple(95, "0-100", "Drum Volume")
     )
 
+    private fun sfuExchangeLocked(op: Int = 0, slot: Int = 0, action: Int = 0, revision: Int = 0): JSONObject {
+        val nonce = ((Math.random() * 0x7FFFFFFE).toInt() + 1) and 0x7FFFFFFF
+        val req = ByteArray(32)
+        val bb = ByteBuffer.wrap(req).order(ByteOrder.LITTLE_ENDIAN)
+        bb.putShort(0, 0x5346.toShort())
+        bb.putShort(2, op.toShort())
+        bb.putInt(4, 0x31554653)
+        bb.putInt(8, nonce)
+        req[12] = 1
+        req[13] = slot.toByte()
+        req[14] = action.toByte()
+        bb.putInt(16, revision)
+
+        fun decodeSfu(rtype: Int, b: ByteArray): JSONObject? {
+            if (rtype != 0x1009 || b.size != 40) return null
+            val rb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+            val mk = rb.getShort(0).toInt() and 0xFFFF
+            val rop = rb.getShort(2).toInt() and 0xFFFF
+            val mg = rb.getInt(4)
+            val rnc = rb.getInt(8)
+            if (mk != 0x5346 || mg != 0x31554653 || rnc != nonce || rop != op) return null
+            val ver = b[12].toInt() and 0xFF
+            val st = b[13].toInt() and 0xFF
+            val cnt = b[14].toInt() and 0xFF
+            val maxAct = b[15].toInt() and 0xFF
+            if (ver != 1 || st > 3 || cnt != 16 || maxAct != 31) throw IllegalStateException("Cabecera SFU1 inválida.")
+            if (b[36].toInt() != 0 || b[37].toInt() != 0 || b[38].toInt() != 0) throw IllegalStateException("Bytes reservados SFU1 no nulos.")
+            var sum = 0x09 + 0x10 + 40
+            for (byte in b) sum += (byte.toInt() and 0xFF)
+            if ((sum and 0xFF) != 0) throw IllegalStateException("Checksum SFU1 inválido.")
+            val rev = rb.getInt(16)
+            if (st != 1 && crc32Bytes(b, 20, 16) != rev) throw IllegalStateException("CRC de tabla SFU1 no coincide.")
+            val acts = JSONArray()
+            for (i in 20 until 36) acts.put(b[i].toInt() and 0xFF)
+            return JSONObject().put("actions", acts).put("revision", rev).put("status", st)
+        }
+
+        val recs = exchangeRecords(0x11, listOf(0x1009 to req), 2000L) { list ->
+            list.any { (t, v) -> try { decodeSfu(t, v) != null } catch (_: Exception) { false } }
+        } ?: throw IllegalStateException("No se recibió respuesta SFU1 de la GP-200.")
+        for ((t, v) in recs) {
+            val res = decodeSfu(t, v)
+            if (res != null) return res
+        }
+        throw IllegalStateException("Respuesta SFU1 no encontrada.")
+    }
+
     private fun readSettingsLocked(): JSONObject {
         val recs = exchangeRecords(0x11, listOf(0x1006 to ByteArray(0)), 2200) { list ->
             list.any { it.first == 0x1007 && it.second.size == 72 } &&
@@ -2587,6 +2635,24 @@ class Gp200UsbMidi(private val context: Context) {
             put("playing", playRec != null && (playRec[0].toInt() and 0xFF) != 0)
         }
 
+        val tunerRec = recs.firstOrNull { it.first == 0x1010 && it.second.size == 4 }?.second
+        val tunerObj: Any = if (tunerRec != null) {
+            val tbb = ByteBuffer.wrap(tunerRec).order(ByteOrder.LITTLE_ENDIAN)
+            val refHz = tbb.getShort(0).toInt() and 0xFFFF
+            val tMode = tbb.getShort(2).toInt() and 0xFFFF
+            val modeLbl = when (tMode) {
+                0 -> "Mute"
+                1 -> "Bypass"
+                2 -> "Thru"
+                else -> "Modo $tMode"
+            }
+            JSONObject().put("refHz", refHz).put("mode", tMode).put("modeLabel", modeLbl)
+        } else JSONObject.NULL
+
+        val sceneFs: Any = if ((usbCapabilities and 16) != 0) {
+            try { sfuExchangeLocked(op = 0) } catch (_: Exception) { JSONObject.NULL }
+        } else JSONObject.NULL
+
         val ccArr = JSONArray()
         for ((c, r, m) in usbMidiCcTable) {
             ccArr.put(JSONObject().put("Controller", c).put("Range", r).put("Meaning", m))
@@ -2598,6 +2664,8 @@ class Gp200UsbMidi(private val context: Context) {
             put("eq", eqArr)
             put("eqMap", eqMap)
             put("footswitchTemplates", tplArr)
+            put("sceneFootswitches", sceneFs)
+            put("tunerConfig", tunerObj)
             val fsRawMode = globalsMap.optInt("24", 0).coerceIn(0, 2)
             val scenesActiveNow = ((usbCapabilities and 16) != 0 && (usbSceneStatus ?: 4) != 4) || usbGpSnapSceneMode
             put("activeFootswitchMode", if (scenesActiveNow) 3 else fsRawMode)
@@ -3037,6 +3105,9 @@ class Gp200UsbMidi(private val context: Context) {
                 "/api/effect/param" -> {
                     val mod = body.getInt("module").coerceIn(0, 10)
                     val slot = body.getInt("slot").coerceIn(0, 14)
+                    if (mod == 10 && slot in 13..14) {
+                        throw IllegalArgumentException("En el bloque físico VOL (10) los slots 13 y 14 están reservados para CHAIN/BLEND.")
+                    }
                     val value = body.getDouble("value").toFloat()
                     val code = if (body.has("code")) body.getLong("code").toInt() else activeCodes[mod]
                     val v = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
@@ -3049,6 +3120,7 @@ class Gp200UsbMidi(private val context: Context) {
                 "/api/effect/algorithm" -> {
                     val mod = body.getInt("module").coerceIn(0, 10)
                     val code = body.getLong("code").toInt()
+                    val famArg = body.optInt("family", -1)
                     // Enforce Goaltoday single-NAM limit: clear any NAM currently loaded on another block first
                     val isNamCode = (code and 0xFFFF0000.toInt()) == 0xEA0B0000.toInt() && (code and 0xFFFF) < 32
                     if (isNamCode) {
@@ -3064,8 +3136,14 @@ class Gp200UsbMidi(private val context: Context) {
                             }
                         }
                     }
+                    // Goaltoday 1.2.6 (bits 1 + 17): tag bytes 1..3 = AC FF FF on interactive AMP selection for native Auto CAB Match
+                    val isAmpSel = famArg == 3 || ((code and 0xFFFF0000.toInt()) == 0xE9030000.toInt()) || (mod == 3 && (code ushr 24) == 0x07)
+                    val useAutoCabTag = isAmpSel && ((usbCapabilities and 131074) == 131074)
                     val v = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-                        .put(mod.toByte()).put(0).putShort(0).putInt(code).array()
+                        .put(mod.toByte())
+                        .put(if (useAutoCabTag) 0xAC.toByte() else 0)
+                        .putShort(if (useAutoCabTag) 0xFFFF.toShort() else 0)
+                        .putInt(code).array()
                     writeRecords(listOf(0 to ByteArray(4), 0x16 to v))
                     Thread.sleep(120)
                     readFullStateLocked()
@@ -3100,6 +3178,7 @@ class Gp200UsbMidi(private val context: Context) {
                         val arr = body.getJSONArray("parameters")
                         val cnt = minOf(arr.length(), 15)
                         for (s in 0 until cnt) {
+                            if (mod == 10 && s in 13..14) continue
                             val fv = arr.optDouble(s, Double.NaN)
                             if (!fv.isNaN() && !fv.isInfinite()) {
                                 val pv = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
@@ -3452,6 +3531,24 @@ class Gp200UsbMidi(private val context: Context) {
                     val act = body.getInt("action").coerceIn(0, 26)
                     val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(tpl.toShort()).put(slot.toByte()).put(act.toByte()).array()
                     writeRecords(listOf(0x100F to v))
+                    Thread.sleep(60)
+                    readSettingsLocked()
+                }
+                "/api/scenes/footswitch" -> {
+                    if ((usbCapabilities and 16) == 0) {
+                        throw UnsupportedOperationException("Tu firmware actual no expone tabla SFU1 de footswitches de Escenas.")
+                    }
+                    val slot = body.getInt("slot").coerceIn(0, 15)
+                    val act = body.getInt("action").coerceIn(0, 31)
+                    val cur = sfuExchangeLocked(op = 0)
+                    if (cur.optInt("status", 1) != 0) {
+                        throw IllegalStateException("Tabla SFU1 no disponible en este modo (status=${cur.optInt("status")}).")
+                    }
+                    val rev = cur.getInt("revision")
+                    val wr = sfuExchangeLocked(op = 1, slot = slot, action = act, revision = rev)
+                    if (wr.optInt("status", 1) != 0) {
+                        throw IllegalStateException("La GP-200 rechazó editar el footswitch de Escenas (status=${wr.optInt("status")}).")
+                    }
                     Thread.sleep(60)
                     readSettingsLocked()
                 }

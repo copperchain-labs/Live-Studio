@@ -1070,6 +1070,8 @@ class Gp200Device:
     def set_param(self, module: int, param_slot: int, value: float) -> dict:
         if not (0 <= module <= 10 and 0 <= param_slot <= 14):
             raise ValueError("Módulo o parámetro fuera de rango.")
+        if module == 10 and param_slot in (13, 14):
+            raise ValueError("En el bloque físico VOL (10) los slots 13 y 14 están reservados para CHAIN/BLEND.")
         if not math.isfinite(value):
             raise ValueError("Valor no finito.")
         if self.offline_mode and self.offline_doc is not None:
@@ -1114,7 +1116,13 @@ class Gp200Device:
             self.offline_doc.patch_algorithm_local(module, new_code, alg.get("parameters", []) if alg else [])
             return self._build_offline_payload()
         with self.midi.lock:
-            if self.auto_cab_match:
+            use_native_auto_cab = (
+                family == 3
+                and self.auto_cab_match
+                and self.supports(2)
+                and self.supports(131072)
+            )
+            if self.auto_cab_match and not use_native_auto_cab:
                 self.set_auto_cab_match(False)
 
             doc = self.last_preset or self._read_active_doc()
@@ -1137,7 +1145,11 @@ class Gp200Device:
                         self.midi.write_records([(0, bytes(4)), (0x16, rel_val)])
                         self._wait_idle()
 
-            sel_val = struct.pack("<BBHI", module, 0, 0, new_code)
+            if use_native_auto_cab:
+                # Goaltoday 1.2.6 (bits 1 + 17): tag bytes 1..3 = AC FF FF so GP-200 applies Auto CAB Match natively
+                sel_val = struct.pack("<BBHI", module, 0xAC, 0xFFFF, new_code)
+            else:
+                sel_val = struct.pack("<BBHI", module, 0, 0, new_code)
             self.midi.write_records([(0, bytes(4)), (0x16, sel_val)])
             self._wait_idle()
             return self._get_fast_state()
@@ -4279,6 +4291,8 @@ class Gp200Device:
             self.offline_doc.patch_algorithm_local(module, new_code, alg.get("parameters", []) if alg else [])
             for pd in (alg.get("parameters", []) if alg else []):
                 ps = pd["slot"]
+                if module == 10 and ps in (13, 14):
+                    continue
                 if ps < len(parameters) and parameters[ps] is not None and math.isfinite(float(parameters[ps])):
                     self.offline_doc.patch_param_local(module, ps, float(parameters[ps]))
             self.offline_doc.patch_bypass_local(module, bool(enabled))
@@ -4300,6 +4314,8 @@ class Gp200Device:
             self._wait_idle()
             for pd in (alg.get("parameters", []) if alg else []):
                 ps = pd["slot"]
+                if module == 10 and ps in (13, 14):
+                    continue
                 if ps < len(parameters) and parameters[ps] is not None and math.isfinite(float(parameters[ps])):
                     val = struct.pack("<BBHIf", module, ps, 0, new_code, float(parameters[ps]))
                     self.midi.write_records([(0, bytes(4)), (5, val)])
