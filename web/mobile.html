@@ -4163,8 +4163,8 @@
     .m-edit-pop {
       position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
       min-width: 168px; padding: 5px; border-radius: 12px;
-      background: var(--card, #151923); border: 1px solid var(--s3);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, .55);
+      background: var(--s1); border: 1px solid var(--s3);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .42);
       display: flex; flex-direction: column; gap: 3px;
     }
     .m-edit-pop.hidden { display: none !important; }
@@ -4377,6 +4377,7 @@
     .mfw-src-tag {
       font-family: ui-monospace, monospace; font-size: 10px; font-weight: 800;
       padding: 2.5px 8px; border-radius: 999px; border: 1px solid var(--s3);
+      white-space: nowrap; flex-shrink: 0;
     }
     .mfw-src-desc { font-size: 11.5px; color: var(--grey); line-height: 1.38; }
     .mfw-src-card[data-mfwsrc="mod"] .mfw-src-tag { color: #86efac; border-color: rgba(74, 222, 128, 0.48); background: rgba(34, 197, 94, 0.15); }
@@ -4393,6 +4394,345 @@
     body.light-mode .mfw-src-card[data-mfwsrc="local"].active { border-color: #7e22ce; }
     .mfw-prog-track { height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--s3); overflow: hidden; }
     .mfw-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #22c55e, #38bdf8); transition: width 180ms ease; }
+
+    /* =====================================================================
+       IMMERSIVE VERTICAL GRAPHIC EQ FADERS (MOBILE & TABLET)
+       ===================================================================== */
+    .m-eq-bay {
+      width: 100%;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(6, 8, 13, 0.88) 0%, rgba(14, 17, 25, 0.94) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.65);
+      padding: 10px 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    body.light-mode .m-pro-chassis.kind-eq.m-light-ink .m-eq-bay {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(24, 32, 48, 0.95) 100%);
+      border-color: rgba(15, 23, 42, 0.35);
+    }
+    .m-eq-fader-rack {
+      display: flex;
+      align-items: stretch;
+      justify-content: safe center;
+      gap: 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 2px 4px 4px;
+      touch-action: pan-x;
+    }
+    .m-eq-fader-rack::-webkit-scrollbar { display: none; }
+    .m-eq-col {
+      flex: 0 0 auto;
+      width: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .m-eq-val {
+      font-family: ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #f1f5f9;
+      min-height: 15px;
+      line-height: 15px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .m-eq-val.pos { color: #86efac; }
+    .m-eq-val.neg { color: #fca5a5; }
+    .m-eq-track-hit {
+      position: relative;
+      width: 44px;
+      height: 148px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      cursor: ns-resize;
+    }
+    .m-eq-slot {
+      position: relative;
+      width: 7px;
+      height: 132px;
+      border-radius: 999px;
+      background: #05070b;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.92);
+    }
+    .m-eq-ticks {
+      position: absolute;
+      inset: 8px 6px;
+      pointer-events: none;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.22) 0px,
+        rgba(255, 255, 255, 0.22) 1px,
+        transparent 1px,
+        transparent 16px
+      );
+      mask-image: linear-gradient(90deg, #000 0, #000 7px, transparent 7px, transparent calc(100% - 7px), #000 calc(100% - 7px));
+      -webkit-mask-image: linear-gradient(90deg, #000 0, #000 7px, transparent 7px, transparent calc(100% - 7px), #000 calc(100% - 7px));
+    }
+    .m-eq-zero-line {
+      position: absolute;
+      left: 4px; right: 4px;
+      height: 1.5px;
+      background: rgba(255, 255, 255, 0.44);
+      pointer-events: none;
+    }
+    .m-eq-fill {
+      position: absolute;
+      left: 1px; right: 1px;
+      border-radius: 999px;
+      background: var(--eq-acc, #e3a857);
+      box-shadow: 0 0 8px var(--eq-acc, #e3a857);
+      pointer-events: none;
+    }
+    .m-eq-cap {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 18px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #4b5563 0%, #1f2937 46%, #111827 54%, #374151 100%);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+      transition: box-shadow 120ms ease;
+    }
+    .m-eq-cap::after {
+      content: "";
+      position: absolute;
+      left: 5px; right: 5px; top: 50%;
+      height: 2px; transform: translateY(-50%);
+      border-radius: 2px;
+      background: var(--eq-acc, #f59e0b);
+      box-shadow: 0 0 6px var(--eq-acc, #f59e0b);
+    }
+    .m-eq-col.dragging .m-eq-cap {
+      border-color: var(--eq-acc, #f59e0b);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28), 0 4px 12px rgba(0, 0, 0, 0.85);
+    }
+    .m-eq-lbl {
+      font-family: ui-monospace, monospace;
+      font-size: 9.8px;
+      font-weight: 800;
+      color: #cbd5e1;
+      max-width: 48px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+    .m-eq-hint-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(203, 213, 225, 0.72);
+      padding: 0 4px;
+    }
+    .m-eq-switches-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .m-eq-sw-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .m-eq-sw-btn.on {
+      border-color: var(--eq-acc, #f59e0b);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fff;
+    }
+
+    /* =====================================================================
+       ANDROID TOUCH-FRIENDLY ERGONOMICS & ICON-ONLY AUXILIARY BUTTONS
+       ===================================================================== */
+    .main {
+      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .m-icon-only {
+      width: 40px !important;
+      min-width: 40px !important;
+      height: 40px !important;
+      min-height: 40px !important;
+      padding: 0 !important;
+      flex: 0 0 auto !important;
+      justify-content: center !important;
+      border-radius: 12px !important;
+    }
+    .m-icon-only .m-ico { width: 17px; height: 17px; }
+    .m-lbl-tab { display: none; }
+    .m-tool-btn { min-height: 38px !important; padding: 0 10px !important; }
+    .m-tool-btn.m-tool-ico {
+      width: 38px !important; min-width: 38px !important; padding: 0 !important;
+      justify-content: center !important;
+    }
+    .p-save-mini { width: 42px !important; height: 42px !important; min-width: 42px !important; }
+    .btn-sm { min-height: 38px; }
+    input[type="range"] { height: 28px; }
+    input[type="range"]::-webkit-slider-thumb { width: 24px !important; height: 24px !important; }
+    input[type="range"]::-moz-range-thumb { width: 24px !important; height: 24px !important; }
+
+    /* Scrollable single-line sub-tabs: never wrap "Sin\nconexión" or truncate "Descarg." */
+    .conn-tabs {
+      display: flex !important;
+      grid-template-columns: none !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 5px !important;
+      padding: 4px !important;
+    }
+    .conn-tabs::-webkit-scrollbar { display: none; }
+    .conn-tabs .conn-tab {
+      flex: 1 0 auto !important;
+      white-space: nowrap !important;
+      min-height: 42px !important;
+      padding: 6px 11px !important;
+      font-size: 11.5px !important;
+    }
+
+    /* =====================================================================
+       RESPONSIVE TABLET PRO LAYOUT (>= 768px & >= 960px)
+       Keeps 100% native Android USB-C OTG / BT / Flasher / Vault bridges!
+       ===================================================================== */
+    @media (min-width: 768px) {
+      .m-lbl-tab { display: inline; }
+      .m-tool-btn.m-tool-ico { width: auto !important; padding: 0 12px !important; }
+      .hdr { max-width: 1180px; margin: 0 auto; width: 100%; padding-left: 18px !important; padding-right: 18px !important; }
+      .main {
+        max-width: 1180px;
+        margin: 0 auto;
+        width: 100%;
+        padding-left: 18px !important;
+        padding-right: 18px !important;
+        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+      /* Compact 2-row Preset + Mode + Scenes console header (only when visible!) */
+      #mLivePresetCard:not(.hidden) {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.85fr) !important;
+        gap: 8px 12px !important;
+        align-items: center;
+        padding: 10px 14px !important;
+      }
+      #mLivePresetCard .preset-row { margin: 0 !important; }
+      #mLivePresetCard .scene-mode-bar { margin: 0 !important; }
+      #mLivePresetCard .scenes-row { grid-column: 1 / -1; }
+
+      /* Single-row Deck Controls + Tools toolbar on Tablet */
+      #mKnobDeck {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 14px 12px !important;
+      }
+      #mKnobDeck .deck-head {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center;
+        gap: 8px;
+      }
+      #mKnobDeck .m-studio-tools {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        border-top: none !important;
+      }
+      /* 6 knobs in 1 horizontal studio row on Tablet; full-width bay for EQ Faders */
+      #mKnobsGrid:not(.is-eq-bay) {
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+      }
+      #mKnobsGrid.is-eq-bay {
+        display: block !important;
+        grid-template-columns: 1fr !important;
+        width: 100% !important;
+      }
+      #mKnobsGrid:not(.is-eq-bay)[data-kcount="1"] { grid-template-columns: minmax(110px, 160px) !important; justify-content: center; }
+      #mKnobsGrid:not(.is-eq-bay)[data-kcount="2"] { grid-template-columns: repeat(2, minmax(110px, 160px)) !important; justify-content: center; }
+      #mKnobsGrid:not(.is-eq-bay)[data-kcount="3"] { grid-template-columns: repeat(3, minmax(110px, 165px)) !important; justify-content: center; }
+      #mKnobsGrid:not(.is-eq-bay)[data-kcount="4"] { grid-template-columns: repeat(4, minmax(110px, 165px)) !important; justify-content: center; }
+      #mKnobsGrid:not(.is-eq-bay)[data-kcount="5"] { grid-template-columns: repeat(5, minmax(108px, 155px)) !important; justify-content: center; }
+
+      /* Taller, spacious EQ faders on Tablet */
+      .m-eq-col { width: 54px; }
+      .m-eq-track-hit { height: 168px; width: 48px; }
+      .m-eq-slot { height: 152px; }
+
+      /* Compact chassis foot padding so chain + full pedalboard fit on 1 screen at 1024x768 */
+      .m-pro-chassis { padding: 10px 14px 10px !important; gap: 8px !important; }
+      .m-pro-grille { padding: 8px 12px !important; }
+      .m-pro-footswitch { padding: 5px 14px !important; }
+
+      /* 2-column card layouts on secondary pages for Tablets */
+      #gsub-io.active,
+      #gsub-live.active,
+      #gsub-sys.active,
+      #gsub-drum.active,
+      #osub-lib.active,
+      #tsub-amps.active,
+      #tsub-cabs.active {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: start;
+      }
+      #gsub-live .m-midi-warn,
+      #gsub-sys #mFsCombosWrap,
+      #mDrumLiveCard {
+        grid-column: 1 / -1;
+      }
+      #pg-updates.active {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+      #pg-updates .card { margin-top: 0 !important; }
+
+      /* Floating centered pill bottom dock on Tablet */
+      .bnav {
+        max-width: 560px !important;
+        left: 50% !important;
+        right: auto !important;
+        width: calc(100% - 36px) !important;
+        transform: translateX(-50%) !important;
+        bottom: 12px !important;
+        border-radius: 22px !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+      }
+    }
+
+    @media (min-width: 960px) {
+      /* On wide tablets all 11 pedals fit across the straight line: center track & hide redundant minimap */
+      .chain-line-track { justify-content: center; }
+      #mChainMinimap { display: none !important; }
+    }
   </style>
 </head>
 <body data-theme="glyph-dark">
@@ -4517,10 +4857,10 @@
                 </div>
               </div>
               <button type="button" class="m-tool-btn" id="mBtnABToggle" title="Comparar versión A / B">A/B · A</button>
-              <button type="button" class="m-tool-btn" id="mBtnABCopy" title="Copiar actual al otro banco">A→B</button>
+              <button type="button" class="m-tool-btn m-tool-ico" id="mBtnABCopy" title="Copiar versión A↔B" aria-label="Copiar A a B"><svg class="m-ico" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span class="m-lbl-tab">A→B</span></button>
             </div>
             <div class="m-tools-grp">
-              <button type="button" class="m-tool-btn" id="mBtnBankMixer" title="Nivelador de volumen A/B/C/D del banco"><svg class="m-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Niveles</button>
+              <button type="button" class="m-tool-btn m-tool-ico" id="mBtnBankMixer" title="Nivelador de volumen A/B/C/D del banco" aria-label="Niveles del banco"><svg class="m-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg><span class="m-lbl-tab">Niveles</span></button>
               <button type="button" class="m-tool-btn gig-btn" id="mBtnGigView" title="Modo Escenario a pantalla completa"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Escenario</button>
             </div>
           </div>
@@ -4724,17 +5064,17 @@
         <!-- SUBTAB 1: MIS AMPS CARGADOS (NAM A2 LITE 01-32 + BIBLIOTECA LOCAL .NAM/.CLO) -->
         <div class="conn-pane active" id="tsub-amps">
           <div class="card" id="mNam32Card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow">MIS AMPLIS NAM EN GP-200 (01–32)</span>
                 <div class="hint" id="mNamSlotsHint">Consultando slots NAM cargados en la pedalera...</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnNamRefresh">↻ Leer</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamRefresh" title="Releer slots NAM" aria-label="Releer slots NAM"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnNamUploadFile" style="flex:1;">⬆ Subir .nam</button>
-              <button type="button" class="btn btn-sm" id="mBtnNamShareMulti" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+            <div class="row" style="gap:6px;flex-wrap:nowrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnNamUploadFile" style="flex:1.2;">⬆ Subir .nam</button>
               <button type="button" class="btn btn-sm" id="mBtnNamBackupAll" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg> Backup .zip</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamShareMulti" title="Compartir NAMs" aria-label="Compartir NAMs"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
               <input type="file" id="mNamFileInput" accept=".nam,.json" class="hidden">
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
@@ -4762,16 +5102,16 @@
         <!-- SUBTAB 2: MIS CABINAS CARGADAS (USER IR 01-20 + BIBLIOTECA LOCAL .WAV) -->
         <div class="conn-pane" id="tsub-cabs">
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow">MIS CABINAS USER IR EN GP-200 (01–20)</span>
                 <div class="hint" id="mIrSlotsHint">Consultando cabinas IR cargadas en la pedalera...</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnIrRefresh">↻ Leer</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnIrRefresh" title="Releer cabinas IR" aria-label="Releer cabinas IR"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <div class="row" style="gap:6px;flex-wrap:nowrap;">
               <button type="button" class="btn btn-primary btn-sm" id="mBtnIrUploadFile" style="flex:1;">⬆ Subir IR (.wav)</button>
-              <button type="button" class="btn btn-sm" id="mBtnIrShareMulti" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir IRs</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnIrShareMulti" title="Compartir IRs" aria-label="Compartir IRs"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
               <input type="file" id="mIrFileInput" accept=".wav,.ir,audio/wav" class="hidden">
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
@@ -4799,12 +5139,12 @@
         <!-- SUBTAB 3: TONE3000 BROWSER -->
         <div class="conn-pane" id="tsub-t3k">
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow">TONE3000 · CAPTURAS NAM A2 LITE &amp; IRs</span>
                 <div class="hint" id="mT3kStatus">Buscá amplis, pedales y cabinas compatibles con tu GP-200.</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnT3kWeb"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg> Web</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnT3kWeb" title="Abrir TONE3000 en navegador" aria-label="Abrir web TONE3000"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></button>
             </div>
             <div class="row">
               <input type="text" id="mT3kQuery" placeholder="Ej: JCM800, Matchless, 5150, Twin..." style="flex:1;">
@@ -4939,9 +5279,9 @@
           </div>
 
           <div class="card" id="mHwIoCard" style="display:flex;flex-direction:column;gap:9px;">
-            <div class="row" style="justify-content:space-between;">
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
               <span class="eyebrow">ENTRADA (IN), SALIDA (OUT) &amp; PANTALLA</span>
-              <button type="button" class="btn btn-sm" id="mBtnReloadGlobal">↻ Releer</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnReloadGlobal" title="Releer ajustes globales" aria-label="Releer ajustes"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <div class="slider-item">
               <div class="slider-top"><span>Master Volume (Global)</span><span class="slider-val" id="mMasterVolV">50%</span></div>
@@ -5127,9 +5467,9 @@
         <div class="conn-pane" id="gsub-sys">
           <!-- CARD 1: FOOTSWITCHES FS 1 - FS 8 & COMBOS -->
           <div class="card" style="display:flex;flex-direction:column;gap:9px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
               <span class="eyebrow">FOOTSWITCHES (FS 1 – FS 8) &amp; MODOS</span>
-              <button type="button" class="btn btn-sm" id="mBtnReloadSys">↻ Releer</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnReloadSys" title="Releer footswitches y sistema" aria-label="Releer sistema"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <div class="m-fs-pills" id="mFsModePills">
               <button type="button" class="m-fs-pill" data-mfsmode="0">Patch</button>
@@ -5340,7 +5680,7 @@
           <button type="button" class="conn-tab active" data-osub="lib"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Offline</span></button>
           <button type="button" class="conn-tab" data-osub="org"><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg><span>Bancos</span></button>
           <button type="button" class="conn-tab" data-osub="cloud"><svg class="m-ico" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span>Nube</span></button>
-          <button type="button" class="conn-tab" data-osub="cloud-dl"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span>Descarg.</span></button>
+          <button type="button" class="conn-tab" data-osub="cloud-dl"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span>Descargados</span></button>
           <button type="button" class="conn-tab" data-osub="backups"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg><span>Backups</span></button>
         </div>
 
@@ -5358,10 +5698,10 @@
               </div>
               <span class="badge-sync synced" id="mVaultBadge" style="flex-shrink:0;">Vacía</span>
             </div>
-            <div class="row" style="gap:7px;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1.35;height:38px;">↻ Sincronizar GP-200</button>
-              <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:38px;">✕ Cancelar</button>
-              <button type="button" class="btn btn-sm" id="mBtnVaultShare" style="flex:0.85;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+            <div class="row" style="gap:7px;flex-wrap:nowrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1;height:40px;">↻ Sincronizar GP-200</button>
+              <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:40px;">✕ Cancelar</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnVaultShare" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
             <div id="mVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
               <div style="height:7px;border-radius:999px;background:var(--bg);border:1px solid var(--s2);overflow:hidden;">
@@ -5388,10 +5728,10 @@
               </div>
               <span class="badge-sync pending" id="mPendingCountBadge" style="flex-shrink:0;">0 pendientes</span>
             </div>
-            <div class="row" style="gap:6px;">
-              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1.1;height:38px;">＋ Nuevo</button>
-              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:1;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
-              <button class="btn btn-sm" id="mBtnOffShareMulti" style="flex:1;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
+            <div class="row" style="gap:6px;flex-wrap:nowrap;">
+              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1.1;height:40px;">＋ Nuevo</button>
+              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:1;height:40px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+              <button class="btn btn-sm m-icon-only" id="mBtnOffShareMulti" title="Compartir presets offline" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
             <button class="btn btn-ok btn-sm" id="mBtnSyncAllPc" style="width:100%;height:36px;">⬆ Sincronizar pendientes con tu PC (.prst)</button>
             <input type="text" id="mOffSearchInput" class="hidden" placeholder="Buscar en mis presets offline...">
@@ -5412,8 +5752,8 @@
                 </div>
               </div>
               <div class="row" style="gap:5px;flex-shrink:0;">
-                <button type="button" class="btn btn-sm" id="mBtnOrgShareMulti" title="Compartir presets o bancos" style="height:34px;padding:0 10px;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
-                <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);height:34px;flex-shrink:0;">↶</button>
+                <button type="button" class="btn btn-sm m-icon-only" id="mBtnOrgShareMulti" title="Compartir presets o bancos" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+                <button type="button" class="btn btn-sm hidden" id="mBtnOrgUndo" style="border-color:var(--amber);color:var(--amber);height:40px;flex-shrink:0;">↶</button>
               </div>
             </div>
             <div class="m-org-modes" id="mOrgModeBar">
@@ -8327,10 +8667,43 @@
           };
 
           const preventTouchScroll = (ev) => { if (active) ev.preventDefault(); };
+          let dragAutoScrollRaf = 0;
+          let lastDragCx = startX;
+          let lastDragCy = startY;
+
+          const refreshBlocksSnap = () => {
+            blocksSnap = Array.from(document.querySelectorAll("#mChainR1 .mblock")).map((el) => {
+              const r = el.getBoundingClientRect();
+              return { el, pos: Number(el.dataset.chainPos), cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+            });
+          };
+
+          const runAutoScroll = () => {
+            dragAutoScrollRaf = 0;
+            if (!active || isDualActive) return;
+            const sb = $("mChainSBoard");
+            if (!sb) return;
+            const rect = sb.getBoundingClientRect();
+            const edge = 46;
+            let delta = 0;
+            if (lastDragCx < rect.left + edge) delta = -Math.max(4, Math.round((rect.left + edge - lastDragCx) * 0.35));
+            else if (lastDragCx > rect.right - edge) delta = Math.max(4, Math.round((lastDragCx - (rect.right - edge)) * 0.35));
+            if (delta !== 0) {
+              const before = sb.scrollLeft;
+              sb.scrollLeft += delta;
+              if (sb.scrollLeft !== before) {
+                refreshBlocksSnap();
+                updateTarget(lastDragCx, lastDragCy);
+              }
+            }
+            dragAutoScrollRaf = requestAnimationFrame(runAutoScroll);
+          };
 
           const startDrag = (cx, cy) => {
             if (active) return;
             active = true;
+            lastDragCx = cx;
+            lastDragCy = cy;
             haptic();
             if (isDualActive) {
               lanesSnap = Array.from(document.querySelectorAll("#mChainDualBoard .mdc-lane")).map((el) => ({
@@ -8343,10 +8716,8 @@
                 }),
               }));
             } else {
-              blocksSnap = Array.from(document.querySelectorAll("#pg-studio .mblock")).map((el) => {
-                const r = el.getBoundingClientRect();
-                return { el, pos: Number(el.dataset.chainPos), cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
-              });
+              refreshBlocksSnap();
+              if (!dragAutoScrollRaf) dragAutoScrollRaf = requestAnimationFrame(runAutoScroll);
             }
 
             card.style.setProperty("--dc", accentCol);
@@ -8380,12 +8751,15 @@
               }
             }
             ev.preventDefault();
+            lastDragCx = ev.clientX;
+            lastDragCy = ev.clientY;
             updateGhost(ev.clientX, ev.clientY);
             updateTarget(ev.clientX, ev.clientY);
           };
 
           const cleanup = () => {
             clearTimeout(holdTimer);
+            if (dragAutoScrollRaf) { cancelAnimationFrame(dragAutoScrollRaf); dragAutoScrollRaf = 0; }
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onCancel);
@@ -8607,7 +8981,7 @@
         dcBoard.appendChild(buildLane(3, "POST → OUT", postItems, en));
       } else {
         if (sBoard) sBoard.classList.remove("hidden");
-        if (dcBoard) dcBoard.classList.add("hidden");
+        if (dcBoard) { dcBoard.classList.add("hidden"); dcBoard.innerHTML = ""; }
         const mm = $("mChainMinimap");
         if (mm) {
           mm.classList.remove("hidden");
@@ -8638,7 +9012,10 @@
                 haptic();
                 if (M.selMod === modIdx) {
                   const blk = r1?.querySelector(`.mblock[data-mod-idx="${modIdx}"]`);
-                  try { blk?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+                  if (blk && sBoard) {
+                    const left = Math.max(0, blk.offsetLeft - (sBoard.clientWidth - blk.offsetWidth) / 2);
+                    sBoard.scrollTo({ left, behavior: "smooth" });
+                  }
                 } else {
                   M.selMod = modIdx;
                   M.armedKnobKey = null;
@@ -8650,9 +9027,14 @@
             }
           }
         });
-        if (selEl && sBoard && typeof selEl.scrollIntoView === "function") {
+        const centerSig = `${M.selMod}:${chainArr.join(",")}`;
+        if (selEl && sBoard && window._lastChainCenterSig !== centerSig) {
+          window._lastChainCenterSig = centerSig;
           requestAnimationFrame(() => {
-            try { selEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+            try {
+              const left = Math.max(0, selEl.offsetLeft - (sBoard.clientWidth - selEl.offsetWidth) / 2);
+              sBoard.scrollTo({ left, behavior: "smooth" });
+            } catch (_) {}
           });
         }
       }
@@ -8713,10 +9095,19 @@
     }
 
     function mobileKnobsPerPage() {
-      if (window.innerWidth >= 780) return 6;
+      if (window.innerWidth >= 768) return 6;
       if (window.innerWidth >= 560) return 4;
       return 3;
     }
+
+    let _lastViewportBucket = mobileKnobsPerPage();
+    window.addEventListener("resize", () => {
+      const nextBucket = mobileKnobsPerPage();
+      if (nextBucket !== _lastViewportBucket) {
+        _lastViewportBucket = nextBucket;
+        try { renderKnobDeck(); } catch (_) {}
+      }
+    });
 
     function setArmedKnob(key) {
       M.armedKnobKey = key;
@@ -8807,6 +9198,7 @@
         oldCh.remove();
       }
       if (!ef.paramDefs?.length) {
+        pager.classList.add("hidden");
         $("mBtnKnobPrev").disabled = true;
         $("mBtnKnobNext").disabled = true;
         $("mKnobsPageInfo").textContent = "PÁG 1/1";
@@ -8817,6 +9209,169 @@
         return;
       }
 
+      // IMMERSIVE VERTICAL GRAPHIC EQ FADERS FOR ALL EQ BLOCKS
+      const eqSpec = window.PedalArt?.resolveSpec ? (window.PedalArt.resolveSpec(ef) || {}) : {};
+      const isEqBlock = eqSpec.kind === "eq" || Number(ef.family) === 6;
+      const eqNumDefs = isEqBlock ? ef.paramDefs.filter((d) => !(d.menus && d.menus.length) && d.kind !== "Switch" && Number(d.max) > Number(d.min)) : [];
+      if (isEqBlock && eqNumDefs.length >= 2) {
+        pager.classList.add("hidden");
+        grid.innerHTML = "";
+        grid.dataset.kcount = "0";
+        const eqAccent = eqSpec.accent || eqSpec.badgeCol || skinGlow || "#e3a857";
+        const bay = document.createElement("div");
+        bay.className = "m-eq-bay";
+        bay.style.setProperty("--eq-acc", eqAccent);
+
+        const rack = document.createElement("div");
+        rack.className = "m-eq-fader-rack";
+
+        eqNumDefs.forEach((pd) => {
+          const min = Number(pd.min), max = Number(pd.max);
+          const step = pd.step > 0 ? pd.step : (max - min <= 10 ? 0.1 : 1);
+          const dec = step < 1 ? 1 : 0;
+          const isBipolar = min < 0 && max > 0;
+          const zeroNorm = isBipolar ? (0 - min) / (max - min) : 0;
+          const clampVal = (v) => Math.max(min, Math.min(max, Number((Math.round(v / step) * step).toFixed(3))));
+          let curVal = clampVal(Number(ef.parameters[pd.slot] ?? pd.default ?? 0));
+          const toNorm = (v) => (max > min ? Math.max(0, Math.min(1, (v - min) / (max - min))) : 0);
+          const fmtVal = (v) => {
+            const sign = isBipolar && v > 0.001 ? "+" : "";
+            return `${sign}${v.toFixed(dec)}`;
+          };
+
+          const col = document.createElement("div");
+          col.className = "m-eq-col";
+          col.innerHTML = `
+            <div class="m-eq-val"></div>
+            <div class="m-eq-track-hit" title="${esc(pd.name)} (doble toque = centro)">
+              <div class="m-eq-ticks"></div>
+              ${isBipolar ? `<div class="m-eq-zero-line" style="top:${((1 - zeroNorm) * 100).toFixed(1)}%"></div>` : ""}
+              <div class="m-eq-slot"><div class="m-eq-fill"></div></div>
+              <div class="m-eq-cap"></div>
+            </div>
+            <div class="m-eq-lbl" title="${esc(pd.name)}">${esc(pd.name)}</div>
+          `;
+          const valEl = col.querySelector(".m-eq-val");
+          const hitEl = col.querySelector(".m-eq-track-hit");
+          const slotEl = col.querySelector(".m-eq-slot");
+          const fillEl = col.querySelector(".m-eq-fill");
+          const capEl = col.querySelector(".m-eq-cap");
+
+          const paintFader = (v) => {
+            const n = toNorm(v);
+            const pctFromTop = (1 - n) * 100;
+            valEl.textContent = fmtVal(v);
+            valEl.classList.toggle("pos", isBipolar && v > 0.05);
+            valEl.classList.toggle("neg", isBipolar && v < -0.05);
+            capEl.style.top = `${8 + (1 - n) * (hitEl.clientHeight ? hitEl.clientHeight - 16 : 132)}px`;
+            if (isBipolar) {
+              const zTop = (1 - zeroNorm) * 100;
+              const topP = Math.min(pctFromTop, zTop);
+              const botP = Math.max(pctFromTop, zTop);
+              fillEl.style.top = `${topP.toFixed(1)}%`;
+              fillEl.style.height = `${Math.max(0, botP - topP).toFixed(1)}%`;
+            } else {
+              fillEl.style.top = `${pctFromTop.toFixed(1)}%`;
+              fillEl.style.height = `${Math.max(0, 100 - pctFromTop).toFixed(1)}%`;
+            }
+          };
+          paintFader(curVal);
+          requestAnimationFrame(() => paintFader(curVal));
+
+          const applyFader = (nv, immediate) => {
+            curVal = clampVal(nv);
+            ef.parameters[pd.slot] = curVal;
+            paintFader(curVal);
+            const eqCurve = $("mKnobDeck")?.querySelector(".m-eq-curve");
+            if (eqCurve) eqCurve.outerHTML = buildMobileEqCurveSvg(ef, eqAccent);
+            commitParam(ef.module, pd.slot, curVal, immediate);
+          };
+
+          let activePtr = null;
+          let lastTapTs = 0;
+          const valFromClientY = (clientY) => {
+            const r = slotEl.getBoundingClientRect();
+            const frac = r.height > 0 ? 1 - Math.max(0, Math.min(1, (clientY - r.top) / r.height)) : 0.5;
+            return min + frac * (max - min);
+          };
+
+          hitEl.addEventListener("pointerdown", (ev) => {
+            ev.stopPropagation();
+            const now = Date.now();
+            if (now - lastTapTs < 320) {
+              lastTapTs = 0;
+              haptic();
+              applyFader(Number(pd.default ?? (isBipolar ? 0 : min)), true);
+              return;
+            }
+            lastTapTs = now;
+            activePtr = ev.pointerId;
+            col.classList.add("dragging");
+            try { hitEl.setPointerCapture(ev.pointerId); } catch (_) {}
+            haptic();
+            applyFader(valFromClientY(ev.clientY), false);
+          });
+          hitEl.addEventListener("pointermove", (ev) => {
+            if (activePtr !== ev.pointerId) return;
+            ev.preventDefault();
+            applyFader(valFromClientY(ev.clientY), false);
+          });
+          const endFader = (ev) => {
+            if (activePtr !== ev.pointerId) return;
+            activePtr = null;
+            col.classList.remove("dragging");
+            try { hitEl.releasePointerCapture(ev.pointerId); } catch (_) {}
+            applyFader(curVal, true);
+          };
+          hitEl.addEventListener("pointerup", endFader);
+          hitEl.addEventListener("pointercancel", endFader);
+          rack.appendChild(col);
+        });
+
+        bay.appendChild(rack);
+
+        // Render any discrete switches/menus on this EQ block cleanly below the faders
+        const eqMenuDefs = ef.paramDefs.filter((d) => (d.menus && d.menus.length) || d.kind === "Switch");
+        if (eqMenuDefs.length) {
+          const swRow = document.createElement("div");
+          swRow.className = "m-eq-switches-row";
+          eqMenuDefs.forEach((pd) => {
+            const opts = pd.menus?.length ? pd.menus : [{ name: "OFF", value: 0 }, { name: "ON", value: 1 }];
+            const curM = Math.round(Number(ef.parameters[pd.slot] ?? pd.default ?? 0));
+            const curOpt = opts.find((o) => Math.round(Number(o.value)) === curM) || opts[0];
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "m-eq-sw-btn" + (opts.length === 2 && Number(curOpt.value) === Number(opts[1].value) ? " on" : "");
+            btn.textContent = `${pd.name}: ${curOpt.name}`;
+            btn.addEventListener("click", () => {
+              haptic();
+              const idx = Math.max(0, opts.findIndex((o) => Math.round(Number(o.value)) === Math.round(Number(ef.parameters[pd.slot] ?? pd.default ?? 0))));
+              const nextOpt = opts[(idx + 1) % opts.length];
+              ef.parameters[pd.slot] = Number(nextOpt.value);
+              btn.textContent = `${pd.name}: ${nextOpt.name}`;
+              btn.classList.toggle("on", opts.length === 2 && Number(nextOpt.value) === Number(opts[1].value));
+              commitParam(ef.module, pd.slot, Number(nextOpt.value), true);
+            });
+            swRow.appendChild(btn);
+          });
+          bay.appendChild(swRow);
+        }
+
+        const hintBar = document.createElement("div");
+        hintBar.className = "m-eq-hint-bar";
+        hintBar.innerHTML = `<span>${eqNumDefs.length} bandas · deslizá vertical</span><span>Doble toque = centro</span>`;
+        bay.appendChild(hintBar);
+
+        grid.appendChild(bay);
+        grid.classList.add("is-eq-bay");
+        grid.style.gridTemplateColumns = "1fr";
+        dressMobilePhysicalChassis(ef, skinGlow);
+        if (mainEl) mainEl.scrollTop = savedScroll;
+        return;
+      }
+      grid.classList.remove("is-eq-bay");
+      grid.style.gridTemplateColumns = "";
+
       const perPage = mobileKnobsPerPage();
       const total = ef.paramDefs.length;
       const totalPages = Math.max(1, Math.ceil(total / perPage));
@@ -8825,7 +9380,7 @@
       if (page < 0) page = 0;
       M.knobPageByMod[M.selMod] = page;
 
-      pager.classList.remove("hidden");
+      pager.classList.toggle("hidden", totalPages <= 1);
       $("mBtnKnobPrev").disabled = page <= 0;
       $("mBtnKnobNext").disabled = page >= totalPages - 1;
       $("mKnobsPageInfo").textContent = `PÁG ${page + 1}/${totalPages}`;
@@ -8859,7 +9414,7 @@
         { name: "1/4T", value: 6 }, { name: "1/8", value: 7 }, { name: "1/8D", value: 8 },
         { name: "1/8T", value: 9 }, { name: "1/16", value: 10 },
       ];
-      const syncSwitchDef = ef.paramDefs.find((d) => String(d.name || "").trim().toLowerCase() === "sync" && d.menus?.length);
+      const syncSwitchDef = ef.paramDefs.find((d) => String(d.name || "").trim().toLowerCase() === "sync" && (d.menus?.length || d.kind === "Switch"));
       const isSyncParamActive = (pd) => {
         const sSlot = pd.syncSlot != null
           ? Number(pd.syncSlot)
@@ -8872,14 +9427,16 @@
       const slice = ef.paramDefs.slice(page * perPage, (page + 1) * perPage);
       grid.dataset.kcount = String(slice.length);
       slice.forEach((pd) => {
-        const cur = Number(ef.parameters[pd.slot] ?? pd.default);
-        const syncedNow = !pd.menus?.length && isSyncParamActive(pd);
-        const effMenus = syncedNow ? SYNC_DIV_MENUS : (pd.menus || []);
+        const curRaw = Number(ef.parameters[pd.slot] ?? pd.default);
+        const rawMenus = (pd.menus && pd.menus.length)
+          ? pd.menus
+          : (pd.kind === "Switch" ? [{ name: "OFF", value: 0 }, { name: "ON", value: 1 }] : []);
+        const syncedNow = !rawMenus.length && isSyncParamActive(pd);
+        const effMenus = syncedNow ? SYNC_DIV_MENUS : rawMenus;
         if (effMenus.length) {
           const isToggle = !syncedNow && effMenus.length === 2;
-          const activeOpt = effMenus.find((m) => Math.round(Number(m.value)) === Math.round(cur))
-            || effMenus[Math.max(0, Math.min(effMenus.length - 1, Math.round(cur)))]
-            || effMenus[0];
+          const activeOpt = effMenus.find((m) => Math.round(Number(m.value)) === Math.round(curRaw))
+            || (syncedNow ? effMenus[4] : effMenus[0]);
           const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(effMenus[1].value);
 
           const box = document.createElement("div");
@@ -8898,7 +9455,7 @@
           s.innerHTML = effMenus.map((m) => `<option value="${m.value}">${esc(m.name)}</option>`).join("");
           s.value = String(activeOpt ? activeOpt.value : effMenus[0].value);
           const syncMenuTile = (nv) => {
-            const opt = effMenus.find((m) => Math.round(Number(m.value)) === Math.round(nv)) || effMenus[0];
+            const opt = effMenus.find((m) => Math.round(Number(m.value)) === Math.round(nv)) || (syncedNow ? effMenus[4] : effMenus[0]);
             const onNow = isToggle && opt && Number(opt.value) === Number(effMenus[1].value);
             box.classList.toggle("is-on", onNow);
             box.querySelector(".kcell-val").textContent = opt?.name || "—";
@@ -8912,16 +9469,24 @@
             ef.parameters[pd.slot] = nv;
             syncMenuTile(nv);
             commitParam(ef.module, pd.slot, nv, true);
-            // If user toggled Sync ON/OFF, immediately switch linked Time/Rate control between 1/1..1/16 and ms/Hz!
-            if (String(pd.name || "").trim().toLowerCase() === "sync") {
+            // If user toggled a Sync switch ON/OFF, normalize linked Time/Rate slot & send to hardware
+            const drivesSync = ef.paramDefs.some((other) => other.syncSlot != null && Number(other.syncSlot) === Number(pd.slot))
+              || String(pd.name || "").trim().toLowerCase() === "sync";
+            if (drivesSync) {
               ef.paramDefs.forEach((other) => {
                 const linked = (other.syncSlot != null && Number(other.syncSlot) === Number(pd.slot))
-                  || ((String(other.name || "").trim().toLowerCase() === "time" || String(other.name || "").trim().toLowerCase() === "rate") && !other.menus?.length);
+                  || ((String(other.name || "").trim().toLowerCase() === "time" || String(other.name || "").trim().toLowerCase() === "rate") && !other.menus?.length && other.kind !== "Switch");
                 if (!linked) return;
                 if (nv >= 0.5) {
-                  if (Number(ef.parameters[other.slot] ?? 0) > 10) ef.parameters[other.slot] = 4; // default 1/4
+                  const ov = Number(ef.parameters[other.slot] ?? 0);
+                  if (ov > 10 || ov < 0) {
+                    ef.parameters[other.slot] = 4; // default 1/4
+                    commitParam(ef.module, other.slot, 4, true);
+                  }
                 } else if (Number(ef.parameters[other.slot] ?? 0) <= 10 && Number(other.min) >= 20) {
-                  ef.parameters[other.slot] = Number(other.default || 500);
+                  const defV = Number(other.default || 500);
+                  ef.parameters[other.slot] = defV;
+                  commitParam(ef.module, other.slot, defV, true);
                 }
               });
               renderKnobDeck();
@@ -8942,6 +9507,7 @@
         }
 
         const min = Number(pd.min), max = Number(pd.max);
+        const cur = Math.max(min, Math.min(max, Number.isFinite(curRaw) ? curRaw : Number(pd.default ?? min)));
         const step = pd.step > 0 ? pd.step : (max - min <= 10 ? 0.1 : 1);
         const dec = step < 1 ? 1 : 0;
         const toNorm = (v) => (max > min ? (v - min) / (max - min) : 0);
@@ -9068,21 +9634,23 @@
     }
 
     function buildMobileEqCurveSvg(ef, accent) {
-      const defs = (ef.paramDefs || []).filter((d) => !(d.menus && d.menus.length) && d.max > d.min);
+      const defs = (ef.paramDefs || []).filter((d) => !(d.menus && d.menus.length) && d.kind !== "Switch" && d.max > d.min);
       if (defs.length < 2) return "";
-      const w = 320, h = 44;
+      const w = 320, h = 50;
       const pts = defs.map((d, i) => {
-        const x = 12 + (i / (defs.length - 1)) * (w - 24);
+        const x = 16 + (i / (defs.length - 1)) * (w - 32);
         const v = Number(ef.parameters?.[d.slot] ?? d.default ?? 0);
         const norm = Math.max(0, Math.min(1, (v - d.min) / (d.max - d.min)));
-        return [x, h - 7 - norm * (h - 14)];
+        return [x, h - 8 - norm * (h - 16)];
       });
       const pathD = pts.map(([x, y], i) => {
         if (i === 0) return `M ${x.toFixed(1)} ${y.toFixed(1)}`;
         const [px, py] = pts[i - 1], cx = ((px + x) / 2).toFixed(1);
         return `C ${cx} ${py.toFixed(1)}, ${cx} ${y.toFixed(1)}, ${x.toFixed(1)} ${y.toFixed(1)}`;
       }).join(" ");
-      return `<div class="m-eq-curve"><svg viewBox="0 0 ${w} ${h}" style="width:100%;height:40px;display:block;" aria-hidden="true"><line x1="8" y1="${h / 2}" x2="${w - 8}" y2="${h / 2}" stroke="rgba(255,255,255,0.15)" stroke-dasharray="3 3"/><path d="${pathD}" fill="none" stroke="${accent}" stroke-width="2.6" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${accent})"/></svg></div>`;
+      const areaD = `${pathD} L ${pts[pts.length - 1][0].toFixed(1)} ${(h / 2).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(h / 2).toFixed(1)} Z`;
+      const dots = pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.7" fill="${accent}" stroke="#090d16" stroke-width="1"/>`).join("");
+      return `<div class="m-eq-curve"><svg viewBox="0 0 ${w} ${h}" style="width:100%;height:46px;display:block;" aria-hidden="true"><line x1="8" y1="${h / 2}" x2="${w - 8}" y2="${h / 2}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 3"/><path d="${areaD}" fill="${accent}" fill-opacity="0.16"/><path d="${pathD}" fill="none" stroke="${accent}" stroke-width="2.6" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${accent})"/>${dots}</svg></div>`;
     }
 
     function dressMobilePhysicalChassis(ef, skinGlow) {
@@ -12433,6 +13001,8 @@
       }
       if ($("mBtnFwStart")) $("mBtnFwStart").disabled = !!st.running;
       if ($("mBtnFwProbe")) $("mBtnFwProbe").disabled = !!st.running;
+      if ($("mBtnFwPickBin")) $("mBtnFwPickBin").disabled = !!st.running;
+      document.querySelectorAll("#mFwSrcGrid .mfw-src-card").forEach((c) => { c.disabled = !!st.running; });
       if ($("mBtnFwEnterBoot")) {
         $("mBtnFwEnterBoot").disabled = !!st.running || !!usb.bootloaderReady;
         $("mBtnFwEnterBoot").textContent = usb.bootloaderReady ? "✓ En Modo Update" : "Entrar a Modo Update";
@@ -12445,6 +13015,26 @@
       }
     };
 
+    window.__onIncomingFirmwareBin = function (payload) {
+      try {
+        const info = typeof payload === "string" ? JSON.parse(payload) : (payload || {});
+        // Navigate straight to Global -> FW and select Local .bin
+        document.querySelector('.bnav button[data-pg="io"]')?.click();
+        document.querySelector('#mGlobalSubTabs button[data-gsub="fw"]')?.click();
+        const localCard = document.querySelector('#mFwSrcGrid .mfw-src-card[data-mfwsrc="local"]');
+        if (localCard) localCard.click();
+        _mFwStagedOk = true;
+        if ($("mFwLocalInfo") && info.filename) {
+          $("mFwLocalInfo").textContent = `✓ ${info.filename} (${info.version || "FRMW"} · ${(Number(info.size || 0) / 1048576).toFixed(2)} MB)`;
+        }
+        toast(`✓ Firmware listo para instalar: ${info.filename || "imagen .bin"}`);
+        void refreshMobileFwStatus();
+      } catch (e) {
+        toast(e?.message || "No se pudo cargar el archivo .bin recibido", true);
+      }
+    };
+
+    let _mFwPollInFlight = false;
     async function refreshMobileFwStatus() {
       if (!hasAndroidFwFlasher()) {
         if ($("mFwUsbPill")) $("mFwUsbPill").textContent = "Solo en APK Android";
@@ -12457,6 +13047,8 @@
         renderMobileFwState(st);
         if (st.running && !_mFwPollTimer) {
           _mFwPollTimer = setInterval(async () => {
+            if (_mFwPollInFlight) return;
+            _mFwPollInFlight = true;
             try {
               const cur = await fwFlasherCall("status", {}, 8000);
               renderMobileFwState(cur);
@@ -12466,7 +13058,10 @@
                 if (cur.completed) toast("¡Firmware GP-200 actualizado con éxito!");
                 else if (cur.error) toast(cur.error, true);
               }
-            } catch (_) {}
+            } catch (_) {
+            } finally {
+              _mFwPollInFlight = false;
+            }
           }, 450);
         }
       } catch (e) {
@@ -12476,6 +13071,7 @@
 
     document.querySelectorAll("#mFwSrcGrid .mfw-src-card").forEach((card) => {
       card.addEventListener("click", () => {
+        if (card.disabled) return;
         _mFwSelectedSrc = card.dataset.mfwsrc || "mod";
         document.querySelectorAll("#mFwSrcGrid .mfw-src-card").forEach((c) => c.classList.toggle("active", c === card));
         $("mFwPreserveRow")?.classList.toggle("hidden", _mFwSelectedSrc !== "mod");
@@ -12501,6 +13097,7 @@
         _mFwStagedOk = true;
         renderMobileFwState({ usb: res.usb, battery: res.battery, stagedImage: res.image, running: false });
         toast(`✓ Imagen FRMW válida: ${res.image?.filename || f.name}`);
+        void refreshMobileFwStatus();
       } catch (e) {
         _mFwStagedOk = false;
         if ($("mFwLocalInfo")) $("mFwLocalInfo").textContent = `✕ ${e.message || "Archivo .bin inválido"}`;
@@ -12520,9 +13117,10 @@
         const res = await fwFlasherCall("enter_bootloader", {}, 25000);
         const id = res.identity || {};
         toast(`✓ GP-200 en Modo Update: ${id.product || "GP-200"} · ${id.version || ""} (chunk ${id.chunkBytes || 180}B)`);
-        void refreshMobileFwStatus();
       } catch (e) {
         toast(e.message || "No se pudo entrar a Modo Update automáticamente", true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Entrar a Modo Update"; }
         void refreshMobileFwStatus();
       }
     });
@@ -12555,6 +13153,8 @@
       );
       if (!ok) return;
       haptic();
+      const startBtn = $("mBtnFwStart");
+      if (startBtn) startBtn.disabled = true;
       try {
         const st = _mFwSelectedSrc === "local"
           ? await fwFlasherCall("start_local", {}, 20000)
@@ -12565,6 +13165,7 @@
         renderMobileFwState(st);
         void refreshMobileFwStatus();
       } catch (e) {
+        if (startBtn) startBtn.disabled = false;
         toast(e.message || "No se pudo iniciar la actualización", true);
       }
     });
@@ -15744,14 +16345,16 @@
       const ef = p?.effects?.[M.selMod];
       if (!ef) return;
       if (typeof mPushUndoSnap === "function") mPushUndoSnap();
+      const wireCode = computeWireCode(M.selMod, _mCopiedBlock.family, _mCopiedBlock.ordinal);
       ef.family = _mCopiedBlock.family;
       ef.ordinal = _mCopiedBlock.ordinal;
       ef.enabled = _mCopiedBlock.enabled;
-      ef.code = _mCopiedBlock.code;
+      ef.code = wireCode || _mCopiedBlock.code || 0;
       ef.parameters = [..._mCopiedBlock.parameters];
+      ef.__forceHydrate = true;
       hydrateEffect(ef);
       if (isOffline()) {
-        markOfflineDirty();
+        M.offDirty = true;
         renderAll();
         haptic();
         toast(`Bloque pegado: ${_mCopiedBlock.name}`);
@@ -15768,7 +16371,8 @@
           enabled: ef.enabled,
           parameters: ef.parameters,
         };
-        if (_mCopiedBlock.code) { body.nativeCode = _mCopiedBlock.code; body.code = _mCopiedBlock.code; }
+        if (wireCode) { body.nativeCode = wireCode; body.code = wireCode; }
+        else if (_mCopiedBlock.code) { body.nativeCode = _mCopiedBlock.code; body.code = _mCopiedBlock.code; }
         const upd = await api("/api/effect/paste", { method: "POST", body });
         if (upd && upd.preset) M.dev = upd;
         renderAll();

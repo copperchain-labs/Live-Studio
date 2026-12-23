@@ -62,8 +62,8 @@ def inspect_bin(path: str) -> dict:
             blob = f.read()
         if b"MXE1" in blob or b"NAM1" in blob or b"A2L1" in blob or b"MX42" in blob:
             detected_mod = True
-            if b"GP-PETRUCCI" in blob or b"GP GOJIRA" in blob or b"EQ - FORTIN" in blob:
-                mod_label = "GP Forge Custom Mod (MX42 + 72 efectos GPF1)"
+            if any(sig in blob for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K")):
+                mod_label = "GP Forge Custom Mod (MX42 + 93 efectos GPF1)"
             else:
                 mod_label = "Firmware Mod Goaltoday (MX42/NAM detectado)"
         elif b"GP-Snap" in blob or b"GPAJ" in blob:
@@ -337,6 +337,8 @@ GPFORGE_SITE_URL = "https://fabulous-custard-156fb3.netlify.app"
 
 def find_local_gpforge_bin() -> dict | None:
     """Return metadata for the newest verified local GP Forge .bin in MOD_DIR, if present."""
+    from .flasher import inspect_frmw_image
+
     ensure_dirs()
     candidates = []
     for name in sorted(os.listdir(MOD_DIR)):
@@ -346,14 +348,17 @@ def find_local_gpforge_bin() -> dict | None:
         if not os.path.isfile(p):
             continue
         try:
+            st = os.stat(p)
+            if st.st_size < 1024 * 1024 or st.st_size > 32 * 1024 * 1024:
+                continue
             with open(p, "rb") as f:
                 blob = f.read()
             if not blob.startswith(b"FRMW"):
                 continue
             has_mxe = any(sig in blob for sig in (b"MXE1", b"NAM1", b"MX42"))
-            has_gpf = any(sig in blob for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
+            has_gpf = any(sig in blob for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
             if has_mxe and has_gpf:
-                st = os.stat(p)
+                inspect_frmw_image(blob)
                 candidates.append({
                     "name": name,
                     "path": p,

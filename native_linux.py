@@ -38,8 +38,13 @@ BASE_URL = f"http://127.0.0.1:{PORT}/"
 DATA_DIR = os.path.expanduser("~/.local/share/live-studio/webkit")
 STATE_DIR = os.path.expanduser(os.environ.get("XDG_STATE_HOME", "~/.local/state"))
 WINDOW_STATE_PATH = os.path.join(STATE_DIR, "live-studio", "window_state.json")
-USER_DATA_DIR = os.path.expanduser("~/.local/share/gp200-mod-studio")
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    if PROJECT_DIR not in sys.path:
+        sys.path.insert(0, PROJECT_DIR)
+    from gp200.paths import GP200_ROOT as USER_DATA_DIR
+except Exception:
+    USER_DATA_DIR = os.path.expanduser("~/Documentos/GP200")
 ICON_CANDIDATES = [
     os.path.expanduser("~/.local/share/icons/hicolor/scalable/apps/live-studio.svg"),
     os.path.join(PROJECT_DIR, "web", "icon.svg"),
@@ -405,14 +410,15 @@ class Gp200Window(Gtk.ApplicationWindow):
             downloads_dir = os.path.expanduser("~/Downloads")
         if not os.path.isdir(downloads_dir):
             downloads_dir = os.path.expanduser("~")
-        fname = suggested_filename or "gp200-export.bin"
-        dest = os.path.join(downloads_dir, fname)
+        raw_name = str(suggested_filename or "").replace("\\", "/")
+        fname = os.path.basename(raw_name).strip().lstrip(".") or "gp200-export.bin"
+        dest = os.path.abspath(os.path.join(downloads_dir, fname))
         base, ext = os.path.splitext(dest)
         n = 1
         while os.path.exists(dest):
             dest = f"{base}_{n}{ext}"
             n += 1
-        download.set_destination("file://" + dest)
+        download.set_destination(GLib.filename_to_uri(dest, None))
         download._dest_name = os.path.basename(dest)
         return True
 

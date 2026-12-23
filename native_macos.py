@@ -103,28 +103,55 @@ def _support_dir() -> str:
     return base
 
 
+_WIN_STATE_LOCK = threading.Lock()
+_WIN_STATE: dict | None = None
+
+
 def _load_window_state() -> dict:
-    p = os.path.join(_support_dir(), "window_state.json")
-    try:
-        if os.path.isfile(p):
-            with open(p, "r", encoding="utf-8") as f:
-                d = json.load(f)
-                if isinstance(d, dict):
-                    return d
-    except Exception:
-        pass
-    return {}
+    global _WIN_STATE
+    with _WIN_STATE_LOCK:
+        if _WIN_STATE is not None:
+            return dict(_WIN_STATE)
+        loaded: dict = {}
+        p = os.path.join(_support_dir(), "window_state.json")
+        try:
+            if os.path.isfile(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                    if isinstance(d, dict):
+                        loaded = d
+        except Exception:
+            pass
+        _WIN_STATE = loaded
+        return dict(_WIN_STATE)
 
 
 def _save_window_state(data: dict) -> None:
     p = os.path.join(_support_dir(), "window_state.json")
     try:
-        tmp = p + ".tmp"
+        tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
         os.replace(tmp, p)
     except Exception:
         pass
+
+
+def _update_window_state(patch: dict) -> None:
+    global _WIN_STATE
+    with _WIN_STATE_LOCK:
+        if _WIN_STATE is None:
+            _WIN_STATE = {}
+        if not any(_WIN_STATE.get(k) != v for k, v in patch.items()):
+            return
+        _WIN_STATE.update(patch)
+        snap = dict(_WIN_STATE)
+    _save_window_state(snap)
+
+
+def _on_window_style_changed(style: dict | None = None) -> None:
+    if isinstance(style, dict) and style.get("bg"):
+        _update_window_state({"bg": str(style["bg"])})
 
 
 def _launch_ui(wait_for_close: bool) -> None:
@@ -157,15 +184,18 @@ def _launch_ui(wait_for_close: bool) -> None:
 
             def _capture_geometry():
                 try:
+                    patch = {}
                     if win.width and win.width >= 900:
-                        win_state["width"] = int(win.width)
+                        patch["width"] = int(win.width)
                     if win.height and win.height >= 600:
-                        win_state["height"] = int(win.height)
+                        patch["height"] = int(win.height)
                     if isinstance(win.x, int) and -200 <= win.x <= 3200:
-                        win_state["x"] = int(win.x)
+                        patch["x"] = int(win.x)
                     if isinstance(win.y, int) and -50 <= win.y <= 1800:
-                        win_state["y"] = int(win.y)
-                    _save_window_state(win_state)
+                        patch["y"] = int(win.y)
+                    if patch:
+                        win_state.update(patch)
+                        _update_window_state(patch)
                 except Exception:
                     pass
 
@@ -345,9 +375,19 @@ def main():
     _configure_ssl_certs()
     log_path = _setup_windowed_stdio()
 
-    # If Live Studio server is already running, just open a window pointing to it
+    # If Live Studio server is already running, focus existing window or open native WKWebView
     if _wait_health(0.45):
-        _launch_ui(wait_for_close=False)
+        try:
+            r = subprocess.run(
+                ["osascript", "-e", 'tell application "Live Studio" to activate'],
+                capture_output=True,
+                timeout=3,
+            )
+            if r.returncode == 0:
+                return
+        except Exception:
+            pass
+        _launch_ui(wait_for_close=True)
         return
 
     root = _resource_root()
@@ -360,6 +400,8 @@ def main():
     def _run_server():
         try:
             import app as gp_app
+            if hasattr(gp_app, "register_window_style_callback"):
+                gp_app.register_window_style_callback(_on_window_style_changed)
             gp_app.main()
         except Exception:
             err = traceback.format_exc()

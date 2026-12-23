@@ -279,14 +279,14 @@ def inspect_frmw_image(raw: bytes, filename: str = "firmware.bin") -> FrmwImage:
     digest = hashlib.sha256(raw).hexdigest()
     is_stock_182 = digest == STOCK_182_SHA256
     has_goaltoday_sig = any(sig in raw for sig in (b"MXE1", b"NAM1", b"A2L1", b"MX42"))
-    has_gpforge_sig = has_goaltoday_sig and any(sig in raw for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
+    has_gpforge_sig = has_goaltoday_sig and any(sig in raw for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
     has_gpsnap_sig = (b"GP-Snap" in raw) or (b"GPAJ" in raw and b"GG" in raw)
     has_tnt_sig = any(sig in raw for sig in (b"Carry-over", b"gp200-patcher"))
     has_mod_sig = has_goaltoday_sig or has_gpsnap_sig or has_tnt_sig
     if is_stock_182:
         label = "Valeton GP-200 Stock oficial V1.8.2 (SHA-256 verificado)"
     elif has_gpforge_sig:
-        label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + 72 efectos GPF1)"
+        label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + 93 efectos GPF1)"
     elif has_goaltoday_sig:
         label = f"Goaltoday Custom Firmware Mod (base {version_pretty} · MXE1/NAM detectado)"
     elif has_gpsnap_sig:
@@ -1120,6 +1120,7 @@ class CoreMidiBootloaderIo(BootloaderIo):
         self.midi_path = str(midi_path or "")
         self._be = None
         self._rx_buf = bytearray()
+        self._rx_frames = collections.deque()
         self._in_sysex = False
 
     def open(self):
@@ -1141,6 +1142,7 @@ class CoreMidiBootloaderIo(BootloaderIo):
         self._be = CoreMidiBackend(want_bootloader=want_boot, explicit_refs=explicit)
         self._be.open()
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def close(self):
@@ -1155,6 +1157,7 @@ class CoreMidiBootloaderIo(BootloaderIo):
         if self._be is not None:
             self._be.drain()
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def write_frame(self, frame: bytes, timeout: float = ACTION_TIMEOUT_SEC):
@@ -1165,6 +1168,8 @@ class CoreMidiBootloaderIo(BootloaderIo):
     def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
         if self._be is None:
             raise IOError("Puerto CoreMIDI cerrado.")
+        if self._rx_frames:
+            return self._rx_frames.popleft()
         deadline = time.monotonic() + max(0.05, timeout)
         while time.monotonic() < deadline:
             rem = max(0.01, deadline - time.monotonic())
@@ -1181,10 +1186,13 @@ class CoreMidiBootloaderIo(BootloaderIo):
                     self._rx_buf.append(b)
                     if b == 0xF7:
                         self._in_sysex = False
-                        return bytes(self._rx_buf)
+                        self._rx_frames.append(bytes(self._rx_buf))
+                        self._rx_buf.clear()
                     elif b >= 0x80:
                         self._in_sysex = False
                         self._rx_buf.clear()
+            if self._rx_frames:
+                return self._rx_frames.popleft()
         return None
 
 

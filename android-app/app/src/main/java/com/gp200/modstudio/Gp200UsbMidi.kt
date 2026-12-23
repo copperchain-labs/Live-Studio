@@ -203,6 +203,7 @@ class Gp200UsbMidi(private val context: Context) {
         val n = (info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "") + " " +
             (info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "") + " " +
             (info.properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER) ?: "")
+        if (n.contains("Update", true) || n.contains("Boot", true)) return false
         return n.contains("GP-200", true) || n.contains("GP200", true) || n.contains("VALETON", true)
     }
 
@@ -265,6 +266,7 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun findUsbMidiEndpoints(dev: UsbDevice): Triple<UsbInterface, UsbEndpoint, UsbEndpoint>? {
+        if (dev.vendorId == VALETON_VID && dev.productId == GP200_PID_BOOT) return null
         // 1. Standard USB Audio Class (1) + MIDI Streaming Subclass (3), preferring altSetting 0 (MIDI 1.0!)
         for (preferAlt0 in listOf(true, false)) {
             for (i in 0 until dev.interfaceCount) {
@@ -673,7 +675,7 @@ class Gp200UsbMidi(private val context: Context) {
         val mgr = usbManager
         if (mgr != null) {
             val preDevs = mgr.deviceList?.values?.filter {
-                it.vendorId == VALETON_VID || findUsbMidiEndpoints(it) != null
+                (it.vendorId == VALETON_VID && it.productId != GP200_PID_BOOT) || findUsbMidiEndpoints(it) != null
             } ?: emptyList()
             val preTarget = if (preferredId >= USB_ID_OFFSET) {
                 preDevs.firstOrNull { USB_ID_OFFSET + it.deviceId == preferredId }
@@ -1090,8 +1092,8 @@ class Gp200UsbMidi(private val context: Context) {
                     val len = minOf(maxChunk, usbBuf.size - off)
                     val slice = if (off == 0 && len == usbBuf.size) usbBuf else usbBuf.copyOfRange(off, off + len)
                     val sent = conn.bulkTransfer(epOut, slice, len, 1200)
-                    if (sent < 0) throw IllegalStateException("Error enviando SysEx por USB OTG (cable desconectado).")
-                    off += len
+                    if (sent <= 0 || (sent % 4) != 0) throw IllegalStateException("Error enviando SysEx por USB OTG (transferencia incompleta: $sent/$len).")
+                    off += sent
                     if (off < usbBuf.size) {
                         try { Thread.sleep(1) } catch (_: Exception) {}
                     }
@@ -1221,7 +1223,12 @@ class Gp200UsbMidi(private val context: Context) {
         return buf to rev
     }
 
-    private fun commitMx42SceneSnapshotLocked(snap: ByteArray) {
+    private fun extractPresetNameFromRecords(recs: List<Pair<Int, ByteArray>>): String? {
+        val r2 = recs.firstOrNull { it.first == 2 && it.second.size >= 32 }?.second ?: return null
+        return asciiTrim(r2, 16, 16).ifEmpty { null }
+    }
+
+    private fun commitMx42SceneSnapshotLocked(snap: ByteArray, presetName: String? = null) {
         val (curSnap, liveRev) = readMx42SceneSnapshotLocked()
         val finalSnap = if (snap.size == 4144 && curSnap.size == 4144) {
             val out = curSnap.copyOf()
@@ -1265,7 +1272,7 @@ class Gp200UsbMidi(private val context: Context) {
         // Flush restored MX42 RAM scene bank permanently into Flash (TLV 0x2003)
         try {
             val targetSlot = if (curSnap.size >= 20) ByteBuffer.wrap(curSnap).order(ByteOrder.LITTLE_ENDIAN).getInt(16).coerceIn(0, 255) else activeSlot
-            val nm = activeName.trim().take(16).ifEmpty { "Preset" }
+            val nm = (presetName ?: activeName).trim().take(16).ifEmpty { "Preset" }
             val sv = ByteArray(20)
             ByteBuffer.wrap(sv).order(ByteOrder.LITTLE_ENDIAN).putShort(0, targetSlot.toShort())
             val nb = nm.toByteArray(Charsets.US_ASCII)
@@ -1320,7 +1327,7 @@ class Gp200UsbMidi(private val context: Context) {
                     scBb.putInt(16, dst)
                     if (patchedSc.size >= 66) scBb.putShort(64, dst.toShort())
                     scBb.putInt(36, sceneSnapshotCrc(patchedSc))
-                    commitMx42SceneSnapshotLocked(patchedSc)
+                    commitMx42SceneSnapshotLocked(patchedSc, extractPresetNameFromRecords(recs))
                     scenesMoved++
                 } catch (_: Exception) {}
             }
@@ -1417,7 +1424,7 @@ class Gp200UsbMidi(private val context: Context) {
                         val selS = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(s.toShort()).array()
                         writeRecords(listOf(0x1008 to selS))
                         Thread.sleep(90)
-                        commitMx42SceneSnapshotLocked(prevSc)
+                        commitMx42SceneSnapshotLocked(prevSc, extractPresetNameFromRecords(recs))
                     } catch (_: Exception) {}
                 }
             }
@@ -2864,9 +2871,11 @@ class Gp200UsbMidi(private val context: Context) {
             0xF0.toByte(), 0x21, 0x25, 0x7E, 0x47, 0x50, 0x2D, 0x32,
             0x12, 0x12, 0x00, 0x20, 0x00, 0xF7.toByte()
         )
-        synchronized(ioLock) {
-            if (!isConnected) return false
-            return try {
+        interactivePending.incrementAndGet()
+        return try {
+            ioLock.lock()
+            try {
+                if (!isConnected) return false
                 sendRawSysex(pkt1)
                 Thread.sleep(80)
                 sendRawSysex(pkt2)
@@ -2874,20 +2883,32 @@ class Gp200UsbMidi(private val context: Context) {
                 true
             } catch (_: Exception) {
                 false
+            } finally {
+                ioLock.unlock()
             }
+        } finally {
+            interactivePending.decrementAndGet()
         }
     }
 
     fun readAllNamRecordsForFlash(onSlotProgress: ((Int, Int) -> Unit)? = null): List<Pair<Int, ByteArray>> {
-        synchronized(ioLock) {
-            if (!isConnected || (usbCapabilities and 512) == 0) return emptyList()
-            val out = mutableListOf<Pair<Int, ByteArray>>()
-            for (s in 0 until 32) {
-                onSlotProgress?.invoke(s, 32)
-                val hit = try { readNamRecordRawLocked(s) } catch (_: Exception) { null }
-                if (hit != null) out.add(s to hit.second)
+        interactivePending.incrementAndGet()
+        return try {
+            ioLock.lock()
+            try {
+                if (!isConnected || (usbCapabilities and 512) == 0) return emptyList()
+                val out = mutableListOf<Pair<Int, ByteArray>>()
+                for (s in 0 until 32) {
+                    onSlotProgress?.invoke(s, 32)
+                    val hit = try { readNamRecordRawLocked(s) } catch (_: Exception) { null }
+                    if (hit != null) out.add(s to hit.second)
+                }
+                out
+            } finally {
+                ioLock.unlock()
             }
-            return out
+        } finally {
+            interactivePending.decrementAndGet()
         }
     }
 
@@ -3401,9 +3422,11 @@ class Gp200UsbMidi(private val context: Context) {
                             sceneMailboxLocked(activeSlot, activeCodes[10], 2)
                             Thread.sleep(80)
                         } else if (usbGpSnapInfo != null) {
-                            sendMidiCcRaw(84, 127)
-                            usbGpSnapSceneMode = true
-                            Thread.sleep(80)
+                            if (!usbGpSnapSceneMode) {
+                                sendMidiCcRaw(84, 127)
+                                usbGpSnapSceneMode = true
+                                Thread.sleep(80)
+                            }
                         } else {
                             throw UnsupportedOperationException("Este firmware no soporta Modo Escenas.")
                         }
@@ -3412,7 +3435,7 @@ class Gp200UsbMidi(private val context: Context) {
                             try { sceneMailboxLocked(activeSlot, activeCodes[10], 1) } catch (_: Exception) {}
                             Thread.sleep(60)
                         } else if (usbGpSnapInfo != null && usbGpSnapSceneMode) {
-                            try { sendMidiCcRaw(84, 0) } catch (_: Exception) {}
+                            try { sendMidiCcRaw(84, 127) } catch (_: Exception) {}
                             usbGpSnapSceneMode = false
                             usbGpSnapActiveScene = null
                             Thread.sleep(60)
@@ -3791,7 +3814,7 @@ class Gp200UsbMidi(private val context: Context) {
         if (obb.getInt(0) != 0x314D414E || obb.getInt(12) != 0x41324C31) {
             throw IllegalStateException("El slot NAM ${slot + 1} está vacío o no es A2 Lite.")
         }
-        for (i in 16 until 32) orig[i] = 0
+        for (i in 16 until 48) orig[i] = 0
         val nb = cleanName.toByteArray(Charsets.US_ASCII)
         System.arraycopy(nb, 0, orig, 16, minOf(16, nb.size))
         val recCrc = crc32Bytes(orig)
@@ -4090,7 +4113,7 @@ class Gp200UsbMidi(private val context: Context) {
                                     val selB = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(it.slot.toShort()).array()
                                     writeRecords(listOf(0x1008 to selB))
                                     Thread.sleep(70)
-                                    commitMx42SceneSnapshotLocked(scBytes)
+                                    commitMx42SceneSnapshotLocked(scBytes, extractPresetNameFromRecords(recs) ?: it.name)
                                     scRestored++
                                 }
                             } catch (_: Exception) {}
@@ -4502,13 +4525,32 @@ class Gp200UsbMidi(private val context: Context) {
                     } catch (_: Exception) {}
                 } else if (includeScenes && usbGpSnapInfo != null) {
                     try {
-                        val gsRaw = gpSnapRequest(0x11, arg = s, timeoutMs = 300)
-                        if (gsRaw != null && gsRaw.first == 0 && gsRaw.second.size >= 16) {
+                        val gsOut = ByteArrayOutputStream()
+                        var total = -1
+                        var offset = 0
+                        while (true) {
+                            val arg = (s and 0xFF) or ((offset and 0xFFFF) shl 16)
+                            val gsChunk = gpSnapRequest(0x11, arg = arg, timeoutMs = 300) ?: break
+                            if (gsChunk.first != 0 || gsChunk.second.size < 4) break
+                            val sz = ByteBuffer.wrap(gsChunk.second, 0, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
+                            if (sz == 0) break
+                            if (total < 0) total = sz
+                            if (gsChunk.second.size <= 4) break
+                            gsOut.write(gsChunk.second, 4, gsChunk.second.size - 4)
+                            offset = gsOut.size()
+                            if (offset >= total) break
+                        }
+                        val gsBytes = gsOut.toByteArray()
+                        val validGpsc = gsBytes.size >= 16 &&
+                            (total <= 0 || gsBytes.size >= total) &&
+                            gsBytes[0] == 'G'.code.toByte() && gsBytes[1] == 'P'.code.toByte() &&
+                            gsBytes[2] == 'S'.code.toByte() && gsBytes[3] == 'C'.code.toByte()
+                        if (validGpsc) {
                             val scObj = JSONObject().apply {
                                 put("format", "gp200-gpsnap-scene-v1")
                                 put("presetName", nm)
                                 put("slot", s)
-                                put("gpsnapRecordBase64", Base64.encodeToString(gsRaw.second, Base64.NO_WRAP))
+                                put("gpsnapRecordBase64", Base64.encodeToString(gsBytes, Base64.NO_WRAP))
                             }
                             java.io.File(sDir, "%03d.gpscene".format(s)).writeText(scObj.toString(2), Charsets.UTF_8)
                             scCount++

@@ -156,9 +156,17 @@ class MainActivity : Activity() {
             scheduleUsbDetached(reason)
         }
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            launchedByUsb = true
-            pendingUsbAttach = true
-            usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
+            val attDev = extractUsbDevice(intent)
+            val isBootloader = attDev != null && attDev.vendorId == 0x84EF && attDev.productId == 0x002B
+            if (isBootloader) {
+                mainHandler.postDelayed({
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                }, 260L)
+            } else {
+                launchedByUsb = true
+                pendingUsbAttach = true
+                usbMidi.onSystemUsbAttached(attDev)
+            }
         }
         registerUsbHotplugMonitors()
 
@@ -878,7 +886,11 @@ class MainActivity : Activity() {
         if (mm != null) {
             val cb = object : MidiManager.DeviceCallback() {
                 override fun onDeviceAdded(device: MidiDeviceInfo?) {
-                    if (::fwFlasher.isInitialized && fwFlasher.isActive()) {
+                    val bootPresent = try {
+                        val um = getSystemService(Context.USB_SERVICE) as? UsbManager
+                        um?.deviceList?.values?.any { it.vendorId == 0x84EF && it.productId == 0x002B } == true
+                    } catch (_: Exception) { false }
+                    if (bootPresent || (::fwFlasher.isInitialized && fwFlasher.isActive())) {
                         evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
                         return
                     }
@@ -892,11 +904,16 @@ class MainActivity : Activity() {
                 }
 
                 override fun onDeviceRemoved(device: MidiDeviceInfo?) {
+                    if (::fwFlasher.isInitialized && fwFlasher.isActive()) {
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        return
+                    }
                     if (usbMidi.isConnected && (usbMidi.connectedEngine == "midi-mgr" || !usbMidi.hasGp200Connected())) {
                         scheduleUsbDetached("GP-200 USB desconectada")
                     } else {
                         evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
                     }
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
                 }
             }
             try {
@@ -1017,7 +1034,8 @@ class MainActivity : Activity() {
                     val buf = java.io.ByteArrayOutputStream()
                     val tmp = ByteArray(16384)
                     var total = 0
-                    val maxBytes = 6 * 1024 * 1024 // 6 MB cap (supports presets, NAM captures & WAV IRs)
+                    val lowerHint = displayName.lowercase(Locale.ROOT)
+                    val maxBytes = if (lowerHint.endsWith(".bin")) 24 * 1024 * 1024 else 8 * 1024 * 1024
                     while (true) {
                         val r = ins.read(tmp)
                         if (r <= 0) break
@@ -1031,6 +1049,21 @@ class MainActivity : Activity() {
 
                 val lower = displayName.lowercase(Locale.ROOT)
                 val headAscii = String(raw, 0, minOf(512, raw.size), Charsets.ISO_8859_1)
+                if (raw.size >= 92 && headAscii.startsWith("FRMW")) {
+                    try {
+                        val staged = fwFlasher.inspectAndStageRaw(raw, displayName)
+                        mainHandler.post {
+                            evalJs("window.__onIncomingFirmwareBin && window.__onIncomingFirmwareBin(${JSONObject.quote(staged.toString())});")
+                        }
+                    } catch (e: Exception) {
+                        val errMsg = e.message ?: "Archivo .bin de firmware inválido"
+                        mainHandler.post {
+                            evalJs("window.toast && window.toast(${JSONObject.quote(errMsg)}, true);")
+                        }
+                    }
+                    return@execute
+                }
+                if (raw.size > 6 * 1024 * 1024) return@execute
                 val isPrst = raw.size <= 131072 && (lower.endsWith(".prst") || headAscii.contains("TSRP"))
                 val isWav = lower.endsWith(".wav") || lower.endsWith(".ir") ||
                     (raw.size >= 12 && headAscii.startsWith("RIFF") && headAscii.substring(8, 12) == "WAVE")
@@ -1253,7 +1286,9 @@ class MainActivity : Activity() {
         mainHandler.removeCallbacksAndMessages(null)
         pkgInstallReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         pkgInstallReceiver = null
-        WifiKeepAliveService.stop(this)
+        if (!(::fwFlasher.isInitialized && fwFlasher.isActive())) {
+            WifiKeepAliveService.stop(this)
+        }
         unregisterUsbHotplugMonitors()
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null

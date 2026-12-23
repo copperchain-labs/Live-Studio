@@ -4269,7 +4269,11 @@ class Gp200Device:
         """Apply a complete block (family + ordinal + bypass + all parameters) — used by Paste Block."""
         if not (0 <= module <= 10 and 0 <= family <= 11):
             raise ValueError("Módulo o familia fuera de rango.")
-        new_code = self.catalog.wire_code(module, family, ordinal)
+        ordinal = self.catalog.resolve_ordinal(family, ordinal)
+        if self.gpsnap_info and not self.capabilities and family != module and (family, ordinal) in self.catalog.algorithms:
+            new_code = int(self.catalog.algorithms[(family, ordinal)]["nativeCode"])
+        else:
+            new_code = self.catalog.wire_code(module, family, ordinal)
         alg = self.catalog.find_algorithm(module, new_code)
         if self.offline_mode and self.offline_doc is not None:
             self.offline_doc.patch_algorithm_local(module, new_code, alg.get("parameters", []) if alg else [])
@@ -4373,10 +4377,10 @@ class Gp200Device:
                     "name": pr.get("name"),
                     "vol": round(float(pr.get("volume", 0) or 0), 2),
                     "tempo": round(float(pr.get("tempo", 0) or 0), 2),
-                    "order": pr.get("order"),
+                    "order": pr.get("chain"),
                     "fxMode": pr.get("fxLoopMode"),
-                    "fxSend": pr.get("fxLoopSend"),
-                    "fxRet": pr.get("fxLoopReturn"),
+                    "fxSend": pr.get("fxSendLevel"),
+                    "fxRet": pr.get("fxReturnLevel"),
                     "rw1": doc.routing_word(1),
                     "scene": (payload.get("scenes") or {}).get("status", -1),
                     "sceneSaved": (payload.get("scenes") or {}).get("savedMask", 0),

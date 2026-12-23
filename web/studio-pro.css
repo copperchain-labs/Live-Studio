@@ -533,10 +533,12 @@ body.light-mode .block-tile.selected:not(.off) .block-art-wrap {
   background: #09090b; padding: 12px 18px;
 }
 .ls-eq-faders-row {
-  display: flex; align-items: flex-end; justify-content: space-around; gap: 10px; width: 100%;
+  display: flex; align-items: flex-end; justify-content: safe center; gap: 10px; width: 100%;
+  overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin;
 }
 .ls-eq-fader-col {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
+  flex: 0 0 auto; min-width: 44px;
 }
 .ls-eq-fader-val { font-family: var(--font-mono); font-size: 11px; font-weight: 800; }
 .ls-eq-fader {

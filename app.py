@@ -22,7 +22,7 @@ from gp200 import firmware as fw
 from gp200 import flasher as fw_flasher
 from gp200 import fw_customizer as fw_custom
 from gp200.netsec import safe_urlopen, validate_public_http_url
-from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
+from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
 from gp200.remote import RemoteManager, is_local_client
 from gp200.tone3000 import Tone3000Manager
 from gp200.updater import DesktopUpdater
@@ -33,16 +33,7 @@ ARTWORK_DIR = os.path.join(WEB_DIR, "assets", "Editor", "Data", "OfficialImages"
 PORT = int(os.environ.get("GP200_PORT", "18420"))
 HOST = os.environ.get("GP200_HOST", "0.0.0.0")
 
-def _reload_hotpatch_catalog() -> None:
-    try:
-        from gp200.catalog import Mx42Catalog
-        new_cat = Mx42Catalog(UPDATER.resolve_data_dir())
-        _REAL_DEVICE.catalog = new_cat
-        T3K.catalog = new_cat
-    except Exception:
-        pass
-
-UPDATER = DesktopUpdater(BASE_DIR, on_hotpatch_applied=_reload_hotpatch_catalog)
+UPDATER = DesktopUpdater(BASE_DIR)
 DATA_DIR = UPDATER.resolve_data_dir()
 
 _REAL_DEVICE = Gp200Device(DATA_DIR, artwork_root=ARTWORK_DIR)
@@ -51,6 +42,56 @@ FLASHER = fw_flasher.NativeFirmwareFlasher(_REAL_DEVICE)
 T3K = Tone3000Manager(DEVICE.catalog)
 REMOTE = RemoteManager(port=PORT)
 BT_BRIDGE = BtDiscoveryBridge(PORT, REMOTE)
+_SHUTDOWN_LOCK = threading.Lock()
+_SHUTDOWN_CALLBACKS = []
+
+
+def register_shutdown_callback(cb):
+    with _SHUTDOWN_LOCK:
+        if cb not in _SHUTDOWN_CALLBACKS:
+            _SHUTDOWN_CALLBACKS.append(cb)
+
+
+def _request_clean_shutdown() -> None:
+    try:
+        DEVICE.midi.close()
+    except Exception:
+        pass
+    with _SHUTDOWN_LOCK:
+        cbs = list(_SHUTDOWN_CALLBACKS)
+    for cb in cbs:
+        try:
+            cb()
+        except Exception:
+            pass
+
+
+def _reload_hotpatch_catalog() -> None:
+    try:
+        from gp200.catalog import Mx42Catalog
+        old_cat = _REAL_DEVICE.catalog
+        new_cat = Mx42Catalog(UPDATER.resolve_data_dir())
+        # Preserve live runtime state (NAM names, user IR names, CAB map & active mod overlay)
+        new_cat.nam_labels = list(old_cat.nam_labels)
+        new_cat.nam_names_raw = list(old_cat.nam_names_raw)
+        if old_cat.has_device_cab_map and old_cat.cab_baseline:
+            new_cat.cab_baseline = list(old_cat.cab_baseline)
+            new_cat.has_device_cab_map = True
+        for (fam, ord_idx), alg in old_cat.algorithms.items():
+            if fam == 5 and ord_idx >= 70 and (fam, ord_idx) in new_cat.algorithms:
+                new_cat.algorithms[(fam, ord_idx)]["name"] = alg.get("name", new_cat.algorithms[(fam, ord_idx)]["name"])
+        if old_cat.active_mod_profile:
+            new_cat.active_mod_profile = old_cat.active_mod_profile
+            new_cat.mod_overrides = dict(old_cat.mod_overrides)
+            new_cat.mod_extra_by_fam_ord = dict(old_cat.mod_extra_by_fam_ord)
+        _REAL_DEVICE.catalog = new_cat
+        T3K.catalog = new_cat
+    except Exception:
+        pass
+
+
+UPDATER._on_hotpatch_applied = _reload_hotpatch_catalog
+UPDATER._on_request_shutdown = _request_clean_shutdown
 _SONGBOOK_LOCK = threading.Lock()
 _RIFFS_LOCK = threading.Lock()
 _WINDOW_STYLE_LOCK = threading.Lock()
@@ -460,7 +501,7 @@ class Handler(BaseHTTPRequestHandler):
 
                 ui_h = hashlib.sha256()
                 for rel_f in ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "nam-converter.js", "songbook.js", "cloud-sync.js", "icon.svg"):
-                    fp = os.path.join(WEB_DIR, rel_f)
+                    fp = UPDATER.resolve_web_file(rel_f) or os.path.join(WEB_DIR, rel_f)
                     if os.path.isfile(fp):
                         with open(fp, "rb") as f:
                             ui_h.update(f.read())
@@ -496,7 +537,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path in ("/api/mobile/catalog.js", "/catalog.js"):
                 cat_json = json.dumps(DEVICE.catalog.export_families_summary(), ensure_ascii=False)
-                gpf_path = os.path.join(BASE_DIR, "refs", "data", "gpforge-catalog.json")
+                gpf_path = os.path.join(UPDATER.resolve_data_dir(), "gpforge-catalog.json")
+                if not os.path.isfile(gpf_path):
+                    gpf_path = os.path.join(BASE_DIR, "refs", "data", "gpforge-catalog.json")
                 gpf_json = "null"
                 if os.path.isfile(gpf_path):
                     try:
@@ -519,10 +562,13 @@ class Handler(BaseHTTPRequestHandler):
                         filename="GP200-Mod-Studio.apk",
                     )
             if path == "/api/mobile/offline-app":
-                with open(os.path.join(WEB_DIR, "mobile.html"), "r", encoding="utf-8") as f:
+                def _web_p(rel_name: str) -> str:
+                    return UPDATER.resolve_web_file(rel_name) or os.path.join(WEB_DIR, rel_name)
+
+                with open(_web_p("mobile.html"), "r", encoding="utf-8") as f:
                     html = f.read()
                 icon_b64 = ""
-                icon_path = os.path.join(WEB_DIR, "icon.svg")
+                icon_path = _web_p("icon.svg")
                 if os.path.isfile(icon_path):
                     with open(icon_path, "rb") as f:
                         icon_b64 = "data:image/svg+xml;base64," + base64.b64encode(f.read()).decode("ascii")
@@ -540,17 +586,17 @@ class Handler(BaseHTTPRequestHandler):
                     ensure_ascii=False,
                 ).replace("</", "<\\/")
                 pedal_art_js = ""
-                pa_path = os.path.join(WEB_DIR, "pedal-art.js")
+                pa_path = _web_p("pedal-art.js")
                 if os.path.isfile(pa_path):
                     with open(pa_path, "r", encoding="utf-8") as f:
                         pedal_art_js = f.read().replace("</", "<\\/")
                 gear_info_js = ""
-                gi_path = os.path.join(WEB_DIR, "gear-info.js")
+                gi_path = _web_p("gear-info.js")
                 if os.path.isfile(gi_path):
                     with open(gi_path, "r", encoding="utf-8") as f:
                         gear_info_js = f.read().replace("</", "<\\/")
                 songbook_js = ""
-                sb_path = os.path.join(WEB_DIR, "songbook.js")
+                sb_path = _web_p("songbook.js")
                 if os.path.isfile(sb_path):
                     with open(sb_path, "r", encoding="utf-8") as f:
                         songbook_js = f.read().replace("</", "<\\/")
@@ -1215,8 +1261,8 @@ class Handler(BaseHTTPRequestHandler):
                         low = base_n.lower()
                         if low.endswith(".prst") and prst_bytes is None:
                             prst_bytes = zf.read(info.filename)
-                            os.makedirs(OFFLINE_DIR, exist_ok=True)
-                            dest_p = self._safe_join(OFFLINE_DIR, base_n)
+                            os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
+                            dest_p = self._safe_join(OFFLINE_PRESETS_DIR, base_n)
                             if dest_p:
                                 with open(dest_p, "wb") as pf:
                                     pf.write(prst_bytes)

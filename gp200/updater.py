@@ -21,6 +21,7 @@ import io
 import json
 import os
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -33,7 +34,8 @@ import urllib.request
 import zipfile
 from typing import Callable
 
-from gp200.netsec import safe_urlopen
+from gp200.netsec import _default_ssl_context, safe_urlopen
+from gp200.paths import atomic_replace
 
 PORTAL_URL = "https://copperchain-labs.github.io/"
 STABLE_MANIFEST_URL = "https://copperchain-labs.github.io/downloads/version.json"
@@ -89,6 +91,13 @@ def _read_version_json(base_dir: str) -> tuple[str, int]:
     return ver, build
 
 
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _is_valid_sha256(val: str) -> bool:
+    return bool(_SHA256_RE.match(str(val or "").strip().lower()))
+
+
 class DesktopUpdater:
     def __init__(
         self,
@@ -99,6 +108,7 @@ class DesktopUpdater:
         self.base_dir = os.path.abspath(base_dir)
         self.ota_root = get_ota_root()
         self.active_dir = os.path.join(self.ota_root, "active")
+        self.builds_dir = os.path.join(self.ota_root, "builds")
         self.meta_path = os.path.join(self.ota_root, "meta.json")
         self._on_hotpatch_applied = on_hotpatch_applied
         self._on_request_shutdown = on_request_shutdown
@@ -119,32 +129,75 @@ class DesktopUpdater:
 
     # ---- Overlay resolution ----
 
+    def _active_dir_from_meta(self, meta: dict | None) -> str | None:
+        if not isinstance(meta, dict):
+            return None
+        rel = str(meta.get("activeRelDir") or "").strip().replace("\\", "/")
+        if rel:
+            if ".." in rel.split("/") or rel.startswith("/") or ":" in rel:
+                return None
+            cand = os.path.abspath(os.path.join(self.ota_root, rel))
+            try:
+                if os.path.commonpath([cand, os.path.abspath(self.ota_root)]) != os.path.abspath(self.ota_root):
+                    return None
+            except ValueError:
+                return None
+            return cand if os.path.isdir(cand) else None
+        return self.active_dir if os.path.isdir(self.active_dir) else None
+
     def _read_ota_meta(self) -> dict | None:
         try:
-            if os.path.isfile(self.meta_path) and os.path.isdir(self.active_dir):
+            if os.path.isfile(self.meta_path):
                 with open(self.meta_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                 if isinstance(data, dict) and int(data.get("build") or 0) > 0:
-                    return data
+                    if self._active_dir_from_meta(data):
+                        return data
         except Exception:
             pass
         return None
 
-    def _prune_stale_overlay(self) -> None:
-        """If the installed native binary is >= any previously applied hotpatch, clear the stale overlay."""
+    def _valid_ota_dir(self) -> str | None:
         _, base_build = _read_version_json(self.base_dir)
         meta = self._read_ota_meta()
-        if meta and base_build >= int(meta.get("build") or 0):
+        if not meta or int(meta.get("build") or 0) <= base_build:
+            return None
+        return self._active_dir_from_meta(meta)
+
+    def _cleanup_unused_build_dirs(self, keep_dir: str | None = None) -> None:
+        keep_abs = os.path.abspath(keep_dir) if keep_dir else None
+        if os.path.isdir(self.builds_dir):
+            try:
+                for name in os.listdir(self.builds_dir):
+                    full = os.path.abspath(os.path.join(self.builds_dir, name))
+                    if keep_abs and full == keep_abs:
+                        continue
+                    shutil.rmtree(full, ignore_errors=True)
+            except OSError:
+                pass
+        if os.path.isdir(self.active_dir) and (not keep_abs or os.path.abspath(self.active_dir) != keep_abs):
+            shutil.rmtree(self.active_dir, ignore_errors=True)
+
+    def _prune_stale_overlay(self) -> None:
+        """If the installed native binary is >= any previously applied hotpatch, or meta is orphaned, clear it."""
+        _, base_build = _read_version_json(self.base_dir)
+        meta = self._read_ota_meta()
+        if not meta:
+            self._cleanup_unused_build_dirs(keep_dir=None)
+            return
+        if base_build >= int(meta.get("build") or 0):
             self.clear_overlay()
+        else:
+            self._cleanup_unused_build_dirs(keep_dir=self._active_dir_from_meta(meta))
 
     def clear_overlay(self) -> dict:
         with self._lock:
-            shutil.rmtree(self.active_dir, ignore_errors=True)
             try:
                 if os.path.isfile(self.meta_path):
                     os.remove(self.meta_path)
             except OSError:
                 pass
+            self._cleanup_unused_build_dirs(keep_dir=None)
             self._cache.clear()
         if self._on_hotpatch_applied:
             try:
@@ -154,10 +207,11 @@ class DesktopUpdater:
         return {"ok": True, "otaCleared": True}
 
     def resolve_web_file(self, rel_path: str) -> str | None:
-        """Return active OTA web file path if present and safely confined inside active/web."""
-        if not os.path.isdir(self.active_dir):
+        """Return active OTA web file path if valid OTA is active and path is safely confined inside web/."""
+        ota_dir = self._valid_ota_dir()
+        if not ota_dir:
             return None
-        web_root = os.path.abspath(os.path.join(self.active_dir, "web"))
+        web_root = os.path.abspath(os.path.join(ota_dir, "web"))
         cand = os.path.abspath(os.path.join(web_root, rel_path))
         try:
             if os.path.commonpath([cand, web_root]) != web_root:
@@ -167,10 +221,15 @@ class DesktopUpdater:
         return cand if os.path.isfile(cand) else None
 
     def resolve_data_dir(self) -> str:
-        """Return OTA refs/data dir if a valid catalog exists there, else bundled refs/data."""
-        ota_data = os.path.join(self.active_dir, "refs", "data")
-        if os.path.isfile(os.path.join(ota_data, "mx42-catalog.json")):
-            return ota_data
+        """Return OTA refs/data dir if a complete valid catalog exists there, else bundled refs/data."""
+        ota_dir = self._valid_ota_dir()
+        if ota_dir:
+            ota_data = os.path.join(ota_dir, "refs", "data")
+            if (
+                os.path.isfile(os.path.join(ota_data, "mx42-catalog.json"))
+                and os.path.isfile(os.path.join(ota_data, "nam-a2-lite-config.json"))
+            ):
+                return ota_data
         return os.path.join(self.base_dir, "refs", "data")
 
     def version_info(self) -> dict:
@@ -214,7 +273,8 @@ class DesktopUpdater:
         idx = exe.find(".app/Contents/")
         if idx > 0:
             bundle = exe[: idx + 4]
-            if os.path.isdir(bundle):
+            parent = os.path.dirname(bundle)
+            if os.path.isdir(bundle) and os.access(parent, os.W_OK):
                 return bundle
         return None
 
@@ -278,33 +338,35 @@ class DesktopUpdater:
             hp_sha = str((hotpatch or {}).get("sha256") or "").strip().lower()
 
             # Tier 1: Instant Hot-Update if native binary meets minNativeBuild & manifest has verified hotpatch
-            if hp_url and hp_sha and vi["baseBuild"] >= min_native and hp_build >= r_build:
+            if hp_url and _is_valid_sha256(hp_sha) and vi["baseBuild"] >= min_native and hp_build >= r_build:
                 out["mode"] = "hotpatch"
                 out["canAutoUpdate"] = True
                 out["downloadUrl"] = hp_url
                 out["downloadSha256"] = hp_sha
                 out["downloadSize"] = int((hotpatch or {}).get("size") or 0)
             else:
-                # Tier 2: Platform native silent installer
+                # Tier 2: Platform native silent installer (strictly requires verified 64-hex SHA-256)
                 if plat == "windows":
                     w_info = desktop.get("windows") if isinstance(desktop.get("windows"), dict) else {}
                     w_url = str(w_info.get("url") or rv.get("windowsUrl") or DEFAULT_WINDOWS_URL).strip()
+                    w_sha = str(w_info.get("sha256") or "").strip().lower()
                     out["windowsUrl"] = w_url
                     out["mode"] = "native"
-                    out["canAutoUpdate"] = True
+                    out["canAutoUpdate"] = bool(w_url and _is_valid_sha256(w_sha))
                     out["downloadUrl"] = w_url
-                    out["downloadSha256"] = str(w_info.get("sha256") or "").strip().lower()
+                    out["downloadSha256"] = w_sha
                     out["downloadSize"] = int(w_info.get("size") or 0)
                 elif plat in ("macosArm64", "macosX64"):
                     m_info = desktop.get(plat) if isinstance(desktop.get(plat), dict) else {}
                     m_url = str(m_info.get("url") or "").strip()
+                    m_sha = str(m_info.get("sha256") or "").strip().lower()
                     if not m_url:
                         suffix = "AppleSilicon" if plat == "macosArm64" else "Intel"
                         m_url = f"https://github.com/copperchain-labs/Live-Studio/releases/download/v{r_ver}/Live-Studio-macOS-{suffix}.dmg"
                     out["mode"] = "native"
-                    out["canAutoUpdate"] = bool(self._find_macos_app_bundle())
+                    out["canAutoUpdate"] = bool(self._find_macos_app_bundle() and _is_valid_sha256(m_sha))
                     out["downloadUrl"] = m_url
-                    out["downloadSha256"] = str(m_info.get("sha256") or "").strip().lower()
+                    out["downloadSha256"] = m_sha
                     out["downloadSize"] = int(m_info.get("size") or 0)
                 elif plat == "linux" and self._is_git_repo():
                     out["mode"] = "git"
@@ -328,13 +390,29 @@ class DesktopUpdater:
 
     def start_update(self, channel: str = "stable") -> dict:
         with self._lock:
-            if self._state["state"] in ("downloading", "verifying", "installing"):
+            if self._state["state"] in ("checking", "downloading", "verifying", "installing", "restarting"):
                 return {"ok": True, "alreadyRunning": True, **self._state}
+            self._state.update(
+                state="checking",
+                mode=None,
+                percent=0,
+                downloadedBytes=0,
+                totalBytes=0,
+                message="Verificando actualización disponible...",
+                error="",
+            )
 
-        info = self.check(force=True, channel=channel)
+        try:
+            info = self.check(force=True, channel=channel)
+        except Exception as e:
+            self._set_state(state="error", error=str(e), message="No se pudo verificar la actualización.")
+            return {"ok": False, "error": str(e)}
+
         if not info.get("updateAvailable"):
+            self._set_state(state="idle", message="", error="")
             return {"ok": False, "error": "Ya tenés la última versión instalada.", "info": info}
         if not info.get("canAutoUpdate"):
+            self._set_state(state="idle", message="", error="")
             return {
                 "ok": False,
                 "error": "Esta instalación requiere descargar la actualización desde el portal.",
@@ -357,53 +435,65 @@ class DesktopUpdater:
         return {"ok": True, "started": True, **self.status()}
 
     def _download_verified(self, url: str, dest_path: str, expected_sha256: str, max_bytes: int, hint_size: int = 0) -> str:
+        exp_sha = str(expected_sha256 or "").strip().lower()
+        if not _is_valid_sha256(exp_sha):
+            raise RuntimeError("El manifiesto no incluye un hash SHA-256 válido para verificar esta descarga.")
         safe_url = _validate_update_url(url)
         req = urllib.request.Request(safe_url, headers={"User-Agent": "LiveStudio-Updater/2.0"})
-        # Open via urllib with redirect host verification
         h = hashlib.sha256()
         os.makedirs(os.path.dirname(dest_path), exist_ok=True)
-        tmp_path = dest_path + ".part"
+        tmp_path = f"{dest_path}.{os.getpid()}.{threading.get_ident()}.part"
 
         class _SafeRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, req_obj, fp, code, msg, headers, newurl):
-                _validate_update_url(newurl)
-                return super().redirect_request(req_obj, fp, code, msg, headers, newurl)
+                abs_url = urllib.parse.urljoin(req_obj.full_url, newurl)
+                _validate_update_url(abs_url)
+                return super().redirect_request(req_obj, fp, code, msg, headers, abs_url)
 
-        opener = urllib.request.build_opener(_SafeRedirect())
+        opener = urllib.request.build_opener(
+            _SafeRedirect(),
+            urllib.request.HTTPSHandler(context=_default_ssl_context()),
+        )
         downloaded = 0
-        with opener.open(req, timeout=30) as resp:
-            cl = resp.headers.get("Content-Length")
-            total = int(cl) if cl and cl.isdigit() else hint_size
-            self._set_state(totalBytes=total, message="Descargando actualización...")
-            with open(tmp_path, "wb") as out_f:
-                while True:
-                    chunk = resp.read(65536)
-                    if not chunk:
-                        break
-                    downloaded += len(chunk)
-                    if downloaded > max_bytes:
-                        raise RuntimeError("El archivo de actualización excede el tamaño máximo permitido.")
-                    out_f.write(chunk)
-                    h.update(chunk)
-                    pct = int(min(99, (downloaded * 100) / total)) if total > 0 else 0
-                    self._set_state(downloadedBytes=downloaded, totalBytes=total, percent=pct)
+        try:
+            with opener.open(req, timeout=30) as resp:
+                cl = resp.headers.get("Content-Length")
+                total = int(cl) if cl and cl.isdigit() else hint_size
+                self._set_state(totalBytes=total, message="Descargando actualización...")
+                with open(tmp_path, "wb") as out_f:
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        downloaded += len(chunk)
+                        if downloaded > max_bytes:
+                            raise RuntimeError("El archivo de actualización excede el tamaño máximo permitido.")
+                        out_f.write(chunk)
+                        h.update(chunk)
+                        pct = int(min(99, (downloaded * 100) / total)) if total > 0 else 0
+                        self._set_state(downloadedBytes=downloaded, totalBytes=total, percent=pct)
 
-        self._set_state(state="verifying", percent=100, message="Verificando integridad SHA-256...")
-        digest = h.hexdigest().lower()
-        if expected_sha256 and digest != expected_sha256.lower():
+            self._set_state(state="verifying", percent=100, message="Verificando integridad SHA-256...")
+            digest = h.hexdigest().lower()
+            if digest != exp_sha:
+                raise RuntimeError("Error de verificación SHA-256: el archivo descargado no coincide con el oficial.")
+            atomic_replace(tmp_path, dest_path)
+            return digest
+        except Exception:
             try:
-                os.remove(tmp_path)
+                if os.path.isfile(tmp_path):
+                    os.remove(tmp_path)
             except OSError:
                 pass
-            raise RuntimeError("Error de verificación SHA-256: el archivo descargado no coincide con el oficial.")
-        os.replace(tmp_path, dest_path)
-        return digest
+            raise
 
     def _apply_hotpatch_zip(self, zip_path: str, info: dict, digest: str) -> None:
         self._set_state(state="installing", message="Aplicando actualización instantánea...")
-        staging = os.path.join(self.ota_root, f"staging_{int(time.time())}")
-        backup = os.path.join(self.ota_root, "backup_prev")
-        os.makedirs(staging, exist_ok=True)
+        build_tag = f"b{int(info['remoteBuild'])}_{int(time.time() * 1000)}"
+        rel_dir = f"builds/{build_tag}"
+        target_dir = os.path.join(self.builds_dir, build_tag)
+        os.makedirs(target_dir, exist_ok=True)
+        committed = False
         try:
             with zipfile.ZipFile(zip_path, "r") as zf:
                 members = zf.infolist()
@@ -421,8 +511,8 @@ class DesktopUpdater:
                         raise RuntimeError(f"Ruta insegura en paquete OTA: {zi.filename}")
                     if not norm.startswith(ALLOWED_HOTPATCH_PREFIXES):
                         continue
-                    target = os.path.abspath(os.path.join(staging, norm))
-                    if os.path.commonpath([target, os.path.abspath(staging)]) != os.path.abspath(staging):
+                    target = os.path.abspath(os.path.join(target_dir, norm))
+                    if os.path.commonpath([target, os.path.abspath(target_dir)]) != os.path.abspath(target_dir):
                         raise RuntimeError("Path traversal detectado en paquete OTA.")
                     os.makedirs(os.path.dirname(target), exist_ok=True)
                     with zf.open(zi, "r") as src, open(target, "wb") as dst:
@@ -431,32 +521,25 @@ class DesktopUpdater:
                 if extracted == 0:
                     raise RuntimeError("El paquete OTA no contiene archivos válidos en web/ o refs/data/.")
 
-            # Preserve existing active overlay files not replaced in incremental patch, or full swap
+            # Atomically flip meta.json to the immutable versioned build directory (Windows-safe!)
             with self._lock:
-                shutil.rmtree(backup, ignore_errors=True)
-                if os.path.isdir(self.active_dir):
-                    os.replace(self.active_dir, backup)
-                try:
-                    os.replace(staging, self.active_dir)
-                except Exception:
-                    if os.path.isdir(backup) and not os.path.isdir(self.active_dir):
-                        os.replace(backup, self.active_dir)
-                    raise
-                shutil.rmtree(backup, ignore_errors=True)
-
                 _, base_build = _read_version_json(self.base_dir)
                 meta = {
                     "version": info["remoteVersion"],
                     "build": int(info["remoteBuild"]),
                     "baseBuild": base_build,
+                    "activeRelDir": rel_dir,
                     "sha256": digest,
                     "appliedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 }
-                tmp_meta = self.meta_path + ".tmp"
+                os.makedirs(self.ota_root, exist_ok=True)
+                tmp_meta = f"{self.meta_path}.{os.getpid()}.{threading.get_ident()}.tmp"
                 with open(tmp_meta, "w", encoding="utf-8") as f:
                     json.dump(meta, f, indent=2)
-                os.replace(tmp_meta, self.meta_path)
+                atomic_replace(tmp_meta, self.meta_path)
+                committed = True
                 self._cache.clear()
+                self._cleanup_unused_build_dirs(keep_dir=target_dir)
 
             if self._on_hotpatch_applied:
                 self._on_hotpatch_applied()
@@ -467,7 +550,8 @@ class DesktopUpdater:
                 message=f"¡Actualizado a v{info['remoteVersion']} (b{info['remoteBuild']})! Recargando...",
             )
         finally:
-            shutil.rmtree(staging, ignore_errors=True)
+            if not committed:
+                shutil.rmtree(target_dir, ignore_errors=True)
             try:
                 if os.path.isfile(zip_path):
                     os.remove(zip_path)
@@ -481,7 +565,7 @@ class DesktopUpdater:
             message="Instalando actualización en segundo plano... Live Studio se reabrirá solo.",
         )
         creationflags = 0
-        for flag_name in ("DETACHED_PROCESS", "CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"):
+        for flag_name in ("CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"):
             creationflags |= getattr(subprocess, flag_name, 0)
         subprocess.Popen(
             [
@@ -510,7 +594,7 @@ class DesktopUpdater:
     def _launch_macos_silent_upgrade(self, dmg_path: str) -> None:
         target_app = self._find_macos_app_bundle()
         if not target_app:
-            raise RuntimeError("No se encontró el paquete Live Studio.app activo para reemplazar.")
+            raise RuntimeError("No se encontró un paquete Live Studio.app escribible para reemplazar.")
         self._set_state(
             state="restarting",
             percent=100,
@@ -520,11 +604,17 @@ class DesktopUpdater:
         helper_path = os.path.join(tempfile.gettempdir(), f"livestudio_update_{os.getpid()}.sh")
         script = f"""#!/bin/sh
 set -e
-sleep 1.6
 MNT={shlex.quote(mnt_dir)}
 DMG={shlex.quote(dmg_path)}
 TARGET={shlex.quote(target_app)}
 BAK="${{TARGET}}.prev_update_bak"
+cleanup() {{
+  hdiutil detach "$MNT" -quiet 2>/dev/null || true
+  rmdir "$MNT" 2>/dev/null || true
+  rm -f "$DMG" "$0" 2>/dev/null || true
+}}
+trap cleanup EXIT
+sleep 1.6
 mkdir -p "$MNT"
 hdiutil attach "$DMG" -mountpoint "$MNT" -nobrowse -quiet
 SRC_APP="$(find "$MNT" -maxdepth 2 -name "*.app" | head -n 1)"
@@ -539,9 +629,6 @@ if [ -n "$SRC_APP" ] && [ -d "$SRC_APP" ]; then
     mv "$BAK" "$TARGET"
   fi
 fi
-hdiutil detach "$MNT" -quiet 2>/dev/null || true
-rmdir "$MNT" 2>/dev/null || true
-rm -f "$DMG" "$0" 2>/dev/null || true
 open -n "$TARGET"
 """
         with open(helper_path, "w", encoding="utf-8") as f:
@@ -581,6 +668,12 @@ open -n "$TARGET"
         if pull.returncode != 0:
             raise RuntimeError(pull.stderr.strip() or pull.stdout.strip() or "Falló git pull --ff-only.")
         self._cache.clear()
+        self._prune_stale_overlay()
+        if self._on_hotpatch_applied:
+            try:
+                self._on_hotpatch_applied()
+            except Exception:
+                pass
         self._set_state(
             state="ready_reload",
             percent=100,

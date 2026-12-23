@@ -26,6 +26,10 @@ _DWMWCP_ROUND = 2
 
 _CURRENT_WINDOW_STYLE = {"dark": True, "bg": "#0b0e14", "text": "#eef2ff", "accent": "#c2410c"}
 _STYLE_LOCK = threading.Lock()
+_WIN_STATE_LOCK = threading.Lock()
+_WIN_STATE: dict | None = None
+_WIN_STATE_TIMER: threading.Timer | None = None
+_SW_RESTORE = 9
 
 
 def _hex_to_colorref(hex_color: str, fallback: int = 0x00140E0B) -> int:
@@ -60,6 +64,10 @@ def _get_win32_apis():
     user32.GetWindowThreadProcessId.restype = wintypes.DWORD
     user32.EnumWindows.argtypes = [ctypes.c_void_p, ctypes.c_ssize_t]
     user32.EnumWindows.restype = wintypes.BOOL
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.restype = wintypes.BOOL
     user32.MessageBoxW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.UINT]
     user32.MessageBoxW.restype = ctypes.c_int
 
@@ -175,13 +183,25 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
         return False
 
 
+def _focus_existing_live_studio() -> bool:
+    if os.name != "nt":
+        return False
+    hwnds = _find_live_studio_hwnds()
+    if not hwnds:
+        return False
+    try:
+        user32, _, _ = _get_win32_apis()
+        user32.ShowWindow(hwnds[0], _SW_RESTORE)
+        user32.SetForegroundWindow(hwnds[0])
+        return True
+    except Exception:
+        return False
+
+
 def _apply_dwm_style_all(style: dict | None = None) -> int:
     if style is not None and style.get("bg"):
         try:
-            ws = _load_window_state()
-            if ws.get("bg") != style["bg"]:
-                ws["bg"] = style["bg"]
-                _save_window_state(ws)
+            _update_window_state({"bg": style["bg"]}, immediate=False)
         except Exception:
             pass
     if os.name != "nt":
@@ -230,27 +250,79 @@ def _window_state_path() -> str:
 
 
 def _load_window_state() -> dict:
-    try:
-        p = _window_state_path()
-        if os.path.isfile(p):
-            with open(p, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-    except Exception:
-        pass
-    return {}
+    global _WIN_STATE
+    with _WIN_STATE_LOCK:
+        if _WIN_STATE is not None:
+            return dict(_WIN_STATE)
+        loaded: dict = {}
+        try:
+            p = _window_state_path()
+            if os.path.isfile(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, dict):
+                        loaded = data
+        except Exception:
+            pass
+        _WIN_STATE = loaded
+        return dict(_WIN_STATE)
 
 
 def _save_window_state(data: dict) -> None:
     try:
         p = _window_state_path()
-        tmp = p + ".tmp"
+        tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
-        os.replace(tmp, p)
+        try:
+            from gp200.paths import atomic_replace
+            atomic_replace(tmp, p)
+        except Exception:
+            os.replace(tmp, p)
     except Exception:
         pass
+
+
+def _update_window_state(patch: dict, immediate: bool = False) -> dict:
+    global _WIN_STATE, _WIN_STATE_TIMER
+    with _WIN_STATE_LOCK:
+        if _WIN_STATE is None:
+            _WIN_STATE = {}
+            try:
+                p = _window_state_path()
+                if os.path.isfile(p):
+                    with open(p, "r", encoding="utf-8") as f:
+                        d = json.load(f)
+                        if isinstance(d, dict):
+                            _WIN_STATE = d
+            except Exception:
+                pass
+        changed = any(_WIN_STATE.get(k) != v for k, v in patch.items())
+        if changed:
+            _WIN_STATE.update(patch)
+        snap = dict(_WIN_STATE)
+        if immediate:
+            if _WIN_STATE_TIMER is not None:
+                _WIN_STATE_TIMER.cancel()
+                _WIN_STATE_TIMER = None
+        elif changed:
+            if _WIN_STATE_TIMER is not None:
+                _WIN_STATE_TIMER.cancel()
+            _WIN_STATE_TIMER = threading.Timer(0.4, _flush_window_state)
+            _WIN_STATE_TIMER.daemon = True
+            _WIN_STATE_TIMER.start()
+    if immediate:
+        _save_window_state(snap)
+    return snap
+
+
+def _flush_window_state() -> None:
+    global _WIN_STATE_TIMER
+    with _WIN_STATE_LOCK:
+        _WIN_STATE_TIMER = None
+        snap = dict(_WIN_STATE) if _WIN_STATE is not None else None
+    if snap is not None:
+        _save_window_state(snap)
 
 
 def _setup_windowed_stdio() -> str:
@@ -383,8 +455,9 @@ def _start_windows_tray(win_ref, state_dict: dict, quit_flag: dict):
             pass
 
     def _toggle_min_tray(_icon=None, _item=None):
-        state_dict["minimize_to_tray"] = not bool(state_dict.get("minimize_to_tray", False))
-        _save_window_state(state_dict)
+        new_val = not bool(_load_window_state().get("minimize_to_tray", False))
+        state_dict["minimize_to_tray"] = new_val
+        _update_window_state({"minimize_to_tray": new_val}, immediate=True)
 
     def _quit_app(icon=None, _item=None):
         quit_flag["force"] = True
@@ -448,17 +521,20 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         text_select=False,
     )
 
-    def _capture_geometry():
+    def _capture_geometry(immediate: bool = False):
         try:
+            patch = {}
             if win.width and win.width >= 900:
-                win_state["width"] = int(win.width)
+                patch["width"] = int(win.width)
             if win.height and win.height >= 600:
-                win_state["height"] = int(win.height)
+                patch["height"] = int(win.height)
             if isinstance(win.x, int) and -200 <= win.x <= 3200:
-                win_state["x"] = int(win.x)
+                patch["x"] = int(win.x)
             if isinstance(win.y, int) and -50 <= win.y <= 1800:
-                win_state["y"] = int(win.y)
-            _save_window_state(win_state)
+                patch["y"] = int(win.y)
+            if patch:
+                win_state.update(patch)
+                _update_window_state(patch, immediate=immediate)
         except Exception:
             pass
 
@@ -474,7 +550,7 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         _apply_dwm_style_all()
 
     def _on_closing():
-        _capture_geometry()
+        _capture_geometry(immediate=True)
         if not quit_flag["force"] and win_state.get("minimize_to_tray") and tray_bundle["tray"] is not None:
             try:
                 win.hide()
@@ -485,9 +561,29 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
                 pass
         return True
 
+    def _force_shutdown():
+        quit_flag["force"] = True
+        _flush_window_state()
+        if tray_bundle["tray"] is not None:
+            try:
+                tray_bundle["tray"].stop()
+            except Exception:
+                pass
+        try:
+            win.destroy()
+        except Exception:
+            pass
+
+    try:
+        import app as gp_app
+        if hasattr(gp_app, "register_shutdown_callback"):
+            gp_app.register_shutdown_callback(_force_shutdown)
+    except Exception:
+        pass
+
     win.events.loaded += _on_loaded
-    win.events.resized += lambda *_: _capture_geometry()
-    win.events.moved += lambda *_: _capture_geometry()
+    win.events.resized += lambda *_: _capture_geometry(immediate=False)
+    win.events.moved += lambda *_: _capture_geometry(immediate=False)
     win.events.closing += _on_closing
 
     res = _start_windows_tray(win, win_state, quit_flag)
@@ -632,8 +728,10 @@ def main():
     _set_app_user_model_id()
     log_path = _setup_windowed_stdio()
 
-    # If Live Studio is already running, just focus/open a window pointing to it
+    # If Live Studio is already running, focus its existing window instead of spawning a duplicate tray/WebView2
     if _wait_health(0.45):
+        if _focus_existing_live_studio():
+            return
         _launch_ui(wait_for_close=True)
         return
 

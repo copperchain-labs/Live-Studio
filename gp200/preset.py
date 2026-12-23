@@ -364,11 +364,20 @@ class PresetDocument:
     def patch_algorithm_local(self, module: int, code: int, param_defs: list[dict] | None = None):
         _, off, _ = self._find(20, 72, lambda r: self.data[r[1] + 4] == module)
         struct.pack_into("<I", self.data, off + 8, int(code) & 0xFFFFFFFF)
-        # Preserve MX42 metadata words:
-        # - module 10 slots 13 & 14 (Dual Chain config & blend)
-        # - module 0 slot 13 (RoutingWord 0: Branch Pan A/B)
-        # - module 1 slot 13 (RoutingWord 1: CHAIN + FX Loop routing)
-        protected_slots = {13, 14} if module == 10 else ({13} if module in (0, 1) else set())
+        # Preserve MX42 metadata words ONLY when those routing features are actually present,
+        # so 15-parameter algorithms (e.g. Parametric EQ) still initialize slots 13-14 cleanly.
+        protected_slots: set[int] = set()
+        if module == 10:
+            w13 = struct.unpack_from("<I", self.data, off + 12 + 13 * 4)[0]
+            if self.fx_loop_mode >= 0x80 or (w13 & 0xFFF00000) == 0x43400000:
+                protected_slots = {13, 14}
+        elif module == 1:
+            if chain_fx_mode_tag(struct.unpack_from("<I", self.data, off + 64)[0]) != 0:
+                protected_slots = {13}
+        elif module == 0:
+            w0 = struct.unpack_from("<I", self.data, off + 64)[0]
+            if self.fx_loop_mode >= 0x80 and w0 != 0:
+                protected_slots = {13}
         for i in range(15):
             if i not in protected_slots:
                 struct.pack_into("<f", self.data, off + 12 + i * 4, 0.0)

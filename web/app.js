@@ -2248,7 +2248,10 @@ function renderParams(ef, accentColor) {
   visible.forEach((pd) => {
     const curVal = Number(ef.parameters[pd.slot] ?? pd.default);
     const isSyncBound = pd.syncSlot != null && Number(ef.parameters[pd.syncSlot] ?? 0) >= 0.5;
-    const effMenus = isSyncBound ? PC_SYNC_DIV_MENUS : (pd.menus && pd.menus.length > 0 ? pd.menus : null);
+    const rawMenus = (pd.menus && pd.menus.length > 0)
+      ? pd.menus
+      : (pd.kind === "Switch" ? [{ name: "OFF", value: 0 }, { name: "ON", value: 1 }] : null);
+    const effMenus = isSyncBound ? PC_SYNC_DIV_MENUS : rawMenus;
     const dispName = isSyncBound ? `${pd.name} (Sync)` : pd.name;
 
     if (effMenus && effMenus.length > 0) {
@@ -2288,8 +2291,22 @@ function renderParams(ef, accentColor) {
           $("inspSvgWrap").innerHTML = window.PedalArt.render(ef, pedalArtMode());
         }
         sendParamDebounced(ef.module, pd.slot, Number(opt.value), true);
-        // If this toggle drives a Sync-bound Time/Rate parameter, immediately re-render knobs
-        if (ef.paramDefs.some((other) => other.syncSlot === pd.slot)) {
+        // If this toggle drives a Sync-bound Time/Rate parameter, normalize linked slot and immediately re-render knobs
+        const linkedSync = ef.paramDefs.filter((other) => other.syncSlot === pd.slot);
+        if (linkedSync.length) {
+          linkedSync.forEach((other) => {
+            const curOther = Number(ef.parameters[other.slot] ?? other.default ?? 0);
+            if (Number(opt.value) >= 0.5) {
+              if (curOther > 10 || curOther < 0) {
+                ef.parameters[other.slot] = 4; // 1/4 default
+                sendParamDebounced(ef.module, other.slot, 4, true);
+              }
+            } else if (curOther <= 10 && Number(other.min) >= 20) {
+              const defVal = Number(other.default || 500);
+              ef.parameters[other.slot] = defVal;
+              sendParamDebounced(ef.module, other.slot, defVal, true);
+            }
+          });
           renderParams(ef, accentColor);
         }
       };
@@ -8935,6 +8952,8 @@ function wireEvents() {
       $("shortcutsModal").classList.add("hidden");
       $("appearanceModal").classList.add("hidden");
       $("remoteModal").classList.add("hidden");
+      document.getElementById("pcUpdClose")?.click();
+      document.getElementById("pcShareModal")?.remove();
       closePresetPicker();
       closeThemePicker();
       closeBlockPicker();
@@ -8945,7 +8964,7 @@ function wireEvents() {
       e.preventDefault();
       const modalOpen = ["patchModal", "shortcutsModal", "appearanceModal", "remoteModal"].some(
         (id) => !$(id).classList.contains("hidden")
-      );
+      ) || !!document.querySelector("#pcUpdateModal, #pcShareModal, .pro-mp-overlay:not(.hidden), .pro-mp-backdrop:not(.hidden)");
       if (!modalOpen && $("tab-editor").classList.contains("active")) {
         $("btnSavePreset").click();
       }
@@ -8960,7 +8979,8 @@ function wireEvents() {
       !$("remoteModal").classList.contains("hidden") ||
       !$("presetPickerMenu").classList.contains("hidden") ||
       !$("blockPickerMenu").classList.contains("hidden") ||
-      !$("ioPopoverMenu").classList.contains("hidden");
+      !$("ioPopoverMenu").classList.contains("hidden") ||
+      !!document.querySelector("#pcUpdateModal, #pcShareModal, .pro-mp-overlay:not(.hidden), .pro-mp-backdrop:not(.hidden)");
     if (e.key === "?") {
       e.preventDefault();
       $("shortcutsModal").classList.toggle("hidden");
@@ -8986,10 +9006,10 @@ function wireEvents() {
       triggerTapTempo();
       const tb = $("btnTapTempo");
       if (tb) { tb.classList.add("btn-primary"); clearTimeout(tb._fl); tb._fl = setTimeout(() => tb.classList.remove("btn-primary"), 160); }
-    } else if (e.key.toLowerCase() === "b") {
+    } else if (e.key.toLowerCase() === "b" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       toggleSelectedBypass();
-    } else if (e.key.toLowerCase() === "t") {
+    } else if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       triggerTapTempo();
     } else if (e.key === "0" && !state.device?.offlineMode) {

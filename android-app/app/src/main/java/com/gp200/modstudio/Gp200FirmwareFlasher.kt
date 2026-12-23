@@ -86,7 +86,7 @@ class Gp200FirmwareFlasher(
         private const val MAX_FRMW_BYTES = 24 * 1024 * 1024
         private const val STOCK_182_SHA256 = "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af"
         private const val GOALTODAY_API_URL = "https://api.github.com/repos/Goaltoday/GP-200-FIRMWARE-MODS/contents"
-        private const val VALETON_FW_PAGE_URL = "https://www.valeton.net/firmware/"
+        private const val VALETON_WPFD_URL = "https://www.valeton.net/wp-admin/admin-ajax.php?juwpfisadmin=false&action=wpfd&task=files.display&view=files&id=131"
     }
 
     data class FrmwSection(val slot: Int, val relOff: Int, val fileOff: Int, val length: Int)
@@ -130,7 +130,7 @@ class Gp200FirmwareFlasher(
     private val cancelRequested = AtomicBoolean(false)
     @Volatile private var active = false
     private var state = JSONObject()
-    private var stagedImage: FrmwImage? = null
+    @Volatile private var stagedImage: FrmwImage? = null
 
     init {
         resetIdleState()
@@ -173,16 +173,18 @@ class Gp200FirmwareFlasher(
         var level = -1
         var charging = false
         try {
-            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-            val cap = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-            if (cap in 0..100) level = cap
             val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             if (intent != null) {
                 val lv = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                 val sc = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                if (lv >= 0 && sc > 0 && level < 0) level = (lv * 100) / sc
+                if (lv >= 0 && sc > 0) level = (lv * 100) / sc
                 val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                 charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            }
+            if (level < 0) {
+                val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                val cap = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                if (cap in 1..100) level = cap
             }
         } catch (_: Exception) {}
         val safe = charging || level < 0 || level >= 25
@@ -317,20 +319,23 @@ class Gp200FirmwareFlasher(
         }
 
         val sections = mutableListOf<FrmwSection>()
+        val rawSizeLong = raw.size.toLong()
         for (idx in 0 until 4) {
-            val relOff = u32le(raw, 48 + idx * 8).toInt()
-            val len = u32le(raw, 52 + idx * 8).toInt()
-            val fileOff = 48 + relOff
-            val end = fileOff + len
-            if (relOff < 32 || len <= 0 || end > raw.size) {
+            val relOffL = u32le(raw, 48 + idx * 8)
+            val lenL = u32le(raw, 52 + idx * 8)
+            val fileOffL = 48L + relOffL
+            val endL = fileOffL + lenL
+            if (relOffL < 32L || lenL <= 0L || endL > rawSizeLong || fileOffL > Int.MAX_VALUE || lenL > Int.MAX_VALUE) {
                 throw IllegalArgumentException("Sección FRMW #$idx inválida o fuera de límites.")
             }
             for (other in sections) {
-                if (fileOff < other.fileOff + other.length && other.fileOff < end) {
+                val oStart = other.fileOff.toLong()
+                val oEnd = oStart + other.length.toLong()
+                if (fileOffL < oEnd && oStart < endL) {
                     throw IllegalArgumentException("Sección FRMW #$idx se solapa con sección #${other.slot}.")
                 }
             }
-            sections.add(FrmwSection(idx, relOff, fileOff, len))
+            sections.add(FrmwSection(idx, relOffL.toInt(), fileOffL.toInt(), lenL.toInt()))
         }
 
         val v0 = raw[88].toInt() and 0xFF
@@ -380,8 +385,7 @@ class Gp200FirmwareFlasher(
         )
     }
 
-    fun inspectAndStageBase64(b64: String, filename: String): JSONObject {
-        val raw = Base64.decode(b64, Base64.DEFAULT)
+    fun inspectAndStageRaw(raw: ByteArray, filename: String): JSONObject {
         val img = inspectFrmwImage(raw, filename)
         stagedImage = img
         return JSONObject().apply {
@@ -390,6 +394,11 @@ class Gp200FirmwareFlasher(
             put("usb", detectUsbMode())
             put("battery", getBatteryInfo())
         }
+    }
+
+    fun inspectAndStageBase64(b64: String, filename: String): JSONObject {
+        val raw = Base64.decode(b64, Base64.DEFAULT)
+        return inspectAndStageRaw(raw, filename)
     }
 
     private fun encodeNibbles(data: ByteArray): ByteArray {
@@ -472,36 +481,42 @@ class Gp200FirmwareFlasher(
     private fun requestUsbPermissionSync(dev: UsbDevice): Boolean {
         val mgr = usbManager ?: return false
         if (mgr.hasPermission(dev)) return true
+        val appCtx = context.applicationContext
         val latch = CountDownLatch(1)
-        var granted = false
+        val granted = AtomicBoolean(false)
         val rx = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
                 if (intent?.action != ACTION_USB_BOOT_PERM) return
-                granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) || mgr.hasPermission(dev)
+                granted.set(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) || mgr.hasPermission(dev))
                 latch.countDown()
             }
         }
         val filter = IntentFilter(ACTION_USB_BOOT_PERM)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(rx, filter, Context.RECEIVER_NOT_EXPORTED)
+            appCtx.registerReceiver(rx, filter, Context.RECEIVER_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
-            context.registerReceiver(rx, filter)
+            appCtx.registerReceiver(rx, filter)
         }
         try {
             val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
             val pi = PendingIntent.getBroadcast(
-                context, 9482,
-                Intent(ACTION_USB_BOOT_PERM).setPackage(context.packageName),
+                appCtx, 9482,
+                Intent(ACTION_USB_BOOT_PERM).setPackage(appCtx.packageName),
                 piFlags
             )
             mgr.requestPermission(dev, pi)
-            latch.await(30, TimeUnit.SECONDS)
+            val deadline = SystemClock.elapsedRealtime() + 30_000L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (cancelRequested.get()) return false
+                if (mgr.hasPermission(dev)) return true
+                if (latch.await(200L, TimeUnit.MILLISECONDS)) break
+            }
         } finally {
-            try { context.unregisterReceiver(rx) } catch (_: Exception) {}
+            try { appCtx.unregisterReceiver(rx) } catch (_: Exception) {}
         }
-        return granted || mgr.hasPermission(dev)
+        return granted.get() || mgr.hasPermission(dev)
     }
 
     private fun findUsbEndpoints(dev: UsbDevice): Triple<UsbInterface, UsbEndpoint, UsbEndpoint>? {
@@ -626,8 +641,8 @@ class Gp200FirmwareFlasher(
                 val len = minOf(maxChunk, usbBuf.size - off)
                 val slice = if (off == 0 && len == usbBuf.size) usbBuf else usbBuf.copyOfRange(off, off + len)
                 val n = c.bulkTransfer(ep, slice, len, 2000)
-                if (n < 0) throw IllegalStateException("Error escribiendo paquete USB-MIDI (¿se movió el cable OTG?).")
-                off += len
+                if (n <= 0 || (n % 4) != 0) throw IllegalStateException("Error escribiendo paquete USB-MIDI ($n/$len B; ¿se movió el cable OTG?).")
+                off += n
             }
         }
 
@@ -690,43 +705,7 @@ class Gp200FirmwareFlasher(
 
     // ---- Read-only Bootloader Probe ----
 
-    fun enterBootloaderMode(): JSONObject {
-        if (active) throw IllegalStateException("Hay una actualización de firmware en curso.")
-        var bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
-        if (bootDev == null) {
-            val normDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_NORMAL }
-                ?: throw IllegalStateException("Conectá tu Valeton GP-200 por cable USB-C OTG primero.")
-            active = true
-            try {
-                triggerBootloaderFromNormal()
-                val deadline = SystemClock.elapsedRealtime() + 14_000L
-                while (SystemClock.elapsedRealtime() < deadline) {
-                    val hit = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
-                    if (hit != null) {
-                        Thread.sleep(400)
-                        bootDev = hit
-                        break
-                    }
-                    Thread.sleep(160)
-                }
-            } finally {
-                active = false
-            }
-            if (bootDev == null) {
-                throw IllegalStateException(
-                    "La GP-200 no respondió al reinicio automático. Apagala, mantené los 2 footswitches centrales superiores + PARA y prendela."
-                )
-            }
-        }
-        return probeBootloader()
-    }
-
-    fun probeBootloader(): JSONObject {
-        if (active) throw IllegalStateException("Hay una actualización de firmware en curso.")
-        val bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
-            ?: throw IllegalStateException(
-                "No se detectó la GP-200 en Modo Update (84EF:002B). Apagala, mantené los 2 footswitches centrales superiores + PARA y encendela."
-            )
+    private fun probeBootloaderInternal(bootDev: UsbDevice): JSONObject {
         try { usbMidi.disconnect() } catch (_: Exception) {}
         UsbBootloaderSession(bootDev).use { sess ->
             sess.open()
@@ -754,11 +733,65 @@ class Gp200FirmwareFlasher(
         }
     }
 
+    fun enterBootloaderMode(): JSONObject {
+        synchronized(stateLock) {
+            if (active) throw IllegalStateException("Hay una actualización de firmware en curso.")
+            active = true
+            cancelRequested.set(false)
+        }
+        try {
+            var bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
+            if (bootDev == null) {
+                usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_NORMAL }
+                    ?: throw IllegalStateException("Conectá tu Valeton GP-200 por cable USB-C OTG primero.")
+                triggerBootloaderFromNormal()
+                val deadline = SystemClock.elapsedRealtime() + 14_000L
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    val hit = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
+                    if (hit != null) {
+                        Thread.sleep(400)
+                        bootDev = hit
+                        break
+                    }
+                    Thread.sleep(160)
+                }
+                if (bootDev == null) {
+                    throw IllegalStateException(
+                        "La GP-200 no respondió al reinicio automático. Apagala, mantené los 2 footswitches centrales superiores + PARA y prendela."
+                    )
+                }
+            }
+            return probeBootloaderInternal(bootDev)
+        } finally {
+            synchronized(stateLock) { active = false }
+        }
+    }
+
+    fun probeBootloader(): JSONObject {
+        synchronized(stateLock) {
+            if (active) throw IllegalStateException("Hay una actualización de firmware en curso.")
+            active = true
+            cancelRequested.set(false)
+        }
+        try {
+            val bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
+                ?: throw IllegalStateException(
+                    "No se detectó la GP-200 en Modo Update (84EF:002B). Tocá «Entrar a Modo Update» o encendela manteniendo los 2 footswitches centrales + PARA."
+                )
+            return probeBootloaderInternal(bootDev)
+        } finally {
+            synchronized(stateLock) { active = false }
+        }
+    }
+
     // ---- Online Downloads (Goaltoday Mod + Valeton Stock V1.8.2) ----
 
+    private fun encodeUrlSpaces(u: String): String =
+        u.replace(" ", "%20").replace("\t", "%09")
+
     private fun httpGetBytes(urlStr: String, timeoutMs: Int = 45_000): ByteArray {
-        var cur = urlStr
-        for (hop in 0 until 5) {
+        var cur = encodeUrlSpaces(urlStr)
+        for (hop in 0 until 6) {
             val conn = (URL(cur).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = timeoutMs
@@ -769,7 +802,7 @@ class Gp200FirmwareFlasher(
                 val code = conn.responseCode
                 if (code in 301..308) {
                     val loc = conn.getHeaderField("Location") ?: throw IllegalStateException("Redirección sin Location.")
-                    cur = URL(URL(cur), loc).toString()
+                    cur = encodeUrlSpaces(URL(URL(cur), encodeUrlSpaces(loc)).toString())
                     continue
                 }
                 if (code !in 200..299) throw IllegalStateException("Error HTTP $code descargando firmware.")
@@ -781,8 +814,35 @@ class Gp200FirmwareFlasher(
         throw IllegalStateException("Demasiadas redirecciones descargando firmware.")
     }
 
+    private fun extractBalancedJsonObject(text: String, openBraceIdx: Int): String? {
+        if (openBraceIdx < 0 || openBraceIdx >= text.length || text[openBraceIdx] != '{') return null
+        var depth = 0
+        var inStr = false
+        var esc = false
+        val limit = minOf(text.length, openBraceIdx + 65536)
+        for (i in openBraceIdx until limit) {
+            val ch = text[i]
+            if (inStr) {
+                if (esc) esc = false
+                else if (ch == '\\') esc = true
+                else if (ch == '"') inStr = false
+            } else {
+                when (ch) {
+                    '"' -> inStr = true
+                    '{' -> depth++
+                    '}' -> {
+                        depth--
+                        if (depth == 0) return text.substring(openBraceIdx, i + 1)
+                    }
+                }
+            }
+        }
+        return null
+    }
+
     private fun parseVersionTuple(name: String): List<Int> {
-        val m = Regex("([0-9]+(?:\\.[0-9]+)*)").find(name) ?: return listOf(0)
+        val mVer = Regex("[Vv](\\d+(?:\\.\\d+)+)").find(name)
+        val m = mVer ?: Regex("(\\d+\\.\\d+(?:\\.\\d+)*)").find(name) ?: return listOf(0)
         return m.groupValues[1].split('.').mapNotNull { it.toIntOrNull() }
     }
 
@@ -830,16 +890,18 @@ class Gp200FirmwareFlasher(
             String(bytes, Charsets.UTF_8)
         }
 
-        // Preserve user's 32 NAM slots if connected in Normal mode
+        // Preserve user's 32 NAM slots if in Normal Mode (auto-connecting editor if needed!)
         var namRecords: List<Pair<Int, ByteArray>> = emptyList()
-        if (preserveNams && usbMidi.isConnected) {
-            onMsg("Leyendo tus NAMs actuales de la GP-200 para conservarlos...")
-            namRecords = try {
-                usbMidi.readAllNamRecordsForFlash { slot, total ->
+        if (preserveNams) {
+            if (!usbMidi.isConnected && detectUsbMode().optBoolean("normalReady")) {
+                onMsg("Conectando a la GP-200 para leer tus NAMs actuales...")
+                try { usbMidi.connect(-1) } catch (_: Exception) {}
+            }
+            if (usbMidi.isConnected) {
+                onMsg("Leyendo tus NAMs actuales de la GP-200 para conservarlos...")
+                namRecords = usbMidi.readAllNamRecordsForFlash { slot, total ->
                     onMsg("Respaldando NAM ${slot + 1}/$total de la GP-200...")
                 }
-            } catch (_: Exception) {
-                emptyList()
             }
         }
 
@@ -851,31 +913,31 @@ class Gp200FirmwareFlasher(
         var preserved = 0
         if (namRecords.isNotEmpty()) {
             val cIdx = htmlText.indexOf("const C={")
-            if (cIdx >= 0) {
-                val startObj = cIdx + "const C=".length
-                val endObj = htmlText.indexOf("};", startObj)
-                if (endObj > startObj) {
-                    try {
-                        val cfg = JSONObject(htmlText.substring(startObj, endObj + 1))
-                        val bankOff = cfg.optInt("bank", 0)
-                        val recBytes = cfg.optInt("recordBytes", 7552)
-                        val maxSlots = cfg.optInt("slots", 32)
-                        if (bankOff > 48 && recBytes >= 7548 && bankOff + maxSlots * recBytes <= raw.size) {
-                            for ((slot, recRaw) in namRecords) {
-                                if (slot in 0 until maxSlots && (recRaw.size == 7548 || recRaw.size == recBytes)) {
-                                    val dst = bankOff + slot * recBytes
-                                    for (k in 0 until recBytes) raw[dst + k] = 0
-                                    System.arraycopy(recRaw, 0, raw, dst, recRaw.size)
-                                    preserved++
-                                }
-                            }
-                            var ck = 0
-                            for (i in 48 until raw.size) ck = (ck + (raw[i].toInt() and 0xFF)) and 0xFF
-                            raw[14] = ck.toByte()
-                        }
-                    } catch (_: Exception) {}
+            val jsonObjStr = if (cIdx >= 0) extractBalancedJsonObject(htmlText, cIdx + "const C=".length) else null
+            if (jsonObjStr == null) {
+                throw IllegalStateException("No se pudo leer el mapa de banco NAM en $htmlName; se abortó para proteger tus ${namRecords.size} capturas NAM.")
+            }
+            val cfg = JSONObject(jsonObjStr)
+            val bankOff = cfg.optInt("bank", 0)
+            val recBytes = cfg.optInt("recordBytes", 7552)
+            val maxSlots = cfg.optInt("slots", 32)
+            if (bankOff <= 48 || recBytes < 7548 || bankOff + maxSlots * recBytes > raw.size) {
+                throw IllegalStateException("Offsets de banco NAM fuera de rango en $htmlName; se abortó para proteger tus NAMs.")
+            }
+            for ((slot, recRaw) in namRecords) {
+                if (slot in 0 until maxSlots && (recRaw.size == 7548 || recRaw.size == recBytes)) {
+                    val dst = bankOff + slot * recBytes
+                    for (k in 0 until recBytes) raw[dst + k] = 0
+                    System.arraycopy(recRaw, 0, raw, dst, recRaw.size)
+                    preserved++
                 }
             }
+            if (preserved == 0) {
+                throw IllegalStateException("No se pudo inyectar ninguna captura NAM en $htmlName; se abortó para no borrar tus NAMs.")
+            }
+            var ck = 0
+            for (i in 48 until raw.size) ck = (ck + (raw[i].toInt() and 0xFF)) and 0xFF
+            raw[14] = ck.toByte()
         }
 
         val binName = htmlName.replace(Regex("\\.html$", RegexOption.IGNORE_CASE), if (preserved > 0) "_with_NAMs.bin" else ".bin")
@@ -884,23 +946,47 @@ class Gp200FirmwareFlasher(
 
     private fun fetchLatestStockImage(onMsg: (String) -> Unit): FrmwImage {
         val cacheDir = File(context.cacheDir, "fw_cache").apply { mkdirs() }
-        val cachedBin = File(cacheDir, "GP-200_Stock_V1.8.2.bin")
+        onMsg("Consultando catálogo oficial en valeton.net...")
+        val wpfdRaw = String(httpGetBytes(VALETON_WPFD_URL, 25_000), Charsets.UTF_8)
+        val wpfd = JSONObject(wpfdRaw)
+        val files = wpfd.optJSONArray("files") ?: JSONArray()
+        var bestTitle: String? = null
+        var bestLink: String? = null
+        var bestVer: List<Int> = listOf(0)
+        for (i in 0 until files.length()) {
+            val f = files.optJSONObject(i) ?: continue
+            val title = f.optString("post_title", "")
+            val link = f.optString("linkdownload", "")
+            if (title.contains("GP-200", true) && title.contains("Firmware", true) &&
+                !title.contains("LT", true) && !title.contains("JR", true) && link.startsWith("http")
+            ) {
+                val vt = parseVersionTuple(title)
+                if (bestLink == null || compareVersionTuples(vt, bestVer) > 0) {
+                    bestTitle = title
+                    bestLink = link
+                    bestVer = vt
+                }
+            }
+        }
+        val verTag = bestVer.joinToString(".")
+        val cachedBin = File(cacheDir, "GP-200_Stock_V$verTag.bin")
+        if (bestLink == null) {
+            val fallback = cacheDir.listFiles()?.firstOrNull { it.name.startsWith("GP-200_Stock_") && it.name.endsWith(".bin") }
+            if (fallback != null && fallback.isFile) {
+                onMsg("Usando ${fallback.name} guardado en caché local...")
+                return inspectFrmwImage(fallback.readBytes(), fallback.name)
+            }
+            throw IllegalStateException("No se encontró el firmware Stock GP-200 en valeton.net. Podés cargar el .bin localmente.")
+        }
         if (cachedBin.isFile && cachedBin.length() > 1_000_000L) {
-            onMsg("Verificando Stock V1.8.2 en caché local...")
+            onMsg("Verificando ${cachedBin.name} en caché local...")
             return inspectFrmwImage(cachedBin.readBytes(), cachedBin.name)
         }
-        onMsg("Buscando firmware Stock oficial en valeton.net...")
-        val pageHtml = String(httpGetBytes(VALETON_FW_PAGE_URL, 25_000), Charsets.UTF_8)
-        val zipRx = Regex("https?://[^\"'\\s>]*GP-?200[^\"'\\s>]*Firmware[^\"'\\s>]*\\.zip", RegexOption.IGNORE_CASE)
-        val zipUrl = zipRx.findAll(pageHtml).map { it.value }
-            .filter { !it.contains("LT", true) && !it.contains("JR", true) }
-            .maxWithOrNull { a, b -> compareVersionTuples(parseVersionTuple(a), parseVersionTuple(b)) }
-            ?: throw IllegalStateException("No se encontró el enlace del firmware Stock GP-200 en valeton.net. Podés cargar el .bin localmente.")
 
-        onMsg("Descargando Stock oficial desde valeton.net...")
-        val zipBytes = httpGetBytes(zipUrl, 90_000)
+        onMsg("Descargando ${bestTitle ?: "Stock oficial"} desde valeton.net...")
+        val zipBytes = httpGetBytes(bestLink, 90_000)
         var binBytes: ByteArray? = null
-        var binName = "GP-200_Stock.bin"
+        var binName = cachedBin.name
         if (zipBytes.size >= 4 && zipBytes[0] == 'F'.code.toByte() && zipBytes[1] == 'R'.code.toByte()) {
             binBytes = zipBytes
         } else {
@@ -918,7 +1004,7 @@ class Gp200FirmwareFlasher(
         }
         val finalBin = binBytes ?: throw IllegalStateException("El archivo ZIP de Valeton no contiene un .bin válido.")
         val img = inspectFrmwImage(finalBin, binName)
-        if (img.isStock182) cachedBin.writeBytes(finalBin)
+        cachedBin.writeBytes(finalBin)
         return img
     }
 

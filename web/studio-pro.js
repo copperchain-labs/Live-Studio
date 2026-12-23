@@ -587,6 +587,7 @@
       return;
     }
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (document.querySelector("#pcUpdateModal, #pcShareModal, .modal:not(.hidden)")) return;
     if ((e.key === "g" || e.key === "G" || e.key === "m" || e.key === "M") && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (document.getElementById("tab-editor")?.classList.contains("active")) {
         e.preventDefault();
@@ -1707,8 +1708,11 @@
     };
     const sizeTxt = _fmtBytes(info.downloadSize);
     const modeBadge = (modeLabels[info.mode] || "Actualización disponible") + (sizeTxt ? ` (${sizeTxt})` : "");
+    const _esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const rawPortal = String(info.portalUrl || "https://copperchain-labs.github.io/").trim();
+    const safePortalUrl = /^https?:\/\//i.test(rawPortal) ? rawPortal : "https://copperchain-labs.github.io/";
     const notesHtml = info.notes
-      ? `<div class="pc-upd-notes">${String(info.notes).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>`
+      ? `<div class="pc-upd-notes">${_esc(info.notes).replace(/\n/g, "<br>")}</div>`
       : "";
 
     modal = document.createElement("div");
@@ -1724,11 +1728,11 @@
           </div>
           <div>
             <h3>Nueva versión de Live Studio</h3>
-            <div class="pc-upd-sub">v${info.currentVersion} (b${info.currentBuild}) → <strong>v${info.remoteVersion} (b${info.remoteBuild})</strong></div>
+            <div class="pc-upd-sub">v${_esc(info.currentVersion)} (b${_esc(info.currentBuild)}) → <strong>v${_esc(info.remoteVersion)} (b${_esc(info.remoteBuild)})</strong></div>
           </div>
           <button type="button" class="pc-upd-x" id="pcUpdClose" title="Cerrar">✕</button>
         </div>
-        <div class="pc-upd-badge">${modeBadge}</div>
+        <div class="pc-upd-badge">${_esc(modeBadge)}</div>
         ${notesHtml}
         <div class="pc-upd-progress hidden" id="pcUpdProgBox">
           <div class="pc-upd-bar"><div class="pc-upd-bar-fill" id="pcUpdBarFill" style="width:0%"></div></div>
@@ -1738,8 +1742,8 @@
         <div class="pc-upd-actions">
           ${info.canAutoUpdate
             ? `<button type="button" class="pc-upd-btn-primary" id="pcUpdStartBtn">Actualizar ahora</button>`
-            : `<a class="pc-upd-btn-primary" href="${info.portalUrl || "https://copperchain-labs.github.io/"}" target="_blank" rel="noopener noreferrer">Abrir portal de descargas</a>`}
-          <a class="pc-upd-link" href="${info.portalUrl || "https://copperchain-labs.github.io/"}" target="_blank" rel="noopener noreferrer">Descarga manual</a>
+            : `<a class="pc-upd-btn-primary" href="${_esc(safePortalUrl)}" target="_blank" rel="noopener noreferrer">Abrir portal de descargas</a>`}
+          <a class="pc-upd-link" href="${_esc(safePortalUrl)}" target="_blank" rel="noopener noreferrer">Descarga manual</a>
           <button type="button" class="pc-upd-btn-ghost" id="pcUpdLaterBtn">Más tarde</button>
         </div>
       </div>
@@ -1747,6 +1751,9 @@
     document.body.appendChild(modal);
 
     let pollTimer = null;
+    let pollInFlight = false;
+    let consecutiveErrs = 0;
+    let lastState = "";
     let busy = false;
     const closeModal = () => {
       if (busy) return;
@@ -1775,9 +1782,15 @@
     };
 
     const pollStatus = async () => {
+      if (pollInFlight) return;
+      pollInFlight = true;
       try {
-        const st = await fetch("/api/app/update-status").then((r) => r.json());
+        const r = await fetch("/api/app/update-status");
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const st = await r.json();
+        consecutiveErrs = 0;
         if (!st) return;
+        lastState = st.state || "";
         const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
         if (barFill) barFill.style.width = `${pct}%`;
         const dl = _fmtBytes(st.downloadedBytes);
@@ -1796,13 +1809,21 @@
         } else if (st.state === "error") {
           setError(st.error || st.message || "No se pudo completar la actualización.");
         }
-      } catch (_) {
-        // Server exiting cleanly during Windows/macOS silent handoff is expected
+      } catch (err) {
+        consecutiveErrs++;
+        if (lastState === "restarting") {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        } else if (consecutiveErrs >= 12) {
+          setError(err?.message || "Se perdió la conexión con el servidor local de actualización.");
+        }
+      } finally {
+        pollInFlight = false;
       }
     };
 
     startBtn?.addEventListener("click", async () => {
       busy = true;
+      consecutiveErrs = 0;
       errBox?.classList.add("hidden");
       progBox?.classList.remove("hidden");
       startBtn.disabled = true;
@@ -1810,13 +1831,14 @@
       if (laterBtn) laterBtn.disabled = true;
       if (closeBtn) closeBtn.disabled = true;
       try {
-        const resp = await fetch("/api/app/update-install", {
+        const r = await fetch("/api/app/update-install", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ channel: info.channel || "stable" }),
-        }).then((r) => r.json());
-        if (!resp || resp.ok === false) {
-          setError(resp?.error || "No se pudo iniciar la actualización.");
+        });
+        const resp = await r.json().catch(() => ({}));
+        if (!r.ok || !resp || resp.ok === false || resp.error) {
+          setError(resp?.error || `Error al iniciar actualización (HTTP ${r.status}).`);
           return;
         }
         pollTimer = setInterval(pollStatus, 350);
@@ -1829,13 +1851,24 @@
 
   window.openPcUpdateModal = openPcUpdateModal;
   window.checkPcUpdatesNow = async function (channel = "stable") {
-    const res = await fetch(`/api/app/update-check?force=1&channel=${encodeURIComponent(channel)}`).then((r) => r.json());
-    if (res && res.updateAvailable) {
-      openPcUpdateModal(res);
-    } else {
-      window.toast?.(`Live Studio v${res?.currentVersion || "2.0.0"} (b${res?.currentBuild || ""}) ya está al día.`, "ok");
+    try {
+      const r = await fetch(`/api/app/update-check?force=1&channel=${encodeURIComponent(channel)}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const res = await r.json();
+      if (res && res.offline) {
+        window.toast?.("Sin conexión para consultar actualizaciones.", "err");
+        return res;
+      }
+      if (res && res.updateAvailable) {
+        openPcUpdateModal(res);
+      } else {
+        window.toast?.(`Live Studio v${res?.currentVersion || "2.0.0"} (b${res?.currentBuild || ""}) ya está al día.`, "ok");
+      }
+      return res;
+    } catch (e) {
+      window.toast?.(e?.message || "No se pudo consultar actualizaciones.", "err");
+      return null;
     }
-    return res;
   };
 
   function mountPcUpdateNotice() {
