@@ -3423,14 +3423,14 @@
 
     /* Unified 5-Tab Librería (Offline · Bancos · Nube · Descargados · Backups) */
     #mOffSubTabs {
-      display: grid !important;
-      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      display: flex !important;
+      align-items: center !important;
       gap: 4px !important;
       padding: 4px !important;
       border-radius: 16px !important;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.09);
-      margin-bottom: 10px;
+      margin-bottom: 4px;
     }
     body.light-mode #mOffSubTabs {
       background: rgba(110, 92, 68, 0.08);
@@ -3438,15 +3438,16 @@
     }
     #mOffSubTabs .conn-tab {
       display: flex !important;
-      flex-direction: column !important;
+      flex-direction: row !important;
       align-items: center !important;
       justify-content: center !important;
-      gap: 3px !important;
-      padding: 7px 4px !important;
-      font-size: 10.5px !important;
-      font-weight: 700 !important;
+      gap: 6px !important;
+      padding: 0 8px !important;
+      font-size: 12px !important;
+      font-weight: 800 !important;
       border-radius: 12px !important;
-      min-height: 46px;
+      height: 42px !important;
+      min-height: 42px !important;
     }
     .m-cloud-list, .m-bk-list {
       display: flex; flex-direction: column; gap: 10px;
@@ -4728,6 +4729,12 @@
     }
     .conn-tabs .conn-tab .m-ico { width: 18px !important; height: 18px !important; flex-shrink: 0; }
     /* Collapse text on inactive multi-item page sub-tabs (Global, Librería, NAM·IR) so ALL tabs fit with zero cutoff! */
+    #mOffSubTabs,
+    #mGlobalSubTabs,
+    #mGearSubTabs {
+      display: flex !important;
+      grid-template-columns: none !important;
+    }
     #mOffSubTabs .conn-tab {
       flex-direction: row !important;
       gap: 6px !important;
@@ -4735,6 +4742,8 @@
     #mGlobalSubTabs .conn-tab:not(.active),
     #mOffSubTabs .conn-tab:not(.active),
     #mGearSubTabs .conn-tab:not(.active) {
+      flex: 1 1 0 !important;
+      min-width: 40px !important;
       font-size: 0 !important;
       gap: 0 !important;
       padding: 0 !important;
@@ -4747,7 +4756,7 @@
     #mGearSubTabs .conn-tab.active {
       flex: 0 0 auto !important;
       min-width: max-content !important;
-      padding: 0 14px !important;
+      padding: 0 13px !important;
     }
     #mConnTabs .conn-tab {
       font-size: 11px !important;
@@ -6043,12 +6052,12 @@
         <!-- SUB 3: DESCARGADOS DE LA NUBE -->
         <div class="conn-pane" id="osub-cloud-dl">
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow">DESCARGADOS DE LA NUBE</span>
                 <div class="hint" style="font-size:11px;">Guardados localmente en tu biblioteca</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mRefreshCloudDl">↻</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mRefreshCloudDl" title="Actualizar descargados" aria-label="Actualizar"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <input type="search" id="mCloudDlSearch" placeholder="Filtrar presets descargados...">
           </div>
@@ -6058,21 +6067,21 @@
         <!-- SUB 4: BACKUPS AUTOMÁTICOS -->
         <div class="conn-pane" id="osub-backups">
           <div class="card" id="mBackupScenesCard" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow">BACKUPS AUTOMÁTICOS · GP-200</span>
                 <div class="hint" style="font-size:11px;">Respaldos locales de tus presets y escenas</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mRefreshBackups">↻</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mRefreshBackups" title="Actualizar respaldos" aria-label="Actualizar"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnBackupScenes" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Presets + Escenas</button>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnBackupScenes"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Presets + Escenas</button>
               <button type="button" class="btn btn-sm" id="mBtnBackupQuick">Solo Presets</button>
               <button type="button" class="btn btn-amber btn-sm" id="mBtnBackupOtgBank" title="Respaldar el banco actual (4 presets .prst en .zip) por USB-C OTG"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Banco OTG</button>
               <button type="button" class="btn btn-sm" id="mBtnRestoreZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos en la GP-200">⬆ Restaurar .zip</button>
               <input type="file" id="mRestoreZipInput" accept=".zip,application/zip" class="hidden">
-              <button type="button" class="btn btn-sm hidden" id="mBtnBackupScenesCancel">Cancelar</button>
-              <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download>⬇ .zip</a>
+              <button type="button" class="btn btn-sm hidden" id="mBtnBackupScenesCancel" style="grid-column:1/-1;">Cancelar</button>
+              <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download style="grid-column:1/-1;">⬇ Descargar .zip</a>
             </div>
             <div class="hint hidden" id="mBackupScenesStatus" style="font-size:11.5px;"></div>
             <div class="hidden" id="mBackupRestoreBox" style="padding:10px;border-radius:12px;background:rgba(217,155,67,0.10);border:1px solid rgba(217,155,67,0.35);">
