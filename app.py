@@ -25,13 +25,25 @@ from gp200.netsec import safe_urlopen, validate_public_http_url
 from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
 from gp200.remote import RemoteManager, is_local_client
 from gp200.tone3000 import Tone3000Manager
+from gp200.updater import DesktopUpdater
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "refs", "data")
 WEB_DIR = os.path.join(BASE_DIR, "web")
 ARTWORK_DIR = os.path.join(WEB_DIR, "assets", "Editor", "Data", "OfficialImages")
 PORT = int(os.environ.get("GP200_PORT", "18420"))
 HOST = os.environ.get("GP200_HOST", "0.0.0.0")
+
+def _reload_hotpatch_catalog() -> None:
+    try:
+        from gp200.catalog import Mx42Catalog
+        new_cat = Mx42Catalog(UPDATER.resolve_data_dir())
+        _REAL_DEVICE.catalog = new_cat
+        T3K.catalog = new_cat
+    except Exception:
+        pass
+
+UPDATER = DesktopUpdater(BASE_DIR, on_hotpatch_applied=_reload_hotpatch_catalog)
+DATA_DIR = UPDATER.resolve_data_dir()
 
 _REAL_DEVICE = Gp200Device(DATA_DIR, artwork_root=ARTWORK_DIR)
 DEVICE = DemoDeviceProxy(_REAL_DEVICE)
@@ -93,48 +105,9 @@ def _is_within_dir(full_path: str, base_dir: str) -> bool:
         return False
 
 
-def _check_pc_app_update(force: bool = False) -> dict:
-    """Non-blocking cached check against copperchain-labs.github.io/downloads/version.json."""
-    now = time.monotonic()
-    if not force and _PC_UPDATE_CACHE["data"] is not None and (now - _PC_UPDATE_CACHE["ts"]) < 900.0:
-        return _PC_UPDATE_CACHE["data"]
-    local_ver, local_build = "2.0.0", 92
-    vpath = os.path.join(BASE_DIR, "version.json")
-    try:
-        if os.path.isfile(vpath):
-            lv = json.loads(open(vpath, "r", encoding="utf-8").read())
-            local_ver = str(lv.get("version") or local_ver)
-            local_build = int(lv.get("versionCode") or 0)
-    except Exception:
-        pass
-    out = {
-        "ok": True,
-        "currentVersion": local_ver,
-        "currentBuild": local_build,
-        "remoteVersion": local_ver,
-        "remoteBuild": local_build,
-        "updateAvailable": False,
-        "portalUrl": "https://copperchain-labs.github.io/",
-        "windowsUrl": "https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe",
-    }
-    try:
-        raw = safe_urlopen(
-            "https://copperchain-labs.github.io/downloads/version.json",
-            timeout=5,
-            max_bytes=64 * 1024,
-            require_https=True,
-        )
-        rv = json.loads(raw.decode("utf-8", errors="replace"))
-        r_ver = str(rv.get("version") or local_ver)
-        r_build = int(rv.get("versionCode") or 0)
-        out["remoteVersion"] = r_ver
-        out["remoteBuild"] = r_build
-        out["updateAvailable"] = r_build > local_build
-    except Exception:
-        out["offline"] = True
-    _PC_UPDATE_CACHE["ts"] = now
-    _PC_UPDATE_CACHE["data"] = out
-    return out
+def _check_pc_app_update(force: bool = False, channel: str = "stable") -> dict:
+    """Non-blocking cached check delegating to gp200.updater.DesktopUpdater."""
+    return UPDATER.check(force=force, channel=channel)
 
 
 def register_window_style_callback(cb):
@@ -315,7 +288,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/health":
                 return self._send_json({"ok": True, "connected": DEVICE.connected, "demoMode": DEVICE.demo_enabled})
             if path == "/api/app/update-check":
-                return self._send_json(_check_pc_app_update(force=qs.get("force", ["0"])[0] == "1"))
+                ch = qs.get("channel", ["stable"])[0]
+                return self._send_json(_check_pc_app_update(force=qs.get("force", ["0"])[0] == "1", channel=ch))
+            if path == "/api/app/update-status":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo disponible desde el equipo local."}, 403)
+                return self._send_json(UPDATER.status())
             if path == "/api/demo/status":
                 return self._send_json({"enabled": DEVICE.demo_enabled})
             if path == "/manifest.webmanifest":
@@ -732,9 +710,13 @@ class Handler(BaseHTTPRequestHandler):
                 rel = "index.html" if self._is_local() else "mobile.html"
             else:
                 rel = path.lstrip("/")
-            full = os.path.normpath(os.path.join(WEB_DIR, rel))
-            if not _is_within_dir(full, WEB_DIR) or not os.path.isfile(full):
-                return self._send_json({"error": "Not found"}, 404)
+            ota_full = UPDATER.resolve_web_file(rel)
+            if ota_full:
+                full = ota_full
+            else:
+                full = os.path.normpath(os.path.join(WEB_DIR, rel))
+                if not _is_within_dir(full, WEB_DIR) or not os.path.isfile(full):
+                    return self._send_json({"error": "Not found"}, 404)
             ctype = _guess_static_mime(full)
             with open(full, "rb") as f:
                 raw_bytes = f.read()
@@ -819,6 +801,15 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                 return self._send_json({"ok": True, "style": snap})
+            if path == "/api/app/update-install":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo disponible desde el equipo local."}, 403)
+                ch = str(body.get("channel") or "stable")
+                return self._send_json(UPDATER.start_update(channel=ch))
+            if path == "/api/app/update-rollback":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo disponible desde el equipo local."}, 403)
+                return self._send_json(UPDATER.clear_overlay())
             if path == "/api/preset/select":
                 return self._send_json(DEVICE.select_preset(int(body["slot"]), fast=bool(body.get("fast", False))))
             if path == "/api/preset/save":

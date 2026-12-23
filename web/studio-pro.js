@@ -1685,7 +1685,159 @@
     }, 650);
   });
 
-  /* ---- PC Auto-Update Notice (checks /api/app/update-check silently) ---- */
+  /* ---- PC Native 2-Tier Auto-Updater (Hot-Update + Silent Windows/macOS/Linux) ---- */
+  function _fmtBytes(n) {
+    const b = Number(n) || 0;
+    if (b <= 0) return "";
+    if (b < 1024 * 1024) return `${Math.max(1, Math.round(b / 1024))} KB`;
+    return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function openPcUpdateModal(info) {
+    let modal = document.getElementById("pcUpdateModal");
+    if (modal) modal.remove();
+
+    const modeLabels = {
+      hotpatch: "Actualización instantánea · sin reinstalar",
+      native: info.platform === "windows"
+        ? "Actualización silenciosa nativa · Windows"
+        : (info.platform?.startsWith("macos") ? "Actualización automática nativa · macOS" : "Actualización nativa"),
+      git: "Actualización directa · Linux",
+      portal: "Descarga manual desde el portal",
+    };
+    const sizeTxt = _fmtBytes(info.downloadSize);
+    const modeBadge = (modeLabels[info.mode] || "Actualización disponible") + (sizeTxt ? ` (${sizeTxt})` : "");
+    const notesHtml = info.notes
+      ? `<div class="pc-upd-notes">${String(info.notes).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>`
+      : "";
+
+    modal = document.createElement("div");
+    modal.id = "pcUpdateModal";
+    modal.className = "pc-upd-backdrop";
+    modal.innerHTML = `
+      <div class="pc-upd-card" role="dialog" aria-modal="true" aria-label="Actualizar Live Studio">
+        <div class="pc-upd-head">
+          <div class="pc-upd-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/>
+            </svg>
+          </div>
+          <div>
+            <h3>Nueva versión de Live Studio</h3>
+            <div class="pc-upd-sub">v${info.currentVersion} (b${info.currentBuild}) → <strong>v${info.remoteVersion} (b${info.remoteBuild})</strong></div>
+          </div>
+          <button type="button" class="pc-upd-x" id="pcUpdClose" title="Cerrar">✕</button>
+        </div>
+        <div class="pc-upd-badge">${modeBadge}</div>
+        ${notesHtml}
+        <div class="pc-upd-progress hidden" id="pcUpdProgBox">
+          <div class="pc-upd-bar"><div class="pc-upd-bar-fill" id="pcUpdBarFill" style="width:0%"></div></div>
+          <div class="pc-upd-status" id="pcUpdStatusTxt">Preparando actualización...</div>
+        </div>
+        <div class="pc-upd-err hidden" id="pcUpdErr"></div>
+        <div class="pc-upd-actions">
+          ${info.canAutoUpdate
+            ? `<button type="button" class="pc-upd-btn-primary" id="pcUpdStartBtn">Actualizar ahora</button>`
+            : `<a class="pc-upd-btn-primary" href="${info.portalUrl || "https://copperchain-labs.github.io/"}" target="_blank" rel="noopener noreferrer">Abrir portal de descargas</a>`}
+          <a class="pc-upd-link" href="${info.portalUrl || "https://copperchain-labs.github.io/"}" target="_blank" rel="noopener noreferrer">Descarga manual</a>
+          <button type="button" class="pc-upd-btn-ghost" id="pcUpdLaterBtn">Más tarde</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    let pollTimer = null;
+    let busy = false;
+    const closeModal = () => {
+      if (busy) return;
+      if (pollTimer) clearInterval(pollTimer);
+      modal.remove();
+    };
+    modal.addEventListener("click", (ev) => { if (ev.target === modal) closeModal(); });
+    modal.querySelector("#pcUpdClose")?.addEventListener("click", closeModal);
+    modal.querySelector("#pcUpdLaterBtn")?.addEventListener("click", closeModal);
+
+    const startBtn = modal.querySelector("#pcUpdStartBtn");
+    const progBox = modal.querySelector("#pcUpdProgBox");
+    const barFill = modal.querySelector("#pcUpdBarFill");
+    const statusTxt = modal.querySelector("#pcUpdStatusTxt");
+    const errBox = modal.querySelector("#pcUpdErr");
+    const laterBtn = modal.querySelector("#pcUpdLaterBtn");
+    const closeBtn = modal.querySelector("#pcUpdClose");
+
+    const setError = (msg) => {
+      busy = false;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (errBox) { errBox.textContent = msg; errBox.classList.remove("hidden"); }
+      if (startBtn) { startBtn.disabled = false; startBtn.textContent = "Reintentar"; }
+      if (laterBtn) laterBtn.disabled = false;
+      if (closeBtn) closeBtn.disabled = false;
+    };
+
+    const pollStatus = async () => {
+      try {
+        const st = await fetch("/api/app/update-status").then((r) => r.json());
+        if (!st) return;
+        const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
+        if (barFill) barFill.style.width = `${pct}%`;
+        const dl = _fmtBytes(st.downloadedBytes);
+        const tot = _fmtBytes(st.totalBytes);
+        const bytesNote = dl && tot ? ` · ${dl} / ${tot}` : (dl ? ` · ${dl}` : "");
+        if (statusTxt) statusTxt.textContent = `${st.message || "Actualizando..."}${st.state === "downloading" ? ` (${pct}%${bytesNote})` : ""}`;
+
+        if (st.state === "ready_reload") {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (barFill) barFill.style.width = "100%";
+          setTimeout(() => { window.location.reload(); }, 900);
+        } else if (st.state === "restarting") {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (barFill) barFill.style.width = "100%";
+          if (startBtn) startBtn.textContent = "Reiniciando...";
+        } else if (st.state === "error") {
+          setError(st.error || st.message || "No se pudo completar la actualización.");
+        }
+      } catch (_) {
+        // Server exiting cleanly during Windows/macOS silent handoff is expected
+      }
+    };
+
+    startBtn?.addEventListener("click", async () => {
+      busy = true;
+      errBox?.classList.add("hidden");
+      progBox?.classList.remove("hidden");
+      startBtn.disabled = true;
+      startBtn.textContent = "Actualizando...";
+      if (laterBtn) laterBtn.disabled = true;
+      if (closeBtn) closeBtn.disabled = true;
+      try {
+        const resp = await fetch("/api/app/update-install", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: info.channel || "stable" }),
+        }).then((r) => r.json());
+        if (!resp || resp.ok === false) {
+          setError(resp?.error || "No se pudo iniciar la actualización.");
+          return;
+        }
+        pollTimer = setInterval(pollStatus, 350);
+        void pollStatus();
+      } catch (e) {
+        setError(e?.message || "Error de conexión local.");
+      }
+    });
+  }
+
+  window.openPcUpdateModal = openPcUpdateModal;
+  window.checkPcUpdatesNow = async function (channel = "stable") {
+    const res = await fetch(`/api/app/update-check?force=1&channel=${encodeURIComponent(channel)}`).then((r) => r.json());
+    if (res && res.updateAvailable) {
+      openPcUpdateModal(res);
+    } else {
+      window.toast?.(`Live Studio v${res?.currentVersion || "2.0.0"} (b${res?.currentBuild || ""}) ya está al día.`, "ok");
+    }
+    return res;
+  };
+
   function mountPcUpdateNotice() {
     setTimeout(async () => {
       try {
@@ -1693,15 +1845,16 @@
         if (!res || !res.updateAvailable) return;
         const bar = document.querySelector(".top-actions, .hdr-actions, header .row-gap");
         if (!bar || document.getElementById("pcUpdatePill")) return;
-        const a = document.createElement("a");
-        a.id = "pcUpdatePill";
-        a.className = "pc-update-pill";
-        a.href = res.portalUrl || "https://copperchain-labs.github.io/";
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.title = `Disponible v${res.remoteVersion} (build ${res.remoteBuild}) · Tu versión: v${res.currentVersion} (build ${res.currentBuild})`;
-        a.textContent = `↑ Nueva v${res.remoteVersion} (b${res.remoteBuild})`;
-        bar.insertBefore(a, bar.firstChild);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "pcUpdatePill";
+        btn.className = "pc-update-pill";
+        btn.title = `Disponible v${res.remoteVersion} (build ${res.remoteBuild}) · Tu versión: v${res.currentVersion} (build ${res.currentBuild})`;
+        btn.textContent = res.mode === "hotpatch"
+          ? `↑ Actualizar rápido v${res.remoteVersion}`
+          : `↑ Actualizar v${res.remoteVersion}`;
+        btn.addEventListener("click", () => openPcUpdateModal(res));
+        bar.insertBefore(btn, bar.firstChild);
       } catch (_) {}
     }, 2200);
   }
