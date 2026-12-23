@@ -1133,8 +1133,8 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btnPcSnapGlobals" title="Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda">Guardar Globales</button>
           <span class="badge" id="pcVaultSlotSummary" style="margin-left:auto;">IR 0/20 · SnapTone 0/10 · Globales —</span>
         </div>
-        <!-- GOOGLE DRIVE PERSONAL CLOUD SYNC -->
-        <div id="pcGdriveBox" style="margin-bottom:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--surface-2,rgba(255,255,255,0.03));display:flex;flex-direction:column;gap:8px;">
+        <!-- GOOGLE DRIVE PERSONAL CLOUD SYNC (QUOTA + PROGRESS + 5-SNAPSHOT HISTORY) -->
+        <div id="pcGdriveBox" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--surface-2,rgba(255,255,255,0.03));display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div style="min-width:0;">
               <strong style="font-size:13px;">Nube Personal · Google Drive</strong>
@@ -1143,11 +1143,39 @@
             </div>
             <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect">☁ Conectar Google Drive</button>
-              <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Subir Rig Completo desde tu Bóveda a Google Drive">☁↑ Subir a Drive</button>
-              <button type="button" class="btn btn-primary btn-sm hidden" id="btnPcGdrivePull" title="Descargar Rig Completo desde Google Drive a tu Bóveda">☁↓ Traer de Drive</button>
+              <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Subir Rig Completo desde tu Bóveda a Google Drive">☁ Nuevo Backup en Nube</button>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="btnPcGdrivePull" title="Descargar último Rig desde Google Drive a tu Bóveda">☁↓ Traer de Drive</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y cuota">↻</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnPcGdriveCfgToggle" title="Configurar OAuth Client ID de Google Drive">⚙</button>
             </div>
+          </div>
+          <div id="pcGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+              <span id="pcGdriveQuotaLs" style="font-weight:700;color:var(--accent-copper,#d99044);">Live Studio: 0 MB</span>
+              <span id="pcGdriveQuotaFree" class="hint" style="font-weight:700;">—</span>
+            </div>
+            <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;">
+              <div id="pcGdriveBarLs" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .25s;"></div>
+              <div id="pcGdriveBarOther" style="height:100%;width:0%;background:rgba(148,163,184,0.35);transition:width .25s;"></div>
+            </div>
+            <div class="hint" id="pcGdriveQuotaTotal" style="font-size:11px;">Almacenamiento de Google Drive</div>
+          </div>
+          <div id="pcGdriveProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <strong id="pcGdriveProgText">Preparando backup...</strong>
+              <span id="pcGdriveProgPct" style="font-family:ui-monospace,monospace;font-weight:800;color:var(--accent-copper,#d99044);">0%</span>
+            </div>
+            <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
+              <div id="pcGdriveProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .18s;"></div>
+            </div>
+          </div>
+          <div id="pcGdriveHistoryWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
+              <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
+            </div>
+            <div id="pcGdriveHistoryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:7px;"></div>
           </div>
           <div id="pcGdriveCfgPanel" class="hidden" style="padding-top:8px;border-top:1px solid var(--border,rgba(255,255,255,0.08));display:flex;flex-direction:column;gap:6px;">
             <div class="hint" style="font-size:11.5px;">Pegá tu Google OAuth Client ID (Desktop App · scope <code>drive.file</code>). Redirect URI: <code id="pcGdriveRedirectUri">http://127.0.0.1:18420/api/gdrive/callback</code></div>

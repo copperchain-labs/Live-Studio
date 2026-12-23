@@ -2412,6 +2412,46 @@
       "Exporte, importe ou restaure sua GP-200 completa",
     ],
     "Configurar": ["Configure", "Configurar"],
+    "Respaldos en la Nube": ["Cloud Backups", "Backups na Nuvem"],
+    "Guardá tu GP-200 completa en tu Google Drive sin gastar espacio del teléfono.": [
+      "Back up your entire GP-200 to your Google Drive without using phone storage.",
+      "Salve toda a sua GP-200 no seu Google Drive sem gastar espaço do celular.",
+    ],
+    "☁ Nuevo Backup en Nube": ["☁ New Cloud Backup", "☁ Novo Backup na Nuvem"],
+    "☁↓ Último": ["☁↓ Latest", "☁↓ Último"],
+    "Liberar copias locales del teléfono al terminar": [
+      "Free local phone copies after upload",
+      "Liberar cópias locais do celular ao concluir",
+    ],
+    "Almacenamiento de Google Drive": ["Google Drive storage", "Armazenamento do Google Drive"],
+    "HISTORIAL EN LA NUBE": ["CLOUD HISTORY", "HISTÓRICO NA NUVEM"],
+    "Más reciente": ["Latest", "Mais recente"],
+    "⚡ Restaurar": ["⚡ Restore", "⚡ Restaurar"],
+    "Eliminar de Drive": ["Delete from Drive", "Excluir do Drive"],
+    "¿Eliminar este backup de tu Google Drive?": [
+      "Delete this backup from your Google Drive?",
+      "Excluir este backup do seu Google Drive?",
+    ],
+    "Backup eliminado de Google Drive": ["Backup deleted from Google Drive", "Backup excluído do Google Drive"],
+    "Todavía no hay copias en tu Google Drive.": ["No backups in your Google Drive yet.", "Ainda não há cópias no seu Google Drive."],
+    "Respaldos Locales y Archivo .zip (Offline)": ["Local Backups & .zip Archive (Offline)", "Backups Locais e Arquivo .zip (Offline)"],
+    "Sin internet ▾": ["Offline ▾", "Offline ▾"],
+    "BACKUPS LOCALES DE PRESETS": ["LOCAL PRESET BACKUPS", "BACKUPS LOCAIS DE PRESETS"],
+    "Preparando backup...": ["Preparing backup...", "Preparando backup..."],
+    "Preparando backup completo...": ["Preparing full backup...", "Preparando backup completo..."],
+    "Iniciando backup en la nube...": ["Starting cloud backup...", "Iniciando backup na nuvem..."],
+    "Actualizar historial y cuota": ["Refresh history & quota", "Atualizar histórico e cota"],
+    "Actualizar historial y espacio de Drive...": ["Refreshing Drive history & storage...", "Atualizando histórico e espaço do Drive..."],
+    "Actualizar historial y cuota de Google Drive...": ["Refreshing Google Drive history & quota...", "Atualizando histórico e cota do Google Drive..."],
+    "Ilimitado": ["Unlimited", "Ilimitado"],
+    "Conectado · Tocá «Nuevo Backup en Nube» para crear tu primer respaldo completo.": [
+      "Connected · Tap «New Cloud Backup» to create your first full backup.",
+      "Conectado · Toque em «Novo Backup na Nuvem» para criar seu primeiro backup completo.",
+    ],
+    "Conectado a tu Google Drive · Tocá «Nuevo Backup en Nube» para guardar tu primer Rig Completo.": [
+      "Connected to your Google Drive · Click «New Cloud Backup» to save your first Full Rig.",
+      "Conectado ao seu Google Drive · Clique em «Novo Backup na Nuvem» para salvar seu primeiro Rig Completo.",
+    ],
   };
 
   // Build normalized lookup (whitespace-normalized lowercase Spanish -> entry) + reverse lookup
@@ -2597,6 +2637,11 @@
         .replace(/^Slot (\S+): (.+) \(solo lectura \/ exportación\)$/i, "Slot $1: $2 (read-only / export)")
         .replace(/^(\d+)% · (\d+)\/(\d+) \(([^)]+)\) · (\d+) con Escenas$/i, "$1% · $2/$3 ($4) · $5 with Scenes")
         .replace(/^\(\+ (\d+) con Escenas\)$/i, "(+ $1 with Scenes)")
+        .replace(/^(\d+) \/ (\d+) copias$/i, "$1 / $2 copies")
+        .replace(/^(.+) libres$/i, "$1 free")
+        .replace(/^Usado total: (.+) de (.+) en tu Google Drive$/i, "Total used: $1 of $2 on your Google Drive")
+        .replace(/^(\d+) backup\(s\) (?:guardados )?en tu Google Drive \(máx\. (\d+) con rotación automática\)\.$/i, "$1 backup(s) saved in your Google Drive (max $2 with auto-rotation).")
+        .replace(/^Subiendo a Google Drive\.\.\. (.+)$/i, "Uploading to Google Drive... $1")
         .replace(/^(\d+) presets · ★ (\d+) Escenas(.*)$/i, "$1 presets · ★ $2 Scenes$3")
         .replace(/^· ★ (\d+) Escenas$/i, "· ★ $1 Scenes")
         .replace(/^Banco (\d+) \((\d+-[A-D]) a (\d+-[A-D]) \+ (?:sus )?escenas\)$/i, "Bank $1 ($2 to $3 + scenes)")
@@ -2734,6 +2779,11 @@
         .replace(/^Cab IR '(.+)' listo para embeber en SnapTone$/i, "Cab IR '$1' pronto para embutir no SnapTone")
         .replace(/^(\d+)% · (\d+)\/(\d+) \(([^)]+)\) · (\d+) con Escenas$/i, "$1% · $2/$3 ($4) · $5 com Cenas")
         .replace(/^\(\+ (\d+) con Escenas\)$/i, "(+ $1 com Cenas)")
+        .replace(/^(\d+) \/ (\d+) copias$/i, "$1 / $2 cópias")
+        .replace(/^(.+) libres$/i, "$1 livres")
+        .replace(/^Usado total: (.+) de (.+) en tu Google Drive$/i, "Uso total: $1 de $2 no seu Google Drive")
+        .replace(/^(\d+) backup\(s\) (?:guardados )?en tu Google Drive \(máx\. (\d+) con rotación automática\)\.$/i, "$1 backup(s) salvos no seu Google Drive (máx. $2 com rotação automática).")
+        .replace(/^Subiendo a Google Drive\.\.\. (.+)$/i, "Enviando ao Google Drive... $1")
         .replace(/^(\d+) presets · ★ (\d+) Escenas(.*)$/i, "$1 presets · ★ $2 Cenas$3")
         .replace(/^· ★ (\d+) Escenas$/i, "· ★ $1 Cenas")
         .replace(/^2\. ELEGÍ EL PARÁMETRO DE (.+)$/i, "2. ESCOLHA O PARÂMETRO DE $1")

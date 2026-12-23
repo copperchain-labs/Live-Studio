@@ -696,6 +696,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.get_rig_restore_status())
             if path == "/api/gdrive/status":
                 return self._send_json(GDRIVE.status())
+            if path == "/api/gdrive/op-status":
+                return self._send_json(GDRIVE.get_op_status())
             if path == "/api/gdrive/refresh":
                 return self._send_json(GDRIVE.refresh_remote())
             if path == "/api/gdrive/login":
@@ -1306,8 +1308,14 @@ btn.addEventListener("click", async () => {{
                 ))
             if path == "/api/gdrive/push":
                 return self._send_json(GDRIVE.push_rig(DEVICE))
+            if path == "/api/gdrive/push-start":
+                return self._send_json(GDRIVE.start_push_rig(DEVICE))
             if path == "/api/gdrive/pull":
-                return self._send_json(GDRIVE.pull_rig(DEVICE))
+                return self._send_json(GDRIVE.pull_rig(DEVICE, file_id=body.get("fileId")))
+            if path == "/api/gdrive/pull-start":
+                return self._send_json(GDRIVE.start_pull_rig(DEVICE, file_id=body.get("fileId")))
+            if path == "/api/gdrive/delete":
+                return self._send_json(GDRIVE.delete_backup(str(body.get("fileId") or "")))
             if path == "/api/gdrive/disconnect":
                 return self._send_json(GDRIVE.disconnect())
             if path == "/api/share/bundle":

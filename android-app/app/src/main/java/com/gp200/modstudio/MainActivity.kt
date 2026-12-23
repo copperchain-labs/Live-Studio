@@ -2031,18 +2031,37 @@ class MainActivity : Activity() {
                         }
                         "refresh" -> gdriveSync.refreshRemote()
                         "push" -> {
+                            val emitProg = { pct: Int, stage: String ->
+                                evalJs("window.__onGDriveProg && window.__onGDriveProg($pct, ${JSONObject.quote(stage)});")
+                            }
+                            emitProg(5, "Empaquetando Rig Completo...")
                             val exp = JSONObject(vaultExportRigZip())
                             if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error exportando Rig"))
                             val bytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
-                            gdriveSync.pushRig(bytes, exp.optJSONObject("counts") ?: JSONObject())
+                            val out = gdriveSync.pushRig(bytes, exp.optJSONObject("counts") ?: JSONObject(), emitProg)
+                            if (body.optBoolean("clearLocalAfter", false)) {
+                                try {
+                                    // Optional: remove local preset/scene/nam copies to keep phone storage lean (cloud holds them!)
+                                    listOf("presets", "scenes", "nams").forEach { sub ->
+                                        vaultDir(sub).listFiles()?.forEach { it.delete() }
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                            out
                         }
                         "pull" -> {
-                            val rawZip = gdriveSync.pullRigBytes()
+                            val emitProg = { pct: Int, stage: String ->
+                                evalJs("window.__onGDriveProg && window.__onGDriveProg($pct, ${JSONObject.quote(stage)});")
+                            }
+                            val fileId = body.optString("fileId", "").ifBlank { null }
+                            val rawZip = gdriveSync.pullRigBytes(fileId, emitProg)
                             val b64 = Base64.encodeToString(rawZip, Base64.NO_WRAP)
                             val imp = JSONObject(vaultImportRigZip(b64))
                             if (!imp.optBoolean("ok", false)) throw IllegalStateException(imp.optString("error", "Error importando Rig"))
+                            emitProg(100, "✓ Backup descargado")
                             JSONObject().put("ok", true).put("size", rawZip.size).put("imported", imp.optJSONObject("imported") ?: JSONObject()).put("status", gdriveSync.status())
                         }
+                        "delete" -> gdriveSync.deleteBackup(body.optString("fileId", ""))
                         "disconnect" -> gdriveSync.disconnect()
                         else -> JSONObject().put("error", "Acción Google Drive desconocida: $action")
                     }

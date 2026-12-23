@@ -1,8 +1,9 @@
-"""Google Drive Personal Sync for Live Studio GP-200 (OAuth 2.0 PKCE + Drive v3 REST, stdlib only).
+"""Google Drive Personal Sync for Live Studio GP-200 (OAuth 2.0 PKCE / Firebase Auth + Drive v3 REST, stdlib only).
 
-Stores the user's unified Rig Vault (`live-studio-rig-v1` ZIP: presets, scenes, 32 NAMs,
-20 User IRs, 10 SnapTones, Global settings/EQ/Footswitches) privately inside their own
-Google Drive folder (`Live Studio GP-200`) using the non-sensitive `drive.file` scope.
+Stores timestamped Rig Vault backups (`live-studio-rig-v1` ZIP: presets, scenes, 32 NAMs,
+20 User IRs, 10 SnapTones, Global settings/EQ/Footswitches) privately inside the user's
+Google Drive folder (`Live Studio GP-200`) using the non-sensitive `drive.file` scope,
+with automatic 5-snapshot rotation, live Drive storage quota reporting, and real progress tracking.
 """
 from __future__ import annotations
 
@@ -18,12 +19,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
+from typing import Any, Callable
 
 from .paths import VAULT_DIR, atomic_replace
 
-# Optional built-in OAuth 2.0 Desktop Client ID (overrideable via env or UI config).
-# Once configured in Google Cloud Console, end users get 1-click Google sign-in with zero setup.
 DEFAULT_GDRIVE_CLIENT_ID = os.environ.get("GP200_GDRIVE_CLIENT_ID", "").strip()
 DEFAULT_GDRIVE_CLIENT_SECRET = os.environ.get("GP200_GDRIVE_CLIENT_SECRET", "").strip()
 
@@ -31,13 +30,15 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
+DRIVE_ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
 DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
 DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 
 SCOPES = "https://www.googleapis.com/auth/drive.file openid email profile"
 FOLDER_NAME = "Live Studio GP-200"
-RIG_FILENAME = "LiveStudio_GP200_Rig_Vault.zip"
-META_FILENAME = "LiveStudio_GP200_Meta.json"
+RIG_PREFIX = "LiveStudio_Rig_"
+LEGACY_RIG_FILENAME = "LiveStudio_GP200_Rig_Vault.zip"
+MAX_CLOUD_BACKUPS = 5
 
 
 def _b64url(data: bytes) -> str:
@@ -75,8 +76,34 @@ def _http_json(
         raise RuntimeError(f"Google Drive HTTP {e.code}: {err}") from None
 
 
+class _ProgressReader:
+    """File-like byte stream wrapper that reports upload progress as urllib reads chunks."""
+
+    def __init__(self, data: bytes, on_progress: Callable[[int, int], None] | None = None):
+        self._data = data
+        self._pos = 0
+        self._total = len(data)
+        self._cb = on_progress
+
+    def __len__(self) -> int:
+        return self._total
+
+    def read(self, size: int = -1) -> bytes:
+        if self._pos >= self._total:
+            return b""
+        n = 65536 if (size is None or size < 0) else min(size, 65536)
+        chunk = self._data[self._pos : self._pos + n]
+        self._pos += len(chunk)
+        if self._cb:
+            try:
+                self._cb(self._pos, self._total)
+            except Exception:
+                pass
+        return chunk
+
+
 class GoogleDriveSync:
-    """Thread-safe Google Drive Personal Rig Vault sync manager."""
+    """Thread-safe Google Drive Personal Rig Vault sync manager with history & quota."""
 
     def __init__(self, port: int = 18420):
         self.port = int(port)
@@ -85,6 +112,16 @@ class GoogleDriveSync:
         self._pending_verifier: str | None = None
         self._pending_redirect: str | None = None
         self._pending_at: float = 0.0
+        self._op_lock = threading.Lock()
+        self._op_state: dict[str, Any] = {
+            "running": False,
+            "done": False,
+            "kind": "",
+            "pct": 0,
+            "stage": "",
+            "error": None,
+            "result": None,
+        }
 
     @staticmethod
     def _state_path() -> str:
@@ -113,6 +150,14 @@ class GoogleDriveSync:
         except Exception:
             pass
         atomic_replace(tmp, fp)
+
+    def _set_op(self, **kwargs: Any) -> None:
+        with self._op_lock:
+            self._op_state.update(kwargs)
+
+    def get_op_status(self) -> dict:
+        with self._op_lock:
+            return dict(self._op_state)
 
     def _client_creds(self, data: dict | None = None) -> tuple[str, str]:
         d = data if data is not None else self._load()
@@ -181,7 +226,10 @@ class GoogleDriveSync:
             "picture": user.get("picture") or "",
             "lastPushAt": d.get("lastPushAt"),
             "lastPullAt": d.get("lastPullAt"),
+            "maxBackups": MAX_CLOUD_BACKUPS,
             "remote": d.get("remoteCache"),
+            "backups": d.get("backupsCache") or [],
+            "quota": d.get("quotaCache"),
         }
 
     def start_auth(self, port: int | None = None) -> dict:
@@ -189,9 +237,7 @@ class GoogleDriveSync:
             d = self._load()
             cid, _ = self._client_creds(d)
             if not cid:
-                raise ValueError(
-                    "Falta configurar el Google OAuth Client ID. Abrí Ajustes de Drive y pegá tu Client ID de Google Cloud Console."
-                )
+                raise ValueError("Falta configurar el Google OAuth Client ID.")
             verifier = _b64url(secrets.token_bytes(32))
             challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
             state = _b64url(secrets.token_bytes(16))
@@ -292,7 +338,7 @@ class GoogleDriveSync:
             refresh = tok.get("refresh_token") or ""
             cid, csec = self._client_creds(d)
         if not refresh or not cid:
-            raise RuntimeError("No estás conectado a Google Drive. Conectá tu cuenta primero.")
+            raise RuntimeError("Tu sesión de Google Drive expiró. Tocá «Conectar Google Drive» para renovarla.")
         form = {
             "client_id": cid,
             "refresh_token": refresh,
@@ -334,25 +380,80 @@ class GoogleDriveSync:
         )
         return created["id"]
 
-    def _find_file_in_folder(self, token: str, folder_id: str, name: str) -> dict | None:
-        q = f"'{folder_id}' in parents and name='{name}' and trashed=false"
-        url = f"{DRIVE_FILES_URL}?{urllib.parse.urlencode({'q': q, 'fields': 'files(id,name,size,modifiedTime)', 'spaces': 'drive'})}"
-        _, res, _ = _http_json(url, headers={"Authorization": f"Bearer {token}"})
-        files = res.get("files") or []
-        return files[0] if files else None
+    def _list_folder_backups(self, token: str, folder_id: str) -> list[dict]:
+        q = f"'{folder_id}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'"
+        params = urllib.parse.urlencode({
+            "q": q,
+            "orderBy": "modifiedTime desc",
+            "pageSize": "50",
+            "fields": "files(id,name,size,modifiedTime,description)",
+            "spaces": "drive",
+        })
+        _, res, _ = _http_json(f"{DRIVE_FILES_URL}?{params}", headers={"Authorization": f"Bearer {token}"})
+        out = []
+        for f in res.get("files") or []:
+            nm = str(f.get("name") or "")
+            if not nm.lower().endswith(".zip"):
+                continue
+            meta = {}
+            desc = str(f.get("description") or "").strip()
+            if desc.startswith("{"):
+                try:
+                    meta = json.loads(desc)
+                except Exception:
+                    meta = {}
+            out.append({
+                "id": f.get("id"),
+                "name": nm,
+                "size": int(f.get("size") or 0),
+                "modifiedTime": f.get("modifiedTime"),
+                "sourceDevice": meta.get("sourceDevice") or "",
+                "counts": meta.get("counts") or {},
+            })
+        return out
 
-    def _upload_resumable(self, token: str, folder_id: str, name: str, mime: str, data: bytes, existing_id: str | None = None) -> dict:
-        if existing_id:
-            init_url = f"{DRIVE_UPLOAD_URL}/{urllib.parse.quote(existing_id)}?uploadType=resumable&fields=id,name,size,modifiedTime"
-            method = "PATCH"
-            meta = {"name": name}
-        else:
-            init_url = f"{DRIVE_UPLOAD_URL}?uploadType=resumable&fields=id,name,size,modifiedTime"
-            method = "POST"
-            meta = {"name": name, "parents": [folder_id]}
+    def _fetch_storage_quota(self, token: str, live_studio_bytes: int) -> dict:
+        try:
+            _, res, _ = _http_json(
+                f"{DRIVE_ABOUT_URL}?fields=storageQuota",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=12.0,
+            )
+            sq = res.get("storageQuota") or {}
+            limit_b = int(sq.get("limit") or 0)
+            usage_b = int(sq.get("usage") or 0)
+            free_b = max(0, limit_b - usage_b) if limit_b > 0 else 0
+            return {
+                "limit": limit_b,
+                "usage": usage_b,
+                "free": free_b,
+                "liveStudioBytes": int(live_studio_bytes),
+            }
+        except Exception:
+            return {
+                "limit": 0,
+                "usage": 0,
+                "free": 0,
+                "liveStudioBytes": int(live_studio_bytes),
+            }
+
+    def _upload_resumable(
+        self,
+        token: str,
+        folder_id: str,
+        name: str,
+        mime: str,
+        data: bytes,
+        description: str = "",
+        on_progress: Callable[[int, int], None] | None = None,
+    ) -> dict:
+        init_url = f"{DRIVE_UPLOAD_URL}?uploadType=resumable&fields=id,name,size,modifiedTime"
+        meta: dict[str, Any] = {"name": name, "parents": [folder_id]}
+        if description:
+            meta["description"] = description
         _, _, hdrs = _http_json(
             init_url,
-            method=method,
+            method="POST",
             headers={
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json; charset=UTF-8",
@@ -365,114 +466,199 @@ class GoogleDriveSync:
         upload_uri = hdrs.get("location")
         if not upload_uri:
             raise RuntimeError("Google Drive no devolvió URL de subida resumible.")
-        _, uploaded, _ = _http_json(
+        reader = _ProgressReader(data, on_progress=on_progress)
+        req = urllib.request.Request(
             upload_uri,
+            data=reader,
             method="PUT",
             headers={
                 "Content-Type": mime,
                 "Content-Length": str(len(data)),
             },
-            body=data,
-            timeout=180.0,
         )
-        return uploaded if isinstance(uploaded, dict) else {}
+        with urllib.request.urlopen(req, timeout=180.0) as resp:
+            raw = resp.read()
+            try:
+                return json.loads(raw.decode("utf-8")) if raw else {}
+            except Exception:
+                return {}
+
+    def _delete_file_id(self, token: str, file_id: str) -> None:
+        try:
+            _http_json(
+                f"{DRIVE_FILES_URL}/{urllib.parse.quote(file_id)}",
+                method="DELETE",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=15.0,
+            )
+        except Exception:
+            pass
 
     def refresh_remote(self) -> dict:
         token = self._valid_access_token()
         folder_id = self._ensure_folder(token)
-        rig_file = self._find_file_in_folder(token, folder_id, RIG_FILENAME)
-        meta_file = self._find_file_in_folder(token, folder_id, META_FILENAME)
-        meta_obj = None
-        if meta_file and meta_file.get("id"):
-            try:
-                dl_url = f"{DRIVE_FILES_URL}/{urllib.parse.quote(meta_file['id'])}?alt=media"
-                _, parsed, _ = _http_json(dl_url, headers={"Authorization": f"Bearer {token}"}, timeout=15.0)
-                if isinstance(parsed, dict):
-                    meta_obj = parsed
-            except Exception:
-                meta_obj = None
+        backups = self._list_folder_backups(token, folder_id)
+        ls_bytes = sum(int(b.get("size") or 0) for b in backups)
+        quota = self._fetch_storage_quota(token, ls_bytes)
+        latest = backups[0] if backups else None
         remote = {
-            "exists": bool(rig_file),
-            "fileId": rig_file.get("id") if rig_file else None,
-            "name": rig_file.get("name") if rig_file else RIG_FILENAME,
-            "size": int(rig_file.get("size", 0)) if rig_file else 0,
-            "modifiedTime": rig_file.get("modifiedTime") if rig_file else None,
-            "meta": meta_obj,
+            "exists": bool(latest),
+            "fileId": latest["id"] if latest else None,
+            "name": latest["name"] if latest else "",
+            "size": latest["size"] if latest else 0,
+            "modifiedTime": latest["modifiedTime"] if latest else None,
+            "meta": {"counts": latest.get("counts") or {}, "sourceDevice": latest.get("sourceDevice") or ""} if latest else None,
         }
         with self._lock:
             d = self._load()
             d["remoteCache"] = remote
+            d["backupsCache"] = backups
+            d["quotaCache"] = quota
             self._save(d)
-        return {"ok": True, "remote": remote, "status": self.status()}
+        return {"ok": True, "remote": remote, "backups": backups, "quota": quota, "status": self.status()}
 
-    def push_rig(self, device: Any) -> dict:
+    def push_rig(self, device: Any, progress_cb: Callable[[int, str], None] | None = None) -> dict:
+        def report(pct: int, stage: str) -> None:
+            if progress_cb:
+                progress_cb(pct, stage)
+
+        report(8, "Autenticando con Google Drive...")
         token = self._valid_access_token()
         folder_id = self._ensure_folder(token)
+        report(20, "Empaquetando Rig Completo (presets, escenas, NAMs, IRs, Globales)...")
         _, zip_bytes = device.export_rig_vault_zip()
         vs = device.get_vault_status()
-        existing = self._find_file_in_folder(token, folder_id, RIG_FILENAME)
+        now_utc = datetime.datetime.now(datetime.timezone.utc)
+        ts = now_utc.strftime("%Y%m%d_%H%M%S")
+        snap_name = f"{RIG_PREFIX}{ts}.zip"
+        counts = {
+            "presets": vs.get("presetCount", 0),
+            "scenes": vs.get("scenesCount", 0),
+            "nams": vs.get("namCount", 0),
+            "irSlots": vs.get("irSlotCount", 0),
+            "snaptoneSlots": vs.get("snaptoneSlotCount", 0),
+            "globals": bool(vs.get("hasGlobals")),
+        }
+        meta_desc = json.dumps({
+            "format": "live-studio-rig-v1",
+            "updatedAt": now_utc.isoformat(),
+            "sourceDevice": f"{platform.system()} ({platform.node() or 'PC'})",
+            "counts": counts,
+        }, ensure_ascii=False)
+
+        def on_up(sent: int, total: int) -> None:
+            frac = sent / max(1, total)
+            pct = 25 + int(round(frac * 60))
+            kb_s = sent // 1024
+            kb_t = max(1, total // 1024)
+            report(pct, f"Subiendo a Google Drive... {kb_s}/{kb_t} KB")
+
+        report(25, "Subiendo backup a Google Drive...")
         uploaded = self._upload_resumable(
             token,
             folder_id,
-            RIG_FILENAME,
+            snap_name,
             "application/zip",
             zip_bytes,
-            existing_id=existing.get("id") if existing else None,
+            description=meta_desc,
+            on_progress=on_up,
         )
-        meta_payload = {
-            "format": "live-studio-rig-v1",
-            "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "sourceDevice": f"{platform.system()} ({platform.node() or 'PC'})",
+
+        # Auto-rotate: keep latest MAX_CLOUD_BACKUPS (5) snapshots
+        report(90, "Actualizando historial y cuota de Google Drive...")
+        backups = self._list_folder_backups(token, folder_id)
+        if len(backups) > MAX_CLOUD_BACKUPS:
+            for stale in backups[MAX_CLOUD_BACKUPS:]:
+                if stale.get("id") and stale["id"] != uploaded.get("id"):
+                    self._delete_file_id(token, stale["id"])
+            backups = backups[:MAX_CLOUD_BACKUPS]
+
+        ls_bytes = sum(int(b.get("size") or 0) for b in backups)
+        quota = self._fetch_storage_quota(token, ls_bytes)
+        now_iso = now_utc.isoformat()
+        latest = backups[0] if backups else {
+            "id": uploaded.get("id"),
+            "name": snap_name,
             "size": len(zip_bytes),
-            "counts": {
-                "presets": vs.get("presetCount", 0),
-                "scenes": vs.get("scenesCount", 0),
-                "nams": vs.get("namCount", 0),
-                "irSlots": vs.get("irSlotCount", 0),
-                "snaptoneSlots": vs.get("snaptoneSlotCount", 0),
-                "globals": bool(vs.get("hasGlobals")),
-            },
+            "modifiedTime": uploaded.get("modifiedTime") or now_iso,
+            "counts": counts,
+            "sourceDevice": f"{platform.system()} ({platform.node() or 'PC'})",
         }
-        existing_meta = self._find_file_in_folder(token, folder_id, META_FILENAME)
-        self._upload_resumable(
-            token,
-            folder_id,
-            META_FILENAME,
-            "application/json",
-            json.dumps(meta_payload, indent=2, ensure_ascii=False).encode("utf-8"),
-            existing_id=existing_meta.get("id") if existing_meta else None,
-        )
-        now_iso = meta_payload["updatedAt"]
         with self._lock:
             d = self._load()
             d["lastPushAt"] = now_iso
+            d["backupsCache"] = backups
+            d["quotaCache"] = quota
             d["remoteCache"] = {
                 "exists": True,
-                "fileId": uploaded.get("id"),
-                "name": RIG_FILENAME,
-                "size": len(zip_bytes),
-                "modifiedTime": uploaded.get("modifiedTime") or now_iso,
-                "meta": meta_payload,
+                "fileId": latest.get("id"),
+                "name": latest.get("name"),
+                "size": latest.get("size"),
+                "modifiedTime": latest.get("modifiedTime"),
+                "meta": {"counts": latest.get("counts") or counts, "sourceDevice": latest.get("sourceDevice") or ""},
             }
             self._save(d)
-        return {"ok": True, "size": len(zip_bytes), "counts": meta_payload["counts"], "status": self.status()}
+        report(100, "✓ Backup guardado en Google Drive")
+        return {"ok": True, "size": len(zip_bytes), "counts": counts, "backups": backups, "quota": quota, "status": self.status()}
 
-    def pull_rig(self, device: Any) -> dict:
+    def start_push_rig(self, device: Any) -> dict:
+        with self._op_lock:
+            if self._op_state.get("running"):
+                return dict(self._op_state)
+            self._op_state = {"running": True, "done": False, "kind": "push", "pct": 4, "stage": "Iniciando backup en la nube...", "error": None, "result": None}
+
+        def _worker():
+            try:
+                res = self.push_rig(device, progress_cb=lambda p, s: self._set_op(pct=p, stage=s))
+                self._set_op(running=False, done=True, pct=100, stage="✓ Backup guardado en Google Drive", result=res)
+            except Exception as e:
+                self._set_op(running=False, done=True, error=str(e), stage=f"Error: {e}")
+
+        threading.Thread(target=_worker, daemon=True, name="gp200-gdrive-push").start()
+        return self.get_op_status()
+
+    def pull_rig(self, device: Any, file_id: str | None = None, progress_cb: Callable[[int, str], None] | None = None) -> dict:
+        def report(pct: int, stage: str) -> None:
+            if progress_cb:
+                progress_cb(pct, stage)
+
+        report(8, "Consultando backup en Google Drive...")
         token = self._valid_access_token()
-        folder_id = self._ensure_folder(token)
-        rig_file = self._find_file_in_folder(token, folder_id, RIG_FILENAME)
-        if not rig_file or not rig_file.get("id"):
-            raise FileNotFoundError("No hay ningún Rig guardado todavía en tu Google Drive (carpeta 'Live Studio GP-200').")
-        dl_url = f"{DRIVE_FILES_URL}/{urllib.parse.quote(rig_file['id'])}?alt=media"
+        target_id = str(file_id or "").strip()
+        expected_size = 0
+        if not target_id:
+            folder_id = self._ensure_folder(token)
+            backups = self._list_folder_backups(token, folder_id)
+            if not backups:
+                raise FileNotFoundError("No hay ningún backup guardado todavía en tu Google Drive.")
+            target_id = str(backups[0]["id"])
+            expected_size = int(backups[0].get("size") or 0)
+
+        report(18, "Descargando backup desde Google Drive...")
+        dl_url = f"{DRIVE_FILES_URL}/{urllib.parse.quote(target_id)}?alt=media"
         req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}"})
+        chunks = []
+        downloaded = 0
         with urllib.request.urlopen(req, timeout=180.0) as resp:
-            raw_zip = resp.read()
+            hdr_len = int(resp.headers.get("Content-Length") or expected_size or 0)
+            while True:
+                buf = resp.read(65536)
+                if not buf:
+                    break
+                chunks.append(buf)
+                downloaded += len(buf)
+                if hdr_len > 0:
+                    pct = 18 + int(round((downloaded / hdr_len) * 65))
+                    report(min(83, pct), f"Descargando... {downloaded // 1024}/{max(1, hdr_len // 1024)} KB")
+        raw_zip = b"".join(chunks)
+        report(88, "Importando Rig a la Bóveda local...")
         imp = device.import_rig_vault_zip(raw_zip)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         with self._lock:
             d = self._load()
             d["lastPullAt"] = now_iso
             self._save(d)
+        report(100, "✓ Backup descargado y listo para restaurar")
         return {
             "ok": True,
             "size": len(raw_zip),
@@ -480,6 +666,30 @@ class GoogleDriveSync:
             "vault": imp.get("vault"),
             "status": self.status(),
         }
+
+    def start_pull_rig(self, device: Any, file_id: str | None = None) -> dict:
+        with self._op_lock:
+            if self._op_state.get("running"):
+                return dict(self._op_state)
+            self._op_state = {"running": True, "done": False, "kind": "pull", "pct": 4, "stage": "Conectando con Google Drive...", "error": None, "result": None}
+
+        def _worker():
+            try:
+                res = self.pull_rig(device, file_id=file_id, progress_cb=lambda p, s: self._set_op(pct=p, stage=s))
+                self._set_op(running=False, done=True, pct=100, stage="✓ Backup descargado", result=res)
+            except Exception as e:
+                self._set_op(running=False, done=True, error=str(e), stage=f"Error: {e}")
+
+        threading.Thread(target=_worker, daemon=True, name="gp200-gdrive-pull").start()
+        return self.get_op_status()
+
+    def delete_backup(self, file_id: str) -> dict:
+        fid = str(file_id or "").strip()
+        if not fid:
+            raise ValueError("Falta fileId para eliminar el backup.")
+        token = self._valid_access_token()
+        self._delete_file_id(token, fid)
+        return self.refresh_remote()
 
     def disconnect(self) -> dict:
         with self._lock:
@@ -489,6 +699,8 @@ class GoogleDriveSync:
             d.pop("token", None)
             d.pop("user", None)
             d.pop("remoteCache", None)
+            d.pop("backupsCache", None)
+            d.pop("quotaCache", None)
             self._save(d)
         if rev:
             try:

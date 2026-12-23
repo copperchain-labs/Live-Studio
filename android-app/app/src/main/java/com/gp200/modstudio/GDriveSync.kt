@@ -30,10 +30,11 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Native Android Google Drive Personal Rig Vault Sync.
- * Reuses the exact same Google Cloud / Firebase project (`live-stage-e29de`) and native
- * floating Google Account Picker as Live Stage (`play-services-auth`), requesting ONLY
- * the non-sensitive `drive.file` scope with automatic silent token refresh via GoogleAuthUtil.
+ * Native Android Google Drive Personal Rig Vault Sync with:
+ * - Native floating Google Account Picker (`play-services-auth`, shared `live-stage-e29de` project)
+ * - Live Google Drive storage quota (`storageQuota` + exact bytes used by Live Studio)
+ * - Automatic 5-snapshot cloud backup history (`LiveStudio_Rig_YYYYMMDD_HHMMSS.zip`)
+ * - Real byte-level upload & download progress callbacks
  */
 @Suppress("DEPRECATION")
 class GDriveSync(private val ctx: Context) {
@@ -41,6 +42,7 @@ class GDriveSync(private val ctx: Context) {
     companion object {
         const val REQ_SIGN_IN = 205
         const val REQ_CONSENT = 206
+        const val MAX_CLOUD_BACKUPS = 5
         const val WEB_CLIENT_ID = "715680114318-lrds75m04nknqvcr0gg0cfqipsc4lcdt.apps.googleusercontent.com"
         const val REDIRECT_URI = "com.gp200.modstudio:/oauth2redirect"
         private const val PREFS_NAME = "gp200_gdrive_sync_v1"
@@ -49,12 +51,12 @@ class GDriveSync(private val ctx: Context) {
         private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
         private const val REVOKE_URL = "https://oauth2.googleapis.com/revoke"
         private const val USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
+        private const val DRIVE_ABOUT_URL = "https://www.googleapis.com/drive/v3/about"
         private const val DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
         private const val DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
         private const val SCOPES = "$DRIVE_SCOPE openid email profile"
         private const val FOLDER_NAME = "Live Studio GP-200"
-        private const val RIG_FILENAME = "LiveStudio_GP200_Rig_Vault.zip"
-        private const val META_FILENAME = "LiveStudio_GP200_Meta.json"
+        private const val RIG_PREFIX = "LiveStudio_Rig_"
     }
 
     private val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -70,6 +72,12 @@ class GDriveSync(private val ctx: Context) {
 
     private fun nowIso(): String {
         val df = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        df.timeZone = TimeZone.getTimeZone("UTC")
+        return df.format(Date())
+    }
+
+    private fun nowFileStamp(): String {
+        val df = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
         df.timeZone = TimeZone.getTimeZone("UTC")
         return df.format(Date())
     }
@@ -91,9 +99,7 @@ class GDriveSync(private val ctx: Context) {
             throw IllegalStateException("Google Play Services no está disponible (código $avail).")
         }
         val client = buildNativeClient()
-        val launch = {
-            activity.startActivityForResult(client.signInIntent, REQ_SIGN_IN)
-        }
+        val launch = { activity.startActivityForResult(client.signInIntent, REQ_SIGN_IN) }
         try {
             client.signOut().addOnCompleteListener(activity) { launch() }
         } catch (_: Throwable) {
@@ -115,7 +121,6 @@ class GDriveSync(private val ctx: Context) {
             if (androidAcct == null) {
                 return JSONObject().put("ok", false).put("error", "No se pudo leer la cuenta de Google seleccionada.")
             }
-            // Fetch initial Drive OAuth token silently (or trigger consent prompt if needed)
             val token = try {
                 GoogleAuthUtil.getToken(ctx, androidAcct, "oauth2:$DRIVE_SCOPE")
             } catch (e: UserRecoverableAuthException) {
@@ -138,8 +143,8 @@ class GDriveSync(private val ctx: Context) {
         } catch (e: ApiException) {
             val msg = when (e.statusCode) {
                 12501 -> "Inicio de sesión cancelado"
-                10 -> "Error 10 (SHA-1): Registrá la app Android com.gp200.modstudio con tu huella SHA-1 en Firebase Console (live-stage-e29de)."
-                12500 -> "Error 12500: Verificá la pantalla de consentimiento OAuth en Google Cloud (live-stage-e29de)."
+                10 -> "Error 10 (SHA-1): Registrá com.gp200.modstudio con tu huella SHA-1 en Firebase Console (live-stage-e29de)."
+                12500 -> "Error 12500: Verificá la pantalla de consentimiento OAuth en Google Cloud."
                 7 -> "Sin conexión a internet para verificar tu cuenta de Google."
                 else -> "Error Google Sign-In (código ${e.statusCode}): ${e.message ?: ""}".trim()
             }
@@ -170,10 +175,7 @@ class GDriveSync(private val ctx: Context) {
 
     fun saveConfig(cid: String, csec: String = ""): JSONObject {
         synchronized(lock) {
-            prefs.edit()
-                .putString("clientId", cid.trim())
-                .putString("clientSecret", csec.trim())
-                .apply()
+            prefs.edit().putString("clientId", cid.trim()).putString("clientSecret", csec.trim()).apply()
         }
         return status()
     }
@@ -185,10 +187,11 @@ class GDriveSync(private val ctx: Context) {
         val refresh = prefs.getString("refreshToken", "") ?: ""
         val access = prefs.getString("accessToken", "") ?: ""
         val expiresAt = prefs.getLong("expiresAt", 0L)
-        val hasNativeAcct = authMode == "native" && email.isNotEmpty()
-        val connected = hasNativeAcct || refresh.isNotEmpty() || (access.isNotEmpty() && expiresAt > System.currentTimeMillis())
-        val remoteStr = prefs.getString("remoteCache", null)
-        val remoteObj = try { if (!remoteStr.isNullOrBlank()) JSONObject(remoteStr) else null } catch (_: Exception) { null }
+        val connected = (authMode == "native" && email.isNotEmpty()) ||
+            refresh.isNotEmpty() || (access.isNotEmpty() && expiresAt > System.currentTimeMillis())
+        val remoteObj = try { prefs.getString("remoteCache", null)?.let { JSONObject(it) } } catch (_: Exception) { null }
+        val backupsArr = try { prefs.getString("backupsCache", null)?.let { JSONArray(it) } } catch (_: Exception) { null }
+        val quotaObj = try { prefs.getString("quotaCache", null)?.let { JSONObject(it) } } catch (_: Exception) { null }
         val hint = if (cid.length > 30) "${cid.take(14)}…${cid.takeLast(12)}" else cid
         return JSONObject().apply {
             put("ok", true)
@@ -202,7 +205,10 @@ class GDriveSync(private val ctx: Context) {
             put("name", prefs.getString("name", "") ?: "")
             put("lastPushAt", prefs.getString("lastPushAt", "") ?: "")
             put("lastPullAt", prefs.getString("lastPullAt", "") ?: "")
-            if (remoteObj != null) put("remote", remoteObj) else put("remote", JSONObject.NULL)
+            put("maxBackups", MAX_CLOUD_BACKUPS)
+            put("remote", remoteObj ?: JSONObject.NULL)
+            put("backups", backupsArr ?: JSONArray())
+            put("quota", quotaObj ?: JSONObject.NULL)
         }
     }
 
@@ -289,7 +295,6 @@ class GDriveSync(private val ctx: Context) {
         val authMode = prefs.getString("authMode", "native") ?: "native"
         val email = prefs.getString("email", "") ?: ""
         if (authMode == "native" && email.isNotEmpty()) {
-            // Play Services caches and auto-refreshes silently!
             val tok = GoogleAuthUtil.getToken(ctx, Account(email, "com.google"), "oauth2:$DRIVE_SCOPE")
             prefs.edit()
                 .putString("accessToken", tok)
@@ -331,7 +336,9 @@ class GDriveSync(private val ctx: Context) {
         method: String,
         headers: Map<String, String>,
         body: ByteArray?,
-        timeoutMs: Int
+        timeoutMs: Int,
+        onUploadProgress: ((Long, Long) -> Unit)? = null,
+        onDownloadProgress: ((Long, Long) -> Unit)? = null
     ): Triple<Int, ByteArray, Map<String, String>> {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -345,14 +352,32 @@ class GDriveSync(private val ctx: Context) {
             }
         }
         try {
-            if (body != null) conn.outputStream.use { it.write(body) }
+            if (body != null) {
+                conn.outputStream.use { out ->
+                    var off = 0
+                    val total = body.size.toLong()
+                    while (off < body.size) {
+                        val len = minOf(32768, body.size - off)
+                        out.write(body, off, len)
+                        off += len
+                        onUploadProgress?.invoke(off.toLong(), total)
+                    }
+                    out.flush()
+                }
+            }
             val code = conn.responseCode
+            val contentLen = conn.contentLengthLong.coerceAtLeast(0L)
             val stream = if (code in 200..399) conn.inputStream else conn.errorStream
             val bytes = stream?.use { input ->
                 val bos = ByteArrayOutputStream()
-                val buf = ByteArray(16384)
+                val buf = ByteArray(32768)
+                var totalRead = 0L
                 var n: Int
-                while (input.read(buf).also { n = it } > 0) bos.write(buf, 0, n)
+                while (input.read(buf).also { n = it } > 0) {
+                    bos.write(buf, 0, n)
+                    totalRead += n
+                    if (code in 200..399) onDownloadProgress?.invoke(totalRead, contentLen)
+                }
                 bos.toByteArray()
             } ?: ByteArray(0)
             if (code !in 200..399) {
@@ -390,28 +415,74 @@ class GDriveSync(private val ctx: Context) {
         return JSONObject(String(cBytes, Charsets.UTF_8)).getString("id")
     }
 
-    private fun findFileInFolder(token: String, folderId: String, name: String): JSONObject? {
-        val q = "'$folderId' in parents and name='$name' and trashed=false"
-        val url = "$DRIVE_FILES_URL?q=${urlEnc(q)}&fields=${urlEnc("files(id,name,size,modifiedTime)")}&spaces=drive"
+    private fun listFolderBackups(token: String, folderId: String): JSONArray {
+        val q = "'$folderId' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'"
+        val url = "$DRIVE_FILES_URL?q=${urlEnc(q)}&orderBy=${urlEnc("modifiedTime desc")}&pageSize=50" +
+            "&fields=${urlEnc("files(id,name,size,modifiedTime,description)")}&spaces=drive"
         val (_, bytes, _) = httpRaw(url, "GET", mapOf("Authorization" to "Bearer $token"), null, 20_000)
-        val files = JSONObject(String(bytes, Charsets.UTF_8)).optJSONArray("files")
-        return if (files != null && files.length() > 0) files.getJSONObject(0) else null
+        val files = JSONObject(String(bytes, Charsets.UTF_8)).optJSONArray("files") ?: JSONArray()
+        val out = JSONArray()
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i)
+            val nm = f.optString("name", "")
+            if (!nm.lowercase(Locale.US).endsWith(".zip")) continue
+            val desc = f.optString("description", "").trim()
+            val meta = if (desc.startsWith("{")) {
+                try { JSONObject(desc) } catch (_: Exception) { JSONObject() }
+            } else JSONObject()
+            out.put(JSONObject().apply {
+                put("id", f.optString("id"))
+                put("name", nm)
+                put("size", f.optLong("size", 0L))
+                put("modifiedTime", f.optString("modifiedTime"))
+                put("sourceDevice", meta.optString("sourceDevice", ""))
+                put("counts", meta.optJSONObject("counts") ?: JSONObject())
+            })
+        }
+        return out
     }
 
-    private fun uploadResumable(token: String, folderId: String, name: String, mime: String, data: ByteArray, existingId: String?): JSONObject {
-        val initUrl: String
-        val method: String
-        val meta = JSONObject().put("name", name)
-        if (!existingId.isNullOrBlank()) {
-            initUrl = "$DRIVE_UPLOAD_URL/${urlEnc(existingId)}?uploadType=resumable&fields=id,name,size,modifiedTime"
-            method = "PATCH"
-        } else {
-            initUrl = "$DRIVE_UPLOAD_URL?uploadType=resumable&fields=id,name,size,modifiedTime"
-            method = "POST"
-            meta.put("parents", JSONArray().put(folderId))
+    private fun fetchStorageQuota(token: String, liveStudioBytes: Long): JSONObject {
+        return try {
+            val (_, bytes, _) = httpRaw(
+                "$DRIVE_ABOUT_URL?fields=storageQuota", "GET",
+                mapOf("Authorization" to "Bearer $token"), null, 12_000
+            )
+            val sq = JSONObject(String(bytes, Charsets.UTF_8)).optJSONObject("storageQuota") ?: JSONObject()
+            val limit = sq.optLong("limit", 0L)
+            val usage = sq.optLong("usage", 0L)
+            val free = if (limit > 0L) (limit - usage).coerceAtLeast(0L) else 0L
+            JSONObject().apply {
+                put("limit", limit)
+                put("usage", usage)
+                put("free", free)
+                put("liveStudioBytes", liveStudioBytes)
+            }
+        } catch (_: Exception) {
+            JSONObject().put("limit", 0L).put("usage", 0L).put("free", 0L).put("liveStudioBytes", liveStudioBytes)
         }
+    }
+
+    private fun deleteFileId(token: String, fileId: String) {
+        try {
+            httpRaw("$DRIVE_FILES_URL/${urlEnc(fileId)}", "DELETE", mapOf("Authorization" to "Bearer $token"), null, 15_000)
+        } catch (_: Exception) {}
+    }
+
+    private fun uploadResumable(
+        token: String,
+        folderId: String,
+        name: String,
+        mime: String,
+        data: ByteArray,
+        description: String,
+        onUploadProgress: ((Long, Long) -> Unit)? = null
+    ): JSONObject {
+        val initUrl = "$DRIVE_UPLOAD_URL?uploadType=resumable&fields=id,name,size,modifiedTime"
+        val meta = JSONObject().put("name", name).put("parents", JSONArray().put(folderId))
+        if (description.isNotEmpty()) meta.put("description", description)
         val (_, _, hdrs) = httpRaw(
-            initUrl, method,
+            initUrl, "POST",
             mapOf(
                 "Authorization" to "Bearer $token",
                 "Content-Type" to "application/json; charset=UTF-8",
@@ -421,74 +492,128 @@ class GDriveSync(private val ctx: Context) {
             meta.toString().toByteArray(Charsets.UTF_8), 25_000
         )
         val loc = hdrs["location"] ?: throw IllegalStateException("Google Drive no devolvió URL de subida.")
-        val (_, upBytes, _) = httpRaw(loc, "PUT", mapOf("Content-Type" to mime), data, 180_000)
+        val (_, upBytes, _) = httpRaw(
+            loc, "PUT", mapOf("Content-Type" to mime), data, 180_000,
+            onUploadProgress = onUploadProgress
+        )
         return try { JSONObject(String(upBytes, Charsets.UTF_8)) } catch (_: Exception) { JSONObject() }
     }
 
     fun refreshRemote(): JSONObject {
         val token = validAccessToken()
         val folderId = ensureFolder(token)
-        val rigFile = findFileInFolder(token, folderId, RIG_FILENAME)
-        val metaFile = findFileInFolder(token, folderId, META_FILENAME)
-        var metaObj: JSONObject? = null
-        if (metaFile != null && metaFile.optString("id").isNotEmpty()) {
-            try {
-                val dl = "$DRIVE_FILES_URL/${urlEnc(metaFile.getString("id"))}?alt=media"
-                val (_, mBytes, _) = httpRaw(dl, "GET", mapOf("Authorization" to "Bearer $token"), null, 15_000)
-                metaObj = JSONObject(String(mBytes, Charsets.UTF_8))
-            } catch (_: Exception) {}
-        }
+        val backups = listFolderBackups(token, folderId)
+        var lsBytes = 0L
+        for (i in 0 until backups.length()) lsBytes += backups.getJSONObject(i).optLong("size", 0L)
+        val quota = fetchStorageQuota(token, lsBytes)
+        val latest = if (backups.length() > 0) backups.getJSONObject(0) else null
         val remote = JSONObject().apply {
-            put("exists", rigFile != null)
-            put("fileId", rigFile?.optString("id") ?: JSONObject.NULL)
-            put("name", rigFile?.optString("name", RIG_FILENAME) ?: RIG_FILENAME)
-            put("size", rigFile?.optLong("size", 0L) ?: 0L)
-            put("modifiedTime", rigFile?.optString("modifiedTime") ?: JSONObject.NULL)
-            put("meta", metaObj ?: JSONObject.NULL)
+            put("exists", latest != null)
+            put("fileId", latest?.optString("id") ?: JSONObject.NULL)
+            put("name", latest?.optString("name", "") ?: "")
+            put("size", latest?.optLong("size", 0L) ?: 0L)
+            put("modifiedTime", latest?.optString("modifiedTime") ?: JSONObject.NULL)
+            put("meta", if (latest != null) JSONObject().put("counts", latest.optJSONObject("counts") ?: JSONObject()).put("sourceDevice", latest.optString("sourceDevice", "")) else JSONObject.NULL)
         }
-        prefs.edit().putString("remoteCache", remote.toString()).apply()
-        return JSONObject().put("ok", true).put("remote", remote).put("status", status())
+        prefs.edit()
+            .putString("remoteCache", remote.toString())
+            .putString("backupsCache", backups.toString())
+            .putString("quotaCache", quota.toString())
+            .apply()
+        return JSONObject().put("ok", true).put("remote", remote).put("backups", backups).put("quota", quota).put("status", status())
     }
 
-    fun pushRig(zipBytes: ByteArray, counts: JSONObject): JSONObject {
+    fun pushRig(zipBytes: ByteArray, counts: JSONObject, onProgress: ((Int, String) -> Unit)? = null): JSONObject {
+        onProgress?.invoke(10, "Conectando con Google Drive...")
         val token = validAccessToken()
         val folderId = ensureFolder(token)
-        val existing = findFileInFolder(token, folderId, RIG_FILENAME)
-        val uploaded = uploadResumable(token, folderId, RIG_FILENAME, "application/zip", zipBytes, existing?.optString("id"))
         val now = nowIso()
-        val metaPayload = JSONObject().apply {
+        val snapName = "$RIG_PREFIX${nowFileStamp()}.zip"
+        val devName = "Android (${Build.MODEL ?: "Phone"})"
+        val descJson = JSONObject().apply {
             put("format", "live-studio-rig-v1")
             put("updatedAt", now)
-            put("sourceDevice", "Android (${Build.MODEL ?: "Phone"})")
-            put("size", zipBytes.size)
+            put("sourceDevice", devName)
             put("counts", counts)
+        }.toString()
+
+        onProgress?.invoke(22, "Subiendo backup a Google Drive...")
+        val uploaded = uploadResumable(token, folderId, snapName, "application/zip", zipBytes, descJson) { sent, total ->
+            val pct = 22 + ((sent.toDouble() / total.coerceAtLeast(1L)) * 64.0).toInt()
+            onProgress?.invoke(pct.coerceIn(22, 86), "Subiendo a Google Drive... ${sent / 1024}/${(total / 1024).coerceAtLeast(1L)} KB")
         }
-        val existingMeta = findFileInFolder(token, folderId, META_FILENAME)
-        uploadResumable(token, folderId, META_FILENAME, "application/json", metaPayload.toString(2).toByteArray(Charsets.UTF_8), existingMeta?.optString("id"))
+
+        onProgress?.invoke(90, "Actualizando historial y cuota...")
+        val allBackups = listFolderBackups(token, folderId)
+        val kept = JSONArray()
+        val upId = uploaded.optString("id", "")
+        for (i in 0 until allBackups.length()) {
+            val item = allBackups.getJSONObject(i)
+            if (i < MAX_CLOUD_BACKUPS) {
+                kept.put(item)
+            } else {
+                val sid = item.optString("id", "")
+                if (sid.isNotEmpty() && sid != upId) deleteFileId(token, sid)
+            }
+        }
+        var lsBytes = 0L
+        for (i in 0 until kept.length()) lsBytes += kept.getJSONObject(i).optLong("size", 0L)
+        val quota = fetchStorageQuota(token, lsBytes)
+        val latest = if (kept.length() > 0) kept.getJSONObject(0) else JSONObject().put("id", upId).put("name", snapName).put("size", zipBytes.size).put("modifiedTime", now)
         val remote = JSONObject().apply {
             put("exists", true)
-            put("fileId", uploaded.optString("id"))
-            put("name", RIG_FILENAME)
-            put("size", zipBytes.size)
-            put("modifiedTime", uploaded.optString("modifiedTime", now))
-            put("meta", metaPayload)
+            put("fileId", latest.optString("id"))
+            put("name", latest.optString("name"))
+            put("size", latest.optLong("size", zipBytes.size.toLong()))
+            put("modifiedTime", latest.optString("modifiedTime", now))
+            put("meta", JSONObject().put("counts", counts).put("sourceDevice", devName))
         }
         prefs.edit()
             .putString("lastPushAt", now)
             .putString("remoteCache", remote.toString())
+            .putString("backupsCache", kept.toString())
+            .putString("quotaCache", quota.toString())
             .apply()
-        return JSONObject().put("ok", true).put("size", zipBytes.size).put("counts", counts).put("status", status())
+        onProgress?.invoke(100, "✓ Backup guardado en Google Drive")
+        return JSONObject().put("ok", true).put("size", zipBytes.size).put("counts", counts).put("backups", kept).put("quota", quota).put("status", status())
     }
 
-    fun pullRigBytes(): ByteArray {
+    fun pullRigBytes(fileId: String? = null, onProgress: ((Int, String) -> Unit)? = null): ByteArray {
+        onProgress?.invoke(8, "Consultando backup en Google Drive...")
         val token = validAccessToken()
-        val folderId = ensureFolder(token)
-        val rigFile = findFileInFolder(token, folderId, RIG_FILENAME)
-            ?: throw IllegalStateException("No hay ningún Rig guardado todavía en tu Google Drive (carpeta 'Live Studio GP-200').")
-        val dl = "$DRIVE_FILES_URL/${urlEnc(rigFile.getString("id"))}?alt=media"
-        val (_, bytes, _) = httpRaw(dl, "GET", mapOf("Authorization" to "Bearer $token"), null, 180_000)
+        var targetId = fileId?.trim().orEmpty()
+        var expectedSize = 0L
+        if (targetId.isEmpty()) {
+            val folderId = ensureFolder(token)
+            val backups = listFolderBackups(token, folderId)
+            if (backups.length() == 0) {
+                throw IllegalStateException("No hay ningún backup guardado todavía en tu Google Drive.")
+            }
+            val first = backups.getJSONObject(0)
+            targetId = first.getString("id")
+            expectedSize = first.optLong("size", 0L)
+        }
+        onProgress?.invoke(18, "Descargando desde Google Drive...")
+        val dl = "$DRIVE_FILES_URL/${urlEnc(targetId)}?alt=media"
+        val (_, bytes, _) = httpRaw(
+            dl, "GET", mapOf("Authorization" to "Bearer $token"), null, 180_000,
+            onDownloadProgress = { got, total ->
+                val denom = if (total > 0L) total else expectedSize
+                val pct = if (denom > 0L) 18 + ((got.toDouble() / denom) * 68.0).toInt() else 50
+                onProgress?.invoke(pct.coerceIn(18, 86), "Descargando... ${got / 1024} KB")
+            }
+        )
         prefs.edit().putString("lastPullAt", nowIso()).apply()
+        onProgress?.invoke(92, "Importando Rig...")
         return bytes
+    }
+
+    fun deleteBackup(fileId: String): JSONObject {
+        val fid = fileId.trim()
+        if (fid.isEmpty()) throw IllegalArgumentException("Falta fileId")
+        val token = validAccessToken()
+        deleteFileId(token, fid)
+        return refreshRemote()
     }
 
     fun disconnect(): JSONObject {
@@ -501,6 +626,8 @@ class GDriveSync(private val ctx: Context) {
             .remove("email")
             .remove("name")
             .remove("remoteCache")
+            .remove("backupsCache")
+            .remove("quotaCache")
             .apply()
         if (rev.isNotEmpty()) {
             try {
