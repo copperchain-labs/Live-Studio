@@ -1030,7 +1030,7 @@
                   <span class="badge">${esc(bk.kindLabel)}</span>
                   ${scenesPill}
                 </div>
-                <div class="lib-bk-sub">${bk.presetCount} presets${sizeTxt} · <code>${esc(bk.id)}</code></div>
+                <div class="lib-bk-sub" title="${esc(bk.zipName || bk.id)}">${bk.presetCount} presets${sizeTxt}</div>
               </div>
               <div class="lib-bk-actions">
                 <button type="button" class="btn btn-ghost btn-sm btn-bk-browse">${ICO.folder} Ver / Importar presets</button>

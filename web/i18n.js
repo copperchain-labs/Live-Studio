@@ -2427,6 +2427,11 @@
     "HISTORIAL EN LA NUBE": ["CLOUD HISTORY", "HISTÓRICO NA NUVEM"],
     "Más reciente": ["Latest", "Mais recente"],
     "Mod Personalizado": ["Custom Mod", "Mod Personalizado"],
+    "Respaldos en la Nube · Google Drive": ["Cloud Backups · Google Drive", "Backups na Nuvem · Google Drive"],
+    "Guardá tu GP-200 en tu Google Drive sin ocupar espacio del teléfono.": ["Save your GP-200 to Google Drive without using phone storage.", "Salve sua GP-200 no Google Drive sem ocupar espaço no celular."],
+    "Bóveda por Slots": ["Slot Vault", "Cofre por Slots"],
+    "Respaldos Locales (.zip)": ["Local Backups (.zip)", "Backups Locais (.zip)"],
+    "Conectado a Google Drive": ["Connected to Google Drive", "Conectado ao Google Drive"],
     "⚡ Restaurar": ["⚡ Restore", "⚡ Restaurar"],
     "Eliminar de Drive": ["Delete from Drive", "Excluir do Drive"],
     "¿Eliminar este backup de tu Google Drive?": [

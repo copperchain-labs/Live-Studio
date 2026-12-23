@@ -10319,6 +10319,22 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
   }
   window.renderFwModBadge = renderFwModBadge;
 
+  function shortDevicePc(src) {
+    const s = String(src || "").trim().toLowerCase();
+    if (!s) return "";
+    if (s.includes("android")) return "Android";
+    if (s.includes("windows")) return "Windows";
+    if (s.includes("darwin") || s.includes("mac")) return "Mac";
+    if (s.includes("linux")) return "PC";
+    return String(src).split("(")[0].trim();
+  }
+  function fmtShortDatePc(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    const pad = (x) => String(x).padStart(2, "0");
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
   function renderPcGdriveStatus(st) {
     if (!st) return;
     _pcGdriveSt = st;
@@ -10326,24 +10342,21 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     const sub = $("pcGdriveSub");
     const cBtn = $("btnPcGdriveConnect");
     const pushBtn = $("btnPcGdrivePush");
-    const pullBtn = $("btnPcGdrivePull");
     const discBtn = $("btnPcGdriveDisconnect");
     const refBtn = $("btnPcGdriveRefresh");
     const qWrap = $("pcGdriveQuotaWrap");
     const hWrap = $("pcGdriveHistoryWrap");
-    if ($("pcGdriveRedirectUri") && st.redirectUri) $("pcGdriveRedirectUri").textContent = st.redirectUri;
     if (st.connected) {
       if (badge) { badge.textContent = st.email || "Conectado"; badge.style.color = "#34d399"; }
       const backups = Array.isArray(st.backups) ? st.backups : [];
       const maxB = Number(st.maxBackups || 5);
       if (sub) {
         sub.textContent = backups.length
-          ? `${backups.length} backup(s) en tu Google Drive (máx. ${maxB} con rotación automática).`
+          ? `Sincronizado con tu Google Drive · Se conservan las últimas ${maxB} copias.`
           : "Conectado a tu Google Drive · Tocá «Nuevo Backup en Nube» para guardar tu primer Rig Completo.";
       }
       cBtn?.classList.add("hidden");
       pushBtn?.classList.remove("hidden");
-      pullBtn?.classList.toggle("hidden", !backups.length);
       discBtn?.classList.remove("hidden");
       refBtn?.classList.remove("hidden");
       const q = st.quota;
@@ -10375,7 +10388,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
         } else {
           const frag = document.createDocumentFragment();
           backups.forEach((bk, idx) => {
-            const dt = bk.modifiedTime ? new Date(bk.modifiedTime).toLocaleString() : bk.name;
+            const dt = bk.modifiedTime ? fmtShortDatePc(bk.modifiedTime) : bk.name;
             const c = bk.counts || {};
             const parts = [];
             if (c.presets) parts.push(`${c.presets} presets`);
@@ -10383,20 +10396,22 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
             if (c.snaptoneSlots) parts.push(`${c.snaptoneSlots} ST`);
             if (c.nams) parts.push(`${c.nams} NAM`);
             if (c.globals) parts.push("Globales");
+            const dev = shortDevicePc(bk.sourceDevice);
+            const metaLine = [fmtBytesPc(bk.size), ...parts, dev].filter(Boolean).join(" · ");
             const card = document.createElement("div");
-            card.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid var(--border,rgba(255,255,255,0.1));background:var(--surface-1,rgba(255,255,255,0.02));";
+            card.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid var(--border,rgba(255,255,255,0.1));background:var(--surface-1,rgba(255,255,255,0.02));";
             card.innerHTML = `
               <div style="min-width:0;flex:1;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   ${renderFwModBadge(bk.firmwareTag, bk.firmwareMode, bk.name)}
-                  <strong style="font-size:12px;">${escHtml(dt)}</strong>
+                  <strong style="font-size:12.5px;">${escHtml(dt)}</strong>
                   ${idx === 0 ? `<span class="badge" style="color:#34d399;border-color:rgba(16,185,129,0.4);">Más reciente</span>` : ""}
                 </div>
-                <div class="hint" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(fmtBytesPc(bk.size))}${bk.sourceDevice ? ` · ${escHtml(bk.sourceDevice)}` : ""}${parts.length ? ` · ${escHtml(parts.join(" · "))}` : ""}</div>
+                <div class="hint" style="font-size:11px;line-height:1.4;margin-top:3px;white-space:normal;">${escHtml(metaLine)}</div>
               </div>
-              <div style="display:flex;gap:4px;flex-shrink:0;">
-                <button type="button" class="btn btn-primary btn-sm pgd-rest" style="padding:4px 9px;font-size:11px;">⚡ Restaurar</button>
-                <button type="button" class="btn btn-ghost btn-sm pgd-del" style="padding:4px 7px;font-size:11px;" title="Eliminar de Drive">✕</button>
+              <div style="display:flex;gap:5px;flex-shrink:0;">
+                <button type="button" class="btn btn-primary btn-sm pgd-rest" style="padding:5px 10px;font-size:11px;">Restaurar</button>
+                <button type="button" class="btn btn-ghost btn-sm pgd-del" style="padding:5px 8px;font-size:11px;" title="Eliminar de Drive">✕</button>
               </div>
             `;
             card.querySelector(".pgd-rest")?.addEventListener("click", () => void runPcGdrivePull(bk.id, true));
@@ -10418,7 +10433,6 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       if (sub) sub.textContent = "Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.";
       cBtn?.classList.remove("hidden");
       pushBtn?.classList.add("hidden");
-      pullBtn?.classList.add("hidden");
       discBtn?.classList.add("hidden");
       refBtn?.classList.add("hidden");
       qWrap?.classList.add("hidden");

@@ -1137,17 +1137,15 @@
         <div id="pcGdriveBox" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--surface-2,rgba(255,255,255,0.03));display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div style="min-width:0;">
-              <strong style="font-size:13px;">Nube Personal · Google Drive</strong>
+              <strong style="font-size:13px;">Respaldos en la Nube · Google Drive</strong>
               <span class="badge" id="pcGdriveBadge" style="margin-left:6px;">Desconectado</span>
               <div class="hint" id="pcGdriveSub" style="margin-top:2px;">Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.</div>
             </div>
             <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect">☁ Conectar Google Drive</button>
-              <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Subir Rig Completo desde tu Bóveda a Google Drive">☁ Nuevo Backup en Nube</button>
-              <button type="button" class="btn btn-primary btn-sm hidden" id="btnPcGdrivePull" title="Descargar último Rig desde Google Drive a tu Bóveda">☁↓ Traer de Drive</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y cuota">↻</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar Google Drive</button>
+              <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Guardar una nueva copia de tu Rig Completo en Google Drive"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Nuevo Backup en Nube</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y espacio">↻</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnPcGdriveCfgToggle" title="Configurar OAuth Client ID de Google Drive">⚙</button>
             </div>
           </div>
           <div id="pcGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
@@ -1175,15 +1173,7 @@
               <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
               <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
             </div>
-            <div id="pcGdriveHistoryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:7px;"></div>
-          </div>
-          <div id="pcGdriveCfgPanel" class="hidden" style="padding-top:8px;border-top:1px solid var(--border,rgba(255,255,255,0.08));display:flex;flex-direction:column;gap:6px;">
-            <div class="hint" style="font-size:11.5px;">Pegá tu Google OAuth Client ID (Desktop App · scope <code>drive.file</code>). Redirect URI: <code id="pcGdriveRedirectUri">http://127.0.0.1:18420/api/gdrive/callback</code></div>
-            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-              <input type="text" id="pcGdriveClientId" class="pp-search" placeholder="Google OAuth Client ID (.apps.googleusercontent.com)" style="flex:1;min-width:220px;">
-              <input type="password" id="pcGdriveClientSecret" class="pp-search" placeholder="Client Secret (opcional)" style="width:180px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveSaveCfg">Guardar</button>
-            </div>
+            <div id="pcGdriveHistoryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:8px;"></div>
           </div>
         </div>
         <div id="pcRigRestorePanel" class="hidden" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border-strong,rgba(255,255,255,0.14));background:var(--surface-2,rgba(255,255,255,0.04));display:flex;flex-direction:column;gap:10px;">
@@ -1219,7 +1209,7 @@
         <details id="pcSlotVaultDetails" style="margin-bottom:12px;border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:10px 12px;background:var(--surface-1,rgba(255,255,255,0.02));">
           <summary style="cursor:pointer;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
             <span>Bóveda por Slots (User IR 01–20 · SnapTone 01–10 · NAM 01–32)</span>
-            <span class="hint" style="font-weight:500;">Auto-guardado al subir · Vinculación manual disponible ▾</span>
+            <span class="hint" style="font-weight:500;">Auto-guardado al subir · Vinculación manual disponible</span>
           </summary>
           <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
             <div class="row-gap" id="pcSlotVaultTabs" style="gap:6px;flex-wrap:wrap;">
