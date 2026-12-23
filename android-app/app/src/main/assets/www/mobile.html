@@ -5909,63 +5909,6 @@
               <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:40px;">✕ Cancelar</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnVaultShare" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" id="mBtnRigExport" style="flex:1;min-height:40px;">⬇ Rig .zip</button>
-              <button type="button" class="btn btn-sm" id="mBtnRigImport" style="flex:1;min-height:40px;">⬆ Importar Rig</button>
-              <input type="file" id="mRigImportInput" accept=".zip,application/zip" class="hidden">
-              <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="flex:1;min-height:40px;">⚡ Restaurar Rig</button>
-            </div>
-            <!-- GOOGLE DRIVE PERSONAL CLOUD SYNC (ANDROID) -->
-            <div id="mGdriveBox" style="padding:9px 10px;border-radius:12px;border:1px solid var(--s2);background:var(--bg);display:flex;flex-direction:column;gap:7px;">
-              <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
-                <strong style="font-size:12px;">Nube Personal · Google Drive</strong>
-                <div class="row" style="gap:5px;align-items:center;">
-                  <span class="badge-sync" id="mGdriveBadge" style="font-size:10px;">Desconectado</span>
-                  <button type="button" class="btn btn-sm" id="mBtnGdriveCfgToggle" style="min-height:30px;padding:0 8px;font-size:12px;" title="Configurar OAuth Client ID de Google Drive">⚙</button>
-                </div>
-              </div>
-              <div class="hint" id="mGdriveSub" style="font-size:11px;">Sincronizá tu Rig Completo en tu propio Google Drive (PC ↔ Android).</div>
-              <div class="row" style="gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveConnect" style="flex:1;min-height:38px;">☁ Conectar Google Drive</button>
-                <button type="button" class="btn btn-amber btn-sm hidden" id="mBtnGdrivePush" style="flex:1;min-height:38px;">☁↑ Subir a Drive</button>
-                <button type="button" class="btn btn-primary btn-sm hidden" id="mBtnGdrivePull" style="flex:1;min-height:38px;">☁↓ Traer de Drive</button>
-                <button type="button" class="btn btn-sm hidden" id="mBtnGdriveDisconnect" style="min-height:38px;">Salir</button>
-              </div>
-              <div id="mGdriveCfgPanel" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--s2);">
-                <div class="hint" style="font-size:10.5px;">Redirect URI: <code>com.gp200.modstudio:/oauth2redirect</code></div>
-                <input type="text" id="mGdriveClientId" placeholder="Google OAuth Client ID (.apps.googleusercontent.com)" style="width:100%;">
-                <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveSaveCfg" style="min-height:36px;">Guardar</button>
-              </div>
-            </div>
-            <div id="mRigRestorePanel" class="hidden" style="padding:10px;border-radius:12px;border:1px solid var(--s2);background:var(--bg);display:flex;flex-direction:column;gap:8px;">
-              <strong style="font-size:12px;">Restaurar Rig Completo en la GP-200</strong>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Globales, EQ y Footswitches</span><input type="checkbox" class="m-switch" id="mRigChkGlobals" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>User IR por slot (01–20)</span><input type="checkbox" class="m-switch" id="mRigChkIrs" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>SnapTones por slot (01–10)</span><input type="checkbox" class="m-switch" id="mRigChkSnaptones" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Capturas NAM (01–32)</span><input type="checkbox" class="m-switch" id="mRigChkNams" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Presets y Escenas</span><input type="checkbox" class="m-switch" id="mRigChkPresets" checked></label>
-              <div id="mRigRestoreProg" class="hidden hint" style="font-size:11px;font-weight:700;">Preparando restauración del Rig...</div>
-              <div class="row" style="gap:6px;">
-                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:40px;">⚡ Iniciar Restauración</button>
-                <button type="button" class="btn btn-sm" id="mBtnRigRestoreClose" style="min-height:40px;">Cerrar</button>
-              </div>
-            </div>
-            <details id="mSlotVaultDetails" style="border:1px solid var(--s2);border-radius:12px;padding:8px 10px;background:var(--bg);">
-              <summary style="cursor:pointer;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;list-style:none;">
-                <span>Bóveda por Slots (IR · SnapTone · NAM)</span>
-                <span class="hint" id="mVaultSlotSummary" style="font-size:11px;">IR 0/20 · ST 0/10 ▾</span>
-              </summary>
-              <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
-                <div class="row" id="mSlotVaultTabs" style="gap:6px;">
-                  <button type="button" class="btn btn-primary btn-sm" data-msvtab="ir" style="flex:1;">User IR</button>
-                  <button type="button" class="btn btn-sm" data-msvtab="snaptone" style="flex:1;">SnapTone</button>
-                  <button type="button" class="btn btn-sm" data-msvtab="nam" style="flex:1;">NAM</button>
-                </div>
-                <button type="button" class="btn btn-sm" id="mBtnSnapGlobals" style="width:100%;min-height:38px;">Guardar Globales y Footswitches</button>
-                <input type="file" id="mSlotLinkInput" class="hidden">
-                <div id="mSlotVaultList" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
-              </div>
-            </details>
             <div id="mVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
               <div style="height:7px;border-radius:999px;background:var(--bg);border:1px solid var(--s2);overflow:hidden;">
                 <div id="mVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--green,#10b981));transition:width .2s;"></div>
@@ -6124,8 +6067,84 @@
           <div class="m-cloud-list" id="mCloudDlList"></div>
         </div>
 
-        <!-- SUB 4: BACKUPS AUTOMÁTICOS -->
+        <!-- SUB 4: BACKUPS AUTOMÁTICOS, NUBE GOOGLE DRIVE & RIG COMPLETO -->
         <div class="conn-pane" id="osub-backups">
+          <!-- CARD A: NUBE PERSONAL · GOOGLE DRIVE -->
+          <div class="card" id="mGdriveBox" style="display:flex;flex-direction:column;gap:10px;border-color:var(--cc-border-strong);">
+            <div class="m-card-head">
+              <div class="m-card-head-l">
+                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
+                <div style="min-width:0;">
+                  <strong class="m-card-title">Nube Personal · Google Drive</strong>
+                  <span class="m-card-sub" id="mGdriveSub">Sincronizá tu Rig Completo en tu propio Google Drive (PC ↔ Android).</span>
+                </div>
+              </div>
+              <div class="row" style="gap:5px;align-items:center;flex-shrink:0;">
+                <span class="badge-sync" id="mGdriveBadge" style="font-size:10px;">Desconectado</span>
+                <button type="button" class="btn btn-sm m-icon-only" id="mBtnGdriveCfgToggle" style="min-height:34px;min-width:34px;padding:0;" title="Configurar OAuth Client ID de Google Drive" aria-label="Configurar">⚙</button>
+              </div>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveConnect" style="flex:1;min-height:42px;">☁ Conectar Google Drive</button>
+              <button type="button" class="btn btn-amber btn-sm hidden" id="mBtnGdrivePush" style="flex:1;min-height:42px;">☁↑ Subir a Drive</button>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="mBtnGdrivePull" style="flex:1;min-height:42px;">☁↓ Traer de Drive</button>
+              <button type="button" class="btn btn-sm hidden" id="mBtnGdriveDisconnect" style="min-height:42px;">Salir</button>
+            </div>
+            <div id="mGdriveCfgPanel" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--s2);">
+              <div class="hint" style="font-size:11px;">Redirect URI: <code>com.gp200.modstudio:/oauth2redirect</code></div>
+              <input type="text" id="mGdriveClientId" placeholder="Google OAuth Client ID (.apps.googleusercontent.com)" style="width:100%;">
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveSaveCfg" style="min-height:40px;">Guardar</button>
+            </div>
+          </div>
+
+          <!-- CARD B: RIG COMPLETO & BÓVEDA POR SLOTS (IR · SNAPTONE · NAM · GLOBALES) -->
+          <div class="card" id="mRigVaultCard" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="m-card-head">
+              <div class="m-card-head-l">
+                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg></span>
+                <div style="min-width:0;">
+                  <strong class="m-card-title">Rig Completo &amp; Bóveda por Slots</strong>
+                  <span class="m-card-sub">Exportá, importá o restaurá tu GP-200 completa</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" class="btn btn-sm" id="mBtnRigExport" style="min-height:42px;">⬇ Rig .zip</button>
+              <button type="button" class="btn btn-sm" id="mBtnRigImport" style="min-height:42px;">⬆ Importar Rig</button>
+              <input type="file" id="mRigImportInput" accept=".zip,application/zip" class="hidden">
+              <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="grid-column:1 / -1;min-height:42px;">⚡ Restaurar Rig</button>
+            </div>
+            <div id="mRigRestorePanel" class="hidden" style="padding:12px;border-radius:12px;border:1px solid var(--s2);background:var(--bg);display:flex;flex-direction:column;gap:10px;">
+              <strong style="font-size:12.5px;">Restaurar Rig Completo en la GP-200</strong>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Globales, EQ y Footswitches</span><input type="checkbox" class="m-switch" id="mRigChkGlobals" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>User IR por slot (01–20)</span><input type="checkbox" class="m-switch" id="mRigChkIrs" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>SnapTones por slot (01–10)</span><input type="checkbox" class="m-switch" id="mRigChkSnaptones" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Capturas NAM (01–32)</span><input type="checkbox" class="m-switch" id="mRigChkNams" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Presets y Escenas</span><input type="checkbox" class="m-switch" id="mRigChkPresets" checked></label>
+              <div id="mRigRestoreProg" class="hidden hint" style="font-size:11.5px;font-weight:700;">Preparando restauración del Rig...</div>
+              <div class="row" style="gap:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:42px;">⚡ Iniciar Restauración</button>
+                <button type="button" class="btn btn-sm" id="mBtnRigRestoreClose" style="min-height:42px;">Cerrar</button>
+              </div>
+            </div>
+            <details id="mSlotVaultDetails" style="border:1px solid var(--s2);border-radius:12px;padding:10px 12px;background:var(--bg);">
+              <summary style="cursor:pointer;font-size:12.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;list-style:none;">
+                <span>Bóveda por Slots (IR · SnapTone · NAM)</span>
+                <span class="hint" id="mVaultSlotSummary" style="font-size:11px;">IR 0/20 · ST 0/10 ▾</span>
+              </summary>
+              <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+                <div class="row" id="mSlotVaultTabs" style="gap:6px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-msvtab="ir" style="flex:1;min-height:38px;">User IR</button>
+                  <button type="button" class="btn btn-sm" data-msvtab="snaptone" style="flex:1;min-height:38px;">SnapTone</button>
+                  <button type="button" class="btn btn-sm" data-msvtab="nam" style="flex:1;min-height:38px;">NAM</button>
+                </div>
+                <button type="button" class="btn btn-sm" id="mBtnSnapGlobals" style="width:100%;min-height:40px;">Guardar Globales y Footswitches</button>
+                <input type="file" id="mSlotLinkInput" class="hidden">
+                <div id="mSlotVaultList" style="display:flex;flex-direction:column;gap:7px;max-height:280px;overflow-y:auto;"></div>
+              </div>
+            </details>
+          </div>
+
           <div class="card" id="mBackupScenesCard" style="display:flex;flex-direction:column;gap:8px;">
             <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
               <div style="min-width:0;flex:1;">

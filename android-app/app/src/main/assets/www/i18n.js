@@ -2406,6 +2406,12 @@
       "Google OAuth Client ID (.apps.googleusercontent.com)",
       "Google OAuth Client ID (.apps.googleusercontent.com)",
     ],
+    "Rig Completo & Bóveda por Slots": ["Full Rig & Slot Vault", "Rig Completo e Cofre por Slots"],
+    "Exportá, importá o restaurá tu GP-200 completa": [
+      "Export, import, or restore your entire GP-200",
+      "Exporte, importe ou restaure sua GP-200 completa",
+    ],
+    "Configurar": ["Configure", "Configurar"],
   };
 
   // Build normalized lookup (whitespace-normalized lowercase Spanish -> entry) + reverse lookup
@@ -2591,6 +2597,7 @@
         .replace(/^Slot (\S+): (.+) \(solo lectura \/ exportación\)$/i, "Slot $1: $2 (read-only / export)")
         .replace(/^(\d+)% · (\d+)\/(\d+) \(([^)]+)\) · (\d+) con Escenas$/i, "$1% · $2/$3 ($4) · $5 with Scenes")
         .replace(/^\(\+ (\d+) con Escenas\)$/i, "(+ $1 with Scenes)")
+        .replace(/^(\d+) presets · ★ (\d+) Escenas(.*)$/i, "$1 presets · ★ $2 Scenes$3")
         .replace(/^· ★ (\d+) Escenas$/i, "· ★ $1 Scenes")
         .replace(/^Banco (\d+) \((\d+-[A-D]) a (\d+-[A-D]) \+ (?:sus )?escenas\)$/i, "Bank $1 ($2 to $3 + scenes)")
         .replace(/^2\. ELEGÍ EL PARÁMETRO DE (.+)$/i, "2. PICK PARAMETER FOR $1")
@@ -2727,6 +2734,7 @@
         .replace(/^Cab IR '(.+)' listo para embeber en SnapTone$/i, "Cab IR '$1' pronto para embutir no SnapTone")
         .replace(/^(\d+)% · (\d+)\/(\d+) \(([^)]+)\) · (\d+) con Escenas$/i, "$1% · $2/$3 ($4) · $5 com Cenas")
         .replace(/^\(\+ (\d+) con Escenas\)$/i, "(+ $1 com Cenas)")
+        .replace(/^(\d+) presets · ★ (\d+) Escenas(.*)$/i, "$1 presets · ★ $2 Cenas$3")
         .replace(/^· ★ (\d+) Escenas$/i, "· ★ $1 Cenas")
         .replace(/^2\. ELEGÍ EL PARÁMETRO DE (.+)$/i, "2. ESCOLHA O PARÂMETRO DE $1")
         .replace(/^Al inicio \(antes de (.+)\)$/i, "No início (antes de $1)")
