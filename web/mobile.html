@@ -4569,70 +4569,277 @@
     }
 
     /* =====================================================================
-       ANDROID TOUCH-FRIENDLY ERGONOMICS & ICON-ONLY AUXILIARY BUTTONS
+       B99 FULL ANDROID + TABLET PRO ERGONOMICS & ICON-ONLY NAVIGATION
        ===================================================================== */
     .main {
-      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+      padding: 10px 10px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+      gap: 10px !important;
     }
+    .page { gap: 10px !important; }
+    .card { padding: 12px !important; }
+
+    /* Move toast to bottom so it NEVER covers header, preset bar or sub-tabs */
+    .toast {
+      top: auto !important;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* True tactile toggle switches replacing tiny native checkboxes everywhere */
+    input[type="checkbox"]:not(.m-sh-raw-chk) {
+      -webkit-appearance: none !important;
+      appearance: none !important;
+      width: 44px !important;
+      min-width: 44px !important;
+      height: 26px !important;
+      border-radius: 999px !important;
+      background: var(--s3) !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      position: relative !important;
+      cursor: pointer !important;
+      flex-shrink: 0 !important;
+      margin: 0 !important;
+      transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease !important;
+    }
+    body.light-mode input[type="checkbox"]:not(.m-sh-raw-chk) {
+      border-color: rgba(15, 23, 42, 0.18) !important;
+    }
+    input[type="checkbox"]:not(.m-sh-raw-chk)::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #f8fafc;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    input[type="checkbox"]:not(.m-sh-raw-chk):checked {
+      background: #22c55e !important;
+      border-color: rgba(134, 239, 172, 0.7) !important;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.32) !important;
+    }
+    input[type="checkbox"]:not(.m-sh-raw-chk):checked::after {
+      transform: translateX(18px);
+    }
+    .m-sh-item input[type="checkbox"] {
+      position: absolute !important;
+      opacity: 0 !important;
+      width: 0 !important;
+      min-width: 0 !important;
+      height: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* Finger-friendly buttons, selects, and icon-only auxiliary controls */
     .m-icon-only {
-      width: 40px !important;
-      min-width: 40px !important;
-      height: 40px !important;
-      min-height: 40px !important;
+      width: 42px !important;
+      min-width: 42px !important;
+      height: 42px !important;
+      min-height: 42px !important;
       padding: 0 !important;
       flex: 0 0 auto !important;
       justify-content: center !important;
-      border-radius: 12px !important;
+      border-radius: 13px !important;
     }
-    .m-icon-only .m-ico { width: 17px; height: 17px; }
+    .m-icon-only .m-ico { width: 18px; height: 18px; }
     .m-lbl-tab { display: none; }
-    .m-tool-btn { min-height: 38px !important; padding: 0 10px !important; }
+    .icon-btn { width: 40px !important; height: 40px !important; }
+    .conn-pill { min-height: 36px !important; padding: 6px 12px !important; font-size: 11px !important; }
+    .m-tool-btn { min-height: 40px !important; padding: 0 11px !important; border-radius: 12px !important; }
     .m-tool-btn.m-tool-ico {
-      width: 38px !important; min-width: 38px !important; padding: 0 !important;
+      width: 40px !important; min-width: 40px !important; padding: 0 !important;
       justify-content: center !important;
     }
-    .p-save-mini { width: 42px !important; height: 42px !important; min-width: 42px !important; }
-    .btn-sm { min-height: 38px; }
-    input[type="range"] { height: 28px; }
+    .p-nav { width: 42px !important; height: 44px !important; }
+    .p-mid { height: 44px !important; }
+    .p-save-mini { width: 44px !important; height: 44px !important; min-width: 44px !important; }
+    .themed-select-btn { min-height: 42px !important; padding: 9px 12px !important; font-size: 13px !important; }
+    .deck-bypass { min-height: 42px !important; padding: 8px 13px !important; font-size: 11.5px !important; }
+    .deck-head .btn-sm { min-height: 42px !important; min-width: 40px !important; padding: 0 10px !important; }
+    .btn-sm { min-height: 40px; }
+    .drawer-item { min-height: 48px !important; }
+    .select-opt { min-height: 46px !important; }
+    .m-fs-pill { min-height: 42px !important; }
+    input[type="range"] { height: 30px; }
     input[type="range"]::-webkit-slider-thumb { width: 24px !important; height: 24px !important; }
     input[type="range"]::-moz-range-thumb { width: 24px !important; height: 24px !important; }
 
-    /* Scrollable single-line sub-tabs: never wrap "Sin\nconexión" or truncate "Descarg." */
+    /* Phone Expanding Pill Bottom Dock: icon-only for inactive screens, icon + label on active! */
+    .bnav {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+      padding: 6px 8px !important;
+      border-radius: 26px !important;
+    }
+    .bnav button {
+      flex: 1 1 0 !important;
+      min-width: 46px !important;
+      height: 46px !important;
+      padding: 0 6px !important;
+      border-radius: 20px !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 7px !important;
+      font-size: 12px !important;
+      font-weight: 800 !important;
+      transition: flex-grow 180ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, color 160ms ease, transform 120ms ease !important;
+    }
+    .bnav button .m-ico { width: 21px !important; height: 21px !important; margin: 0 !important; flex-shrink: 0; }
+    .bnav button > span:not(.nav-badge) { display: none; white-space: nowrap; }
+    .bnav button.active {
+      flex: 1.85 1 auto !important;
+      padding: 0 14px !important;
+    }
+    .bnav button.active > span:not(.nav-badge) { display: inline !important; }
+
+    /* Compact Single-Row Sub-Tabs on Phone: icon-only on inactive, Icon + Full Label on active! */
     .conn-tabs {
       display: flex !important;
       grid-template-columns: none !important;
+      align-items: center !important;
       overflow-x: auto;
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
       gap: 5px !important;
       padding: 4px !important;
+      border-radius: 16px !important;
     }
     .conn-tabs::-webkit-scrollbar { display: none; }
     .conn-tabs .conn-tab {
-      flex: 1 0 auto !important;
-      white-space: nowrap !important;
+      flex: 1 1 0 !important;
+      min-width: 44px !important;
+      height: 42px !important;
       min-height: 42px !important;
-      padding: 6px 11px !important;
-      font-size: 11.5px !important;
+      padding: 0 8px !important;
+      border-radius: 12px !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px !important;
+      white-space: nowrap !important;
+      font-size: 12px !important;
+      font-weight: 800 !important;
     }
+    .conn-tabs .conn-tab .m-ico { width: 18px !important; height: 18px !important; flex-shrink: 0; }
+    /* Collapse text on inactive multi-item page sub-tabs (Global, Librería, NAM·IR) so ALL tabs fit with zero cutoff! */
+    #mOffSubTabs .conn-tab {
+      flex-direction: row !important;
+      gap: 6px !important;
+    }
+    #mGlobalSubTabs .conn-tab:not(.active),
+    #mOffSubTabs .conn-tab:not(.active),
+    #mGearSubTabs .conn-tab:not(.active) {
+      font-size: 0 !important;
+      gap: 0 !important;
+      padding: 0 !important;
+    }
+    #mOffSubTabs .conn-tab:not(.active) > span:last-child {
+      display: none !important;
+    }
+    #mGlobalSubTabs .conn-tab.active,
+    #mOffSubTabs .conn-tab.active,
+    #mGearSubTabs .conn-tab.active {
+      flex: 0 0 auto !important;
+      min-width: max-content !important;
+      padding: 0 14px !important;
+    }
+    #mConnTabs .conn-tab {
+      font-size: 11px !important;
+      padding: 0 6px !important;
+      gap: 5px !important;
+    }
+
+    /* Keep Live Hardware Control (Vivo) footswitches big & stage-ready */
+    #gsub-live .btn-sm { min-height: 44px !important; font-size: 12px !important; }
 
     /* =====================================================================
        RESPONSIVE TABLET PRO LAYOUT (>= 768px & >= 960px)
-       Keeps 100% native Android USB-C OTG / BT / Flasher / Vault bridges!
+       True Left Icon-Only Rail (like PC Live Studio) — ZERO bottom overlap!
        ===================================================================== */
     @media (min-width: 768px) {
       .m-lbl-tab { display: inline; }
       .m-tool-btn.m-tool-ico { width: auto !important; padding: 0 12px !important; }
-      .hdr { max-width: 1180px; margin: 0 auto; width: 100%; padding-left: 18px !important; padding-right: 18px !important; }
+      .toast { bottom: 22px !important; left: calc(50% + 36px) !important; }
+
+      /* Left Icon-Only Side Rail (matches PC Live Studio sidebar!) */
+      .app {
+        padding-left: 74px;
+      }
+      .bnav {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        right: auto !important;
+        width: 74px !important;
+        max-width: 74px !important;
+        transform: none !important;
+        border-radius: 0 !important;
+        border: none !important;
+        border-right: 1px solid var(--cc-border) !important;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.32) !important;
+        flex-direction: column !important;
+        justify-content: flex-start !important;
+        align-items: center !important;
+        padding: 14px 8px 18px !important;
+        gap: 10px !important;
+        z-index: 55 !important;
+      }
+      .bnav button,
+      .bnav button.active {
+        flex: 0 0 auto !important;
+        width: 54px !important;
+        min-width: 54px !important;
+        height: 54px !important;
+        padding: 0 !important;
+        border-radius: 16px !important;
+        flex-direction: column !important;
+        gap: 3px !important;
+      }
+      .bnav button .m-ico { width: 22px !important; height: 22px !important; }
+      .bnav button > span:not(.nav-badge),
+      .bnav button.active > span:not(.nav-badge) {
+        display: block !important;
+        font-size: 9.5px !important;
+        line-height: 1 !important;
+        letter-spacing: 0.01em;
+      }
+
+      /* Full-bleed crisp workspace to the right of the side rail */
+      .hdr {
+        width: 100%;
+        padding: 10px 20px !important;
+      }
       .main {
-        max-width: 1180px;
+        max-width: 1220px;
         margin: 0 auto;
         width: 100%;
-        padding-left: 18px !important;
-        padding-right: 18px !important;
-        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+        padding: 12px 20px 24px !important;
       }
+
+      /* On Tablet, show icon + full label on ALL sub-tabs because there's plenty of width */
+      #mGlobalSubTabs .conn-tab:not(.active),
+      #mOffSubTabs .conn-tab:not(.active),
+      #mGearSubTabs .conn-tab:not(.active) {
+        font-size: 12px !important;
+        gap: 6px !important;
+        padding: 0 12px !important;
+      }
+      #mOffSubTabs .conn-tab:not(.active) > span:last-child {
+        display: inline !important;
+      }
+      #mGlobalSubTabs .conn-tab.active,
+      #mOffSubTabs .conn-tab.active,
+      #mGearSubTabs .conn-tab.active {
+        flex: 1 1 0 !important;
+      }
+
       /* Compact 2-row Preset + Mode + Scenes console header (only when visible!) */
       #mLivePresetCard:not(.hidden) {
         display: grid !important;
@@ -4650,7 +4857,7 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding: 10px 14px 12px !important;
+        padding: 12px 16px 14px !important;
       }
       #mKnobDeck .deck-head {
         display: flex !important;
@@ -4679,15 +4886,16 @@
       #mKnobsGrid:not(.is-eq-bay)[data-kcount="4"] { grid-template-columns: repeat(4, minmax(110px, 165px)) !important; justify-content: center; }
       #mKnobsGrid:not(.is-eq-bay)[data-kcount="5"] { grid-template-columns: repeat(5, minmax(108px, 155px)) !important; justify-content: center; }
 
-      /* Taller, spacious EQ faders on Tablet */
-      .m-eq-col { width: 54px; }
-      .m-eq-track-hit { height: 168px; width: 48px; }
-      .m-eq-slot { height: 152px; }
+      /* Spacious EQ faders sized so full curve + faders + frequency labels fit 100% on 1024x768 */
+      .m-eq-col { width: 56px; }
+      .m-eq-track-hit { height: 140px; width: 48px; }
+      .m-eq-slot { height: 124px; }
+      .m-eq-curve svg { height: 36px !important; }
 
-      /* Compact chassis foot padding so chain + full pedalboard fit on 1 screen at 1024x768 */
-      .m-pro-chassis { padding: 10px 14px 10px !important; gap: 8px !important; }
+      /* Compact chassis foot padding so chain + full pedalboard fit cleanly on 1024x768 */
+      .m-pro-chassis { padding: 10px 14px 12px !important; gap: 8px !important; }
       .m-pro-grille { padding: 8px 12px !important; }
-      .m-pro-footswitch { padding: 5px 14px !important; }
+      .m-pro-footswitch { padding: 6px 14px !important; }
 
       /* 2-column card layouts on secondary pages for Tablets */
       #gsub-io.active,
@@ -4714,18 +4922,7 @@
         align-items: start;
       }
       #pg-updates .card { margin-top: 0 !important; }
-
-      /* Floating centered pill bottom dock on Tablet */
-      .bnav {
-        max-width: 560px !important;
-        left: 50% !important;
-        right: auto !important;
-        width: calc(100% - 36px) !important;
-        transform: translateX(-50%) !important;
-        bottom: 12px !important;
-        border-radius: 22px !important;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
-      }
+      .sheet { max-width: 520px; }
     }
 
     @media (min-width: 960px) {
@@ -5078,22 +5275,21 @@
               <input type="file" id="mNamFileInput" accept=".nam,.json" class="hidden">
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-              <label style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;cursor:pointer;">
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">
+                <span>Mostrar los 32 slots (incluye vacíos) <span class="hint" id="mNamLoadedBadge" style="font-size:10.5px;font-weight:800;margin-left:4px;">0/32</span></span>
                 <input type="checkbox" id="mNamShowEmpty">
-                <span>Mostrar los 32 slots (incluye vacíos)</span>
               </label>
-              <span class="hint" id="mNamLoadedBadge" style="font-size:10.5px;font-weight:800;">0/32</span>
             </div>
             <div class="m-gear-slot-grid" id="mNamLoadedGrid"></div>
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow" id="mNamLibTitle">BIBLIOTECA LOCAL (.NAM / .CLO)</span>
                 <div class="hint" id="mNamLibHint">Capturas descargadas o importadas listas para cargar en tu GP-200.</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnNamLibRefresh">↻</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamLibRefresh" title="Actualizar biblioteca NAM" aria-label="Actualizar biblioteca NAM"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <div class="off-list" id="mNamLibList"></div>
           </div>
@@ -5115,22 +5311,21 @@
               <input type="file" id="mIrFileInput" accept=".wav,.ir,audio/wav" class="hidden">
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-              <label style="display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;cursor:pointer;">
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">
+                <span>Mostrar los 20 slots IR (incluye vacíos) <span class="hint" id="mIrLoadedBadge" style="font-size:10.5px;font-weight:800;margin-left:4px;">0/20</span></span>
                 <input type="checkbox" id="mIrShowEmpty">
-                <span>Mostrar los 20 slots IR (incluye vacíos)</span>
               </label>
-              <span class="hint" id="mIrLoadedBadge" style="font-size:10.5px;font-weight:800;">0/20</span>
             </div>
             <div class="m-gear-slot-grid" id="mIrLoadedGrid"></div>
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-            <div class="row" style="justify-content:space-between;align-items:center;">
-              <div>
+            <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
+              <div style="min-width:0;flex:1;">
                 <span class="eyebrow">BIBLIOTECA IR (.WAV) EN TU PC</span>
                 <div class="hint" id="mIrLibHint">Impulsos guardados en tu carpeta ir-library.</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnIrLibRefresh">↻</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnIrLibRefresh" title="Actualizar biblioteca IR" aria-label="Actualizar biblioteca IR"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <div class="off-list" id="mIrLibList"></div>
           </div>
@@ -5163,17 +5358,16 @@
               <button type="button" class="btn btn-sm" id="mBtnNamRename" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> Renombrar slot NAM</button>
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-              <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer;">
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">
+                <span>Solo NAM A2 Lite <span class="hint" style="font-size:10.5px;font-weight:600;margin-left:4px;">(apagado = todos)</span></span>
                 <input type="checkbox" id="mT3kOnlyLite">
-                <span>Solo NAM A2 Lite</span>
               </label>
-              <span class="hint" style="font-size:10.5px;">Desactivado = todos</span>
             </div>
             <div class="row">
               <button type="button" class="btn btn-sm t3k-feed" data-mode="trending" style="flex:1;">Trending</button>
               <button type="button" class="btn btn-sm t3k-feed" data-mode="latest" style="flex:1;">Últimos</button>
               <button type="button" class="btn btn-sm t3k-feed" data-mode="favorited" style="flex:1;">Favoritos</button>
-              <button type="button" class="btn btn-sm t3k-feed" data-mode="downloaded" style="flex:1;">Descarg.</button>
+              <button type="button" class="btn btn-sm t3k-feed" data-mode="downloaded" style="flex:1;">Bajados</button>
             </div>
           </div>
 
@@ -5599,7 +5793,7 @@
                   <span class="m-card-sub">Flasheador nativo USB-C OTG (solo Valeton GP-200)</span>
                 </div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnFwRefresh" title="Actualizar estado USB">↻</button>
+              <button type="button" class="btn btn-sm m-icon-only" id="mBtnFwRefresh" title="Actualizar estado USB" aria-label="Actualizar estado USB"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
 
             <div class="mfw-pills">
@@ -5635,9 +5829,9 @@
             </div>
 
             <!-- Options per source -->
-            <label id="mFwPreserveRow" style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
-              <input type="checkbox" id="mFwPreserveNams" checked style="width:18px;height:18px;accent-color:#22c55e;">
-              <span>Conservar mis 32 capturas NAM actuales al actualizar</span>
+            <label id="mFwPreserveRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:700;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--s2);cursor:pointer;">
+              <span>Conservar mis 32 capturas NAM actuales</span>
+              <input type="checkbox" id="mFwPreserveNams" checked>
             </label>
 
             <div id="mFwLocalBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--bg);border:1px dashed var(--s3);">
@@ -6003,7 +6197,7 @@
       </div>
 
       <div class="conn-tabs" id="mConnTabs">
-        <button type="button" class="conn-tab active" data-ctab="wifi"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg></span>Wi-Fi / Hotspot</button>
+        <button type="button" class="conn-tab active" data-ctab="wifi"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg></span>Wi-Fi</button>
         <button type="button" class="conn-tab" data-ctab="usb"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 2v12"/><circle cx="12" cy="18" r="3"/><path d="M8 7l4-5 4 5"/><path d="M7 11v2a5 5 0 0 0 5 5"/><path d="M17 11v2a5 5 0 0 1-5 5"/></svg></span>USB GP200</button>
         <button type="button" class="conn-tab" data-ctab="off"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>Offline</button>
       </div>
