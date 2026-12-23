@@ -834,17 +834,28 @@ class MainActivity : Activity() {
             override fun onReceive(c: Context?, intent: Intent?) {
                 when (intent?.action) {
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-                        usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
-                        scheduleUsbAttached()
+                        val attDev = extractUsbDevice(intent)
+                        val isBootloader = attDev != null && attDev.vendorId == 0x84EF && attDev.productId == 0x002B
+                        if (isBootloader || (::fwFlasher.isInitialized && fwFlasher.isActive())) {
+                            evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        } else {
+                            usbMidi.onSystemUsbAttached(attDev)
+                            scheduleUsbAttached()
+                            evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        }
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                         val detDev = extractUsbDevice(intent)
+                        val isBootloader = detDev != null && detDev.vendorId == 0x84EF && detDev.productId == 0x002B
                         val isValeton = detDev == null || detDev.vendorId == 0x84EF
-                        if (usbMidi.isConnected && (isValeton || !usbMidi.hasGp200Connected())) {
+                        if (!isBootloader && !(::fwFlasher.isInitialized && fwFlasher.isActive()) &&
+                            usbMidi.isConnected && (isValeton || !usbMidi.hasGp200Connected())
+                        ) {
                             scheduleUsbDetached("GP-200 USB desconectada")
                         } else {
                             evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
                         }
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
                     }
                 }
             }
@@ -867,6 +878,16 @@ class MainActivity : Activity() {
         if (mm != null) {
             val cb = object : MidiManager.DeviceCallback() {
                 override fun onDeviceAdded(device: MidiDeviceInfo?) {
+                    if (::fwFlasher.isInitialized && fwFlasher.isActive()) {
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        return
+                    }
+                    val prod = device?.properties?.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: ""
+                    val name = device?.properties?.getString(MidiDeviceInfo.PROPERTY_NAME) ?: ""
+                    if (prod.contains("Update", true) || name.contains("Update", true) || prod.contains("Boot", true)) {
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        return
+                    }
                     scheduleUsbAttached()
                 }
 
@@ -946,11 +967,20 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            launchedByUsb = true
-            usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
-            mainHandler.postDelayed({
-                evalJs("window.__onUsbAttached && window.__onUsbAttached();")
-            }, 220L)
+            val attDev = extractUsbDevice(intent)
+            val isBootloader = attDev != null && attDev.vendorId == 0x84EF && attDev.productId == 0x002B
+            if (isBootloader || (::fwFlasher.isInitialized && fwFlasher.isActive())) {
+                mainHandler.postDelayed({
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                }, 220L)
+            } else {
+                launchedByUsb = true
+                usbMidi.onSystemUsbAttached(attDev)
+                mainHandler.postDelayed({
+                    evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                }, 220L)
+            }
         } else {
             handleIncomingFileIntent(intent)
         }
@@ -1915,6 +1945,7 @@ class MainActivity : Activity() {
                     val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
                     val res = when (action) {
                         "status" -> fwFlasher.getStatus()
+                        "enter_bootloader" -> fwFlasher.enterBootloaderMode()
                         "probe" -> fwFlasher.probeBootloader()
                         "inspect" -> fwFlasher.inspectAndStageBase64(
                             body.optString("base64", ""),

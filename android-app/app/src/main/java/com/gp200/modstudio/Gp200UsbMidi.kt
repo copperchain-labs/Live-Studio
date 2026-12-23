@@ -2854,6 +2854,30 @@ class Gp200UsbMidi(private val context: Context) {
 
     fun markPresetSelectQueued(): Int = latestPresetSelectSeq.incrementAndGet()
 
+    fun sendBootloaderTriggerFrames(): Boolean {
+        val pkt1 = byteArrayOf(
+            0xF0.toByte(), 0x21, 0x25, 0x7E, 0x47, 0x50, 0x2D, 0x32,
+            0x12, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0xF7.toByte()
+        )
+        val pkt2 = byteArrayOf(
+            0xF0.toByte(), 0x21, 0x25, 0x7E, 0x47, 0x50, 0x2D, 0x32,
+            0x12, 0x12, 0x00, 0x20, 0x00, 0xF7.toByte()
+        )
+        synchronized(ioLock) {
+            if (!isConnected) return false
+            return try {
+                sendRawSysex(pkt1)
+                Thread.sleep(80)
+                sendRawSysex(pkt2)
+                Thread.sleep(140)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
     fun readAllNamRecordsForFlash(onSlotProgress: ((Int, Int) -> Unit)? = null): List<Pair<Int, ByteArray>> {
         synchronized(ioLock) {
             if (!isConnected || (usbCapabilities and 512) == 0) return emptyList()

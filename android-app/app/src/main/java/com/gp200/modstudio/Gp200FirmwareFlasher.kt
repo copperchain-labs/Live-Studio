@@ -690,6 +690,37 @@ class Gp200FirmwareFlasher(
 
     // ---- Read-only Bootloader Probe ----
 
+    fun enterBootloaderMode(): JSONObject {
+        if (active) throw IllegalStateException("Hay una actualización de firmware en curso.")
+        var bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
+        if (bootDev == null) {
+            val normDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_NORMAL }
+                ?: throw IllegalStateException("Conectá tu Valeton GP-200 por cable USB-C OTG primero.")
+            active = true
+            try {
+                triggerBootloaderFromNormal()
+                val deadline = SystemClock.elapsedRealtime() + 14_000L
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    val hit = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
+                    if (hit != null) {
+                        Thread.sleep(400)
+                        bootDev = hit
+                        break
+                    }
+                    Thread.sleep(160)
+                }
+            } finally {
+                active = false
+            }
+            if (bootDev == null) {
+                throw IllegalStateException(
+                    "La GP-200 no respondió al reinicio automático. Apagala, mantené los 2 footswitches centrales superiores + PARA y prendela."
+                )
+            }
+        }
+        return probeBootloader()
+    }
+
     fun probeBootloader(): JSONObject {
         if (active) throw IllegalStateException("Hay una actualización de firmware en curso.")
         val bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
@@ -1023,8 +1054,35 @@ class Gp200FirmwareFlasher(
     }
 
     private fun triggerBootloaderFromNormal() {
+        // 1. Best path: send the 2 official Valeton enter-bootloader SysEx frames through the already-open
+        //    Android MidiManager or USB Bulk session (zero extra USB permission popup & zero driver conflict!)
+        var sent = false
+        if (usbMidi.isConnected) {
+            sent = usbMidi.sendBootloaderTriggerFrames()
+            try { usbMidi.disconnect() } catch (_: Exception) {}
+            if (sent) {
+                Thread.sleep(220)
+                return
+            }
+        }
+
+        // 2. If editor wasn't connected yet, try opening MidiManager/USB cleanly via usbMidi first
+        try {
+            val (ok, _) = usbMidi.connect(-1)
+            if (ok) {
+                sent = usbMidi.sendBootloaderTriggerFrames()
+                try { usbMidi.disconnect() } catch (_: Exception) {}
+                if (sent) {
+                    Thread.sleep(220)
+                    return
+                }
+            }
+        } catch (_: Exception) {
+            try { usbMidi.disconnect() } catch (_: Exception) {}
+        }
+
+        // 3. Final fallback: direct USB Bulk session on 84EF:002A
         val normDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_NORMAL } ?: return
-        try { usbMidi.disconnect() } catch (_: Exception) {}
         Thread.sleep(150)
         try {
             UsbBootloaderSession(normDev).use { s ->
@@ -1032,7 +1090,7 @@ class Gp200FirmwareFlasher(
                 s.writeFrame(PKT_ENTER_BOOT_1)
                 Thread.sleep(80)
                 s.writeFrame(PKT_ENTER_BOOT_2)
-                Thread.sleep(120)
+                Thread.sleep(140)
             }
         } catch (_: Exception) {}
     }
