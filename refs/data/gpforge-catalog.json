@@ -1,7 +1,7 @@
 {
   "mod": "gpforge",
-  "version": "v12",
-  "count": 80,
+  "version": "v21",
+  "count": 93,
   "effects": {
     "117440631": {
       "name": "Octopus",
@@ -107,7 +107,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 9,
@@ -118,7 +127,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 10,
@@ -129,7 +147,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 11,
@@ -162,7 +189,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 14,
@@ -480,7 +516,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 1,
@@ -491,7 +536,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -590,7 +644,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -665,7 +728,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -751,7 +823,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -760,15 +841,15 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Plate",
+              "name": "Plate",
               "value": 1.0
             },
             {
-              "label": "Hall",
+              "name": "Hall",
               "value": 2.0
             }
           ]
@@ -802,7 +883,8 @@
           "default": 400.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 5
         },
         {
           "slot": 2,
@@ -833,23 +915,23 @@
           "max": 4.0,
           "step": 1.0,
           "default": 1.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "1 cabeça",
+              "name": "1 cabeça",
               "value": 1.0
             },
             {
-              "label": "T/2 + T",
+              "name": "T/2 + T",
               "value": 2.0
             },
             {
-              "label": "2T/3 + T",
+              "name": "2T/3 + T",
               "value": 3.0
             },
             {
-              "label": "3 cabeças",
+              "name": "3 cabeças",
               "value": 4.0
             }
           ]
@@ -863,7 +945,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -874,7 +965,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 7,
@@ -949,7 +1049,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -993,7 +1102,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -1048,7 +1166,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -1273,7 +1400,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -1291,55 +1427,55 @@
           "max": 11.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "C",
+              "name": "C",
               "value": 0.0
             },
             {
-              "label": "C#",
+              "name": "C#",
               "value": 1.0
             },
             {
-              "label": "D",
+              "name": "D",
               "value": 2.0
             },
             {
-              "label": "D#",
+              "name": "D#",
               "value": 3.0
             },
             {
-              "label": "E",
+              "name": "E",
               "value": 4.0
             },
             {
-              "label": "F",
+              "name": "F",
               "value": 5.0
             },
             {
-              "label": "F#",
+              "name": "F#",
               "value": 6.0
             },
             {
-              "label": "G",
+              "name": "G",
               "value": 7.0
             },
             {
-              "label": "G#",
+              "name": "G#",
               "value": 8.0
             },
             {
-              "label": "A",
+              "name": "A",
               "value": 9.0
             },
             {
-              "label": "A#",
+              "name": "A#",
               "value": 10.0
             },
             {
-              "label": "B",
+              "name": "B",
               "value": 11.0
             }
           ]
@@ -1353,7 +1489,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -1671,19 +1816,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "250 Hz",
+              "name": "250 Hz",
               "value": 0.0
             },
             {
-              "label": "500 Hz",
+              "name": "500 Hz",
               "value": 1.0
             },
             {
-              "label": "1 kHz",
+              "name": "1 kHz",
               "value": 2.0
             }
           ]
@@ -1695,19 +1840,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "750 Hz",
+              "name": "750 Hz",
               "value": 0.0
             },
             {
-              "label": "1,5 kHz",
+              "name": "1,5 kHz",
               "value": 1.0
             },
             {
-              "label": "3 kHz",
+              "name": "3 kHz",
               "value": 2.0
             }
           ]
@@ -1719,19 +1864,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 1.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Cut",
+              "name": "Cut",
               "value": 0.0
             },
             {
-              "label": "Neutral",
+              "name": "Neutral",
               "value": 1.0
             },
             {
-              "label": "Boost",
+              "name": "Boost",
               "value": 2.0
             }
           ]
@@ -1743,19 +1888,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Cut",
+              "name": "Cut",
               "value": 0.0
             },
             {
-              "label": "Neutral",
+              "name": "Neutral",
               "value": 1.0
             },
             {
-              "label": "Boost",
+              "name": "Boost",
               "value": 2.0
             }
           ]
@@ -1769,7 +1914,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -1875,19 +2029,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "250 Hz",
+              "name": "250 Hz",
               "value": 0.0
             },
             {
-              "label": "500 Hz",
+              "name": "500 Hz",
               "value": 1.0
             },
             {
-              "label": "1 kHz",
+              "name": "1 kHz",
               "value": 2.0
             }
           ]
@@ -1899,19 +2053,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "750 Hz",
+              "name": "750 Hz",
               "value": 0.0
             },
             {
-              "label": "1,5 kHz",
+              "name": "1,5 kHz",
               "value": 1.0
             },
             {
-              "label": "3 kHz",
+              "name": "3 kHz",
               "value": 2.0
             }
           ]
@@ -1923,19 +2077,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 1.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Cut",
+              "name": "Cut",
               "value": 0.0
             },
             {
-              "label": "Neutral",
+              "name": "Neutral",
               "value": 1.0
             },
             {
-              "label": "Boost",
+              "name": "Boost",
               "value": 2.0
             }
           ]
@@ -1947,19 +2101,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Cut",
+              "name": "Cut",
               "value": 0.0
             },
             {
-              "label": "Neutral",
+              "name": "Neutral",
               "value": 1.0
             },
             {
-              "label": "Boost",
+              "name": "Boost",
               "value": 2.0
             }
           ]
@@ -1973,7 +2127,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -2156,7 +2319,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -2187,7 +2359,8 @@
           "default": 500.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 7
         },
         {
           "slot": 2,
@@ -2242,7 +2415,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 7,
@@ -2253,7 +2435,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -2282,19 +2473,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Saw",
+              "name": "Saw",
               "value": 0.0
             },
             {
-              "label": "Square",
+              "name": "Square",
               "value": 1.0
             },
             {
-              "label": "Triangle",
+              "name": "Triangle",
               "value": 2.0
             }
           ]
@@ -2306,19 +2497,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Saw",
+              "name": "Saw",
               "value": 0.0
             },
             {
-              "label": "Square",
+              "name": "Square",
               "value": 1.0
             },
             {
-              "label": "Triangle",
+              "name": "Triangle",
               "value": 2.0
             }
           ]
@@ -2484,7 +2675,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -2550,7 +2750,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -2658,7 +2867,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -2833,19 +3051,19 @@
           "max": 3.0,
           "step": 1.0,
           "default": 3.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "FATSO",
+              "name": "FATSO",
               "value": 1.0
             },
             {
-              "label": "BLADE 1",
+              "name": "BLADE 1",
               "value": 2.0
             },
             {
-              "label": "BLADE 2",
+              "name": "BLADE 2",
               "value": 3.0
             }
           ]
@@ -2976,7 +3194,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3005,83 +3232,83 @@
           "max": 18.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "PITCH - Dissonant Wham",
+              "name": "PITCH - Dissonant Wham",
               "value": 0.0
             },
             {
-              "label": "PITCH - Dual Wham",
+              "name": "PITCH - Dual Wham",
               "value": 1.0
             },
             {
-              "label": "PITCH - Inv 5th Chord",
+              "name": "PITCH - Inv 5th Chord",
               "value": 2.0
             },
             {
-              "label": "PITCH - Inverted Atonal",
+              "name": "PITCH - Inverted Atonal",
               "value": 3.0
             },
             {
-              "label": "PITCH - Inverted Wham",
+              "name": "PITCH - Inverted Wham",
               "value": 4.0
             },
             {
-              "label": "PITCH - Inverted Wham2",
+              "name": "PITCH - Inverted Wham2",
               "value": 5.0
             },
             {
-              "label": "PITCH - Lead FX",
+              "name": "PITCH - Lead FX",
               "value": 6.0
             },
             {
-              "label": "PITCH - Lead FX2",
+              "name": "PITCH - Lead FX2",
               "value": 7.0
             },
             {
-              "label": "PITCH - Low to High 5th",
+              "name": "PITCH - Low to High 5th",
               "value": 8.0
             },
             {
-              "label": "PITCH - Oct + 5th up",
+              "name": "PITCH - Oct + 5th up",
               "value": 9.0
             },
             {
-              "label": "PITCH - Off-Key Drop1",
+              "name": "PITCH - Off-Key Drop1",
               "value": 10.0
             },
             {
-              "label": "PITCH - Off-Key Drop2",
+              "name": "PITCH - Off-Key Drop2",
               "value": 11.0
             },
             {
-              "label": "PITCH - Super Wham",
+              "name": "PITCH - Super Wham",
               "value": 12.0
             },
             {
-              "label": "RING - Crazy",
+              "name": "RING - Crazy",
               "value": 13.0
             },
             {
-              "label": "RING - Extreme Lasers",
+              "name": "RING - Extreme Lasers",
               "value": 14.0
             },
             {
-              "label": "RING - Faux Vibe",
+              "name": "RING - Faux Vibe",
               "value": 15.0
             },
             {
-              "label": "RING - Pitch Tracked",
+              "name": "RING - Pitch Tracked",
               "value": 16.0
             },
             {
-              "label": "RING - Pure RingMod",
+              "name": "RING - Pure RingMod",
               "value": 17.0
             },
             {
-              "label": "RING - Sanity",
+              "name": "RING - Sanity",
               "value": 18.0
             }
           ]
@@ -3093,15 +3320,15 @@
           "max": 1.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Pedal",
+              "name": "Pedal",
               "value": 0.0
             },
             {
-              "label": "Auto",
+              "name": "Auto",
               "value": 1.0
             }
           ]
@@ -3155,23 +3382,23 @@
           "max": 3.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Sequence",
+              "name": "Sequence",
               "value": 0.0
             },
             {
-              "label": "Pitch Delay",
+              "name": "Pitch Delay",
               "value": 1.0
             },
             {
-              "label": "Interfere",
+              "name": "Interfere",
               "value": 2.0
             },
             {
-              "label": "Texturizer",
+              "name": "Texturizer",
               "value": 3.0
             }
           ]
@@ -3194,35 +3421,35 @@
           "max": 6.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "1/64",
+              "name": "1/64",
               "value": 0.0
             },
             {
-              "label": "1/32",
+              "name": "1/32",
               "value": 1.0
             },
             {
-              "label": "1/16",
+              "name": "1/16",
               "value": 2.0
             },
             {
-              "label": "1/8",
+              "name": "1/8",
               "value": 3.0
             },
             {
-              "label": "1/4",
+              "name": "1/4",
               "value": 4.0
             },
             {
-              "label": "1/2",
+              "name": "1/2",
               "value": 5.0
             },
             {
-              "label": "1/1",
+              "name": "1/1",
               "value": 6.0
             }
           ]
@@ -3234,23 +3461,23 @@
           "max": 3.0,
           "step": 1.0,
           "default": 1.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "1/4",
+              "name": "1/4",
               "value": 0.0
             },
             {
-              "label": "1/8",
+              "name": "1/8",
               "value": 1.0
             },
             {
-              "label": "1/16",
+              "name": "1/16",
               "value": 2.0
             },
             {
-              "label": "1/32",
+              "name": "1/32",
               "value": 3.0
             }
           ]
@@ -3262,23 +3489,23 @@
           "max": 3.0,
           "step": 1.0,
           "default": 1.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "1/2",
+              "name": "1/2",
               "value": 0.0
             },
             {
-              "label": "1/1",
+              "name": "1/1",
               "value": 1.0
             },
             {
-              "label": "2/1",
+              "name": "2/1",
               "value": 2.0
             },
             {
-              "label": "4/1",
+              "name": "4/1",
               "value": 3.0
             }
           ]
@@ -3301,19 +3528,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Up",
+              "name": "Up",
               "value": 0.0
             },
             {
-              "label": "UpDown",
+              "name": "UpDown",
               "value": 1.0
             },
             {
-              "label": "Down",
+              "name": "Down",
               "value": 2.0
             }
           ]
@@ -3360,7 +3587,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3391,7 +3627,8 @@
           "default": 300.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 8
         },
         {
           "slot": 2,
@@ -3411,19 +3648,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Stereo",
+              "name": "Stereo",
               "value": 0.0
             },
             {
-              "label": "Inv. Phase",
+              "name": "Inv. Phase",
               "value": 1.0
             },
             {
-              "label": "Ping Pong",
+              "name": "Ping Pong",
               "value": 2.0
             }
           ]
@@ -3481,7 +3718,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3556,7 +3802,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3620,7 +3875,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3728,7 +3992,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3759,7 +4032,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -3836,7 +4118,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3867,7 +4158,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -3933,7 +4233,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3951,19 +4260,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Normal",
+              "name": "Normal",
               "value": 0.0
             },
             {
-              "label": "Thick",
+              "name": "Thick",
               "value": 1.0
             },
             {
-              "label": "Thicker",
+              "name": "Thicker",
               "value": 2.0
             }
           ]
@@ -4054,7 +4363,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4074,7 +4392,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 1,
@@ -4129,7 +4456,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -4173,7 +4509,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4270,7 +4615,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 8,
@@ -4281,7 +4635,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 9,
@@ -4292,7 +4655,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4389,7 +4761,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 8,
@@ -4400,7 +4781,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4497,7 +4887,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4528,7 +4927,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -4616,7 +5024,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4702,7 +5119,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4733,7 +5159,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 2,
@@ -4766,7 +5201,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4841,7 +5285,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -4934,19 +5387,19 @@
           "max": 2.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Tremolo",
+              "name": "Tremolo",
               "value": 0.0
             },
             {
-              "label": "Chorus",
+              "name": "Chorus",
               "value": 1.0
             },
             {
-              "label": "Vibrato",
+              "name": "Vibrato",
               "value": 2.0
             }
           ]
@@ -4967,15 +5420,15 @@
           "max": 1.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Chorus",
+              "name": "Chorus",
               "value": 0.0
             },
             {
-              "label": "Flanger",
+              "name": "Flanger",
               "value": 1.0
             }
           ]
@@ -5042,7 +5495,8 @@
           "default": 400.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 5
         },
         {
           "slot": 2,
@@ -5086,7 +5540,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -5126,35 +5589,35 @@
           "max": 6.0,
           "step": 1.0,
           "default": 2.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Sine",
+              "name": "Sine",
               "value": 0.0
             },
             {
-              "label": "Triangle",
+              "name": "Triangle",
               "value": 1.0
             },
             {
-              "label": "Sawtooth",
+              "name": "Sawtooth",
               "value": 2.0
             },
             {
-              "label": "Square",
+              "name": "Square",
               "value": 3.0
             },
             {
-              "label": "Pulse",
+              "name": "Pulse",
               "value": 4.0
             },
             {
-              "label": "White",
+              "name": "White",
               "value": 5.0
             },
             {
-              "label": "Pink",
+              "name": "Pink",
               "value": 6.0
             }
           ]
@@ -5177,39 +5640,39 @@
           "max": 7.0,
           "step": 1.0,
           "default": 3.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Off",
+              "name": "Off",
               "value": 0.0
             },
             {
-              "label": "Sine",
+              "name": "Sine",
               "value": 1.0
             },
             {
-              "label": "Triangle",
+              "name": "Triangle",
               "value": 2.0
             },
             {
-              "label": "Sawtooth",
+              "name": "Sawtooth",
               "value": 3.0
             },
             {
-              "label": "Square",
+              "name": "Square",
               "value": 4.0
             },
             {
-              "label": "Pulse",
+              "name": "Pulse",
               "value": 5.0
             },
             {
-              "label": "White",
+              "name": "White",
               "value": 6.0
             },
             {
-              "label": "Pink",
+              "name": "Pink",
               "value": 7.0
             }
           ]
@@ -5287,23 +5750,23 @@
           "max": 3.0,
           "step": 1.0,
           "default": 1.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "6 dB",
+              "name": "6 dB",
               "value": 0.0
             },
             {
-              "label": "12 dB",
+              "name": "12 dB",
               "value": 1.0
             },
             {
-              "label": "18 dB",
+              "name": "18 dB",
               "value": 2.0
             },
             {
-              "label": "24 dB",
+              "name": "24 dB",
               "value": 3.0
             }
           ]
@@ -5436,7 +5899,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 8,
@@ -5447,7 +5919,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -5555,7 +6036,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -5652,7 +6142,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 8,
@@ -5663,7 +6162,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 9,
@@ -5674,7 +6182,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -5760,7 +6277,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 7,
@@ -5771,7 +6297,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 8,
@@ -5782,7 +6317,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -5868,7 +6412,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -5965,7 +6518,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -6051,7 +6613,16 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -6398,7 +6969,8 @@
           "default": 400.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 7
         },
         {
           "slot": 2,
@@ -6442,7 +7014,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -6453,7 +7034,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 7,
@@ -6464,7 +7054,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -6548,7 +7147,8 @@
           "default": 400.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 7
         },
         {
           "slot": 2,
@@ -6592,7 +7192,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 6,
@@ -6603,7 +7212,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 7,
@@ -6614,7 +7232,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -6645,7 +7272,8 @@
           "default": 400.0,
           "kind": "Knob",
           "unit": "ms",
-          "menus": []
+          "menus": [],
+          "syncSlot": 8
         },
         {
           "slot": 2,
@@ -6700,7 +7328,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 7,
@@ -6711,7 +7348,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         },
         {
           "slot": 8,
@@ -6722,7 +7368,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -6797,7 +7452,16 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -6872,14 +7536,23 @@
           "default": 0.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
     "117440640": {
       "name": "GP MORELLO",
       "group": "Crunch",
-      "replaces": "None",
+      "replaces": "",
       "family": 3,
       "ordinal": 77,
       "parameters": [
@@ -6969,14 +7642,23 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
     "117440641": {
       "name": "GP MORELLO CLEAN",
       "group": "Clean",
-      "replaces": "None",
+      "replaces": "",
       "family": 3,
       "ordinal": 78,
       "parameters": [
@@ -7044,14 +7726,23 @@
           "default": 1.0,
           "kind": "Switch",
           "unit": "",
-          "menus": []
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     },
     "16777312": {
       "name": "GP MORELLO WHAMMY",
       "group": "Pitch",
-      "replaces": "None",
+      "replaces": "",
       "family": 0,
       "ordinal": 32,
       "parameters": [
@@ -7062,15 +7753,15 @@
           "max": 1.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Whammy",
+              "name": "Whammy",
               "value": 0.0
             },
             {
-              "label": "Detune",
+              "name": "Detune",
               "value": 1.0
             }
           ]
@@ -7135,7 +7826,7 @@
     "16777313": {
       "name": "GP MORELLO DIVE",
       "group": "Pitch",
-      "replaces": "None",
+      "replaces": "",
       "family": 0,
       "ordinal": 33,
       "parameters": [
@@ -7146,15 +7837,15 @@
           "max": 1.0,
           "step": 1.0,
           "default": 0.0,
-          "kind": "Knob",
+          "kind": "Combo",
           "unit": "",
           "menus": [
             {
-              "label": "Down",
+              "name": "Down",
               "value": 0.0
             },
             {
-              "label": "Up",
+              "name": "Up",
               "value": 1.0
             }
           ]
@@ -7169,6 +7860,2284 @@
           "kind": "Knob",
           "unit": "ms",
           "menus": []
+        }
+      ]
+    },
+    "16777315": {
+      "name": "GP THE NOISE",
+      "group": "Pitch",
+      "replaces": "",
+      "family": 0,
+      "ordinal": 35,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Octave",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "+1",
+              "value": 1.0
+            },
+            {
+              "name": "+2",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 1,
+          "name": "Panic",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Chaos",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Speed",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Rise",
+          "min": 0.0,
+          "max": 1500.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Blend",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 100.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Output",
+          "min": -24.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Stereo",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326612": {
+      "name": "GP BLOOM",
+      "group": "Reverb",
+      "replaces": "",
+      "family": 9,
+      "ordinal": 16,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 4000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Length",
+          "min": 1.0,
+          "max": 18.0,
+          "step": 1.0,
+          "default": 4.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 10
+        },
+        {
+          "slot": 4,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 8,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326613": {
+      "name": "GP CLOUD",
+      "group": "Reverb",
+      "replaces": "",
+      "family": 9,
+      "ordinal": 17,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 4000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Diffusion",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 9
+        },
+        {
+          "slot": 4,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 8,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326614": {
+      "name": "GP SHIMMER",
+      "group": "Reverb",
+      "replaces": "",
+      "family": 9,
+      "ordinal": 18,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 4000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Amount",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mode",
+          "min": 1.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Input",
+              "value": 1.0
+            },
+            {
+              "name": "Regen",
+              "value": 2.0
+            },
+            {
+              "name": "Input + Regen",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "name": "Shift 1",
+          "min": -12.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 12.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Shift 2",
+          "min": -12.0,
+          "max": 24.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 14
+        },
+        {
+          "slot": 7,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 11,
+          "name": "Fine 1",
+          "min": -50.0,
+          "max": 50.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "cents",
+          "menus": []
+        },
+        {
+          "slot": 12,
+          "name": "Fine 2",
+          "min": -50.0,
+          "max": 50.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "cents",
+          "menus": []
+        },
+        {
+          "slot": 13,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 14,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326615": {
+      "name": "GP NONLINEAR",
+      "group": "Reverb",
+      "replaces": "",
+      "family": 9,
+      "ordinal": 19,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 60.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 50.0,
+          "max": 1400.0,
+          "step": 1.0,
+          "default": 500.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 13
+        },
+        {
+          "slot": 2,
+          "name": "Shape",
+          "min": 1.0,
+          "max": 6.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Swoosh",
+              "value": 1.0
+            },
+            {
+              "name": "Reverse",
+              "value": 2.0
+            },
+            {
+              "name": "Ramp",
+              "value": 3.0
+            },
+            {
+              "name": "Gate",
+              "value": 4.0
+            },
+            {
+              "name": "Gauss",
+              "value": 5.0
+            },
+            {
+              "name": "Bounce",
+              "value": 6.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Diffusion",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Late Level",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 10,
+          "name": "Late Decay",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 41.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 11,
+          "name": "Mod Speed",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 12,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 13,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326592": {
+      "name": "GP ROOM",
+      "group": "Reverb",
+      "replaces": "Room",
+      "family": 9,
+      "ordinal": 0,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 1500.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Size",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Studio",
+              "value": 1.0
+            },
+            {
+              "name": "Club",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Diffusion",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 10
+        },
+        {
+          "slot": 5,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326593": {
+      "name": "GP HALL",
+      "group": "Reverb",
+      "replaces": "Hall",
+      "family": 9,
+      "ordinal": 1,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 3000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Size",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Concert",
+              "value": 1.0
+            },
+            {
+              "name": "Arena",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Mid EQ",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 10
+        },
+        {
+          "slot": 5,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326595": {
+      "name": "GP PLATE",
+      "group": "Reverb",
+      "replaces": "Plate",
+      "family": 9,
+      "ordinal": 3,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 3000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Size",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Large",
+              "value": 1.0
+            },
+            {
+              "name": "Small",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 9
+        },
+        {
+          "slot": 4,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 8,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326596": {
+      "name": "GP SPRING",
+      "group": "Reverb",
+      "replaces": "Spring",
+      "family": 9,
+      "ordinal": 4,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 3000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Springs",
+          "min": 1.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "1",
+              "value": 1.0
+            },
+            {
+              "name": "2",
+              "value": 2.0
+            },
+            {
+              "name": "3",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Dwell",
+          "min": 1.0,
+          "max": 4.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Clean",
+              "value": 1.0
+            },
+            {
+              "name": "Combo",
+              "value": 2.0
+            },
+            {
+              "name": "Tube",
+              "value": 3.0
+            },
+            {
+              "name": "Overdrive",
+              "value": 4.0
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 10
+        },
+        {
+          "slot": 5,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326594": {
+      "name": "GP SWELL",
+      "group": "Reverb",
+      "replaces": "Church",
+      "family": 9,
+      "ordinal": 2,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 3000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Rise",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Mode",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Wet",
+              "value": 1.0
+            },
+            {
+              "name": "Dry",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 10
+        },
+        {
+          "slot": 5,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326598": {
+      "name": "GP CHORALE",
+      "group": "Reverb",
+      "replaces": "N-Star",
+      "family": 9,
+      "ordinal": 11,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Decay",
+          "min": 500.0,
+          "max": 20000.0,
+          "step": 100.0,
+          "default": 3000.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Vowel",
+          "min": 1.0,
+          "max": 7.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Aah-Hoo",
+              "value": 1.0
+            },
+            {
+              "name": "Aah",
+              "value": 2.0
+            },
+            {
+              "name": "Aah-Oh",
+              "value": 3.0
+            },
+            {
+              "name": "Oh",
+              "value": 4.0
+            },
+            {
+              "name": "Ooo-Oh",
+              "value": 5.0
+            },
+            {
+              "name": "Ooo",
+              "value": 6.0
+            },
+            {
+              "name": "Random",
+              "value": 7.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "Resonance",
+          "min": 1.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 2.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Mild",
+              "value": 1.0
+            },
+            {
+              "name": "Medium",
+              "value": 2.0
+            },
+            {
+              "name": "High",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 9
+        },
+        {
+          "slot": 5,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 20.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 7,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 8,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            },
+            {
+              "name": "Infinite",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326599": {
+      "name": "GP MAGNETO",
+      "group": "Reverb",
+      "replaces": "Deepsea",
+      "family": 9,
+      "ordinal": 12,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Time",
+          "min": 40.0,
+          "max": 1400.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 11
+        },
+        {
+          "slot": 2,
+          "name": "Feedback",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 3,
+          "name": "Tone",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 79.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Heads",
+          "min": 1.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "3",
+              "value": 1.0
+            },
+            {
+              "name": "4",
+              "value": 2.0
+            },
+            {
+              "name": "6",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 6,
+          "name": "Spacing",
+          "min": 1.0,
+          "max": 2.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Even",
+              "value": 1.0
+            },
+            {
+              "name": "Uneven",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "slot": 7,
+          "name": "Diffusion",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Wow",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Hold",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Off",
+              "value": 0.0
+            },
+            {
+              "name": "Freeze",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 11,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    "201326600": {
+      "name": "GP REFLECTIONS",
+      "group": "Reverb",
+      "replaces": "Sweet Space",
+      "family": 9,
+      "ordinal": 13,
+      "parameters": [
+        {
+          "slot": 0,
+          "name": "Mix",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 1,
+          "name": "Room Size",
+          "min": 133.0,
+          "max": 400.0,
+          "step": 1.0,
+          "default": 400.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 2,
+          "name": "Shape",
+          "min": 1.0,
+          "max": 3.0,
+          "step": 1.0,
+          "default": 1.0,
+          "kind": "Combo",
+          "unit": "",
+          "menus": [
+            {
+              "name": "Oblong",
+              "value": 1.0
+            },
+            {
+              "name": "Rectangle",
+              "value": 2.0
+            },
+            {
+              "name": "Square",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "name": "X",
+          "min": 0.0,
+          "max": 6.0,
+          "step": 1.0,
+          "default": 3.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 4,
+          "name": "Y",
+          "min": 0.0,
+          "max": 6.0,
+          "step": 1.0,
+          "default": 3.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 5,
+          "name": "Damping",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 6,
+          "name": "Pre Delay",
+          "min": 0.0,
+          "max": 300.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "ms",
+          "menus": [],
+          "syncSlot": 10
+        },
+        {
+          "slot": 7,
+          "name": "Low End",
+          "min": -10.0,
+          "max": 10.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 8,
+          "name": "Mod",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Knob",
+          "unit": "",
+          "menus": []
+        },
+        {
+          "slot": 9,
+          "name": "Trail",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "name": "Sync",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "menus": [
+            {
+              "name": "OFF",
+              "value": 0.0
+            },
+            {
+              "name": "ON",
+              "value": 1.0
+            }
+          ]
         }
       ]
     }

@@ -280,7 +280,7 @@ class Mx42Catalog:
         return 0xE9000000 | (family << 16) | ext_ord
 
     def load_gpforge_overlay(self, enabled: bool):
-        """Enable or disable the GP Forge catalog overlay (refs/data/gpforge-catalog.json, up to v12 / 80 models)."""
+        """Enable or disable the GP Forge catalog overlay (refs/data/gpforge-catalog.json, up to v21 / 93 models)."""
         if not enabled:
             if self.active_mod_profile == "gpforge":
                 self.apply_mod_profile("", None)
