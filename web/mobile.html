@@ -5915,6 +5915,28 @@
               <input type="file" id="mRigImportInput" accept=".zip,application/zip" class="hidden">
               <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="flex:1;min-height:40px;">⚡ Restaurar Rig</button>
             </div>
+            <!-- GOOGLE DRIVE PERSONAL CLOUD SYNC (ANDROID) -->
+            <div id="mGdriveBox" style="padding:9px 10px;border-radius:12px;border:1px solid var(--s2);background:var(--bg);display:flex;flex-direction:column;gap:7px;">
+              <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:12px;">Nube Personal · Google Drive</strong>
+                <div class="row" style="gap:5px;align-items:center;">
+                  <span class="badge-sync" id="mGdriveBadge" style="font-size:10px;">Desconectado</span>
+                  <button type="button" class="btn btn-sm" id="mBtnGdriveCfgToggle" style="min-height:30px;padding:0 8px;font-size:12px;" title="Configurar OAuth Client ID de Google Drive">⚙</button>
+                </div>
+              </div>
+              <div class="hint" id="mGdriveSub" style="font-size:11px;">Sincronizá tu Rig Completo en tu propio Google Drive (PC ↔ Android).</div>
+              <div class="row" style="gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveConnect" style="flex:1;min-height:38px;">☁ Conectar Google Drive</button>
+                <button type="button" class="btn btn-amber btn-sm hidden" id="mBtnGdrivePush" style="flex:1;min-height:38px;">☁↑ Subir a Drive</button>
+                <button type="button" class="btn btn-primary btn-sm hidden" id="mBtnGdrivePull" style="flex:1;min-height:38px;">☁↓ Traer de Drive</button>
+                <button type="button" class="btn btn-sm hidden" id="mBtnGdriveDisconnect" style="min-height:38px;">Salir</button>
+              </div>
+              <div id="mGdriveCfgPanel" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--s2);">
+                <div class="hint" style="font-size:10.5px;">Redirect URI: <code>com.gp200.modstudio:/oauth2redirect</code></div>
+                <input type="text" id="mGdriveClientId" placeholder="Google OAuth Client ID (.apps.googleusercontent.com)" style="width:100%;">
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveSaveCfg" style="min-height:36px;">Guardar</button>
+              </div>
+            </div>
             <div id="mRigRestorePanel" class="hidden" style="padding:10px;border-radius:12px;border:1px solid var(--s2);background:var(--bg);display:flex;flex-direction:column;gap:8px;">
               <strong style="font-size:12px;">Restaurar Rig Completo en la GP-200</strong>
               <label style="display:flex;align-items:center;justify-content:space-between;font-size:12px;"><span>Globales, EQ y Footswitches</span><input type="checkbox" class="m-switch" id="mRigChkGlobals" checked></label>
@@ -7955,6 +7977,8 @@
           window.GP200Android.btRequest(reqId, args.method, args.path, M.pin || "", args.body ? JSON.stringify(args.body) : "");
         } else if (kind === "usb") {
           window.GP200Android.usbRequest(reqId, args.path, args.body ? JSON.stringify(args.body) : "");
+        } else if (kind === "gdrive") {
+          window.GP200Android.gdriveRequest(reqId, args.action, args.body ? JSON.stringify(args.body) : "");
         } else {
           window.GP200Android.httpRequest(reqId, args.url, args.method, M.pin || "", args.body ? JSON.stringify(args.body) : "");
         }
@@ -16753,7 +16777,120 @@
           if (startBtn) startBtn.disabled = false;
         }
       });
-      setTimeout(() => { renderMobileVaultCard(); renderMobileSlotVault(); }, 900);
+      // === Google Drive Personal Rig Sync (Android Native + PC Fallback) ===
+      async function mGdriveCall(action, body = null, timeoutMs = 20000) {
+        if (HAS_ANDROID && typeof window.GP200Android?.gdriveRequest === "function") {
+          const { status, data } = await callNative("gdrive", { action, body }, timeoutMs);
+          if (status >= 400 || data.error) throw new Error(data.error || "Error Google Drive");
+          return data;
+        }
+        const map = { status: "/api/gdrive/status", refresh: "/api/gdrive/refresh", config: "/api/gdrive/config", start_auth: "/api/gdrive/auth", push: "/api/gdrive/push", pull: "/api/gdrive/pull", disconnect: "/api/gdrive/disconnect" };
+        const ep = map[action];
+        const isPost = !["status", "refresh"].includes(action);
+        return api(ep, { method: isPost ? "POST" : "GET", body: isPost ? (body || {}) : undefined, timeout: timeoutMs });
+      }
+      function renderMobileGdrive(st) {
+        if (!st) return;
+        const badge = $("mGdriveBadge");
+        const sub = $("mGdriveSub");
+        const cBtn = $("mBtnGdriveConnect");
+        const pushBtn = $("mBtnGdrivePush");
+        const pullBtn = $("mBtnGdrivePull");
+        const discBtn = $("mBtnGdriveDisconnect");
+        if (st.connected) {
+          if (badge) { badge.textContent = st.email || "Conectado"; badge.classList.add("synced"); }
+          const rem = st.remote;
+          if (sub) {
+            if (rem && rem.exists) {
+              const kb = Math.max(1, Math.round((rem.size || 0) / 1024));
+              const c = rem.meta?.counts || {};
+              sub.textContent = `En Drive (${kb} KB) · ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`;
+            } else {
+              sub.textContent = "Conectado a tu Google Drive · Tocá «Subir a Drive» para guardar tu Rig Completo.";
+            }
+          }
+          cBtn?.classList.add("hidden");
+          pushBtn?.classList.remove("hidden");
+          pullBtn?.classList.remove("hidden");
+          discBtn?.classList.remove("hidden");
+        } else {
+          if (badge) { badge.textContent = st.configured ? "Desconectado" : "Sin Client ID"; badge.classList.remove("synced"); }
+          if (sub) sub.textContent = "Sincronizá tu Rig Completo en tu propio Google Drive (PC ↔ Android).";
+          cBtn?.classList.remove("hidden");
+          pushBtn?.classList.add("hidden");
+          pullBtn?.classList.add("hidden");
+          discBtn?.classList.add("hidden");
+        }
+      }
+      async function loadMobileGdrive(refreshRemote = false) {
+        try {
+          const st = await mGdriveCall("status", null, 8000);
+          renderMobileGdrive(st);
+          if (refreshRemote && st.connected) {
+            const ref = await mGdriveCall("refresh", null, 20000).catch(() => null);
+            if (ref?.status) renderMobileGdrive(ref.status);
+          }
+        } catch (_) {}
+      }
+      window.__onGDriveAuth = (res) => {
+        if (res && res.ok) {
+          toast(`✓ Conectado a Google Drive${res.email ? ` (${res.email})` : ""}`);
+          void loadMobileGdrive(true);
+        } else {
+          toast(res?.error || "Error conectando Google Drive", true);
+        }
+      };
+      $("mBtnGdriveCfgToggle")?.addEventListener("click", () => $("mGdriveCfgPanel")?.classList.toggle("hidden"));
+      $("mBtnGdriveSaveCfg")?.addEventListener("click", async () => {
+        try {
+          const st = await mGdriveCall("config", { clientId: ($("mGdriveClientId")?.value || "").trim() }, 8000);
+          renderMobileGdrive(st);
+          $("mGdriveCfgPanel")?.classList.add("hidden");
+          toast("✓ Configuración de Google Drive guardada");
+        } catch (err) { toast(err.message, true); }
+      });
+      $("mBtnGdriveConnect")?.addEventListener("click", async () => {
+        try {
+          const r = await mGdriveCall("start_auth", {}, 10000);
+          if (!HAS_ANDROID && r?.authUrl) window.open(r.authUrl, "_blank");
+        } catch (err) {
+          $("mGdriveCfgPanel")?.classList.remove("hidden");
+          toast(err.message, true);
+        }
+      });
+      $("mBtnGdrivePush")?.addEventListener("click", async () => {
+        const b = $("mBtnGdrivePush");
+        if (b) b.disabled = true;
+        try {
+          toast("Subiendo Rig Completo a Google Drive...");
+          const r = await mGdriveCall("push", {}, 180000);
+          if (r?.status) renderMobileGdrive(r.status);
+          toast(`✓ Rig subido a Google Drive (${Math.max(1, Math.round((r.size || 0) / 1024))} KB)`);
+        } catch (err) { toast(err.message, true); }
+        finally { if (b) b.disabled = false; }
+      });
+      $("mBtnGdrivePull")?.addEventListener("click", async () => {
+        const b = $("mBtnGdrivePull");
+        if (b) b.disabled = true;
+        try {
+          toast("Descargando Rig Completo desde Google Drive...");
+          const r = await mGdriveCall("pull", {}, 180000);
+          if (r?.status) renderMobileGdrive(r.status);
+          renderMobileVaultCard();
+          renderMobileSlotVault();
+          const c = r?.imported || {};
+          toast(`✓ Rig traído de Drive: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`);
+        } catch (err) { toast(err.message, true); }
+        finally { if (b) b.disabled = false; }
+      });
+      $("mBtnGdriveDisconnect")?.addEventListener("click", async () => {
+        try {
+          const st = await mGdriveCall("disconnect", {}, 10000);
+          renderMobileGdrive(st);
+          toast("Desconectado de Google Drive");
+        } catch (err) { toast(err.message, true); }
+      });
+      setTimeout(() => { renderMobileVaultCard(); renderMobileSlotVault(); void loadMobileGdrive(false); }, 900);
     })();
 
     $("mBtnGigView")?.addEventListener("click", openGigView);

@@ -10209,6 +10209,116 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     }
   });
   setTimeout(() => void loadPcVaultStatus(), 1100);
+
+  // === Google Drive Personal Rig Sync (PC) ===
+  function renderPcGdriveStatus(st) {
+    if (!st) return;
+    const badge = $("pcGdriveBadge");
+    const sub = $("pcGdriveSub");
+    const cBtn = $("btnPcGdriveConnect");
+    const pushBtn = $("btnPcGdrivePush");
+    const pullBtn = $("btnPcGdrivePull");
+    const discBtn = $("btnPcGdriveDisconnect");
+    if ($("pcGdriveRedirectUri") && st.redirectUri) $("pcGdriveRedirectUri").textContent = st.redirectUri;
+    if (st.connected) {
+      if (badge) { badge.textContent = st.email || "Conectado"; badge.style.color = "#34d399"; }
+      const rem = st.remote;
+      if (sub) {
+        if (rem && rem.exists) {
+          const kb = Math.max(1, Math.round((rem.size || 0) / 1024));
+          const dt = rem.modifiedTime ? new Date(rem.modifiedTime).toLocaleString() : "";
+          const c = rem.meta?.counts || {};
+          sub.textContent = `Respaldo en Drive (${kb} KB${dt ? ` · ${dt}` : ""}) · ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} SnapTone · ${c.nams || 0} NAM`;
+        } else {
+          sub.textContent = "Conectado a tu Google Drive · Tocá «Subir a Drive» para guardar tu primer Rig Completo.";
+        }
+      }
+      cBtn?.classList.add("hidden");
+      pushBtn?.classList.remove("hidden");
+      pullBtn?.classList.remove("hidden");
+      discBtn?.classList.remove("hidden");
+    } else {
+      if (badge) { badge.textContent = st.configured ? "Desconectado" : "Sin Client ID"; badge.style.color = ""; }
+      if (sub) sub.textContent = "Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.";
+      cBtn?.classList.remove("hidden");
+      pushBtn?.classList.add("hidden");
+      pullBtn?.classList.add("hidden");
+      discBtn?.classList.add("hidden");
+    }
+  }
+  async function loadPcGdriveStatus(refreshRemote = false) {
+    try {
+      const st = await api("/api/gdrive/status", { timeout: 6000 });
+      renderPcGdriveStatus(st);
+      if (refreshRemote && st.connected) {
+        const ref = await api("/api/gdrive/refresh", { timeout: 15000 }).catch(() => null);
+        if (ref?.status) renderPcGdriveStatus(ref.status);
+      }
+    } catch (_) {}
+  }
+  $("btnPcGdriveCfgToggle")?.addEventListener("click", () => $("pcGdriveCfgPanel")?.classList.toggle("hidden"));
+  $("btnPcGdriveSaveCfg")?.addEventListener("click", async () => {
+    try {
+      const st = await api("/api/gdrive/config", {
+        method: "POST",
+        body: { clientId: ($("pcGdriveClientId")?.value || "").trim(), clientSecret: ($("pcGdriveClientSecret")?.value || "").trim() },
+      });
+      renderPcGdriveStatus(st);
+      $("pcGdriveCfgPanel")?.classList.add("hidden");
+      toast("✓ Configuración de Google Drive guardada", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcGdriveConnect")?.addEventListener("click", async () => {
+    try {
+      const r = await api("/api/gdrive/auth", { method: "POST", body: {} });
+      if (r?.authUrl) window.open(r.authUrl, "gp200_gdrive_oauth", "width=540,height=680");
+    } catch (err) {
+      $("pcGdriveCfgPanel")?.classList.remove("hidden");
+      toast(err.message, "error");
+    }
+  });
+  $("btnPcGdrivePush")?.addEventListener("click", async () => {
+    const b = $("btnPcGdrivePush");
+    if (b) b.disabled = true;
+    try {
+      toast("Subiendo Rig Completo a Google Drive...");
+      const r = await api("/api/gdrive/push", { method: "POST", body: {}, timeout: 180000 });
+      if (r?.status) renderPcGdriveStatus(r.status);
+      toast(`✓ Rig subido a Google Drive (${Math.max(1, Math.round((r.size || 0) / 1024))} KB)`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+    finally { if (b) b.disabled = false; }
+  });
+  $("btnPcGdrivePull")?.addEventListener("click", async () => {
+    const b = $("btnPcGdrivePull");
+    if (b) b.disabled = true;
+    try {
+      toast("Descargando Rig Completo desde Google Drive...");
+      const r = await api("/api/gdrive/pull", { method: "POST", body: {}, timeout: 180000 });
+      if (r?.status) renderPcGdriveStatus(r.status);
+      await loadPcVaultStatus();
+      const c = r?.imported || {};
+      toast(`✓ Rig traído de Google Drive: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} SnapTone · ${c.nams || 0} NAM`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+    finally { if (b) b.disabled = false; }
+  });
+  $("btnPcGdriveDisconnect")?.addEventListener("click", async () => {
+    try {
+      const st = await api("/api/gdrive/disconnect", { method: "POST", body: {} });
+      renderPcGdriveStatus(st);
+      toast("Desconectado de Google Drive", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  window.addEventListener("message", (ev) => {
+    if (ev?.data?.type === "gdrive-callback") {
+      if (ev.data.ok) {
+        toast(ev.data.msg || "✓ Conectado a Google Drive", "ok");
+        void loadPcGdriveStatus(true);
+      } else {
+        toast(ev.data.msg || "Error conectando Google Drive", "error");
+      }
+    }
+  });
+  setTimeout(() => void loadPcGdriveStatus(false), 1500);
   $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
 

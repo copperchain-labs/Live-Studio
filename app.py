@@ -24,6 +24,7 @@ from gp200 import fw_customizer as fw_custom
 from gp200.netsec import safe_urlopen, validate_public_http_url
 from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
 from gp200.remote import RemoteManager, is_local_client
+from gp200.gdrive_sync import GoogleDriveSync
 from gp200.tone3000 import Tone3000Manager
 from gp200.updater import DesktopUpdater
 
@@ -40,6 +41,7 @@ _REAL_DEVICE = Gp200Device(DATA_DIR, artwork_root=ARTWORK_DIR)
 DEVICE = DemoDeviceProxy(_REAL_DEVICE)
 FLASHER = fw_flasher.NativeFirmwareFlasher(_REAL_DEVICE)
 T3K = Tone3000Manager(DEVICE.catalog)
+GDRIVE = GoogleDriveSync(port=PORT)
 REMOTE = RemoteManager(port=PORT)
 BT_BRIDGE = BtDiscoveryBridge(PORT, REMOTE)
 _SHUTDOWN_LOCK = threading.Lock()
@@ -692,6 +694,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_bytes(data, "application/zip", filename=fname)
             if path == "/api/vault/rig-restore/status":
                 return self._send_json(DEVICE.get_rig_restore_status())
+            if path == "/api/gdrive/status":
+                return self._send_json(GDRIVE.status())
+            if path == "/api/gdrive/refresh":
+                return self._send_json(GDRIVE.refresh_remote())
+            if path == "/api/gdrive/callback":
+                ok, msg = GDRIVE.handle_callback(qs)
+                safe_msg = html_mod.escape(str(msg))
+                html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Google Drive · Live Studio GP-200</title>
+                <style>body{{background:#000;color:#f2f2f2;font-family:Space Grotesk,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}}
+                .box{{background:#0e0e0e;border:1px solid #2a2a2a;border-radius:24px;padding:28px 32px;max-width:460px;text-align:center;}}
+                h2{{margin:0 0 10px;}}p{{color:#8c8c8c;line-height:1.5;}}a{{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:999px;background:#f2f2f2;color:#000;text-decoration:none;font-weight:700;}}</style></head>
+                <body><div class="box"><h2>{'✓ Listo' if ok else 'Error Google Drive'}</h2><p>{safe_msg}</p><a href="http://127.0.0.1:{PORT}/">Volver a Live Studio</a></div>
+                <script>try{{if(window.opener){{window.opener.postMessage({{type:'gdrive-callback',ok:{'true' if ok else 'false'},msg:{json.dumps(str(msg))}}},'*');setTimeout(()=>window.close(),1200);}}}}catch(e){{}}</script></body></html>"""
+                return self._send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/vault/item":
                 from gp200.paths import VAULT_DIR
                 cat = qs.get("cat", [""])[0].strip().lower()
@@ -1182,6 +1198,16 @@ class Handler(BaseHTTPRequestHandler):
                 ))
             if path == "/api/vault/rig-restore/cancel":
                 return self._send_json(DEVICE.cancel_rig_restore())
+            if path == "/api/gdrive/config":
+                return self._send_json(GDRIVE.save_config(str(body.get("clientId") or ""), str(body.get("clientSecret") or "")))
+            if path == "/api/gdrive/auth":
+                return self._send_json(GDRIVE.start_auth(port=PORT))
+            if path == "/api/gdrive/push":
+                return self._send_json(GDRIVE.push_rig(DEVICE))
+            if path == "/api/gdrive/pull":
+                return self._send_json(GDRIVE.pull_rig(DEVICE))
+            if path == "/api/gdrive/disconnect":
+                return self._send_json(GDRIVE.disconnect())
             if path == "/api/share/bundle":
                 import io
                 import zipfile

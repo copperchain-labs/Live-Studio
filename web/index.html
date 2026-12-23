@@ -1133,6 +1133,31 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btnPcSnapGlobals" title="Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda">Guardar Globales</button>
           <span class="badge" id="pcVaultSlotSummary" style="margin-left:auto;">IR 0/20 · SnapTone 0/10 · Globales —</span>
         </div>
+        <!-- GOOGLE DRIVE PERSONAL CLOUD SYNC -->
+        <div id="pcGdriveBox" style="margin-bottom:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--surface-2,rgba(255,255,255,0.03));display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="min-width:0;">
+              <strong style="font-size:13px;">Nube Personal · Google Drive</strong>
+              <span class="badge" id="pcGdriveBadge" style="margin-left:6px;">Desconectado</span>
+              <div class="hint" id="pcGdriveSub" style="margin-top:2px;">Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.</div>
+            </div>
+            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect">☁ Conectar Google Drive</button>
+              <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Subir Rig Completo desde tu Bóveda a Google Drive">☁↑ Subir a Drive</button>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="btnPcGdrivePull" title="Descargar Rig Completo desde Google Drive a tu Bóveda">☁↓ Traer de Drive</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnPcGdriveCfgToggle" title="Configurar OAuth Client ID de Google Drive">⚙</button>
+            </div>
+          </div>
+          <div id="pcGdriveCfgPanel" class="hidden" style="padding-top:8px;border-top:1px solid var(--border,rgba(255,255,255,0.08));display:flex;flex-direction:column;gap:6px;">
+            <div class="hint" style="font-size:11.5px;">Pegá tu Google OAuth Client ID (Desktop App · scope <code>drive.file</code>). Redirect URI: <code id="pcGdriveRedirectUri">http://127.0.0.1:18420/api/gdrive/callback</code></div>
+            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+              <input type="text" id="pcGdriveClientId" class="pp-search" placeholder="Google OAuth Client ID (.apps.googleusercontent.com)" style="flex:1;min-width:220px;">
+              <input type="password" id="pcGdriveClientSecret" class="pp-search" placeholder="Client Secret (opcional)" style="width:180px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveSaveCfg">Guardar</button>
+            </div>
+          </div>
+        </div>
         <div id="pcRigRestorePanel" class="hidden" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border-strong,rgba(255,255,255,0.14));background:var(--surface-2,rgba(255,255,255,0.04));display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong>Restaurar Rig Completo en la GP-200</strong>

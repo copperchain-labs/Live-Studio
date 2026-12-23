@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     private var pendingExtractRunnable: Runnable? = null
     private lateinit var usbMidi: Gp200UsbMidi
     private lateinit var fwFlasher: Gp200FirmwareFlasher
+    private lateinit var gdriveSync: GDriveSync
     private var usbAttachReceiver: BroadcastReceiver? = null
     private var midiDeviceCallback: MidiManager.DeviceCallback? = null
     private var pendingUsbAttachCb: Runnable? = null
@@ -145,6 +146,7 @@ class MainActivity : Activity() {
         // Keep screen awake on stage
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMidi = Gp200UsbMidi(this)
+        gdriveSync = GDriveSync(this)
         fwFlasher = Gp200FirmwareFlasher(this, usbMidi) { keep ->
             runOnUiThread {
                 try {
@@ -997,6 +999,16 @@ class MainActivity : Activity() {
                     evalJs("window.__onUsbAttached && window.__onUsbAttached();")
                     evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
                 }, 220L)
+            }
+        } else if (intent?.data?.scheme == "com.gp200.modstudio") {
+            val redirUri = intent.data!!
+            ioPool.execute {
+                val res = try {
+                    gdriveSync.handleRedirectUri(redirUri)
+                } catch (e: Exception) {
+                    JSONObject().put("ok", false).put("error", e.message ?: "Error OAuth Google Drive")
+                }
+                evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(res.toString())});")
             }
         } else {
             handleIncomingFileIntent(intent)
@@ -1968,6 +1980,48 @@ class MainActivity : Activity() {
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
                 } catch (e: Exception) {
                     val err = JSONObject().put("error", e.message ?: "Error USB-MIDI GP-200").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun gdriveRequest(reqId: Int, action: String, bodyJson: String) {
+            ioPool.execute {
+                try {
+                    val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
+                    val res: JSONObject = when (action) {
+                        "status" -> gdriveSync.status()
+                        "config" -> gdriveSync.saveConfig(body.optString("clientId", ""), body.optString("clientSecret", ""))
+                        "start_auth" -> {
+                            val authUrl = gdriveSync.buildAuthUrl()
+                            mainHandler.post {
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
+                                } catch (_: Exception) {}
+                            }
+                            JSONObject().put("ok", true).put("authUrl", authUrl)
+                        }
+                        "refresh" -> gdriveSync.refreshRemote()
+                        "push" -> {
+                            val exp = JSONObject(vaultExportRigZip())
+                            if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error exportando Rig"))
+                            val bytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
+                            gdriveSync.pushRig(bytes, exp.optJSONObject("counts") ?: JSONObject())
+                        }
+                        "pull" -> {
+                            val rawZip = gdriveSync.pullRigBytes()
+                            val b64 = Base64.encodeToString(rawZip, Base64.NO_WRAP)
+                            val imp = JSONObject(vaultImportRigZip(b64))
+                            if (!imp.optBoolean("ok", false)) throw IllegalStateException(imp.optString("error", "Error importando Rig"))
+                            JSONObject().put("ok", true).put("size", rawZip.size).put("imported", imp.optJSONObject("imported") ?: JSONObject()).put("status", gdriveSync.status())
+                        }
+                        "disconnect" -> gdriveSync.disconnect()
+                        else -> JSONObject().put("error", "Acción Google Drive desconocida: $action")
+                    }
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error Google Drive").toString()
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
                 }
             }

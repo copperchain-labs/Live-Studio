@@ -88,6 +88,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- Google Drive OAuth 2.0 PKCE loopback redirect -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.gp200.modstudio" android:path="/oauth2redirect" />
+            </intent-filter>
         </activity>
 
         <service

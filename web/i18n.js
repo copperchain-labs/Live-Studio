@@ -2350,6 +2350,62 @@
     ],
     "Archivo no encontrado en Bóveda": ["File not found in Vault", "Arquivo não encontrado no Cofre"],
     "Bóveda vacía": ["Vault is empty", "Cofre vazio"],
+
+    // === Google Drive Personal Cloud Sync ===
+    "Nube Personal · Google Drive": ["Personal Cloud · Google Drive", "Nuvem Pessoal · Google Drive"],
+    "☁ Conectar Google Drive": ["☁ Connect Google Drive", "☁ Conectar Google Drive"],
+    "☁↑ Subir a Drive": ["☁↑ Upload to Drive", "☁↑ Enviar ao Drive"],
+    "☁↓ Traer de Drive": ["☁↓ Pull from Drive", "☁↓ Baixar do Drive"],
+    "Salir": ["Sign out", "Sair"],
+    "Sin Client ID": ["No Client ID", "Sem Client ID"],
+    "Configurar OAuth Client ID de Google Drive": [
+      "Configure Google Drive OAuth Client ID",
+      "Configurar OAuth Client ID do Google Drive",
+    ],
+    "Subir Rig Completo desde tu Bóveda a Google Drive": [
+      "Upload Full Rig from your Vault to Google Drive",
+      "Enviar Rig Completo do Cofre para o Google Drive",
+    ],
+    "Descargar Rig Completo desde Google Drive a tu Bóveda": [
+      "Download Full Rig from Google Drive into your Vault",
+      "Baixar Rig Completo do Google Drive para seu Cofre",
+    ],
+    "Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.": [
+      "Sync your Full Rig (presets, scenes, NAMs, IRs, SnapTones & Globals) privately to your own Google Drive.",
+      "Sincronize seu Rig Completo (presets, cenas, NAMs, IRs, SnapTones e Globais) no seu próprio Google Drive.",
+    ],
+    "Sincronizá tu Rig Completo en tu propio Google Drive (PC ↔ Android).": [
+      "Sync your Full Rig privately to your own Google Drive (PC ↔ Android).",
+      "Sincronize seu Rig Completo no seu próprio Google Drive (PC ↔ Android).",
+    ],
+    "Conectado a tu Google Drive · Tocá «Subir a Drive» para guardar tu primer Rig Completo.": [
+      "Connected to your Google Drive · Click «Upload to Drive» to save your first Full Rig.",
+      "Conectado ao seu Google Drive · Clique em «Enviar ao Drive» para salvar seu primeiro Rig Completo.",
+    ],
+    "Conectado a tu Google Drive · Tocá «Subir a Drive» para guardar tu Rig Completo.": [
+      "Connected to your Google Drive · Tap «Upload to Drive» to save your Full Rig.",
+      "Conectado ao seu Google Drive · Toque em «Enviar ao Drive» para salvar seu Rig Completo.",
+    ],
+    "✓ Configuración de Google Drive guardada": [
+      "✓ Google Drive settings saved",
+      "✓ Configurações do Google Drive salvas",
+    ],
+    "Subiendo Rig Completo a Google Drive...": [
+      "Uploading Full Rig to Google Drive...",
+      "Enviando Rig Completo para o Google Drive...",
+    ],
+    "Descargando Rig Completo desde Google Drive...": [
+      "Downloading Full Rig from Google Drive...",
+      "Baixando Rig Completo do Google Drive...",
+    ],
+    "Desconectado de Google Drive": ["Disconnected from Google Drive", "Desconectado do Google Drive"],
+    "✓ Conectado a Google Drive": ["✓ Connected to Google Drive", "✓ Conectado ao Google Drive"],
+    "Error conectando Google Drive": ["Error connecting Google Drive", "Erro ao conectar Google Drive"],
+    "Client Secret (opcional)": ["Client Secret (optional)", "Client Secret (opcional)"],
+    "Google OAuth Client ID (.apps.googleusercontent.com)": [
+      "Google OAuth Client ID (.apps.googleusercontent.com)",
+      "Google OAuth Client ID (.apps.googleusercontent.com)",
+    ],
   };
 
   // Build normalized lookup (whitespace-normalized lowercase Spanish -> entry) + reverse lookup
