@@ -339,13 +339,16 @@ function syncNativeWindowTitlebar(isDark) {
   try {
     const cs = getComputedStyle(document.body);
     const bg = _cssColorToHex(cs.getPropertyValue("--bg"), isDark ? "#0b0e14" : "#f4f6fa");
-    const text = _cssColorToHex(cs.getPropertyValue("--text"), isDark ? "#eef2ff" : "#141926");
-    const accent = _cssColorToHex(cs.getPropertyValue("--accent"), "#e11d48");
+    const text = _cssColorToHex(cs.getPropertyValue("--text") || cs.getPropertyValue("--fg"), isDark ? "#eef2ff" : "#141926");
+    const accent = _cssColorToHex(cs.getPropertyValue("--accent") || cs.getPropertyValue("--red"), "#c2410c");
     const meta = document.getElementById("metaThemeColor");
     if (meta) meta.setAttribute("content", bg);
     const sig = `${isDark ? 1 : 0}|${bg}|${text}|${accent}`;
     if (sig === _lastTitlebarSig) return;
     _lastTitlebarSig = sig;
+    if (window.webkit?.messageHandlers?.setThemeBg) {
+      try { window.webkit.messageHandlers.setThemeBg.postMessage(bg); } catch (_) {}
+    }
     fetch("/api/window/style", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -8909,8 +8912,24 @@ function wireEvents() {
     } catch (err) { toast(err.message, "error"); }
   });
 
+  /* Native Desktop Feel: suppress browser context menu outside editable inputs (Shift+RightClick keeps devtools) */
+  document.addEventListener("contextmenu", (e) => {
+    if (e.shiftKey) return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable || t.closest?.("input, textarea, [contenteditable='true']"))) {
+      return;
+    }
+    e.preventDefault();
+  });
+
   /* Global Keyboard Shortcuts */
   document.addEventListener("keydown", (e) => {
+    const kLow = (e.key || "").toLowerCase();
+    // Block browser-only shortcuts (Print, View Source, Find Next, accidental F5 reload)
+    if (((e.ctrlKey || e.metaKey) && (kLow === "p" || kLow === "u" || kLow === "g")) || e.key === "F3" || (e.key === "F5" && !e.ctrlKey && !e.shiftKey)) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === "Escape") {
       $("patchModal").classList.add("hidden");
       $("shortcutsModal").classList.add("hidden");

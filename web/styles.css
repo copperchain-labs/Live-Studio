@@ -5936,3 +5936,48 @@ body.light-mode .inspector-pointer::before {
   border-bottom-color: var(--accent);
   border-top-color: var(--accent);
 }
+
+/* ==========================================================================
+   NATIVE DESKTOP APPLICATION POLISH (Linux WebKit2GTK / Windows WebView2 / macOS WKWebView)
+   ========================================================================== */
+html, body {
+  overscroll-behavior: none;
+}
+body {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+input, textarea, [contenteditable="true"], pre, code, .selectable {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: auto;
+}
+img, svg, a {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--s3);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--grey);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

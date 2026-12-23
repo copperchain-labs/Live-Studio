@@ -97,22 +97,99 @@ def _find_chromium_macos() -> str | None:
     return None
 
 
+def _support_dir() -> str:
+    base = os.path.expanduser("~/Library/Application Support/LiveStudio")
+    os.makedirs(base, exist_ok=True)
+    return base
+
+
+def _load_window_state() -> dict:
+    p = os.path.join(_support_dir(), "window_state.json")
+    try:
+        if os.path.isfile(p):
+            with open(p, "r", encoding="utf-8") as f:
+                d = json.load(f)
+                if isinstance(d, dict):
+                    return d
+    except Exception:
+        pass
+    return {}
+
+
+def _save_window_state(data: dict) -> None:
+    p = os.path.join(_support_dir(), "window_state.json")
+    try:
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, p)
+    except Exception:
+        pass
+
+
 def _launch_ui(wait_for_close: bool) -> None:
     # 1. Preferred: native macOS WKWebView via pywebview (true standalone .app window)
     if wait_for_close:
         try:
             import webview
 
-            webview.create_window(
+            win_state = _load_window_state()
+            w = max(1024, min(3840, int(win_state.get("width") or 1400)))
+            h = max(680, min(2160, int(win_state.get("height") or 880)))
+            x = win_state.get("x")
+            y = win_state.get("y")
+            if not isinstance(x, int) or not (-200 <= x <= 3200):
+                x = None
+            if not isinstance(y, int) or not (-50 <= y <= 1800):
+                y = None
+
+            win = webview.create_window(
                 "Live Studio — Valeton GP-200",
                 URL,
-                width=1400,
-                height=880,
+                width=w,
+                height=h,
+                x=x,
+                y=y,
                 min_size=(1024, 680),
-                background_color="#0b0e14",
+                background_color=str(win_state.get("bg") or "#0b0e14"),
                 text_select=False,
             )
-            webview.start(debug=False)
+
+            def _capture_geometry():
+                try:
+                    if win.width and win.width >= 900:
+                        win_state["width"] = int(win.width)
+                    if win.height and win.height >= 600:
+                        win_state["height"] = int(win.height)
+                    if isinstance(win.x, int) and -200 <= win.x <= 3200:
+                        win_state["x"] = int(win.x)
+                    if isinstance(win.y, int) and -50 <= win.y <= 1800:
+                        win_state["y"] = int(win.y)
+                    _save_window_state(win_state)
+                except Exception:
+                    pass
+
+            def _on_loaded():
+                try:
+                    win.evaluate_js(
+                        "window.__LIVE_STUDIO_NATIVE__ = { platform: 'macos', shell: 'wkwebview', tray: false };"
+                        "document.body && document.body.classList.add('native-desktop');"
+                    )
+                except Exception:
+                    pass
+
+            win.events.loaded += _on_loaded
+            win.events.resized += lambda *_: _capture_geometry()
+            win.events.moved += lambda *_: _capture_geometry()
+            win.events.closing += lambda *_: (_capture_geometry(), True)[1]
+
+            storage_dir = os.path.join(_support_dir(), "WebKit")
+            os.makedirs(storage_dir, exist_ok=True)
+            webview.start(
+                debug=os.environ.get("GP200_DEVTOOLS") == "1",
+                private_mode=False,
+                storage_path=storage_dir,
+            )
             return
         except Exception as e:
             sys.stderr.write(f"[Live Studio macOS] pywebview fallback: {e}\n")

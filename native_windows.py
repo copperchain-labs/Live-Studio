@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Windows native launcher for Live Studio (runs local server + app window)."""
+"""Windows native launcher for Live Studio (local server + native Edge WebView2 window + System Tray)."""
 import ctypes
+import json
 import os
 import shutil
 import subprocess
@@ -55,6 +56,8 @@ def _get_win32_apis():
     user32.GetWindowTextW.restype = ctypes.c_int
     user32.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
     user32.GetClassNameW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
     user32.EnumWindows.argtypes = [ctypes.c_void_p, ctypes.c_ssize_t]
     user32.EnumWindows.restype = wintypes.BOOL
     user32.MessageBoxW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.UINT]
@@ -88,6 +91,7 @@ def _find_live_studio_hwnds() -> list[int]:
         from ctypes import wintypes
 
         user32, _, _ = _get_win32_apis()
+        my_pid = os.getpid()
         WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, ctypes.c_ssize_t)
 
         def _cb(hwnd, _lparam):
@@ -100,10 +104,21 @@ def _find_live_studio_hwnds() -> list[int]:
             user32.GetWindowTextW(hwnd, buf, length + 1)
             title = buf.value
             if "Live Studio" in title:
+                pid = wintypes.DWORD(0)
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if pid.value == my_pid:
+                    hwnds.append(int(hwnd))
+                    return True
                 cls_buf = ctypes.create_unicode_buffer(128)
                 user32.GetClassNameW(hwnd, cls_buf, 128)
                 cls = cls_buf.value
-                if cls.startswith("Chrome_WidgetWin") or "Edge" in cls or "Mozilla" in cls or cls == "":
+                if (
+                    cls.startswith("Chrome_WidgetWin")
+                    or cls.startswith("WindowsForms10")
+                    or "Edge" in cls
+                    or "WebView" in cls
+                    or cls == ""
+                ):
                     hwnds.append(int(hwnd))
             return True
 
@@ -137,7 +152,7 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
         # Windows 11 22000+ custom caption, text, accent border & rounded corners
         caption_cr = ctypes.c_uint(_hex_to_colorref(style.get("bg", "#0b0e14"), 0x00140E0B))
         text_cr = ctypes.c_uint(_hex_to_colorref(style.get("text", "#eef2ff"), 0x00FFF2EE))
-        border_cr = ctypes.c_uint(_hex_to_colorref(style.get("accent", "#e11d48"), 0x00481DE1))
+        border_cr = ctypes.c_uint(_hex_to_colorref(style.get("accent", "#c2410c"), 0x000C41C2))
         corner = ctypes.c_int(_DWMWCP_ROUND)
 
         for attr, val in (
@@ -161,6 +176,14 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
 
 
 def _apply_dwm_style_all(style: dict | None = None) -> int:
+    if style is not None and style.get("bg"):
+        try:
+            ws = _load_window_state()
+            if ws.get("bg") != style["bg"]:
+                ws["bg"] = style["bg"]
+                _save_window_state(ws)
+        except Exception:
+            pass
     if os.name != "nt":
         return 0
     with _STYLE_LOCK:
@@ -187,7 +210,6 @@ def _start_titlebar_watcher(duration: float = 14.0) -> None:
             if count > 0:
                 if not styled_once:
                     styled_once = True
-                    # Re-apply once more shortly after Chromium finishes painting its frame
                     time.sleep(0.45)
                     _apply_dwm_style_all()
                     return
@@ -201,6 +223,34 @@ def _app_data_dir() -> str:
     path = os.path.join(base, "LiveStudio")
     os.makedirs(path, exist_ok=True)
     return path
+
+
+def _window_state_path() -> str:
+    return os.path.join(_app_data_dir(), "window_state.json")
+
+
+def _load_window_state() -> dict:
+    try:
+        p = _window_state_path()
+        if os.path.isfile(p):
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception:
+        pass
+    return {}
+
+
+def _save_window_state(data: dict) -> None:
+    try:
+        p = _window_state_path()
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, p)
+    except Exception:
+        pass
 
 
 def _setup_windowed_stdio() -> str:
@@ -273,22 +323,18 @@ def _find_chromium_app_browser() -> str | None:
 
 
 def _wait_while_ui_windows_open(proc, started_at: float) -> None:
-    """Wait until the launched browser exits AND any handed-off Live Studio window is closed.
-    Prevents Edge Startup Boost / single-instance handoff from killing the Python backend prematurely!
-    """
+    """Wait until the launched browser exits AND any handed-off Live Studio window is closed."""
     try:
         proc.wait()
     except KeyboardInterrupt:
         return
     elapsed = time.monotonic() - started_at
-    # If Edge/Chrome handed off to an existing process and exited fast (< 5s), wait for the window to appear first
     if elapsed < 5.0:
         appear_deadline = time.monotonic() + 10.0
         while time.monotonic() < appear_deadline:
             if _find_live_studio_hwnds():
                 break
             time.sleep(0.25)
-    # Keep server alive as long as any Live Studio window is open
     try:
         while _find_live_studio_hwnds():
             time.sleep(0.8)
@@ -296,7 +342,186 @@ def _wait_while_ui_windows_open(proc, started_at: float) -> None:
         pass
 
 
+def _start_windows_tray(win_ref, state_dict: dict, quit_flag: dict):
+    """Start optional native Windows System Tray icon (pystray + Pillow)."""
+    try:
+        import pystray
+        from PIL import Image, ImageDraw
+    except Exception:
+        return None
+
+    img = None
+    ico_candidates = [
+        os.path.join(_resource_root(), "installers", "live_studio.ico"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "installers", "live_studio.ico"),
+    ]
+    for p in ico_candidates:
+        if os.path.isfile(p):
+            try:
+                img = Image.open(p)
+                break
+            except Exception:
+                pass
+    if img is None:
+        img = Image.new("RGBA", (64, 64), (11, 14, 20, 255))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle((6, 6, 58, 58), radius=14, fill=(194, 65, 12, 255))
+        draw.ellipse((20, 20, 44, 44), fill=(242, 242, 242, 255))
+
+    visible_state = {"shown": True}
+
+    def _toggle_win(_icon=None, _item=None):
+        try:
+            if visible_state["shown"]:
+                win_ref.hide()
+                visible_state["shown"] = False
+            else:
+                win_ref.show()
+                visible_state["shown"] = True
+                _apply_dwm_style_all()
+        except Exception:
+            pass
+
+    def _toggle_min_tray(_icon=None, _item=None):
+        state_dict["minimize_to_tray"] = not bool(state_dict.get("minimize_to_tray", False))
+        _save_window_state(state_dict)
+
+    def _quit_app(icon=None, _item=None):
+        quit_flag["force"] = True
+        try:
+            if icon:
+                icon.stop()
+        except Exception:
+            pass
+        try:
+            win_ref.destroy()
+        except Exception:
+            pass
+
+    menu = pystray.Menu(
+        pystray.MenuItem("Mostrar / Ocultar Live Studio", _toggle_win, default=True),
+        pystray.MenuItem(
+            "Minimizar a bandeja al cerrar (Puente Wi-Fi)",
+            _toggle_min_tray,
+            checked=lambda _item: bool(state_dict.get("minimize_to_tray", False)),
+        ),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("Salir de Live Studio", _quit_app),
+    )
+
+    tray = pystray.Icon("LiveStudio", img, "Live Studio — Valeton GP-200", menu)
+    threading.Thread(target=tray.run, daemon=True).start()
+    return tray, visible_state
+
+
+def _launch_native_webview2(wait_for_close: bool) -> bool:
+    """Launch true standalone Windows app window via Edge WebView2 (pywebview)."""
+    if not wait_for_close:
+        return False
+    try:
+        import webview
+    except Exception:
+        return False
+
+    win_state = _load_window_state()
+    w = max(1024, min(3840, int(win_state.get("width") or 1400)))
+    h = max(680, min(2160, int(win_state.get("height") or 860)))
+    x = win_state.get("x")
+    y = win_state.get("y")
+    if not isinstance(x, int) or not (-200 <= x <= 3200):
+        x = None
+    if not isinstance(y, int) or not (-50 <= y <= 1800):
+        y = None
+
+    quit_flag = {"force": False}
+    tray_bundle = {"tray": None, "visible": None}
+
+    win = webview.create_window(
+        "Live Studio — Valeton GP-200",
+        URL,
+        width=w,
+        height=h,
+        x=x,
+        y=y,
+        min_size=(1024, 680),
+        background_color=str(win_state.get("bg") or "#0b0e14"),
+        text_select=False,
+    )
+
+    def _capture_geometry():
+        try:
+            if win.width and win.width >= 900:
+                win_state["width"] = int(win.width)
+            if win.height and win.height >= 600:
+                win_state["height"] = int(win.height)
+            if isinstance(win.x, int) and -200 <= win.x <= 3200:
+                win_state["x"] = int(win.x)
+            if isinstance(win.y, int) and -50 <= win.y <= 1800:
+                win_state["y"] = int(win.y)
+            _save_window_state(win_state)
+        except Exception:
+            pass
+
+    def _on_loaded():
+        has_tray = tray_bundle["tray"] is not None
+        try:
+            win.evaluate_js(
+                f"window.__LIVE_STUDIO_NATIVE__ = {{ platform: 'windows', shell: 'webview2', tray: {'true' if has_tray else 'false'} }};"
+                "document.body && document.body.classList.add('native-desktop');"
+            )
+        except Exception:
+            pass
+        _apply_dwm_style_all()
+
+    def _on_closing():
+        _capture_geometry()
+        if not quit_flag["force"] and win_state.get("minimize_to_tray") and tray_bundle["tray"] is not None:
+            try:
+                win.hide()
+                if tray_bundle["visible"] is not None:
+                    tray_bundle["visible"]["shown"] = False
+                return False
+            except Exception:
+                pass
+        return True
+
+    win.events.loaded += _on_loaded
+    win.events.resized += lambda *_: _capture_geometry()
+    win.events.moved += lambda *_: _capture_geometry()
+    win.events.closing += _on_closing
+
+    res = _start_windows_tray(win, win_state, quit_flag)
+    if res:
+        tray_bundle["tray"], tray_bundle["visible"] = res
+
+    _start_titlebar_watcher(16.0)
+    storage_dir = os.path.join(_app_data_dir(), "WebView2")
+    os.makedirs(storage_dir, exist_ok=True)
+    try:
+        webview.start(
+            gui="edgechromium",
+            debug=os.environ.get("GP200_DEVTOOLS") == "1",
+            private_mode=False,
+            storage_path=storage_dir,
+        )
+    except Exception as e:
+        sys.stderr.write(f"[Live Studio Windows] WebView2 fallback: {e}\n")
+        return False
+    finally:
+        if tray_bundle["tray"] is not None:
+            try:
+                tray_bundle["tray"].stop()
+            except Exception:
+                pass
+    return True
+
+
 def _launch_ui(wait_for_close: bool) -> None:
+    # 1. Preferred: Native Windows Edge WebView2 standalone app (zero Chrome/Edge window)
+    if _launch_native_webview2(wait_for_close):
+        return
+
+    # 2. Fallback: Chromium/Edge app mode only if WebView2 runtime is missing
     browser = _find_chromium_app_browser()
     if browser:
         profile_dir = os.path.join(_app_data_dir(), "WebProfile")
@@ -326,9 +551,7 @@ def _launch_ui(wait_for_close: bool) -> None:
 
 
 def _run_self_test() -> int:
-    """Headless Windows CI self-test: verifies frozen bundle, WinMM 64-bit ABI, HTTP server & MIME types."""
-    import json
-
+    """Headless Windows CI self-test: verifies frozen bundle, WebView2, WinMM 64-bit ABI, HTTP server & MIME types."""
     root = _resource_root()
     os.chdir(root)
     if root not in sys.path:
@@ -339,15 +562,18 @@ def _run_self_test() -> int:
     import app as gp_app
     from gp200 import flasher as fw_flasher, protocol as gp_proto, remote as gp_remote, paths as gp_paths
 
-    # 1. Verify WinMM 64-bit MIDIHDR ABI (112 bytes on x64, 64 on x86)
+    # 1. Verify WinMM 64-bit MIDIHDR ABI (112 bytes on x64, 64 on x86) + native GUI modules
     if os.name == "nt":
         be = gp_proto._WinMmMidiBackend()
         sz = ctypes.sizeof(be.MIDIHDR)
         expected = 112 if ctypes.sizeof(ctypes.c_void_p) == 8 else 64
         assert sz == expected, f"MIDIHDR sizeof mismatch: got {sz}, expected {expected}"
-        # Verify USB detection runs cleanly without crashing even with no GP-200 plugged in
         usb = fw_flasher.detect_usb_mode()
         assert usb.get("platformSupported") is True, usb
+        # Verify pywebview + Edge WebView2 backend are bundled cleanly
+        for mod_name in ("webview", "webview.platforms.edgechromium"):
+            __import__(mod_name)
+        print("[self-test] pywebview + Edge WebView2 modules imported OK")
 
     # 2. Verify paths & remote discovery (zero Linux subprocess errors)
     assert gp_paths.GP200_ROOT, "GP200_ROOT empty"
@@ -406,9 +632,9 @@ def main():
     _set_app_user_model_id()
     log_path = _setup_windowed_stdio()
 
-    # If Live Studio is already running, just open a window pointing to it
+    # If Live Studio is already running, just focus/open a window pointing to it
     if _wait_health(0.45):
-        _launch_ui(wait_for_close=False)
+        _launch_ui(wait_for_close=True)
         return
 
     root = _resource_root()
