@@ -4350,6 +4350,49 @@
       display: inline-flex; align-items: center; justify-content: center;
     }
     .m-fav-star.on { color: #f59e0b; }
+
+    /* ANDROID NATIVE USB-C OTG FIRMWARE FLASHER */
+    .mfw-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .mfw-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      border: 1px solid var(--s3); background: var(--bg); color: var(--grey);
+    }
+    .mfw-pill.ok { color: #86efac; border-color: rgba(74, 222, 128, 0.45); background: rgba(34, 197, 94, 0.14); }
+    .mfw-pill.boot { color: #fde68a; border-color: rgba(251, 191, 36, 0.55); background: rgba(245, 158, 11, 0.16); }
+    .mfw-pill.warn { color: #fca5a5; border-color: rgba(248, 113, 113, 0.5); background: rgba(239, 68, 68, 0.14); }
+    body.light-mode .mfw-pill.ok { color: #15803d; background: rgba(22, 163, 74, 0.12); }
+    body.light-mode .mfw-pill.boot { color: #b45309; background: rgba(245, 158, 11, 0.14); }
+    body.light-mode .mfw-pill.warn { color: #b91c1c; background: rgba(220, 38, 38, 0.12); }
+    .mfw-src-grid { display: flex; flex-direction: column; gap: 8px; }
+    .mfw-src-card {
+      width: 100%; text-align: left; cursor: pointer;
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 11px 13px; border-radius: 15px;
+      border: 1.5px solid var(--s3); background: var(--bg); color: var(--fg);
+      transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+    }
+    .mfw-src-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mfw-src-title { font-size: 13.5px; font-weight: 800; }
+    .mfw-src-tag {
+      font-family: ui-monospace, monospace; font-size: 10px; font-weight: 800;
+      padding: 2.5px 8px; border-radius: 999px; border: 1px solid var(--s3);
+    }
+    .mfw-src-desc { font-size: 11.5px; color: var(--grey); line-height: 1.38; }
+    .mfw-src-card[data-mfwsrc="mod"] .mfw-src-tag { color: #86efac; border-color: rgba(74, 222, 128, 0.48); background: rgba(34, 197, 94, 0.15); }
+    .mfw-src-card[data-mfwsrc="mod"].active { border-color: rgba(74, 222, 128, 0.8); background: rgba(34, 197, 94, 0.08); box-shadow: 0 0 18px rgba(34, 197, 94, 0.16); }
+    .mfw-src-card[data-mfwsrc="stock"] .mfw-src-tag { color: #fca5a5; border-color: rgba(248, 113, 113, 0.48); background: rgba(239, 68, 68, 0.15); }
+    .mfw-src-card[data-mfwsrc="stock"].active { border-color: rgba(248, 113, 113, 0.8); background: rgba(239, 68, 68, 0.08); box-shadow: 0 0 18px rgba(239, 68, 68, 0.16); }
+    .mfw-src-card[data-mfwsrc="local"] .mfw-src-tag { color: #e9d5ff; border-color: rgba(192, 132, 252, 0.48); background: rgba(168, 85, 247, 0.16); }
+    .mfw-src-card[data-mfwsrc="local"].active { border-color: rgba(192, 132, 252, 0.82); background: rgba(168, 85, 247, 0.09); box-shadow: 0 0 18px rgba(168, 85, 247, 0.16); }
+    body.light-mode .mfw-src-card[data-mfwsrc="mod"] .mfw-src-tag { color: #15803d; background: rgba(22, 163, 74, 0.12); }
+    body.light-mode .mfw-src-card[data-mfwsrc="mod"].active { border-color: #16a34a; }
+    body.light-mode .mfw-src-card[data-mfwsrc="stock"] .mfw-src-tag { color: #b91c1c; background: rgba(220, 38, 38, 0.12); }
+    body.light-mode .mfw-src-card[data-mfwsrc="stock"].active { border-color: #dc2626; }
+    body.light-mode .mfw-src-card[data-mfwsrc="local"] .mfw-src-tag { color: #7e22ce; background: rgba(126, 34, 206, 0.12); }
+    body.light-mode .mfw-src-card[data-mfwsrc="local"].active { border-color: #7e22ce; }
+    .mfw-prog-track { height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--s3); overflow: hidden; }
+    .mfw-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #22c55e, #38bdf8); transition: width 180ms ease; }
   </style>
 </head>
 <body data-theme="glyph-dark">
@@ -4874,12 +4917,13 @@
 
       <!-- TAB 3: GLOBAL SETTINGS, IN/OUT, GLOBAL EQ & DRUM MACHINE -->
       <section class="page" id="pg-io">
-        <div class="conn-tabs" id="mGlobalSubTabs" style="grid-template-columns:repeat(5,1fr);">
+        <div class="conn-tabs" id="mGlobalSubTabs" style="grid-template-columns:repeat(6,1fr);">
           <button type="button" class="conn-tab active" data-gsub="io"><span><svg class="m-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg></span>IN/OUT</button>
           <button type="button" class="conn-tab" data-gsub="eq"><span><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 16c2.5 0 3.5-8 6-8s3.5 10 6 10 3.5-6 6-6"/></svg></span>EQ</button>
           <button type="button" class="conn-tab" data-gsub="live"><span><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg></span>Vivo</button>
-          <button type="button" class="conn-tab" data-gsub="sys"><span><svg class="m-ico" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="14" r="3"/><line x1="9" y1="7.5" x2="15" y2="7.5"/></svg></span>Pedalera</button>
+          <button type="button" class="conn-tab" data-gsub="sys"><span><svg class="m-ico" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="14" r="3"/><line x1="9" y1="7.5" x2="15" y2="7.5"/></svg></span>Pedal</button>
           <button type="button" class="conn-tab" data-gsub="drum"><span><svg class="m-ico" viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8" ry="3.5"/><path d="M4 8v8c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V8"/><line x1="9" y1="11.3" x2="9" y2="19"/><line x1="15" y1="11.3" x2="15" y2="19"/></svg></span>Ritmos</button>
+          <button type="button" class="conn-tab" data-gsub="fw"><span><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg></span>FW</button>
         </div>
 
         <!-- SUB 1: IN / OUT & TAP -->
@@ -5201,6 +5245,90 @@
               <button type="button" class="btn btn-sm" id="mBtnDrumLengthApply" style="height:32px;padding:0 10px;margin-left:auto;">Aplicar</button>
             </div>
             <div class="m-drum-scroll"><div class="m-drum-grid" id="mDrumLiveGrid"></div></div>
+          </div>
+        </div>
+
+        <!-- SUB 5: NATIVE ANDROID USB-C OTG FIRMWARE FLASHER -->
+        <div class="conn-pane" id="gsub-fw">
+          <div class="card" style="display:flex;flex-direction:column;gap:11px;">
+            <div class="m-card-head">
+              <div class="m-card-head-l">
+                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg></span>
+                <div>
+                  <strong class="m-card-title">Actualizar Firmware GP-200</strong>
+                  <span class="m-card-sub">Flasheador nativo USB-C OTG (solo Valeton GP-200)</span>
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm" id="mBtnFwRefresh" title="Actualizar estado USB">↻</button>
+            </div>
+
+            <div class="mfw-pills">
+              <span class="mfw-pill" id="mFwUsbPill">USB-C: verificando...</span>
+              <span class="mfw-pill" id="mFwBatPill">Batería: —</span>
+            </div>
+            <div class="hint" id="mFwUsbMsg" style="font-size:11.5px;line-height:1.4;">Conectá tu Valeton GP-200 por cable USB-C OTG.</div>
+
+            <div class="mfw-src-grid" id="mFwSrcGrid">
+              <button type="button" class="mfw-src-card active" data-mfwsrc="mod">
+                <div class="mfw-src-top">
+                  <span class="mfw-src-title">Goaltoday Custom Mod</span>
+                  <span class="mfw-src-tag">AUTO · v0.8.2</span>
+                </div>
+                <span class="mfw-src-desc">Descarga la última versión desde GitHub (32 NAMs, Parametric EQ, Dual Chain y Escenas) conservando tus NAMs.</span>
+              </button>
+
+              <button type="button" class="mfw-src-card" data-mfwsrc="stock">
+                <div class="mfw-src-top">
+                  <span class="mfw-src-title">Firmware Oficial Valeton</span>
+                  <span class="mfw-src-tag">STOCK · V1.8.2</span>
+                </div>
+                <span class="mfw-src-desc">Descarga y verifica por SHA-256 el firmware original de fábrica V1.8.2 desde valeton.net.</span>
+              </button>
+
+              <button type="button" class="mfw-src-card" data-mfwsrc="local">
+                <div class="mfw-src-top">
+                  <span class="mfw-src-title">Archivo .bin Local (GP Forge / GP-Snap / Mod)</span>
+                  <span class="mfw-src-tag">.BIN LOCAL</span>
+                </div>
+                <span class="mfw-src-desc">Elegí GP200_GPForge_v21.bin, GP-Snap o cualquier imagen .bin de GP-200 guardada en tu teléfono.</span>
+              </button>
+            </div>
+
+            <!-- Options per source -->
+            <label id="mFwPreserveRow" style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
+              <input type="checkbox" id="mFwPreserveNams" checked style="width:18px;height:18px;accent-color:#22c55e;">
+              <span>Conservar mis 32 capturas NAM actuales al actualizar</span>
+            </label>
+
+            <div id="mFwLocalBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--bg);border:1px dashed var(--s3);">
+              <input type="file" id="mFwBinFile" accept=".bin,application/octet-stream" style="display:none;">
+              <button type="button" class="btn btn-sm" id="mBtnFwPickBin" style="height:40px;width:100%;">Elegir archivo .bin de GP-200...</button>
+              <div class="hint" id="mFwLocalInfo" style="font-size:11.5px;line-height:1.4;">Ningún archivo .bin verificado todavía.</div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="row" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="mBtnFwProbe" style="flex:1;height:42px;">Probar Bootloader</button>
+              <button type="button" class="btn btn-primary" id="mBtnFwStart" style="flex:1.5;height:42px;font-weight:800;">Actualizar GP-200</button>
+            </div>
+
+            <!-- Live Flash Progress -->
+            <div id="mFwProgBox" class="hidden" style="display:flex;flex-direction:column;gap:7px;padding:11px;border-radius:14px;background:var(--bg);border:1px solid var(--s3);">
+              <div class="row" style="justify-content:space-between;font-size:12px;font-weight:800;">
+                <span id="mFwProgPhase">Preparando...</span>
+                <span id="mFwProgPct">0%</span>
+              </div>
+              <div class="mfw-prog-track"><div class="mfw-prog-fill" id="mFwProgFill"></div></div>
+              <div class="hint" id="mFwProgMsg" style="font-size:11.5px;line-height:1.4;">Iniciando...</div>
+              <div class="row" style="justify-content:space-between;align-items:center;font-size:11px;color:var(--grey);">
+                <span id="mFwProgStats">—</span>
+                <button type="button" class="btn btn-red btn-sm" id="mBtnFwCancel" style="height:30px;padding:0 10px;">Cancelar</button>
+              </div>
+            </div>
+
+            <div class="hint" style="font-size:10.8px;line-height:1.42;opacity:0.84;">
+              Seguridad: requiere batería ≥ 25% (o cargando), mantiene la pantalla encendida y valida cabecera FRMW + checksum antes de escribir. Si se mueve el cable, encendé la GP-200 manteniendo los 2 footswitches centrales superiores + PARA para entrar a Modo Update y reintentar.
+            </div>
           </div>
         </div>
       </section>
@@ -11049,6 +11177,7 @@
         if (!M.settings) loadSettings();
         else if (sub === "drum") void loadMobileDrumLive();
       }
+      if (sub === "fw") void refreshMobileFwStatus();
     }
 
     const M_EQ_META = [
@@ -12198,6 +12327,229 @@
       } catch (e) { toast(e.message, true); }
     }
     $("mBtnEqFlat").addEventListener("click", resetMobileGlobalEqFlat);
+
+    /* ---------- ANDROID NATIVE USB-C OTG FIRMWARE FLASHER CONTROLLER ---------- */
+    let _mFwSelectedSrc = "mod";
+    let _mFwPollTimer = null;
+    let _mFwStagedOk = false;
+
+    function hasAndroidFwFlasher() {
+      return !!(HAS_ANDROID && window.GP200Android && typeof window.GP200Android.fwFlasherRequest === "function");
+    }
+
+    function fwFlasherCall(action, body = {}, timeoutMs = 45000) {
+      if (!hasAndroidFwFlasher()) {
+        return Promise.reject(new Error("El flasheador USB-OTG solo está disponible dentro de la app Android Live Studio."));
+      }
+      const reqId = ++M._reqSeq;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          M._pendingReqs.delete(reqId);
+          reject(new Error("Timeout esperando al flasheador nativo USB-OTG."));
+        }, timeoutMs);
+        M._pendingReqs.set(reqId, {
+          timer,
+          resolve: (res) => {
+            if (res.status >= 400 || res.data?.error) {
+              reject(new Error(res.data?.error || `Error (${res.status})`));
+            } else {
+              resolve(res.data || {});
+            }
+          },
+          reject,
+        });
+        try {
+          window.GP200Android.fwFlasherRequest(reqId, action, JSON.stringify(body || {}));
+        } catch (e) {
+          clearTimeout(timer);
+          M._pendingReqs.delete(reqId);
+          reject(e);
+        }
+      });
+    }
+
+    function renderMobileFwState(st) {
+      if (!st) return;
+      const usb = st.usb || {};
+      const bat = st.battery || {};
+      const usbPill = $("mFwUsbPill");
+      const batPill = $("mFwBatPill");
+      const usbMsg = $("mFwUsbMsg");
+      if (usbPill) {
+        usbPill.className = "mfw-pill " + (usb.bootloaderReady ? "boot" : (usb.normalReady ? "ok" : ""));
+        usbPill.textContent = usb.bootloaderReady
+          ? "USB-C: MODO UPDATE (84EF:002B)"
+          : (usb.normalReady ? "USB-C: GP-200 Normal (84EF:002A)" : "USB-C: Desconectada");
+      }
+      if (batPill) {
+        const lv = typeof bat.level === "number" && bat.level >= 0 ? `${bat.level}%` : "OK";
+        const safe = bat.safe !== false;
+        batPill.className = "mfw-pill " + (safe ? "ok" : "warn");
+        batPill.textContent = `Batería: ${lv}${bat.charging ? " ⚡" : (safe ? " ✓" : " (mín 25%)")}`;
+      }
+      if (usbMsg && !st.running) {
+        usbMsg.textContent = usb.message || "Conectá tu GP-200 por cable USB-C OTG.";
+      }
+      if (st.stagedImage && $("mFwLocalInfo")) {
+        _mFwStagedOk = true;
+        const img = st.stagedImage;
+        $("mFwLocalInfo").innerHTML = `<strong>✓ ${esc(img.filename)}</strong><br>${esc(img.detectedLabel)} · ${img.estimatedBlocks || "?"} bloques · SHA-256 <code>${esc((img.sha256 || "").slice(0, 14))}…</code>`;
+      }
+
+      const progBox = $("mFwProgBox");
+      const showProg = !!(st.running || st.completed || st.error);
+      if (progBox) progBox.classList.toggle("hidden", !showProg);
+      if (showProg) {
+        const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
+        if ($("mFwProgFill")) $("mFwProgFill").style.width = `${pct}%`;
+        if ($("mFwProgPct")) $("mFwProgPct").textContent = `${pct.toFixed(st.running ? 1 : 0)}%`;
+        if ($("mFwProgPhase")) {
+          const phMap = {
+            downloading: "Descargando firmware",
+            preflight: "Validando imagen",
+            entering_bootloader: "Entrando a Modo Update",
+            waiting_bootloader: "Esperando Modo Update",
+            identity: "Verificando Bootloader",
+            section_setup: `Preparando sección ${st.sectionIndex || 1}/4`,
+            flashing: `Grabando Flash (${st.sectionIndex || 1}/4)`,
+            finalizing: "Confirmando escritura",
+            rebooting: "Reiniciando GP-200",
+            waiting_reboot: "Esperando Modo Normal",
+            done: "✓ ¡Completado!",
+            error: "✕ Error",
+          };
+          $("mFwProgPhase").textContent = phMap[st.phase] || st.phase || "Actualizando";
+        }
+        if ($("mFwProgMsg")) $("mFwProgMsg").textContent = st.error || st.message || "";
+        if ($("mFwProgStats")) {
+          const stats = [];
+          if (st.totalBlocks > 0) stats.push(`${st.blocksSent || 0}/${st.totalBlocks} blq`);
+          if (st.blocksPerSec > 0 && st.running) stats.push(`${st.blocksPerSec} blq/s`);
+          if (typeof st.etaSec === "number" && st.etaSec > 0 && st.running) stats.push(`ETA ~${st.etaSec}s`);
+          $("mFwProgStats").textContent = stats.join(" · ") || (st.filename || "—");
+        }
+        if ($("mBtnFwCancel")) $("mBtnFwCancel").classList.toggle("hidden", !st.running);
+      }
+      if ($("mBtnFwStart")) $("mBtnFwStart").disabled = !!st.running;
+      if ($("mBtnFwProbe")) $("mBtnFwProbe").disabled = !!st.running;
+    }
+
+    async function refreshMobileFwStatus() {
+      if (!hasAndroidFwFlasher()) {
+        if ($("mFwUsbPill")) $("mFwUsbPill").textContent = "Solo en APK Android";
+        if ($("mFwBatPill")) $("mFwBatPill").textContent = "—";
+        if ($("mFwUsbMsg")) $("mFwUsbMsg").textContent = "El flasheador USB-C OTG funciona directo desde la app instalada en Android (en PC usá la pestaña Firmware).";
+        return;
+      }
+      try {
+        const st = await fwFlasherCall("status", {}, 8000);
+        renderMobileFwState(st);
+        if (st.running && !_mFwPollTimer) {
+          _mFwPollTimer = setInterval(async () => {
+            try {
+              const cur = await fwFlasherCall("status", {}, 8000);
+              renderMobileFwState(cur);
+              if (!cur.running) {
+                clearInterval(_mFwPollTimer);
+                _mFwPollTimer = null;
+                if (cur.completed) toast("¡Firmware GP-200 actualizado con éxito!");
+                else if (cur.error) toast(cur.error, true);
+              }
+            } catch (_) {}
+          }, 450);
+        }
+      } catch (e) {
+        if ($("mFwUsbMsg")) $("mFwUsbMsg").textContent = e.message || "Error consultando estado USB.";
+      }
+    }
+
+    document.querySelectorAll("#mFwSrcGrid .mfw-src-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        _mFwSelectedSrc = card.dataset.mfwsrc || "mod";
+        document.querySelectorAll("#mFwSrcGrid .mfw-src-card").forEach((c) => c.classList.toggle("active", c === card));
+        $("mFwPreserveRow")?.classList.toggle("hidden", _mFwSelectedSrc !== "mod");
+        $("mFwLocalBox")?.classList.toggle("hidden", _mFwSelectedSrc !== "local");
+      });
+    });
+
+    $("mBtnFwRefresh")?.addEventListener("click", () => { haptic(); void refreshMobileFwStatus(); });
+    $("mBtnFwPickBin")?.addEventListener("click", () => $("mFwBinFile")?.click());
+    $("mFwBinFile")?.addEventListener("change", async (ev) => {
+      const f = ev.target?.files?.[0];
+      if (!f) return;
+      if ($("mFwLocalInfo")) $("mFwLocalInfo").textContent = `Verificando ${f.name}...`;
+      try {
+        const ab = await f.arrayBuffer();
+        const bytes = new Uint8Array(ab);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        const b64 = btoa(bin);
+        const res = await fwFlasherCall("inspect", { base64: b64, filename: f.name }, 25000);
+        _mFwStagedOk = true;
+        renderMobileFwState({ usb: res.usb, battery: res.battery, stagedImage: res.image, running: false });
+        toast(`✓ Imagen FRMW válida: ${res.image?.filename || f.name}`);
+      } catch (e) {
+        _mFwStagedOk = false;
+        if ($("mFwLocalInfo")) $("mFwLocalInfo").textContent = `✕ ${e.message || "Archivo .bin inválido"}`;
+        toast(e.message || "Archivo .bin inválido", true);
+      } finally {
+        ev.target.value = "";
+      }
+    });
+
+    $("mBtnFwProbe")?.addEventListener("click", async () => {
+      haptic();
+      toast("Consultando bootloader (solo lectura)...");
+      try {
+        const res = await fwFlasherCall("probe", {}, 15000);
+        const id = res.identity || {};
+        toast(`✓ Bootloader OK: ${id.product || "GP-200"} · ${id.version || ""} (chunk ${id.chunkBytes || 180}B)`);
+        void refreshMobileFwStatus();
+      } catch (e) {
+        toast(e.message || "No se pudo consultar el bootloader", true);
+      }
+    });
+
+    $("mBtnFwStart")?.addEventListener("click", async () => {
+      if (!hasAndroidFwFlasher()) return toast("Disponible en la app Android instalada.", true);
+      if (_mFwSelectedSrc === "local" && !_mFwStagedOk) {
+        return toast("Primero elegí y verificá un archivo .bin de GP-200.", true);
+      }
+      const desc = _mFwSelectedSrc === "mod"
+        ? "Goaltoday Custom Mod (última versión desde GitHub)"
+        : (_mFwSelectedSrc === "stock" ? "Firmware Oficial Valeton Stock V1.8.2" : "la imagen .bin local verificada");
+      const ok = await mConfirm(
+        "Actualizar Firmware GP-200",
+        `Vas a grabar ${desc} en tu Valeton GP-200 por USB-C OTG.\n\nNo desconectes el cable ni apagues la pedalera hasta que llegue al 100%. ¿Continuar?`,
+        "Sí, actualizar ahora"
+      );
+      if (!ok) return;
+      haptic();
+      try {
+        const st = _mFwSelectedSrc === "local"
+          ? await fwFlasherCall("start_local", {}, 20000)
+          : await fwFlasherCall("start_auto", {
+              target: _mFwSelectedSrc,
+              preserveNams: !!$("mFwPreserveNams")?.checked,
+            }, 20000);
+        renderMobileFwState(st);
+        void refreshMobileFwStatus();
+      } catch (e) {
+        toast(e.message || "No se pudo iniciar la actualización", true);
+      }
+    });
+
+    $("mBtnFwCancel")?.addEventListener("click", async () => {
+      try {
+        const st = await fwFlasherCall("cancel", {}, 8000);
+        renderMobileFwState(st);
+        toast("Cancelando flasheo...");
+      } catch (e) {
+        toast(e.message || "Error al cancelar", true);
+      }
+    });
     $("mBtnEqToggle")?.addEventListener("click", async () => {
       if (!isHardwareLive()) return toast("Conectá tu GP-200 primero", true);
       const next = Number(M.settings?.globalsMap?.[30] ?? 0) === 1 ? 0 : 1;

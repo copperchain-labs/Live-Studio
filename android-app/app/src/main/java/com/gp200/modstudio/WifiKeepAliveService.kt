@@ -36,7 +36,26 @@ class WifiKeepAliveService : Service() {
         private const val NOTIF_ID = 4201
         private const val EXTRA_BASE_URL = "baseUrl"
         private const val EXTRA_PIN = "pin"
+        private const val EXTRA_FLASH_MODE = "flashMode"
         private const val ACTION_STOP = "com.gp200.modstudio.STOP_WIFI_KEEPALIVE"
+
+        fun startForFlash(context: Context) {
+            try {
+                val i = Intent(context, WifiKeepAliveService::class.java).apply {
+                    putExtra(EXTRA_FLASH_MODE, true)
+                    putExtra(EXTRA_BASE_URL, "usb-flash")
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(i)
+                } else {
+                    context.startService(i)
+                }
+            } catch (_: Exception) {}
+        }
+
+        fun stopForFlash(context: Context) {
+            stop(context)
+        }
 
         fun start(context: Context, baseUrl: String, pin: String) {
             val clean = baseUrl.trim().trimEnd('/')
@@ -68,8 +87,9 @@ class WifiKeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val isFlashMode = intent?.getBooleanExtra(EXTRA_FLASH_MODE, false) == true
         val urlArg = intent?.getStringExtra(EXTRA_BASE_URL)?.trim()?.trimEnd('/') ?: ""
-        if (urlArg.isEmpty()) {
+        if (!isFlashMode && urlArg.isEmpty()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -78,20 +98,19 @@ class WifiKeepAliveService : Service() {
 
         try {
             ensureChannel()
-            val notif = buildNotification(baseUrl)
+            val notif = buildNotification(if (isFlashMode) "Actualizando firmware GP-200 · No desconectes USB-C" else baseUrl)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             } else {
                 startForeground(NOTIF_ID, notif)
             }
         } catch (_: Exception) {
-            // Android 12+ throws ForegroundServiceDidNotStartInTimeException 5s later if startForeground fails
             stopSelf()
             return START_NOT_STICKY
         }
 
         acquireLocks()
-        startHeartbeat()
+        if (!isFlashMode) startHeartbeat()
         return START_REDELIVER_INTENT
     }
 

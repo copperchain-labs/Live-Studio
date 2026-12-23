@@ -245,7 +245,7 @@ class Gp200UsbMidi(private val context: Context) {
             else if (usbGpForgeVer >= 100) {
                 val p = usbGpForgeVer % 100
                 if (p > 0) "g0.${usbGpForgeVer / 100}.$p" else "g0.${usbGpForgeVer / 100}"
-            } else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v12"
+            } else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v21"
         }
         usbCapabilities != 0 -> inferGoaltodayVersion(usbCapabilities)
         usbGpSnapInfo != null -> usbGpSnapInfo?.optString("version", "1.0.0") ?: "1.0.0"
@@ -254,7 +254,7 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun fwModeLabel(): String = when {
-        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 80 modelos)"
+        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 93 modelos)"
         usbCapabilities != 0 -> {
             val gv = inferGoaltodayVersion(usbCapabilities)
             if (gv != "MX42") "Mod Goaltoday v$gv (MX42)" else "Mod Goaltoday (MX42)"
@@ -2853,6 +2853,19 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     fun markPresetSelectQueued(): Int = latestPresetSelectSeq.incrementAndGet()
+
+    fun readAllNamRecordsForFlash(onSlotProgress: ((Int, Int) -> Unit)? = null): List<Pair<Int, ByteArray>> {
+        synchronized(ioLock) {
+            if (!isConnected || (usbCapabilities and 512) == 0) return emptyList()
+            val out = mutableListOf<Pair<Int, ByteArray>>()
+            for (s in 0 until 32) {
+                onSlotProgress?.invoke(s, 32)
+                val hit = try { readNamRecordRawLocked(s) } catch (_: Exception) { null }
+                if (hit != null) out.add(s to hit.second)
+            }
+            return out
+        }
+    }
 
     fun handleApi(path: String, body: JSONObject, preSeq: Int = -1): JSONObject {
         // Fast-path MIDI CC (Tuner CC 58, Looper, Tap, CTRL): 3-byte channel message does not touch

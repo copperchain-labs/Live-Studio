@@ -105,6 +105,7 @@ class MainActivity : Activity() {
     private var autoImportEnabled: Boolean = true
     private var pendingExtractRunnable: Runnable? = null
     private lateinit var usbMidi: Gp200UsbMidi
+    private lateinit var fwFlasher: Gp200FirmwareFlasher
     private var usbAttachReceiver: BroadcastReceiver? = null
     private var midiDeviceCallback: MidiManager.DeviceCallback? = null
     private var pendingUsbAttachCb: Runnable? = null
@@ -144,6 +145,13 @@ class MainActivity : Activity() {
         // Keep screen awake on stage
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMidi = Gp200UsbMidi(this)
+        fwFlasher = Gp200FirmwareFlasher(this, usbMidi) { keep ->
+            runOnUiThread {
+                try {
+                    if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } catch (_: Exception) {}
+            }
+        }
         usbMidi.onConnectionLost = { reason ->
             scheduleUsbDetached(reason)
         }
@@ -1895,6 +1903,34 @@ class MainActivity : Activity() {
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
                 } catch (e: Exception) {
                     val err = JSONObject().put("error", e.message ?: "Error USB-MIDI GP-200").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun fwFlasherRequest(reqId: Int, action: String, bodyJson: String) {
+            ioPool.execute {
+                try {
+                    val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
+                    val res = when (action) {
+                        "status" -> fwFlasher.getStatus()
+                        "probe" -> fwFlasher.probeBootloader()
+                        "inspect" -> fwFlasher.inspectAndStageBase64(
+                            body.optString("base64", ""),
+                            body.optString("filename", "firmware.bin")
+                        )
+                        "start_local" -> fwFlasher.startFlashStaged()
+                        "start_auto" -> fwFlasher.startAutoUpdate(
+                            body.optString("target", "mod"),
+                            body.optBoolean("preserveNams", true)
+                        )
+                        "cancel" -> fwFlasher.cancel()
+                        else -> throw IllegalArgumentException("Acción de flasher desconocida: $action")
+                    }
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error en flasheador GP-200").toString()
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
                 }
             }
