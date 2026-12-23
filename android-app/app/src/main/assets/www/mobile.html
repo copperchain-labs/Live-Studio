@@ -4181,24 +4181,138 @@
     /* Straight Horizontal Pedalboard Chain (clean 1-row signal flow IN -> 11 blocks -> OUT) */
     .chain-line-board {
       overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
-      scrollbar-width: none; padding: 6px 2px 8px;
+      scrollbar-width: none; padding: 4px 0 4px;
+      scroll-snap-type: x proximity;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
     }
     .chain-line-board::-webkit-scrollbar { display: none; }
     .chain-line-track {
-      position: relative; display: inline-flex; align-items: center; gap: 8px;
-      min-width: 100%; padding: 2px 4px;
+      position: relative; display: inline-flex; align-items: flex-start; gap: 8px;
+      min-width: 100%; padding: 4px 16px 4px;
     }
     .chain-line-track::before {
-      content: ""; position: absolute; left: 16px; right: 16px; top: 50%; height: 4px;
-      transform: translateY(-50%); border-radius: 99px; z-index: 0;
-      background: linear-gradient(90deg, rgba(148,163,184,.28), rgba(217,130,75,.52), rgba(148,163,184,.28));
+      content: ""; position: absolute; left: 30px; right: 30px; top: 56px; height: 4px;
+      border-radius: 99px; z-index: 0;
+      background: linear-gradient(180deg, rgba(226, 232, 240, 0.42) 0%, rgba(100, 116, 139, 0.55) 55%, rgba(15, 23, 42, 0.72) 100%);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
     }
-    .chain-line-track .cable-jack { position: relative; z-index: 1; flex-shrink: 0; }
+    body.light-mode .chain-line-track::before {
+      background: linear-gradient(180deg, rgba(148, 163, 184, 0.65) 0%, rgba(100, 116, 139, 0.78) 60%, rgba(71, 85, 105, 0.6) 100%);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+    }
+    .chain-line-track .cable-jack {
+      position: relative; z-index: 1; flex-shrink: 0;
+      width: 30px; min-width: 30px; height: 30px; padding: 0;
+      margin-top: 39px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 8.5px; letter-spacing: 0.06em;
+    }
     .chain-line-slots {
-      position: relative; z-index: 1; display: inline-flex; align-items: stretch; gap: 7px;
+      position: relative; z-index: 1; display: inline-flex; align-items: stretch; gap: 6px;
     }
     .chain-line-slots .mblock {
-      width: 76px; min-width: 76px; flex: 0 0 76px;
+      width: 78px; min-width: 78px; flex: 0 0 78px;
+      padding: 5px 4px 5px; border-radius: 14px;
+      border: 1px solid transparent;
+      scroll-snap-align: center;
+    }
+    .chain-line-slots .mblock.off { opacity: 0.56; }
+    .chain-line-slots .mblock.selected {
+      transform: translateY(-2px);
+      background: color-mix(in srgb, var(--mc) 13%, rgba(255, 255, 255, 0.04)) !important;
+      border-color: color-mix(in srgb, var(--mc) 56%, transparent) !important;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+    }
+    .chain-line-slots .mblock.off.selected {
+      opacity: 0.88 !important;
+      background: rgba(255, 255, 255, 0.05) !important;
+      border-color: rgba(255, 255, 255, 0.32) !important;
+    }
+    body.light-mode .chain-line-slots .mblock.selected {
+      background: color-mix(in srgb, var(--mc) 11%, rgba(255, 255, 255, 0.92)) !important;
+      border-color: color-mix(in srgb, var(--mc) 58%, transparent) !important;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.10) !important;
+    }
+    body.light-mode .chain-line-slots .mblock.off.selected {
+      background: rgba(15, 23, 42, 0.05) !important;
+      border-color: rgba(15, 23, 42, 0.28) !important;
+    }
+    .chain-line-slots .mblock .mblock-fam {
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .chain-line-slots .mblock .mblock-fam::before {
+      content: ""; width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
+      background: var(--mc); box-shadow: 0 0 6px var(--mc);
+    }
+    .chain-line-slots .mblock.off .mblock-fam::before {
+      background: transparent; border: 1px solid var(--grey); box-shadow: none;
+    }
+    /* 11-Block Interactive Chain Mini-Map (all blocks visible at a glance, 1-tap jump) */
+    .chain-minimap {
+      display: grid;
+      grid-template-columns: repeat(11, minmax(0, 1fr));
+      gap: 3px;
+      padding: 6px 6px 2px;
+      margin-top: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    body.light-mode .chain-minimap {
+      border-top-color: rgba(15, 23, 42, 0.09);
+    }
+    .chain-minimap.hidden { display: none !important; }
+    .cm-pill {
+      --mc: var(--accent);
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px;
+      height: 26px; padding: 0 1px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--grey);
+      font-family: ui-monospace, monospace;
+      font-size: 7.5px; font-weight: 800; letter-spacing: -0.02em;
+      cursor: pointer;
+      transition: transform 110ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cm-pill::before {
+      content: "";
+      width: 68%; height: 2.5px; border-radius: 99px;
+      background: rgba(148, 163, 184, 0.25);
+    }
+    .cm-pill.on {
+      color: var(--fg);
+      background: color-mix(in srgb, var(--mc) 11%, rgba(255, 255, 255, 0.03));
+      border-color: color-mix(in srgb, var(--mc) 30%, rgba(255, 255, 255, 0.08));
+    }
+    .cm-pill.on::before {
+      background: var(--mc);
+      box-shadow: 0 0 6px color-mix(in srgb, var(--mc) 75%, transparent);
+    }
+    .cm-pill.selected {
+      color: #ffffff;
+      background: color-mix(in srgb, var(--mc) 28%, rgba(255, 255, 255, 0.10));
+      border-color: color-mix(in srgb, var(--mc) 85%, #ffffff);
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--mc) 32%, transparent);
+    }
+    body.light-mode .cm-pill {
+      background: rgba(15, 23, 42, 0.03);
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #64748b;
+    }
+    body.light-mode .cm-pill.on {
+      color: #1e293b;
+      background: color-mix(in srgb, var(--mc) 10%, #ffffff);
+      border-color: color-mix(in srgb, var(--mc) 35%, rgba(15, 23, 42, 0.12));
+    }
+    body.light-mode .cm-pill.selected {
+      color: #0f172a;
+      background: color-mix(in srgb, var(--mc) 20%, #ffffff);
+      border-color: var(--mc);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--mc) 24%, transparent);
     }
     .m-drawer-filters {
       display: flex; gap: 5px; overflow-x: auto; padding: 2px 0 4px;
@@ -4328,6 +4442,8 @@
               <button type="button" class="cable-jack" id="mJackOut">OUT</button>
             </div>
           </div>
+          <!-- 11-BLOCK SIGNAL MINI-MAP (OVERVIEW + 1-TAP JUMP) -->
+          <div class="chain-minimap" id="mChainMinimap" aria-label="Mapa de cadena"></div>
           <!-- VISUAL DUAL CHAIN VIEWER (SHOWN AUTOMATICALLY WHEN DUAL CHAIN IS ACTIVE) -->
           <div class="chain-dc-board hidden" id="mChainDualBoard"></div>
         </div>
@@ -8194,6 +8310,7 @@
 
       if (isDualOn && sBoard && dcBoard) {
         sBoard.classList.add("hidden");
+        $("mChainMinimap")?.classList.add("hidden");
         dcBoard.classList.remove("hidden");
         dcBoard.innerHTML = "";
 
@@ -8362,6 +8479,11 @@
       } else {
         if (sBoard) sBoard.classList.remove("hidden");
         if (dcBoard) dcBoard.classList.add("hidden");
+        const mm = $("mChainMinimap");
+        if (mm) {
+          mm.classList.remove("hidden");
+          mm.innerHTML = "";
+        }
         // Straight horizontal line (L -> R): all 11 blocks in exact signal order IN -> 0..10 -> OUT
         let selEl = null;
         chainArr.forEach((modIdx, i) => {
@@ -8370,10 +8492,38 @@
             r1.appendChild(el);
             if (modIdx === M.selMod) selEl = el;
           }
+          if (mm) {
+            const ef = p.effects[modIdx];
+            if (ef) {
+              const skinGlow = (window.PedalArt && typeof window.PedalArt.skinColor === "function")
+                ? window.PedalArt.skinColor(ef, M.prefs.pedalStyle || "realistic")
+                : (FAM_COLORS[ef.familyName] || "#ef4444");
+              const pill = document.createElement("button");
+              pill.type = "button";
+              pill.className = `cm-pill${ef.enabled ? " on" : ""}${modIdx === M.selMod ? " selected" : ""}`;
+              pill.style.setProperty("--mc", skinGlow);
+              pill.dataset.modIdx = String(modIdx);
+              pill.title = `${ef.familyName}: ${ef.algorithmName || "NONE"}`;
+              pill.textContent = ef.familyName || "?";
+              pill.addEventListener("click", () => {
+                haptic();
+                if (M.selMod === modIdx) {
+                  const blk = r1?.querySelector(`.mblock[data-mod-idx="${modIdx}"]`);
+                  try { blk?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+                } else {
+                  M.selMod = modIdx;
+                  M.armedKnobKey = null;
+                  renderChainAndHeader();
+                  renderKnobDeck();
+                }
+              });
+              mm.appendChild(pill);
+            }
+          }
         });
         if (selEl && sBoard && typeof selEl.scrollIntoView === "function") {
           requestAnimationFrame(() => {
-            try { selEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" }); } catch (_) {}
+            try { selEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
           });
         }
       }
