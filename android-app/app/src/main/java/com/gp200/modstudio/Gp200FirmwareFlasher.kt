@@ -93,7 +93,7 @@ class Gp200FirmwareFlasher(
         )
 
         private const val ANNOUNCEMENT_GAP_MS = 35L
-        private const val ACTION_TIMEOUT_MS = 10_000L
+        private const val ACTION_TIMEOUT_MS = 15_000L
         private const val MAX_FRMW_BYTES = 24 * 1024 * 1024
         private const val STOCK_182_SHA256 = "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af"
         private const val GOALTODAY_API_URL = "https://api.github.com/repos/Goaltoday/GP-200-FIRMWARE-MODS/contents"
@@ -716,7 +716,21 @@ class Gp200FirmwareFlasher(
 
         override fun writeFrame(frame: ByteArray) {
             val inp = inPort ?: throw IllegalStateException("Puerto MIDI bootloader cerrado.")
-            inp.send(frame, 0, frame.size)
+            // Chunk long SysEx frames into 48-byte slices (= 64B USB-MIDI packet) so Android's
+            // MidiService / UsbMidiDevice pipe never drops bytes over 36,000+ consecutive blocks.
+            if (frame.size <= 48) {
+                inp.send(frame, 0, frame.size)
+                return
+            }
+            var off = 0
+            while (off < frame.size) {
+                val len = minOf(48, frame.size - off)
+                inp.send(frame, off, len)
+                off += len
+                if (off < frame.size) {
+                    try { Thread.sleep(1) } catch (_: Exception) {}
+                }
+            }
         }
 
         override fun readFrame(timeoutMs: Long): ByteArray? =
@@ -767,21 +781,24 @@ class Gp200FirmwareFlasher(
     }
 
     private fun openBestBootloaderSession(bootDev: UsbDevice): BootloaderSession {
-        // Engine 1: Try Android MidiManager first (zero extra USB permission popup & zero ALSA contention)
+        // Engine 1 (Preferred for bulk firmware writes): Direct USB-OTG Bulk on 84EF:002B.
+        // Hardware-synchronous USB packet ACK on every 64B transfer — never drops bytes across 36,000+ blocks
+        // (avoids Android MidiService internal pipe overflow around ~256KB).
+        val us = UsbBootloaderSession(bootDev)
+        try {
+            us.open()
+            return us
+        } catch (_: Exception) {
+            try { us.close() } catch (_: Exception) {}
+        }
+        // Engine 2 (Automatic fallback): Android MidiManager with safe 48B SysEx chunking
         val midiInfo = findBootloaderMidiDevice(waitMs = 3200L)
         if (midiInfo != null) {
             val ms = MidiManagerBootloaderSession(midiInfo)
-            try {
-                ms.open()
-                return ms
-            } catch (_: Exception) {
-                try { ms.close() } catch (_: Exception) {}
-            }
+            ms.open()
+            return ms
         }
-        // Engine 2: Direct USB-MIDI Bulk fallback
-        val us = UsbBootloaderSession(bootDev)
-        us.open()
-        return us
+        throw IllegalStateException("No se pudo abrir el bootloader GP-200 (ni por USB-OTG Bulk ni por MidiManager). Aceptá el permiso USB de Android y reintentá.")
     }
 
     private inner class UsbBootloaderSession(private val dev: UsbDevice) : BootloaderSession {
@@ -834,7 +851,7 @@ class Gp200FirmwareFlasher(
             while (off < usbBuf.size) {
                 val len = minOf(maxChunk, usbBuf.size - off)
                 val slice = if (off == 0 && len == usbBuf.size) usbBuf else usbBuf.copyOfRange(off, off + len)
-                val n = c.bulkTransfer(ep, slice, len, 2000)
+                val n = c.bulkTransfer(ep, slice, len, 3500)
                 if (n <= 0 || (n % 4) != 0) throw IllegalStateException("Error escribiendo paquete USB-MIDI ($n/$len B; ¿se movió el cable OTG?).")
                 off += n
             }
@@ -849,7 +866,8 @@ class Gp200FirmwareFlasher(
             while (true) {
                 val rem = deadline - SystemClock.elapsedRealtime()
                 if (rem <= 0) return null
-                val wait = minOf(rem, 60L).toInt().coerceAtLeast(10)
+                // Use up to 1500ms per URB so flash sector erases (50..400ms) never unlink an active IN URB
+                val wait = minOf(rem, 1500L).toInt().coerceAtLeast(10)
                 val n = c.bulkTransfer(ep, pkt, pkt.size, wait)
                 if (n <= 0) continue
                 var i = 0
