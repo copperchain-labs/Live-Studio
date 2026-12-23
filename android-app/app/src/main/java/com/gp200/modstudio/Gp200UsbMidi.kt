@@ -425,7 +425,11 @@ class Gp200UsbMidi(private val context: Context) {
             }
             val permIntent = Intent(ACTION_USB_PERM).setPackage(context.packageName)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                when {
+                    Build.VERSION.SDK_INT >= 34 -> PendingIntent.FLAG_IMMUTABLE
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> PendingIntent.FLAG_MUTABLE
+                    else -> 0
+                }
             val pi = PendingIntent.getBroadcast(context, dev.deviceId and 0x7FFF, permIntent, flags)
             mgr.requestPermission(dev, pi)
             val deadline = SystemClock.elapsedRealtime() + 20_000L

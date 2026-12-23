@@ -147,13 +147,20 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMidi = Gp200UsbMidi(this)
         gdriveSync = GDriveSync(this)
-        fwFlasher = Gp200FirmwareFlasher(this, usbMidi) { keep ->
-            runOnUiThread {
-                try {
-                    if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } catch (_: Exception) {}
+        fwFlasher = Gp200FirmwareFlasher(
+            this,
+            usbMidi,
+            onKeepScreenOn = { keep ->
+                runOnUiThread {
+                    try {
+                        if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } catch (_: Exception) {}
+                }
+            },
+            onStatePush = { snap ->
+                evalJs("window.__onFwFlashProg && window.__onFwFlashProg(${JSONObject.quote(snap.toString())});")
             }
-        }
+        )
         usbMidi.onConnectionLost = { reason ->
             scheduleUsbDetached(reason)
         }

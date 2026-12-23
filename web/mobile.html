@@ -4393,8 +4393,145 @@
     body.light-mode .mfw-src-card[data-mfwsrc="stock"].active { border-color: #dc2626; }
     body.light-mode .mfw-src-card[data-mfwsrc="local"] .mfw-src-tag { color: #7e22ce; background: rgba(126, 34, 206, 0.12); }
     body.light-mode .mfw-src-card[data-mfwsrc="local"].active { border-color: #7e22ce; }
-    .mfw-prog-track { height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--s3); overflow: hidden; }
-    .mfw-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #22c55e, #38bdf8); transition: width 180ms ease; }
+    .mfw-prog-track {
+      position: relative; height: 12px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); overflow: hidden;
+    }
+    body.light-mode .mfw-prog-track { background: rgba(15, 23, 42, 0.09); border-color: rgba(15, 23, 42, 0.14); }
+    .mfw-prog-fill {
+      position: relative; height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #d99044 0%, #22c55e 62%, #38bdf8 100%);
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.42);
+      transition: width 180ms ease;
+    }
+    .mfw-prog-fill.is-running::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.34) 50%, transparent 100%);
+      animation: mfwShimmer 1.35s linear infinite;
+    }
+    .mfw-prog-fill.is-error { background: linear-gradient(90deg, #ef4444, #f87171); box-shadow: 0 0 12px rgba(239, 68, 68, 0.45); }
+    @keyframes mfwShimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .mfw-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .mfw-step {
+      padding: 4px 5px; border-radius: 8px; text-align: center;
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.02em;
+      color: var(--grey); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--s2);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: all 180ms ease;
+    }
+    .mfw-step.active { color: #facc15; border-color: rgba(250, 204, 21, 0.5); background: rgba(250, 204, 21, 0.12); }
+    .mfw-step.done { color: #4ade80; border-color: rgba(74, 222, 128, 0.45); background: rgba(34, 197, 94, 0.14); }
+    .mfw-step.err { color: #f87171; border-color: rgba(248, 113, 113, 0.5); background: rgba(239, 68, 68, 0.14); }
+    body.light-mode .mfw-step.active { color: #a16207; }
+    body.light-mode .mfw-step.done { color: #15803d; }
+
+    /* =====================================================================
+       UNIFIED POLISHED MODALS, SHEETS, POPOVERS & DROPDOWNS (ANDROID)
+       ===================================================================== */
+    @keyframes mPopScaleIn { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes mSheetRiseIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    .overlay {
+      background: rgba(4, 6, 10, 0.76) !important;
+      backdrop-filter: blur(10px) saturate(1.12);
+      -webkit-backdrop-filter: blur(10px) saturate(1.12);
+    }
+    body.light-mode .overlay,
+    body.light-mode .select-sheet-backdrop {
+      background: rgba(28, 22, 16, 0.42) !important;
+    }
+    .sheet, .m-confirm-sheet {
+      border-radius: 22px !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      animation: mPopScaleIn 180ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+    }
+    body.light-mode .sheet,
+    body.light-mode .m-confirm-sheet,
+    body.light-mode .select-sheet {
+      border-color: rgba(120, 96, 62, 0.24) !important;
+      box-shadow: 0 22px 54px rgba(32, 24, 14, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    }
+    .select-sheet-backdrop {
+      background: rgba(4, 6, 10, 0.72) !important;
+      backdrop-filter: blur(10px) saturate(1.1);
+      -webkit-backdrop-filter: blur(10px) saturate(1.1);
+    }
+    .select-sheet {
+      border-radius: 24px 24px 18px 18px !important;
+      border: 1px solid rgba(227, 168, 87, 0.28) !important;
+      box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+      animation: mSheetRiseIn 190ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+    }
+    .select-sheet::before {
+      content: ""; display: block; width: 38px; height: 4px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22); margin: -2px auto 2px; flex-shrink: 0;
+    }
+    body.light-mode .select-sheet::before { background: rgba(120, 96, 62, 0.28); }
+    .select-opt {
+      border-radius: 13px !important;
+      transition: background 140ms ease, border-color 140ms ease, transform 90ms ease;
+    }
+    .select-opt:active { transform: scale(0.985); }
+    .drawer {
+      background: rgba(6, 8, 12, 0.94) !important;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    body.light-mode .drawer { background: rgba(247, 243, 236, 0.96) !important; }
+    .m-edit-pop {
+      background: rgba(18, 21, 28, 0.94) !important;
+      backdrop-filter: blur(16px) saturate(1.2);
+      -webkit-backdrop-filter: blur(16px) saturate(1.2);
+      border: 1px solid rgba(227, 168, 87, 0.30) !important;
+      border-radius: 15px !important;
+      padding: 6px !important;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      animation: mPopScaleIn 140ms ease both;
+    }
+    body.light-mode .m-edit-pop {
+      background: rgba(255, 252, 246, 0.96) !important;
+      border-color: rgba(154, 83, 19, 0.25) !important;
+      box-shadow: 0 16px 38px rgba(32, 24, 14, 0.18) !important;
+    }
+    .m-edit-item { border-radius: 10px !important; transition: background 120ms ease; }
+    .themed-select-btn {
+      border-radius: 13px !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015)), var(--bg) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    }
+    .themed-select-btn:focus, .themed-select-btn:active {
+      border-color: rgba(227, 168, 87, 0.65) !important;
+      box-shadow: 0 0 0 3px rgba(227, 168, 87, 0.18) !important;
+    }
+    body.light-mode .themed-select-btn {
+      border-color: rgba(120, 96, 62, 0.24) !important;
+      background: linear-gradient(180deg, #ffffff, #f8f4ec) !important;
+    }
+    select:not(.themed-select-backing) {
+      appearance: none; -webkit-appearance: none;
+      padding-right: 30px !important;
+      border-radius: 13px !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 13px 13px;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    select:not(.themed-select-backing):focus {
+      outline: none;
+      border-color: rgba(227, 168, 87, 0.72) !important;
+      box-shadow: 0 0 0 3px rgba(227, 168, 87, 0.18);
+    }
+    details.card {
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    details.card[open] {
+      border-color: rgba(227, 168, 87, 0.36) !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    details.card > summary::-webkit-details-marker { display: none; }
 
     /* =====================================================================
        IMMERSIVE VERTICAL GRAPHIC EQ FADERS (MOBILE & TABLET)
@@ -5859,17 +5996,23 @@
             </div>
             <button type="button" class="btn btn-sm" id="mBtnFwProbe" style="width:100%;height:34px;opacity:0.85;">Probar Bootloader (solo lectura)</button>
 
-            <!-- Live Flash Progress -->
-            <div id="mFwProgBox" class="hidden" style="display:flex;flex-direction:column;gap:7px;padding:11px;border-radius:14px;background:var(--bg);border:1px solid var(--s3);">
-              <div class="row" style="justify-content:space-between;font-size:12px;font-weight:800;">
-                <span id="mFwProgPhase">Preparando...</span>
-                <span id="mFwProgPct">0%</span>
+            <!-- Live Flash Progress (PC-grade stepper + live bar) -->
+            <div id="mFwProgBox" class="hidden" style="display:flex;flex-direction:column;gap:9px;padding:13px;border-radius:15px;background:var(--bg);border:1px solid rgba(227,168,87,0.34);box-shadow:0 8px 24px rgba(0,0,0,0.28);">
+              <div class="mfw-steps" id="mFwSteps">
+                <span class="mfw-step" data-step="1">1. Imagen</span>
+                <span class="mfw-step" data-step="2">2. Update</span>
+                <span class="mfw-step" data-step="3">3. Flash</span>
+                <span class="mfw-step" data-step="4">4. Reinicio</span>
+              </div>
+              <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;">
+                <span id="mFwProgPhase" style="font-size:12.5px;font-weight:800;">Preparando...</span>
+                <span id="mFwProgPct" style="font-family:ui-monospace,monospace;font-size:15px;font-weight:900;color:var(--accent-copper,#d99044);">0%</span>
               </div>
               <div class="mfw-prog-track"><div class="mfw-prog-fill" id="mFwProgFill"></div></div>
-              <div class="hint" id="mFwProgMsg" style="font-size:11.5px;line-height:1.4;">Iniciando...</div>
-              <div class="row" style="justify-content:space-between;align-items:center;font-size:11px;color:var(--grey);">
-                <span id="mFwProgStats">—</span>
-                <button type="button" class="btn btn-red btn-sm" id="mBtnFwCancel" style="height:30px;padding:0 10px;">Cancelar</button>
+              <div class="hint" id="mFwProgMsg" style="font-size:11.5px;line-height:1.42;">Iniciando...</div>
+              <div class="row" style="justify-content:space-between;align-items:center;font-size:11px;color:var(--grey);gap:8px;">
+                <span id="mFwProgStats" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+                <button type="button" class="btn btn-red btn-sm" id="mBtnFwCancel" style="height:32px;padding:0 11px;flex-shrink:0;">Cancelar</button>
               </div>
             </div>
 
@@ -13358,15 +13501,42 @@
 
       const progBox = $("mFwProgBox");
       const showProg = !!(st.running || st.completed || st.error);
-      if (progBox) progBox.classList.toggle("hidden", !showProg);
+      if (progBox) {
+        progBox.classList.toggle("hidden", !showProg);
+        progBox.style.borderColor = st.error
+          ? "rgba(239,68,68,0.55)"
+          : (st.completed ? "rgba(34,197,94,0.55)" : "rgba(227,168,87,0.38)");
+      }
       if (showProg) {
-        const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
-        if ($("mFwProgFill")) $("mFwProgFill").style.width = `${pct}%`;
-        if ($("mFwProgPct")) $("mFwProgPct").textContent = `${pct.toFixed(st.running ? 1 : 0)}%`;
+        const pct = Math.max(0, Math.min(100, Number(st.percent) || (st.running ? 2 : 0)));
+        const fill = $("mFwProgFill");
+        if (fill) {
+          fill.style.width = `${pct}%`;
+          fill.classList.toggle("is-running", !!st.running);
+          fill.classList.toggle("is-error", !!st.error);
+        }
+        if ($("mFwProgPct")) {
+          $("mFwProgPct").textContent = `${pct.toFixed(st.running && pct > 0 && pct < 100 ? 1 : 0)}%`;
+          $("mFwProgPct").style.color = st.error ? "#f87171" : (st.completed ? "#4ade80" : "var(--accent-copper,#d99044)");
+        }
+        const phaseStepMap = {
+          downloading: 1, preflight: 1,
+          entering_bootloader: 2, waiting_bootloader: 2, identity: 2,
+          section_setup: 3, flashing: 3, finalizing: 3,
+          rebooting: 4, waiting_reboot: 4, done: 5,
+        };
+        const curStep = phaseStepMap[st.phase] || (st.completed ? 5 : 1);
+        document.querySelectorAll("#mFwSteps .mfw-step").forEach((el) => {
+          const n = Number(el.dataset.step || 0);
+          el.classList.remove("active", "done", "err");
+          if (st.error && n === curStep) el.classList.add("err");
+          else if (n < curStep || st.completed) el.classList.add("done");
+          else if (n === curStep && st.running) el.classList.add("active");
+        });
         if ($("mFwProgPhase")) {
           const phMap = {
             downloading: "Descargando firmware",
-            preflight: "Validando imagen",
+            preflight: "Validando imagen FRMW",
             entering_bootloader: "Entrando a Modo Update",
             waiting_bootloader: "Esperando Modo Update",
             identity: "Verificando Bootloader",
@@ -13375,17 +13545,21 @@
             finalizing: "Confirmando escritura",
             rebooting: "Reiniciando GP-200",
             waiting_reboot: "Esperando Modo Normal",
-            done: "✓ ¡Completado!",
-            error: "✕ Error",
+            done: "✓ ¡Actualización completada!",
+            error: "✕ Error al actualizar",
           };
           $("mFwProgPhase").textContent = phMap[st.phase] || st.phase || "Actualizando";
         }
-        if ($("mFwProgMsg")) $("mFwProgMsg").textContent = st.error || st.message || "";
+        if ($("mFwProgMsg")) {
+          $("mFwProgMsg").textContent = st.error || st.message || "";
+          $("mFwProgMsg").style.color = st.error ? "#f87171" : "";
+        }
         if ($("mFwProgStats")) {
           const stats = [];
+          if (st.transport) stats.push(st.transport);
           if (st.totalBlocks > 0) stats.push(`${st.blocksSent || 0}/${st.totalBlocks} blq`);
           if (st.blocksPerSec > 0 && st.running) stats.push(`${st.blocksPerSec} blq/s`);
-          if (typeof st.etaSec === "number" && st.etaSec > 0 && st.running) stats.push(`ETA ~${st.etaSec}s`);
+          if (typeof st.etaSec === "number" && st.etaSec > 0 && st.running) stats.push(`~${st.etaSec}s`);
           $("mFwProgStats").textContent = stats.join(" · ") || (st.filename || "—");
         }
         if ($("mBtnFwCancel")) $("mBtnFwCancel").classList.toggle("hidden", !st.running);
@@ -13404,6 +13578,19 @@
       if ($("gsub-fw")?.classList.contains("active")) {
         void refreshMobileFwStatus();
       }
+    };
+
+    window.__onFwFlashProg = function (raw) {
+      try {
+        const st = typeof raw === "string" ? JSON.parse(raw) : (raw || {});
+        renderMobileFwState(st);
+        if (!st.running && _mFwPollTimer) {
+          clearInterval(_mFwPollTimer);
+          _mFwPollTimer = null;
+          if (st.completed) toast("¡Firmware GP-200 actualizado con éxito!");
+          else if (st.error) toast(st.error, true);
+        }
+      } catch (_) {}
     };
 
     window.__onIncomingFirmwareBin = function (payload) {
@@ -13546,6 +13733,13 @@
       haptic();
       const startBtn = $("mBtnFwStart");
       if (startBtn) startBtn.disabled = true;
+      renderMobileFwState({
+        running: true,
+        phase: _mFwSelectedSrc === "local" ? "preflight" : "downloading",
+        percent: 2,
+        message: _mFwSelectedSrc === "local" ? "Preparando imagen local..." : "Iniciando descarga de firmware...",
+      });
+      $("mFwProgBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
       try {
         const st = _mFwSelectedSrc === "local"
           ? await fwFlasherCall("start_local", {}, 20000)
@@ -13557,6 +13751,7 @@
         void refreshMobileFwStatus();
       } catch (e) {
         if (startBtn) startBtn.disabled = false;
+        renderMobileFwState({ running: false, phase: "error", percent: 0, error: e.message || "No se pudo iniciar la actualización" });
         toast(e.message || "No se pudo iniciar la actualización", true);
       }
     });

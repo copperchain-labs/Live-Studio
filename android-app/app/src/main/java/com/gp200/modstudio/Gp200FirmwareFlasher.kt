@@ -11,8 +11,16 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.media.midi.MidiDevice
+import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiInputPort
+import android.media.midi.MidiManager
+import android.media.midi.MidiOutputPort
+import android.media.midi.MidiReceiver
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Base64
@@ -28,8 +36,10 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipInputStream
 import kotlin.math.ceil
 
@@ -48,7 +58,8 @@ import kotlin.math.ceil
 class Gp200FirmwareFlasher(
     private val context: Context,
     private val usbMidi: Gp200UsbMidi,
-    private val onKeepScreenOn: (Boolean) -> Unit
+    private val onKeepScreenOn: (Boolean) -> Unit,
+    private val onStatePush: ((JSONObject) -> Unit)? = null
 ) {
     companion object {
         const val VALETON_VID = 0x84EF
@@ -126,9 +137,11 @@ class Gp200FirmwareFlasher(
     }
 
     private val usbManager: UsbManager? = context.getSystemService(Context.USB_SERVICE) as? UsbManager
+    private val midiManager: MidiManager? = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private val stateLock = Any()
     private val cancelRequested = AtomicBoolean(false)
     @Volatile private var active = false
+    @Volatile private var lastPushMs = 0L
     private var state = JSONObject()
     @Volatile private var stagedImage: FrmwImage? = null
 
@@ -154,6 +167,7 @@ class Gp200FirmwareFlasher(
                 put("blocksPerSec", 0.0)
                 put("etaSec", JSONObject.NULL)
                 put("chunkBytes", JSONObject.NULL)
+                put("transport", JSONObject.NULL)
                 put("bootloaderProduct", JSONObject.NULL)
                 put("bootloaderVersion", JSONObject.NULL)
                 put("error", JSONObject.NULL)
@@ -163,9 +177,23 @@ class Gp200FirmwareFlasher(
         }
     }
 
-    private fun updateState(block: JSONObject.() -> Unit) {
-        synchronized(stateLock) {
+    private fun updateState(forcePush: Boolean = false, block: JSONObject.() -> Unit) {
+        val snap: JSONObject? = synchronized(stateLock) {
             state.block()
+            val now = SystemClock.elapsedRealtime()
+            val ph = state.optString("phase", "")
+            val important = forcePush || ph in setOf("done", "error", "entering_bootloader", "waiting_bootloader", "identity", "section_setup", "finalizing", "rebooting", "waiting_reboot")
+            if (onStatePush != null && (important || now - lastPushMs >= 160L)) {
+                lastPushMs = now
+                JSONObject(state.toString())
+            } else null
+        }
+        if (snap != null) {
+            try {
+                snap.put("usb", detectUsbMode())
+                snap.put("battery", getBatteryInfo())
+                onStatePush?.invoke(snap)
+            } catch (_: Exception) {}
         }
     }
 
@@ -500,7 +528,13 @@ class Gp200FirmwareFlasher(
         }
         try {
             val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                when {
+                    // Android 14+ (API 34 / targetSdk 35) throws IllegalArgumentException on FLAG_MUTABLE + implicit Intent!
+                    // Using FLAG_IMMUTABLE avoids crash; loop below polls mgr.hasPermission(dev) immediately.
+                    Build.VERSION.SDK_INT >= 34 -> PendingIntent.FLAG_IMMUTABLE
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> PendingIntent.FLAG_MUTABLE
+                    else -> 0
+                }
             val pi = PendingIntent.getBroadcast(
                 appCtx, 9482,
                 Intent(ACTION_USB_BOOT_PERM).setPackage(appCtx.packageName),
@@ -511,7 +545,16 @@ class Gp200FirmwareFlasher(
             while (SystemClock.elapsedRealtime() < deadline) {
                 if (cancelRequested.get()) return false
                 if (mgr.hasPermission(dev)) return true
-                if (latch.await(200L, TimeUnit.MILLISECONDS)) break
+                if (latch.await(180L, TimeUnit.MILLISECONDS)) {
+                    if (mgr.hasPermission(dev)) return true
+                }
+            }
+        } catch (_: Exception) {
+            // Fallback: wait briefly in case Android's USB_DEVICE_ATTACHED dialog already granted permission
+            val deadline = SystemClock.elapsedRealtime() + 6_000L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (mgr.hasPermission(dev)) return true
+                Thread.sleep(150)
             }
         } finally {
             try { appCtx.unregisterReceiver(rx) } catch (_: Exception) {}
@@ -591,7 +634,158 @@ class Gp200FirmwareFlasher(
         return out
     }
 
-    private inner class UsbBootloaderSession(private val dev: UsbDevice) : AutoCloseable {
+    private interface BootloaderSession : AutoCloseable {
+        val transportName: String
+        fun open()
+        fun writeFrame(frame: ByteArray)
+        fun readFrame(timeoutMs: Long = ACTION_TIMEOUT_MS): ByteArray?
+    }
+
+    /**
+     * Engine 1 (Preferred on Android 10–16): Native Android MidiManager transport for 84EF:002B.
+     * Avoids Android 14+ USB PendingIntent restrictions and ALSA kernel driver contention.
+     */
+    @Suppress("DEPRECATION")
+    private inner class MidiManagerBootloaderSession(private val info: MidiDeviceInfo) : BootloaderSession {
+        override val transportName: String = "Android MidiManager"
+        private var device: MidiDevice? = null
+        private var inPort: MidiInputPort? = null
+        private var outPort: MidiOutputPort? = null
+        private val rxQueue = LinkedBlockingQueue<ByteArray>()
+        private val rxLock = Any()
+        private val rxBuf = ByteArrayOutputStream(512)
+        private var inSysex = false
+
+        override fun open() {
+            val mm = midiManager ?: throw IllegalStateException("Android MidiManager no disponible.")
+            val opened = AtomicReference<MidiDevice?>(null)
+            val latch = CountDownLatch(1)
+            mm.openDevice(info, { d ->
+                opened.set(d)
+                latch.countDown()
+            }, Handler(Looper.getMainLooper()))
+            if (!latch.await(4500L, TimeUnit.MILLISECONDS) || opened.get() == null) {
+                throw IllegalStateException("Timeout abriendo bootloader en MidiManager.")
+            }
+            val dev = opened.get()!!
+            val inPortNum = info.ports.firstOrNull { it.type == MidiDeviceInfo.PortInfo.TYPE_INPUT }?.portNumber ?: 0
+            val outPortNum = info.ports.firstOrNull { it.type == MidiDeviceInfo.PortInfo.TYPE_OUTPUT }?.portNumber ?: 0
+            val inp = dev.openInputPort(inPortNum)
+            val outp = dev.openOutputPort(outPortNum)
+            if (inp == null || outp == null) {
+                try { inp?.close() } catch (_: Exception) {}
+                try { outp?.close() } catch (_: Exception) {}
+                try { dev.close() } catch (_: Exception) {}
+                throw IllegalStateException("Puertos MIDI ocupados en el bootloader GP-200.")
+            }
+            outp.connect(object : MidiReceiver() {
+                override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+                    synchronized(rxLock) {
+                        var i = offset
+                        val end = minOf(msg.size, offset + count)
+                        while (i < end) {
+                            val bi = msg[i].toInt() and 0xFF
+                            if (bi >= 0xF8) { i++; continue }
+                            if (bi == 0xF0) {
+                                rxBuf.reset()
+                                rxBuf.write(bi)
+                                inSysex = true
+                            } else if (inSysex) {
+                                rxBuf.write(bi)
+                                if (bi == 0xF7) {
+                                    inSysex = false
+                                    rxQueue.offer(rxBuf.toByteArray())
+                                    rxBuf.reset()
+                                } else if (bi >= 0x80 || rxBuf.size() > 4096) {
+                                    inSysex = false
+                                    rxBuf.reset()
+                                }
+                            }
+                            i++
+                        }
+                    }
+                }
+            })
+            device = dev
+            inPort = inp
+            outPort = outp
+            // Short settle + drain stale frames
+            Thread.sleep(60)
+            rxQueue.clear()
+        }
+
+        override fun writeFrame(frame: ByteArray) {
+            val inp = inPort ?: throw IllegalStateException("Puerto MIDI bootloader cerrado.")
+            inp.send(frame, 0, frame.size)
+        }
+
+        override fun readFrame(timeoutMs: Long): ByteArray? =
+            rxQueue.poll(timeoutMs.coerceAtLeast(10L), TimeUnit.MILLISECONDS)
+
+        override fun close() {
+            try { outPort?.close() } catch (_: Exception) {}
+            try { inPort?.close() } catch (_: Exception) {}
+            try { device?.close() } catch (_: Exception) {}
+            outPort = null; inPort = null; device = null
+            rxQueue.clear()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun findBootloaderMidiDevice(waitMs: Long = 3500L): MidiDeviceInfo? {
+        val mm = midiManager ?: return null
+        val deadline = SystemClock.elapsedRealtime() + waitMs
+        while (true) {
+            val all = try { mm.devices?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
+            val usbMids = all.filter {
+                it.type == MidiDeviceInfo.TYPE_USB &&
+                    it.inputPortCount > 0 && it.outputPortCount > 0
+            }
+            // Prefer explicit Update/Bootloader name
+            val exact = usbMids.firstOrNull { d ->
+                val p = (d.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "") + " " +
+                    (d.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "")
+                p.contains("Update", true) || p.contains("Boot", true)
+            }
+            if (exact != null) return exact
+            // Otherwise if USB confirms 84EF:002B is attached (and not Normal 002A), match Valeton/GP-200 or sole USB MIDI
+            val hasBootUsb = usbManager?.deviceList?.values?.any { it.vendorId == VALETON_VID && it.productId == PID_BOOT } == true
+            val hasNormUsb = usbManager?.deviceList?.values?.any { it.vendorId == VALETON_VID && it.productId == PID_NORMAL } == true
+            if (hasBootUsb && !hasNormUsb) {
+                val valeton = usbMids.firstOrNull { d ->
+                    val s = (d.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "") + " " +
+                        (d.properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER) ?: "") + " " +
+                        (d.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "")
+                    s.contains("GP-200", true) || s.contains("Valeton", true) || s.contains("Hotone", true)
+                }
+                if (valeton != null) return valeton
+                if (usbMids.size == 1) return usbMids[0]
+            }
+            if (SystemClock.elapsedRealtime() >= deadline || cancelRequested.get()) return null
+            Thread.sleep(150)
+        }
+    }
+
+    private fun openBestBootloaderSession(bootDev: UsbDevice): BootloaderSession {
+        // Engine 1: Try Android MidiManager first (zero extra USB permission popup & zero ALSA contention)
+        val midiInfo = findBootloaderMidiDevice(waitMs = 3200L)
+        if (midiInfo != null) {
+            val ms = MidiManagerBootloaderSession(midiInfo)
+            try {
+                ms.open()
+                return ms
+            } catch (_: Exception) {
+                try { ms.close() } catch (_: Exception) {}
+            }
+        }
+        // Engine 2: Direct USB-MIDI Bulk fallback
+        val us = UsbBootloaderSession(bootDev)
+        us.open()
+        return us
+    }
+
+    private inner class UsbBootloaderSession(private val dev: UsbDevice) : BootloaderSession {
+        override val transportName: String = "USB-OTG Bulk"
         private var conn: UsbDeviceConnection? = null
         private var intf: UsbInterface? = null
         private var epOut: UsbEndpoint? = null
@@ -600,7 +794,7 @@ class Gp200FirmwareFlasher(
         private val rxBuf = ByteArrayOutputStream(512)
         private var inSysex = false
 
-        fun open() {
+        override fun open() {
             val mgr = usbManager ?: throw IllegalStateException("Android USB Host no disponible.")
             if (!requestUsbPermissionSync(dev)) {
                 throw IllegalStateException("Permiso USB denegado para la GP-200 en Modo Update (aceptá el cartel de Android).")
@@ -631,7 +825,7 @@ class Gp200FirmwareFlasher(
             inSysex = false
         }
 
-        fun writeFrame(frame: ByteArray) {
+        override fun writeFrame(frame: ByteArray) {
             val c = conn ?: throw IllegalStateException("Sesión USB bootloader cerrada.")
             val ep = epOut ?: throw IllegalStateException("Endpoint OUT no disponible.")
             val usbBuf = packSysexToUsbMidi(frame)
@@ -646,7 +840,7 @@ class Gp200FirmwareFlasher(
             }
         }
 
-        fun readFrame(timeoutMs: Long = ACTION_TIMEOUT_MS): ByteArray? {
+        override fun readFrame(timeoutMs: Long): ByteArray? {
             if (rxFrames.isNotEmpty()) return rxFrames.removeFirst()
             val c = conn ?: throw IllegalStateException("Sesión USB bootloader cerrada.")
             val ep = epIn ?: throw IllegalStateException("Endpoint IN no disponible.")
@@ -707,22 +901,23 @@ class Gp200FirmwareFlasher(
 
     private fun probeBootloaderInternal(bootDev: UsbDevice): JSONObject {
         try { usbMidi.disconnect() } catch (_: Exception) {}
-        UsbBootloaderSession(bootDev).use { sess ->
-            sess.open()
+        openBestBootloaderSession(bootDev).use { sess ->
             sess.writeFrame(PKT_IDENTITY_QUERY)
             val reply = sess.readFrame(5000L)
-                ?: throw IllegalStateException("El bootloader no respondió a la consulta de identidad (0x01).")
+                ?: throw IllegalStateException("El bootloader no respondió a la consulta de identidad (0x01) vía ${sess.transportName}.")
             if (reply.contentEquals(PKT_GLOBAL_ERROR)) {
                 throw IllegalStateException("El bootloader devolvió error global (F0 7E 48 06 F7).")
             }
             val ident = decodeIdentity(reply)
-            updateState {
+            updateState(forcePush = true) {
+                put("transport", sess.transportName)
                 put("bootloaderProduct", ident.product)
                 put("bootloaderVersion", ident.version)
                 put("chunkBytes", ident.chunkBytes)
             }
             return JSONObject().apply {
                 put("ok", true)
+                put("transport", sess.transportName)
                 put("usb", detectUsbMode())
                 put("identity", JSONObject().apply {
                     put("product", ident.product)
@@ -789,7 +984,11 @@ class Gp200FirmwareFlasher(
     private fun encodeUrlSpaces(u: String): String =
         u.replace(" ", "%20").replace("\t", "%09")
 
-    private fun httpGetBytes(urlStr: String, timeoutMs: Int = 45_000): ByteArray {
+    private fun httpGetBytes(
+        urlStr: String,
+        timeoutMs: Int = 45_000,
+        onDlProgress: ((Long, Long) -> Unit)? = null
+    ): ByteArray {
         var cur = encodeUrlSpaces(urlStr)
         for (hop in 0 until 6) {
             val conn = (URL(cur).openConnection() as HttpURLConnection).apply {
@@ -806,7 +1005,20 @@ class Gp200FirmwareFlasher(
                     continue
                 }
                 if (code !in 200..299) throw IllegalStateException("Error HTTP $code descargando firmware.")
-                return conn.inputStream.use { it.readBytes() }
+                val totalLen = conn.contentLengthLong.coerceAtLeast(0L)
+                return conn.inputStream.use { inp ->
+                    val bos = ByteArrayOutputStream(if (totalLen in 1L..25_000_000L) totalLen.toInt() else 32768)
+                    val buf = ByteArray(32768)
+                    var got = 0L
+                    var n: Int
+                    while (inp.read(buf).also { n = it } > 0) {
+                        if (cancelRequested.get()) throw IllegalStateException("Descarga cancelada por el usuario.")
+                        bos.write(buf, 0, n)
+                        got += n
+                        onDlProgress?.invoke(got, totalLen)
+                    }
+                    bos.toByteArray()
+                }
             } finally {
                 conn.disconnect()
             }
@@ -881,11 +1093,18 @@ class Gp200FirmwareFlasher(
         val cacheDir = File(context.cacheDir, "fw_cache").apply { mkdirs() }
         val cachedHtml = File(cacheDir, htmlName)
         val htmlText = if (cachedHtml.isFile && cachedHtml.length() > 1_000_000L) {
-            onMsg("Usando $htmlName guardado en caché local...")
+            updateState { put("phase", "downloading"); put("percent", 12.0); put("message", "Usando $htmlName guardado en caché local...") }
             cachedHtml.readText(Charsets.UTF_8)
         } else {
             onMsg("Descargando $htmlName desde GitHub (~8.8 MB)...")
-            val bytes = httpGetBytes(bestUrl!!, 90_000)
+            val bytes = httpGetBytes(bestUrl!!, 90_000) { got, total ->
+                val denom = if (total > 0L) total else 9_000_000L
+                val frac = (got.toDouble() / denom.toDouble()).coerceIn(0.0, 1.0)
+                val pct = kotlin.math.round((2.0 + frac * 11.0) * 10.0) / 10.0
+                val mbGot = "%.1f".format(got / 1_048_576.0)
+                val mbTot = if (total > 0L) " / %.1f MB".format(total / 1_048_576.0) else " MB"
+                updateState { put("phase", "downloading"); put("percent", pct); put("message", "Descargando $htmlName · $mbGot$mbTot") }
+            }
             cachedHtml.writeBytes(bytes)
             String(bytes, Charsets.UTF_8)
         }
@@ -894,18 +1113,20 @@ class Gp200FirmwareFlasher(
         var namRecords: List<Pair<Int, ByteArray>> = emptyList()
         if (preserveNams) {
             if (!usbMidi.isConnected && detectUsbMode().optBoolean("normalReady")) {
-                onMsg("Conectando a la GP-200 para leer tus NAMs actuales...")
+                updateState { put("phase", "downloading"); put("percent", 14.0); put("message", "Conectando a la GP-200 para respaldar tus NAMs actuales...") }
                 try { usbMidi.connect(-1) } catch (_: Exception) {}
             }
             if (usbMidi.isConnected) {
-                onMsg("Leyendo tus NAMs actuales de la GP-200 para conservarlos...")
+                updateState { put("phase", "downloading"); put("percent", 14.5); put("message", "Leyendo tus NAMs actuales de la GP-200 para conservarlos...") }
                 namRecords = usbMidi.readAllNamRecordsForFlash { slot, total ->
-                    onMsg("Respaldando NAM ${slot + 1}/$total de la GP-200...")
+                    val frac = (slot + 1).toDouble() / total.coerceAtLeast(1).toDouble()
+                    val pct = kotlin.math.round((14.5 + frac * 4.0) * 10.0) / 10.0
+                    updateState { put("phase", "downloading"); put("percent", pct); put("message", "Respaldando NAM ${slot + 1}/$total de la GP-200...") }
                 }
             }
         }
 
-        onMsg("Extrayendo imagen FRMW de $htmlName...")
+        updateState { put("phase", "preflight"); put("percent", 19.0); put("message", "Extrayendo imagen FRMW de $htmlName...") }
         val fwMatch = Regex("<script[^>]*id=[\"']firmware-data[\"'][^>]*>([\\s\\S]*?)</script>", RegexOption.IGNORE_CASE)
             .find(htmlText) ?: throw IllegalStateException("$htmlName no contiene 'firmware-data'.")
         val raw = Base64.decode(fwMatch.groupValues[1].trim(), Base64.DEFAULT)
@@ -984,7 +1205,14 @@ class Gp200FirmwareFlasher(
         }
 
         onMsg("Descargando ${bestTitle ?: "Stock oficial"} desde valeton.net...")
-        val zipBytes = httpGetBytes(bestLink, 90_000)
+        val zipBytes = httpGetBytes(bestLink, 90_000) { got, total ->
+            val denom = if (total > 0L) total else 7_000_000L
+            val frac = (got.toDouble() / denom.toDouble()).coerceIn(0.0, 1.0)
+            val pct = kotlin.math.round((2.0 + frac * 15.0) * 10.0) / 10.0
+            val mbGot = "%.1f".format(got / 1_048_576.0)
+            val mbTot = if (total > 0L) " / %.1f MB".format(total / 1_048_576.0) else " MB"
+            updateState { put("phase", "downloading"); put("percent", pct); put("message", "Descargando Stock Valeton · $mbGot$mbTot") }
+        }
         var binBytes: ByteArray? = null
         var binName = cachedBin.name
         if (zipBytes.size >= 4 && zipBytes[0] == 'F'.code.toByte() && zipBytes[1] == 'R'.code.toByte()) {
@@ -1033,6 +1261,7 @@ class Gp200FirmwareFlasher(
             state.apply {
                 put("running", true)
                 put("phase", "preflight")
+                put("percent", 2.0)
                 put("filename", img.filename)
                 put("imageSha256", img.sha256)
                 put("message", "Preparando ${img.filename}...")
@@ -1059,6 +1288,7 @@ class Gp200FirmwareFlasher(
             state.apply {
                 put("running", true)
                 put("phase", "downloading")
+                put("percent", 2.0)
                 put("message", if (t == "mod") "Buscando última versión de Goaltoday Mod..." else "Buscando Stock oficial Valeton...")
             }
         }
@@ -1215,8 +1445,9 @@ class Gp200FirmwareFlasher(
     private fun runFlashCoreWithGuards(image: FrmwImage) {
         var bootDev = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
         if (bootDev == null) {
-            updateState {
+            updateState(forcePush = true) {
                 put("phase", "entering_bootloader")
+                put("percent", 20.0)
                 put("message", "Reiniciando GP-200 en Modo Update automáticamente...")
             }
             triggerBootloaderFromNormal()
@@ -1234,12 +1465,15 @@ class Gp200FirmwareFlasher(
             }
         }
 
-        UsbBootloaderSession(bootDev).use { io ->
-            io.open()
-
+        updateState(forcePush = true) {
+            put("phase", "identity")
+            put("percent", 22.0)
+            put("message", "Conectando con el bootloader GP-200 (84EF:002B)...")
+        }
+        openBestBootloaderSession(bootDev).use { io ->
             fun expectReply(desc: String, timeoutMs: Long = ACTION_TIMEOUT_MS): ByteArray {
                 val reply = io.readFrame(timeoutMs)
-                    ?: throw IllegalStateException("Timeout esperando respuesta en $desc.")
+                    ?: throw IllegalStateException("Timeout esperando respuesta en $desc (${io.transportName}).")
                 if (!isSafeFrame(reply)) {
                     throw IllegalStateException("Frame SysEx malformado en $desc (${reply.size}B).")
                 }
@@ -1250,9 +1484,11 @@ class Gp200FirmwareFlasher(
             }
 
             // Phase 0: Identity
-            updateState {
+            updateState(forcePush = true) {
                 put("phase", "identity")
-                put("message", "Consultando identidad del bootloader (0x01)...")
+                put("percent", 24.0)
+                put("transport", io.transportName)
+                put("message", "Verificando bootloader (${io.transportName})...")
             }
             io.writeFrame(PKT_IDENTITY_QUERY)
             val ident = decodeIdentity(expectReply("Identidad (0x01)"))
@@ -1262,13 +1498,14 @@ class Gp200FirmwareFlasher(
             val chunk = ident.chunkBytes
             val secCounts = WIRE_SECTIONS.map { (_, slot, _) -> ceil(image.sections[slot].length.toDouble() / chunk).toInt() }
             val totalBlocks = secCounts.sum()
-            updateState {
+            updateState(forcePush = true) {
+                put("transport", io.transportName)
                 put("bootloaderProduct", ident.product)
                 put("bootloaderVersion", ident.version)
                 put("chunkBytes", chunk)
                 put("totalBlocks", totalBlocks)
                 put("blocksSent", 0)
-                put("percent", 0.0)
+                put("percent", 25.0)
             }
 
             // Phases 1..4: Sequential 4-section transfer
@@ -1279,7 +1516,7 @@ class Gp200FirmwareFlasher(
                 val (selector, rawSlot, secLabel) = triple
                 val sec = image.sections[rawSlot]
                 val blockCount = secCounts[secIdx]
-                updateState {
+                updateState(forcePush = true) {
                     put("phase", "section_setup")
                     put("sectionIndex", secIdx + 1)
                     put("sectionLabel", secLabel)
@@ -1308,7 +1545,7 @@ class Gp200FirmwareFlasher(
                 }
 
                 // Step D: Data blocks with strict per-block 0x7F ACK verification
-                updateState { put("phase", "flashing"); put("message", "Escribiendo $secLabel...") }
+                updateState(forcePush = true) { put("phase", "flashing"); put("message", "Grabando $secLabel...") }
                 for (cursor in 0 until blockCount) {
                     if ((cursor and 31) == 0) checkCancel()
                     val off = sec.fileOff + cursor * chunk
@@ -1323,17 +1560,18 @@ class Gp200FirmwareFlasher(
                         )
                     }
                     sentBlocks++
-                    if (sentBlocks == totalBlocks || (sentBlocks and 31) == 0) {
+                    if (sentBlocks == totalBlocks || (sentBlocks and 15) == 0) {
                         val elapsedSec = maxOf(0.001, (SystemClock.elapsedRealtime() - tStart) / 1000.0)
                         val rate = sentBlocks / elapsedSec
                         val eta = if (rate > 0.0) ((totalBlocks - sentBlocks) / rate).toInt() else 0
-                        val pct = kotlin.math.round((sentBlocks * 1000.0) / totalBlocks) / 10.0
+                        val flashPct = (sentBlocks.toDouble() / totalBlocks.coerceAtLeast(1))
+                        val pct = kotlin.math.round((25.0 + flashPct * 71.0) * 10.0) / 10.0
                         updateState {
                             put("blocksSent", sentBlocks)
                             put("percent", pct)
                             put("blocksPerSec", kotlin.math.round(rate * 10.0) / 10.0)
                             put("etaSec", eta)
-                            put("message", "$secLabel · bloque $sentBlocks/$totalBlocks ($pct%)")
+                            put("message", "$secLabel · bloque $sentBlocks/$totalBlocks")
                         }
                     }
                 }
@@ -1347,12 +1585,12 @@ class Gp200FirmwareFlasher(
             }
 
             // Phase 5: Terminal Query (0x07)
-            updateState {
+            updateState(forcePush = true) {
                 put("phase", "finalizing")
                 put("blocksSent", sentBlocks)
-                put("percent", 100.0)
+                put("percent", 97.0)
                 put("etaSec", 0)
-                put("message", "Consultando estado final del bootloader (0x07)...")
+                put("message", "Confirmando integridad en la GP-200...")
             }
             io.writeFrame(PKT_TERMINAL_QUERY)
             val termDeadline = SystemClock.elapsedRealtime() + ACTION_TIMEOUT_MS
@@ -1372,16 +1610,18 @@ class Gp200FirmwareFlasher(
             if (!got07) throw IllegalStateException("No llegó confirmación final 0x07 del bootloader.")
 
             // Phase 6: Finish & Reboot (0x09)
-            updateState {
+            updateState(forcePush = true) {
                 put("phase", "rebooting")
-                put("message", "Enviando orden de reinicio a la GP-200 (0x09)...")
+                put("percent", 98.5)
+                put("message", "Reiniciando GP-200...")
             }
             io.writeFrame(PKT_FINISH_REBOOT)
         }
 
         // Wait for Normal Mode (84EF:002A) return
-        updateState {
+        updateState(forcePush = true) {
             put("phase", "waiting_reboot")
+            put("percent", 99.0)
             put("message", "¡Escritura 100% completa! Esperando que la GP-200 reinicie en Modo Normal...")
         }
         var reconnected = false
@@ -1399,9 +1639,10 @@ class Gp200FirmwareFlasher(
         } else {
             "¡Actualización enviada al 100%! Si no reinició sola en unos segundos, apagala y prendela normalmente."
         }
-        updateState {
+        updateState(forcePush = true) {
             put("running", false)
             put("phase", "done")
+            put("percent", 100.0)
             put("completed", true)
             put("reconnectedNormal", reconnected)
             put("error", JSONObject.NULL)

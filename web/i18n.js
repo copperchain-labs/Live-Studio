@@ -2432,6 +2432,13 @@
     "Bóveda por Slots": ["Slot Vault", "Cofre por Slots"],
     "Respaldos Locales (.zip)": ["Local Backups (.zip)", "Backups Locais (.zip)"],
     "Conectado a Google Drive": ["Connected to Google Drive", "Conectado ao Google Drive"],
+    "1. Imagen": ["1. Image", "1. Imagem"],
+    "2. Update": ["2. Update", "2. Update"],
+    "3. Flash": ["3. Flash", "3. Flash"],
+    "4. Reinicio": ["4. Reboot", "4. Reinício"],
+    "Validando imagen FRMW": ["Validating FRMW image", "Validando imagem FRMW"],
+    "✓ ¡Actualización completada!": ["✓ Update completed!", "✓ Atualização concluída!"],
+    "✕ Error al actualizar": ["✕ Update failed", "✕ Erro ao atualizar"],
     "⚡ Restaurar": ["⚡ Restore", "⚡ Restaurar"],
     "Eliminar de Drive": ["Delete from Drive", "Excluir do Drive"],
     "¿Eliminar este backup de tu Google Drive?": [
