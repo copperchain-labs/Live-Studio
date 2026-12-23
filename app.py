@@ -698,6 +698,92 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(GDRIVE.status())
             if path == "/api/gdrive/refresh":
                 return self._send_json(GDRIVE.refresh_remote())
+            if path == "/api/gdrive/login":
+                login_html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google Drive · Live Studio GP-200</title>
+<style>
+  body{{background:#0a0b0e;color:#f3f4f6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:18px;box-sizing:border-box;}}
+  .card{{background:#14161c;border:1px solid #2b2f3a;border-radius:20px;padding:28px 26px;max-width:440px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55);}}
+  h2{{margin:0 0 8px;font-size:20px;}}
+  p{{color:#a1a7b5;font-size:14px;line-height:1.5;margin:0 0 18px;}}
+  button{{background:#d99044;color:#0b0c10;border:none;border-radius:12px;padding:12px 22px;font-size:14px;font-weight:800;cursor:pointer;width:100%;}}
+  button:disabled{{opacity:.55;cursor:wait;}}
+  .ok{{color:#34d399;font-weight:700;}}
+  .err{{color:#f87171;font-size:13px;margin-top:12px;word-break:break-word;}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+</head><body><div class="card">
+  <h2>Conectar Google Drive</h2>
+  <p id="msg">Iniciá sesión con tu cuenta de Google para sincronizar tu Rig Completo de GP-200 en tu carpeta privada <strong>Live Studio GP-200</strong>.</p>
+  <button id="btnGo" type="button">Continuar con Google</button>
+  <div id="err" class="err"></div>
+</div>
+<script>
+if (location.hostname === "127.0.0.1") {{
+  location.replace("http://localhost:" + (location.port || "{PORT}") + "/api/gdrive/login");
+}}
+const cfg = {{
+  apiKey: "AIzaSyClxUvVyktkhBuCeDxZ2fWxZW80Yv9jSZ8",
+  authDomain: "live-stage-e29de.firebaseapp.com",
+  projectId: "live-stage-e29de",
+  storageBucket: "live-stage-e29de.firebasestorage.app",
+  messagingSenderId: "715680114318",
+  appId: "1:715680114318:web:99ea9e943a7322f2c34bdf"
+}};
+firebase.initializeApp(cfg);
+const auth = firebase.auth();
+const msgEl = document.getElementById("msg");
+const errEl = document.getElementById("err");
+const btn = document.getElementById("btnGo");
+
+async function finishSession(res) {{
+  const token = res && res.credential && res.credential.accessToken;
+  if (!token) throw new Error("Google no devolvió permiso de Google Drive (drive.file).");
+  const u = res.user || {{}};
+  const r = await fetch("/api/gdrive/session", {{
+    method: "POST",
+    headers: {{ "Content-Type": "application/json" }},
+    body: JSON.stringify({{ accessToken: token, email: u.email || "", name: u.displayName || "", picture: u.photoURL || "", expiresIn: 3500 }})
+  }});
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || "Error guardando sesión local.");
+  msgEl.innerHTML = '<span class="ok">✓ Conectado como ' + (u.email || "Google Drive") + '</span><br>Ya podés cerrar esta pestaña y volver a Live Studio.';
+  btn.style.display = "none";
+  try {{ if (window.opener) window.opener.postMessage({{ type: "gdrive-callback", ok: true, msg: "✓ Conectado a Google Drive (" + (u.email || "") + ")" }}, "*"); }} catch(_) {{}}
+  setTimeout(() => {{ try {{ window.close(); }} catch(_) {{}} }}, 1400);
+}}
+
+auth.getRedirectResult().then((res) => {{
+  if (res && res.credential && res.credential.accessToken) {{
+    btn.disabled = true;
+    msgEl.textContent = "Guardando conexión con Live Studio...";
+    return finishSession(res);
+  }}
+}}).catch((e) => {{ errEl.textContent = e.message || String(e); }});
+
+btn.addEventListener("click", async () => {{
+  errEl.textContent = "";
+  btn.disabled = true;
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.addScope("https://www.googleapis.com/auth/drive.file");
+  provider.setCustomParameters({{ prompt: "select_account" }});
+  try {{
+    const res = await auth.signInWithPopup(provider);
+    await finishSession(res);
+  }} catch (e) {{
+    const code = String(e && e.code || "");
+    if (code.includes("popup")) {{
+      msgEl.textContent = "Redirigiendo a Google...";
+      auth.signInWithRedirect(provider);
+      return;
+    }}
+    errEl.textContent = e.message || String(e);
+    btn.disabled = false;
+  }}
+}});
+</script></body></html>"""
+                return self._send_bytes(login_html.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/gdrive/callback":
                 ok, msg = GDRIVE.handle_callback(qs)
                 safe_msg = html_mod.escape(str(msg))
@@ -1202,6 +1288,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(GDRIVE.save_config(str(body.get("clientId") or ""), str(body.get("clientSecret") or "")))
             if path == "/api/gdrive/auth":
                 return self._send_json(GDRIVE.start_auth(port=PORT))
+            if path == "/api/gdrive/open-login":
+                import webbrowser
+                url = f"http://localhost:{PORT}/api/gdrive/login"
+                try:
+                    webbrowser.open(url, new=2)
+                except Exception:
+                    pass
+                return self._send_json({"ok": True, "loginUrl": url})
             if path == "/api/gdrive/session":
                 return self._send_json(GDRIVE.set_session_token(
                     access_token=str(body.get("accessToken") or ""),

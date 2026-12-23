@@ -10306,6 +10306,24 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       toast("✓ Configuración de Google Drive guardada", "ok");
     } catch (err) { toast(err.message, "error"); }
   });
+  let _pcGdrivePollTimer = null;
+  function _startGdriveLoginPoll() {
+    clearInterval(_pcGdrivePollTimer);
+    let tries = 0;
+    _pcGdrivePollTimer = setInterval(async () => {
+      tries++;
+      if (tries > 90) { clearInterval(_pcGdrivePollTimer); return; }
+      try {
+        const st = await api("/api/gdrive/status", { timeout: 4000 });
+        if (st?.connected) {
+          clearInterval(_pcGdrivePollTimer);
+          renderPcGdriveStatus(st);
+          toast(`✓ Conectado a Google Drive${st.email ? ` (${st.email})` : ""}`, "ok");
+          void loadPcGdriveStatus(true);
+        }
+      } catch (_) {}
+    }, 1500);
+  }
   $("btnPcGdriveConnect")?.addEventListener("click", async () => {
     const b = $("btnPcGdriveConnect");
     if (b) b.disabled = true;
@@ -10313,11 +10331,13 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       if (_pcGdriveSt?.hasCustomClient) {
         const r = await api("/api/gdrive/auth", { method: "POST", body: {} });
         if (r?.authUrl) window.open(r.authUrl, "gp200_gdrive_oauth", "width=540,height=680");
+        _startGdriveLoginPoll();
       } else {
-        const st = await _signInGdriveViaFirebase();
-        renderPcGdriveStatus(st);
-        toast(`✓ Conectado a Google Drive${st.email ? ` (${st.email})` : ""}`, "ok");
-        void loadPcGdriveStatus(true);
+        // Open on http://localhost:<port>/api/gdrive/login in the real system browser
+        // (localhost is Firebase-authorized & avoids WebKitGTK/WebView2 popup/useragent blocks)
+        await api("/api/gdrive/open-login", { method: "POST", body: {} });
+        toast("Se abrió Google en tu navegador · Completá el inicio de sesión ahí", "ok");
+        _startGdriveLoginPoll();
       }
     } catch (err) {
       toast(err.message || "Error conectando Google Drive", "error");
