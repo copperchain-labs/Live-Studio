@@ -556,7 +556,7 @@ def detect_usb_mode() -> dict:
             "productName": found_normal["productName"],
             "message": (
                 f"GP-200 detectada en modo Normal ({found_normal['vidPid']}). "
-                "Para actualizar firmware, apagalá y volvela a encender manteniendo los 2 footswitches centrales superiores + la perilla PARA."
+                "Al tocar Actualizar, Live Studio la pasará automáticamente a Modo Update."
             ),
         }
     return {

@@ -7666,6 +7666,7 @@
       detail = "",
       confirmLabel = "Eliminar",
       cancelLabel = "Cancelar",
+      tone = "danger",
     } = {}) {
       const modal = $("mConfirmModal");
       if (!modal) return Promise.resolve(window.confirm(`${title}\n\n${detail ? detail + "\n" : ""}${message}`));
@@ -7682,6 +7683,8 @@
       const okBtn = $("mConfirmOk");
       const cancelBtn = $("mConfirmCancel");
       okBtn.textContent = confirmLabel;
+      okBtn.classList.toggle("btn-red", tone !== "primary");
+      okBtn.classList.toggle("btn-primary", tone === "primary");
       cancelBtn.textContent = cancelLabel;
       modal.classList.remove("hidden");
       return new Promise((resolve) => {
@@ -7704,6 +7707,9 @@
         cancelBtn.addEventListener("click", onCancel);
         modal.addEventListener("click", onBg);
       });
+    }
+    function mConfirm(title, message, confirmLabel = "Aceptar", tone = "primary") {
+      return showMobileConfirm({ title, message, confirmLabel, cancelLabel: "Cancelar", tone });
     }
 
     window.__onAndroidBack = function () {
@@ -13451,7 +13457,7 @@
       if (!hasAndroidFwFlasher()) {
         return Promise.reject(new Error("El flasheador USB-OTG solo está disponible dentro de la app Android Live Studio."));
       }
-      const reqId = ++M._reqSeq;
+      const reqId = M._reqSeq++;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           M._pendingReqs.delete(reqId);
@@ -13731,11 +13737,13 @@
       const desc = _mFwSelectedSrc === "mod"
         ? "Goaltoday Custom Mod (última versión desde GitHub)"
         : (_mFwSelectedSrc === "stock" ? "Firmware Oficial Valeton Stock V1.8.2" : "la imagen .bin local verificada");
-      const ok = await mConfirm(
-        "Actualizar Firmware GP-200",
-        `Vas a instalar ${desc} en tu Valeton GP-200 por USB-C OTG.\n\nLive Studio pasará tu pedalera a Modo Update automáticamente, grabará el firmware y la reiniciará. No desconectes el cable hasta llegar al 100%. ¿Continuar?`,
-        "Sí, actualizar ahora"
-      );
+      const ok = await showMobileConfirm({
+        title: "Actualizar Firmware GP-200",
+        message: `Vas a instalar ${desc} en tu Valeton GP-200 por USB-C OTG.\n\nLive Studio pasará tu pedalera a Modo Update automáticamente, grabará el firmware y la reiniciará. No desconectes el cable hasta llegar al 100%.`,
+        confirmLabel: "Sí, actualizar ahora",
+        cancelLabel: "Cancelar",
+        tone: "primary",
+      });
       if (!ok) return;
       haptic();
       const startBtn = $("mBtnFwStart");
