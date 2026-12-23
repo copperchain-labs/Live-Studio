@@ -13294,7 +13294,7 @@
       let _syncInFlight = false;
       let _lastUsbPollAt = 0;
       const syncFromPcOnce = async () => {
-        if (_syncInFlight || document.hidden || M.dragging || _gigTunerOn) return;
+        if (_syncInFlight || document.hidden || M.dragging || _gigTunerOn || _mFwRunning) return;
         if (typeof _gigOpRunning !== "undefined" && (_gigOpRunning || _gigPendingOp || Date.now() < _gigMutLockUntil)) return;
         if (isPcConnected()) {
           _syncInFlight = true;
@@ -13448,6 +13448,7 @@
     let _mFwSelectedSrc = "mod";
     let _mFwPollTimer = null;
     let _mFwStagedOk = false;
+    var _mFwRunning = false;
 
     function hasAndroidFwFlasher() {
       return !!(HAS_ANDROID && window.GP200Android && typeof window.GP200Android.fwFlasherRequest === "function");
@@ -13486,6 +13487,7 @@
 
     function renderMobileFwState(st) {
       if (!st) return;
+      _mFwRunning = !!st.running;
       const usb = st.usb || {};
       const bat = st.battery || {};
       const usbPill = $("mFwUsbPill");

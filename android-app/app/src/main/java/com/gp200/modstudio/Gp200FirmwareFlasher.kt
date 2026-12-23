@@ -20,6 +20,7 @@ import android.media.midi.MidiReceiver
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
@@ -648,6 +649,7 @@ class Gp200FirmwareFlasher(
     @Suppress("DEPRECATION")
     private inner class MidiManagerBootloaderSession(private val info: MidiDeviceInfo) : BootloaderSession {
         override val transportName: String = "Android MidiManager"
+        private var openThread: HandlerThread? = null
         private var device: MidiDevice? = null
         private var inPort: MidiInputPort? = null
         private var outPort: MidiOutputPort? = null
@@ -655,16 +657,21 @@ class Gp200FirmwareFlasher(
         private val rxLock = Any()
         private val rxBuf = ByteArrayOutputStream(512)
         private var inSysex = false
+        private var txCount = 0
 
         override fun open() {
             val mm = midiManager ?: throw IllegalStateException("Android MidiManager no disponible.")
+            val ht = HandlerThread("GP200-MidiBoot").apply { start() }
+            openThread = ht
             val opened = AtomicReference<MidiDevice?>(null)
             val latch = CountDownLatch(1)
             mm.openDevice(info, { d ->
                 opened.set(d)
                 latch.countDown()
-            }, Handler(Looper.getMainLooper()))
-            if (!latch.await(4500L, TimeUnit.MILLISECONDS) || opened.get() == null) {
+            }, Handler(ht.looper))
+            if (!latch.await(5000L, TimeUnit.MILLISECONDS) || opened.get() == null) {
+                try { ht.quitSafely() } catch (_: Exception) {}
+                openThread = null
                 throw IllegalStateException("Timeout abriendo bootloader en MidiManager.")
             }
             val dev = opened.get()!!
@@ -676,6 +683,8 @@ class Gp200FirmwareFlasher(
                 try { inp?.close() } catch (_: Exception) {}
                 try { outp?.close() } catch (_: Exception) {}
                 try { dev.close() } catch (_: Exception) {}
+                try { ht.quitSafely() } catch (_: Exception) {}
+                openThread = null
                 throw IllegalStateException("Puertos MIDI ocupados en el bootloader GP-200.")
             }
             outp.connect(object : MidiReceiver() {
@@ -709,27 +718,21 @@ class Gp200FirmwareFlasher(
             device = dev
             inPort = inp
             outPort = outp
-            // Short settle + drain stale frames
-            Thread.sleep(60)
+            txCount = 0
+            Thread.sleep(100)
             rxQueue.clear()
         }
 
         override fun writeFrame(frame: ByteArray) {
             val inp = inPort ?: throw IllegalStateException("Puerto MIDI bootloader cerrado.")
-            // Chunk long SysEx frames into 48-byte slices (= 64B USB-MIDI packet) so Android's
-            // MidiService / UsbMidiDevice pipe never drops bytes over 36,000+ consecutive blocks.
-            if (frame.size <= 48) {
-                inp.send(frame, 0, frame.size)
-                return
-            }
-            var off = 0
-            while (off < frame.size) {
-                val len = minOf(48, frame.size - off)
-                inp.send(frame, off, len)
-                off += len
-                if (off < frame.size) {
-                    try { Thread.sleep(1) } catch (_: Exception) {}
-                }
+            // Always send complete SysEx frames atomically so Android's MidiFramer keeps 0xF0..0xF7 intact.
+            // Add gentle micro-pacing on long data streams so MidiService's USB pipe never overflows.
+            inp.send(frame, 0, frame.size)
+            txCount++
+            if (frame.size > 64) {
+                try {
+                    if ((txCount and 15) == 0) Thread.sleep(2) else Thread.sleep(0, 500_000)
+                } catch (_: Exception) {}
             }
         }
 
@@ -740,7 +743,8 @@ class Gp200FirmwareFlasher(
             try { outPort?.close() } catch (_: Exception) {}
             try { inPort?.close() } catch (_: Exception) {}
             try { device?.close() } catch (_: Exception) {}
-            outPort = null; inPort = null; device = null
+            try { openThread?.quitSafely() } catch (_: Exception) {}
+            outPort = null; inPort = null; device = null; openThread = null
             rxQueue.clear()
         }
     }
@@ -780,25 +784,50 @@ class Gp200FirmwareFlasher(
         }
     }
 
-    private fun openBestBootloaderSession(bootDev: UsbDevice): BootloaderSession {
-        // Engine 1 (Preferred for bulk firmware writes): Direct USB-OTG Bulk on 84EF:002B.
-        // Hardware-synchronous USB packet ACK on every 64B transfer — never drops bytes across 36,000+ blocks
-        // (avoids Android MidiService internal pipe overflow around ~256KB).
-        val us = UsbBootloaderSession(bootDev)
-        try {
-            us.open()
-            return us
-        } catch (_: Exception) {
-            try { us.close() } catch (_: Exception) {}
+    private fun openVerifiedBootloaderSession(bootDev: UsbDevice): Pair<BootloaderSession, BootIdentity> {
+        var lastErr: Exception? = null
+        // Retry up to 4 times so Android MidiManager / GP-200 bootloader USB enumeration finishes cleanly
+        for (attempt in 1..4) {
+            if (cancelRequested.get()) throw IllegalStateException("Cancelado antes de iniciar la transferencia.")
+            // Engine 1 (Preferred on Android 8–16): Native Android MidiManager (zero extra USB permission popup)
+            val midiInfo = findBootloaderMidiDevice(waitMs = if (attempt == 1) 4000L else 2200L)
+            if (midiInfo != null) {
+                val ms = MidiManagerBootloaderSession(midiInfo)
+                try {
+                    ms.open()
+                    ms.writeFrame(PKT_IDENTITY_QUERY)
+                    val reply = ms.readFrame(4500L)
+                    if (reply != null && !reply.contentEquals(PKT_GLOBAL_ERROR) && isSafeFrame(reply)) {
+                        val ident = decodeIdentity(reply)
+                        return ms to ident
+                    }
+                    lastErr = IllegalStateException("El bootloader no respondió a 0x01 por MidiManager (intento $attempt/4).")
+                } catch (e: Exception) {
+                    lastErr = e
+                }
+                try { ms.close() } catch (_: Exception) {}
+            }
+            // Engine 2 (Fallback): Direct USB-OTG Bulk if permission is already granted or on final attempt
+            val hasPerm = usbManager?.hasPermission(bootDev) == true
+            if (hasPerm || attempt >= 3) {
+                val us = UsbBootloaderSession(bootDev)
+                try {
+                    us.open()
+                    us.writeFrame(PKT_IDENTITY_QUERY)
+                    val reply = us.readFrame(4500L)
+                    if (reply != null && !reply.contentEquals(PKT_GLOBAL_ERROR) && isSafeFrame(reply)) {
+                        val ident = decodeIdentity(reply)
+                        return us to ident
+                    }
+                    lastErr = IllegalStateException("El bootloader no respondió a 0x01 por USB-OTG Bulk (intento $attempt/4).")
+                } catch (e: Exception) {
+                    lastErr = e
+                }
+                try { us.close() } catch (_: Exception) {}
+            }
+            if (attempt < 4) Thread.sleep(650)
         }
-        // Engine 2 (Automatic fallback): Android MidiManager with safe 48B SysEx chunking
-        val midiInfo = findBootloaderMidiDevice(waitMs = 3200L)
-        if (midiInfo != null) {
-            val ms = MidiManagerBootloaderSession(midiInfo)
-            ms.open()
-            return ms
-        }
-        throw IllegalStateException("No se pudo abrir el bootloader GP-200 (ni por USB-OTG Bulk ni por MidiManager). Aceptá el permiso USB de Android y reintentá.")
+        throw lastErr ?: IllegalStateException("No se pudo establecer comunicación con el bootloader GP-200 (84EF:002B).")
     }
 
     private inner class UsbBootloaderSession(private val dev: UsbDevice) : BootloaderSession {
@@ -919,23 +948,17 @@ class Gp200FirmwareFlasher(
 
     private fun probeBootloaderInternal(bootDev: UsbDevice): JSONObject {
         try { usbMidi.disconnect() } catch (_: Exception) {}
-        openBestBootloaderSession(bootDev).use { sess ->
-            sess.writeFrame(PKT_IDENTITY_QUERY)
-            val reply = sess.readFrame(5000L)
-                ?: throw IllegalStateException("El bootloader no respondió a la consulta de identidad (0x01) vía ${sess.transportName}.")
-            if (reply.contentEquals(PKT_GLOBAL_ERROR)) {
-                throw IllegalStateException("El bootloader devolvió error global (F0 7E 48 06 F7).")
-            }
-            val ident = decodeIdentity(reply)
+        val (sess, ident) = openVerifiedBootloaderSession(bootDev)
+        sess.use {
             updateState(forcePush = true) {
-                put("transport", sess.transportName)
+                put("transport", it.transportName)
                 put("bootloaderProduct", ident.product)
                 put("bootloaderVersion", ident.version)
                 put("chunkBytes", ident.chunkBytes)
             }
             return JSONObject().apply {
                 put("ok", true)
-                put("transport", sess.transportName)
+                put("transport", it.transportName)
                 put("usb", detectUsbMode())
                 put("identity", JSONObject().apply {
                     put("product", ident.product)
@@ -1465,7 +1488,7 @@ class Gp200FirmwareFlasher(
             if (cancelRequested.get()) throw IllegalStateException("Cancelado antes de entrar a Modo Update.")
             val hit = usbManager?.deviceList?.values?.firstOrNull { it.vendorId == VALETON_VID && it.productId == PID_BOOT }
             if (hit != null) {
-                Thread.sleep(350)
+                Thread.sleep(900)
                 return hit
             }
             Thread.sleep(160)
@@ -1518,7 +1541,8 @@ class Gp200FirmwareFlasher(
             put("percent", 22.0)
             put("message", "Conectando con el bootloader GP-200 (84EF:002B)...")
         }
-        openBestBootloaderSession(bootDev).use { io ->
+        val (verifiedSession, ident) = openVerifiedBootloaderSession(bootDev)
+        verifiedSession.use { io ->
             fun expectReply(desc: String, timeoutMs: Long = ACTION_TIMEOUT_MS): ByteArray {
                 val reply = io.readFrame(timeoutMs)
                     ?: throw IllegalStateException("Timeout esperando respuesta en $desc (${io.transportName}).")
@@ -1531,15 +1555,7 @@ class Gp200FirmwareFlasher(
                 return reply
             }
 
-            // Phase 0: Identity
-            updateState(forcePush = true) {
-                put("phase", "identity")
-                put("percent", 24.0)
-                put("transport", io.transportName)
-                put("message", "Verificando bootloader (${io.transportName})...")
-            }
-            io.writeFrame(PKT_IDENTITY_QUERY)
-            val ident = decodeIdentity(expectReply("Identidad (0x01)"))
+            // Phase 0: Identity already verified by openVerifiedBootloaderSession
             if (!ident.productRaw.contentEquals(image.productRaw)) {
                 throw IllegalStateException("Modelo incompatible: bootloader='${ident.product}', archivo='${image.model}'.")
             }
@@ -1547,6 +1563,7 @@ class Gp200FirmwareFlasher(
             val secCounts = WIRE_SECTIONS.map { (_, slot, _) -> ceil(image.sections[slot].length.toDouble() / chunk).toInt() }
             val totalBlocks = secCounts.sum()
             updateState(forcePush = true) {
+                put("phase", "identity")
                 put("transport", io.transportName)
                 put("bootloaderProduct", ident.product)
                 put("bootloaderVersion", ident.version)
@@ -1554,6 +1571,7 @@ class Gp200FirmwareFlasher(
                 put("totalBlocks", totalBlocks)
                 put("blocksSent", 0)
                 put("percent", 25.0)
+                put("message", "Bootloader listo (${io.transportName} · ${ident.version})...")
             }
 
             // Phases 1..4: Sequential 4-section transfer

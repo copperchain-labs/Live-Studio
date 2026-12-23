@@ -1994,6 +1994,16 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun usbRequest(reqId: Int, path: String, bodyJson: String) {
+            if (::fwFlasher.isInitialized && fwFlasher.isActive()) {
+                val res = if (path == "/api/poll") {
+                    JSONObject().put("changed", false).put("flashing", true)
+                } else {
+                    JSONObject().put("error", "Actualización de firmware en curso.")
+                }
+                val code = if (path == "/api/poll") 200 else 503
+                evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, $code, ${JSONObject.quote(res.toString())});")
+                return
+            }
             val preSeq = if (path == "/api/preset/select") usbMidi.markPresetSelectQueued() else -1
             val exec = if (path == "/api/midi/cc" || path == "/api/poll" || path == "/api/usb/meta" || path.startsWith("/api/backups/restore")) ioPool else usbApiExec
             exec.execute {
