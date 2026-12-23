@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Base64
 import org.json.JSONArray
@@ -37,6 +38,7 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -139,10 +141,13 @@ class Gp200FirmwareFlasher(
 
     private val usbManager: UsbManager? = context.getSystemService(Context.USB_SERVICE) as? UsbManager
     private val midiManager: MidiManager? = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
+    private val uiPushExec = Executors.newSingleThreadExecutor()
     private val stateLock = Any()
     private val cancelRequested = AtomicBoolean(false)
     @Volatile private var active = false
     @Volatile private var lastPushMs = 0L
+    @Volatile private var cachedUsbJson: JSONObject? = null
+    @Volatile private var cachedBatJson: JSONObject? = null
     private var state = JSONObject()
     @Volatile private var stagedImage: FrmwImage? = null
 
@@ -179,22 +184,38 @@ class Gp200FirmwareFlasher(
     }
 
     private fun updateState(forcePush: Boolean = false, block: JSONObject.() -> Unit) {
-        val snap: JSONObject? = synchronized(stateLock) {
+        val (snap, isFlashingTick) = synchronized(stateLock) {
             state.block()
             val now = SystemClock.elapsedRealtime()
             val ph = state.optString("phase", "")
             val important = forcePush || ph in setOf("done", "error", "entering_bootloader", "waiting_bootloader", "identity", "section_setup", "finalizing", "rebooting", "waiting_reboot")
-            if (onStatePush != null && (important || now - lastPushMs >= 160L)) {
+            val minGap = if (ph == "flashing") 320L else 180L
+            if (onStatePush != null && (important || now - lastPushMs >= minGap)) {
                 lastPushMs = now
-                JSONObject(state.toString())
-            } else null
+                JSONObject(state.toString()) to (ph == "flashing" && !forcePush)
+            } else {
+                null to false
+            }
         }
         if (snap != null) {
-            try {
-                snap.put("usb", detectUsbMode())
-                snap.put("battery", getBatteryInfo())
-                onStatePush?.invoke(snap)
-            } catch (_: Exception) {}
+            // Dispatch WebView state push off the flasher hot-path thread and skip Binder IPC during block writes
+            uiPushExec.execute {
+                try {
+                    val usbObj = if (isFlashingTick && cachedUsbJson != null) {
+                        cachedUsbJson!!
+                    } else {
+                        detectUsbMode().also { cachedUsbJson = it }
+                    }
+                    val batObj = if (isFlashingTick && cachedBatJson != null) {
+                        cachedBatJson!!
+                    } else {
+                        getBatteryInfo().also { cachedBatJson = it }
+                    }
+                    snap.put("usb", usbObj)
+                    snap.put("battery", batObj)
+                    onStatePush?.invoke(snap)
+                } catch (_: Exception) {}
+            }
         }
     }
 
@@ -453,8 +474,14 @@ class Gp200FirmwareFlasher(
         return out
     }
 
-    private fun buildBlockPacket(cursor: Int, chunkBytes: Int, secRaw: ByteArray, offset: Int, availLen: Int): ByteArray {
-        val out = ByteArray(5 + chunkBytes * 2 + 3)
+    private fun fillBlockPacketInto(
+        out: ByteArray,
+        cursor: Int,
+        chunkBytes: Int,
+        secRaw: ByteArray,
+        offset: Int,
+        availLen: Int
+    ) {
         out[0] = 0xF0.toByte()
         out[1] = 0x7E
         out[2] = 0x48
@@ -462,18 +489,24 @@ class Gp200FirmwareFlasher(
         out[4] = (cursor and 0x7F).toByte()
         var ck = 0
         var dst = 5
-        for (i in 0 until chunkBytes) {
-            val v = if (i < availLen) (secRaw[offset + i].toInt() and 0xFF) else 0xFF
+        val limit = minOf(chunkBytes, availLen)
+        for (i in 0 until limit) {
+            val v = secRaw[offset + i].toInt() and 0xFF
             val hi = v ushr 4
             val lo = v and 0x0F
             out[dst++] = hi.toByte()
             out[dst++] = lo.toByte()
-            ck = (ck + hi + lo) and 0xFF
+            ck += hi + lo
         }
+        for (i in limit until chunkBytes) {
+            out[dst++] = 0x0F
+            out[dst++] = 0x0F
+            ck += 30
+        }
+        ck = ck and 0xFF
         out[dst++] = (ck ushr 4).toByte()
         out[dst++] = (ck and 0x0F).toByte()
         out[dst] = 0xF7.toByte()
-        return out
     }
 
     private fun isSafeFrame(raw: ByteArray): Boolean {
@@ -661,7 +694,7 @@ class Gp200FirmwareFlasher(
 
         override fun open() {
             val mm = midiManager ?: throw IllegalStateException("Android MidiManager no disponible.")
-            val ht = HandlerThread("GP200-MidiBoot").apply { start() }
+            val ht = HandlerThread("GP200-MidiBoot", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
             openThread = ht
             val opened = AtomicReference<MidiDevice?>(null)
             val latch = CountDownLatch(1)
@@ -725,14 +758,12 @@ class Gp200FirmwareFlasher(
 
         override fun writeFrame(frame: ByteArray) {
             val inp = inPort ?: throw IllegalStateException("Puerto MIDI bootloader cerrado.")
-            // Always send complete SysEx frames atomically so Android's MidiFramer keeps 0xF0..0xF7 intact.
-            // Add gentle micro-pacing on long data streams so MidiService's USB pipe never overflows.
+            // Send complete SysEx frames atomically; stop-and-wait ACK already paces USB naturally.
+            // Only yield 1ms every 128 blocks (~0.28s total across 36,049 blocks) so Android MidiService breathes.
             inp.send(frame, 0, frame.size)
             txCount++
-            if (frame.size > 64) {
-                try {
-                    if ((txCount and 15) == 0) Thread.sleep(2) else Thread.sleep(0, 500_000)
-                } catch (_: Exception) {}
+            if (frame.size > 64 && (txCount and 127) == 0) {
+                try { Thread.sleep(1) } catch (_: Exception) {}
             }
         }
 
@@ -1133,21 +1164,42 @@ class Gp200FirmwareFlasher(
         val htmlName = bestName ?: throw IllegalStateException("No se encontró ninguna versión de Goaltoday Mod en GitHub.")
         val cacheDir = File(context.cacheDir, "fw_cache").apply { mkdirs() }
         val cachedHtml = File(cacheDir, htmlName)
-        val htmlText = if (cachedHtml.isFile && cachedHtml.length() > 1_000_000L) {
-            updateState { put("phase", "downloading"); put("percent", 12.0); put("message", "Usando $htmlName guardado en caché local...") }
-            cachedHtml.readText(Charsets.UTF_8)
+        val cachedBaseBin = File(cacheDir, "$htmlName.base.bin")
+        val cachedNamCfg = File(cacheDir, "$htmlName.namcfg.json")
+
+        var raw: ByteArray
+        var namCfgJson: String? = null
+        if (cachedBaseBin.isFile && cachedBaseBin.length() > 1_000_000L && cachedNamCfg.isFile) {
+            updateState { put("phase", "downloading"); put("percent", 13.0); put("message", "Usando $htmlName pre-procesado en caché local...") }
+            raw = cachedBaseBin.readBytes()
+            namCfgJson = try { cachedNamCfg.readText(Charsets.UTF_8) } catch (_: Exception) { null }
         } else {
-            onMsg("Descargando $htmlName desde GitHub (~8.8 MB)...")
-            val bytes = httpGetBytes(bestUrl!!, 90_000) { got, total ->
-                val denom = if (total > 0L) total else 9_000_000L
-                val frac = (got.toDouble() / denom.toDouble()).coerceIn(0.0, 1.0)
-                val pct = kotlin.math.round((2.0 + frac * 11.0) * 10.0) / 10.0
-                val mbGot = "%.1f".format(got / 1_048_576.0)
-                val mbTot = if (total > 0L) " / %.1f MB".format(total / 1_048_576.0) else " MB"
-                updateState { put("phase", "downloading"); put("percent", pct); put("message", "Descargando $htmlName · $mbGot$mbTot") }
+            val htmlText = if (cachedHtml.isFile && cachedHtml.length() > 1_000_000L) {
+                updateState { put("phase", "downloading"); put("percent", 12.0); put("message", "Usando $htmlName guardado en caché local...") }
+                cachedHtml.readText(Charsets.UTF_8)
+            } else {
+                onMsg("Descargando $htmlName desde GitHub (~8.8 MB)...")
+                val bytes = httpGetBytes(bestUrl!!, 90_000) { got, total ->
+                    val denom = if (total > 0L) total else 9_000_000L
+                    val frac = (got.toDouble() / denom.toDouble()).coerceIn(0.0, 1.0)
+                    val pct = kotlin.math.round((2.0 + frac * 11.0) * 10.0) / 10.0
+                    val mbGot = "%.1f".format(got / 1_048_576.0)
+                    val mbTot = if (total > 0L) " / %.1f MB".format(total / 1_048_576.0) else " MB"
+                    updateState { put("phase", "downloading"); put("percent", pct); put("message", "Descargando $htmlName · $mbGot$mbTot") }
+                }
+                cachedHtml.writeBytes(bytes)
+                String(bytes, Charsets.UTF_8)
             }
-            cachedHtml.writeBytes(bytes)
-            String(bytes, Charsets.UTF_8)
+            updateState { put("phase", "preflight"); put("percent", 13.5); put("message", "Extrayendo imagen FRMW de $htmlName...") }
+            val fwMatch = Regex("<script[^>]*id=[\"']firmware-data[\"'][^>]*>([\\s\\S]*?)</script>", RegexOption.IGNORE_CASE)
+                .find(htmlText) ?: throw IllegalStateException("$htmlName no contiene 'firmware-data'.")
+            raw = Base64.decode(fwMatch.groupValues[1].trim(), Base64.DEFAULT)
+            val cIdx = htmlText.indexOf("const C={")
+            namCfgJson = if (cIdx >= 0) extractBalancedJsonObject(htmlText, cIdx + "const C=".length) else null
+            try {
+                cachedBaseBin.writeBytes(raw)
+                if (namCfgJson != null) cachedNamCfg.writeText(namCfgJson, Charsets.UTF_8)
+            } catch (_: Exception) {}
         }
 
         // Preserve user's 32 NAM slots if in Normal Mode (auto-connecting editor if needed!)
@@ -1167,15 +1219,11 @@ class Gp200FirmwareFlasher(
             }
         }
 
-        updateState { put("phase", "preflight"); put("percent", 19.0); put("message", "Extrayendo imagen FRMW de $htmlName...") }
-        val fwMatch = Regex("<script[^>]*id=[\"']firmware-data[\"'][^>]*>([\\s\\S]*?)</script>", RegexOption.IGNORE_CASE)
-            .find(htmlText) ?: throw IllegalStateException("$htmlName no contiene 'firmware-data'.")
-        val raw = Base64.decode(fwMatch.groupValues[1].trim(), Base64.DEFAULT)
+        updateState { put("phase", "preflight"); put("percent", 19.0); put("message", "Preparando imagen FRMW de $htmlName...") }
 
         var preserved = 0
         if (namRecords.isNotEmpty()) {
-            val cIdx = htmlText.indexOf("const C={")
-            val jsonObjStr = if (cIdx >= 0) extractBalancedJsonObject(htmlText, cIdx + "const C=".length) else null
+            val jsonObjStr = namCfgJson
             if (jsonObjStr == null) {
                 throw IllegalStateException("No se pudo leer el mapa de banco NAM en $htmlName; se abortó para proteger tus ${namRecords.size} capturas NAM.")
             }
@@ -1610,14 +1658,25 @@ class Gp200FirmwareFlasher(
                     throw IllegalStateException("Descriptor rechazado en sección ${secIdx + 1}.")
                 }
 
-                // Step D: Data blocks with strict per-block 0x7F ACK verification
+                // Step D: Data blocks with 1-block CPU lookahead pipelining & zero-GC reusable buffers
                 updateState(forcePush = true) { put("phase", "flashing"); put("message", "Grabando $secLabel...") }
+                try { Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY) } catch (_: Exception) {}
+                val pktLen = 5 + chunk * 2 + 3
+                var curPkt = ByteArray(pktLen)
+                var nextPkt = ByteArray(pktLen)
+                val secEnd = sec.fileOff + sec.length
+                if (blockCount > 0) {
+                    fillBlockPacketInto(curPkt, 0, chunk, image.raw, sec.fileOff, minOf(chunk, sec.length))
+                }
                 for (cursor in 0 until blockCount) {
-                    if ((cursor and 31) == 0) checkCancel()
-                    val off = sec.fileOff + cursor * chunk
-                    val avail = minOf(chunk, sec.fileOff + sec.length - off)
-                    val pkt = buildBlockPacket(cursor, chunk, image.raw, off, avail)
-                    io.writeFrame(pkt)
+                    if ((cursor and 63) == 0) checkCancel()
+                    io.writeFrame(curPkt)
+                    // Build block (cursor + 1) WHILE GP-200 writes Flash & returns ACK for block (cursor)
+                    val nxt = cursor + 1
+                    if (nxt < blockCount) {
+                        val nOff = sec.fileOff + nxt * chunk
+                        fillBlockPacketInto(nextPkt, nxt, chunk, image.raw, nOff, minOf(chunk, secEnd - nOff))
+                    }
                     val blkReply = expectReply("Bloque ${cursor + 1}/$blockCount (sección ${secIdx + 1})")
                     if (!blkReply.contentEquals(PKT_ACK) && (blkReply.size < 6 || (blkReply[4].toInt() and 0xFF) != 0x7F)) {
                         val stB = if (blkReply.size >= 5) (blkReply[4].toInt() and 0xFF) else -1
@@ -1625,8 +1684,9 @@ class Gp200FirmwareFlasher(
                             "Bloque ${cursor + 1}/$blockCount rechazado (status=0x%02X). Transferencia detenida.".format(stB)
                         )
                     }
+                    val tmp = curPkt; curPkt = nextPkt; nextPkt = tmp
                     sentBlocks++
-                    if (sentBlocks == totalBlocks || (sentBlocks and 15) == 0) {
+                    if (sentBlocks == totalBlocks || (sentBlocks and 63) == 0) {
                         val elapsedSec = maxOf(0.001, (SystemClock.elapsedRealtime() - tStart) / 1000.0)
                         val rate = sentBlocks / elapsedSec
                         val eta = if (rate > 0.0) ((totalBlocks - sentBlocks) / rate).toInt() else 0
