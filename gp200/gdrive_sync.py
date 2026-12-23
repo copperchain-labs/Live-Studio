@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import secrets
 import threading
 import time
@@ -43,6 +44,11 @@ MAX_CLOUD_BACKUPS = 5
 
 def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _extract_fw_tag_from_name(name: str) -> str:
+    m = re.search(r"(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)", str(name or "").upper())
+    return m.group(1) if m else ""
 
 
 def _http_json(
@@ -402,13 +408,20 @@ class GoogleDriveSync:
                     meta = json.loads(desc)
                 except Exception:
                     meta = {}
+            counts_obj = meta.get("counts") or {}
+            fw_tag = str(meta.get("firmwareTag") or "").strip().upper() or _extract_fw_tag_from_name(nm)
+            fw_mode = str(meta.get("firmwareMode") or "").strip()
+            if not fw_tag and (counts_obj.get("scenes") or counts_obj.get("nams")):
+                fw_tag = "GT"
             out.append({
                 "id": f.get("id"),
                 "name": nm,
                 "size": int(f.get("size") or 0),
                 "modifiedTime": f.get("modifiedTime"),
                 "sourceDevice": meta.get("sourceDevice") or "",
-                "counts": meta.get("counts") or {},
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
+                "counts": counts_obj,
             })
         return out
 
@@ -528,9 +541,11 @@ class GoogleDriveSync:
         report(20, "Empaquetando Rig Completo (presets, escenas, NAMs, IRs, Globales)...")
         _, zip_bytes = device.export_rig_vault_zip()
         vs = device.get_vault_status()
+        fw_tag, fw_mode = device.current_firmware_tag() if hasattr(device, "current_firmware_tag") else ("STK", "")
+        fw_tag = str(fw_tag or "STK").strip().upper()
         now_utc = datetime.datetime.now(datetime.timezone.utc)
         ts = now_utc.strftime("%Y%m%d_%H%M%S")
-        snap_name = f"{RIG_PREFIX}{ts}.zip"
+        snap_name = f"{RIG_PREFIX}{fw_tag}_{ts}.zip"
         counts = {
             "presets": vs.get("presetCount", 0),
             "scenes": vs.get("scenesCount", 0),
@@ -543,6 +558,8 @@ class GoogleDriveSync:
             "format": "live-studio-rig-v1",
             "updatedAt": now_utc.isoformat(),
             "sourceDevice": f"{platform.system()} ({platform.node() or 'PC'})",
+            "firmwareTag": fw_tag,
+            "firmwareMode": fw_mode,
             "counts": counts,
         }, ensure_ascii=False)
 
@@ -581,6 +598,8 @@ class GoogleDriveSync:
             "name": snap_name,
             "size": len(zip_bytes),
             "modifiedTime": uploaded.get("modifiedTime") or now_iso,
+            "firmwareTag": fw_tag,
+            "firmwareMode": fw_mode,
             "counts": counts,
             "sourceDevice": f"{platform.system()} ({platform.node() or 'PC'})",
         }

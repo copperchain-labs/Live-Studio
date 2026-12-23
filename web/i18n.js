@@ -2426,6 +2426,7 @@
     "Almacenamiento de Google Drive": ["Google Drive storage", "Armazenamento do Google Drive"],
     "HISTORIAL EN LA NUBE": ["CLOUD HISTORY", "HISTÓRICO NA NUVEM"],
     "Más reciente": ["Latest", "Mais recente"],
+    "Mod Personalizado": ["Custom Mod", "Mod Personalizado"],
     "⚡ Restaurar": ["⚡ Restore", "⚡ Restaurar"],
     "Eliminar de Drive": ["Delete from Drive", "Excluir do Drive"],
     "¿Eliminar este backup de tu Google Drive?": [

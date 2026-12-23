@@ -82,6 +82,11 @@ class GDriveSync(private val ctx: Context) {
         return df.format(Date())
     }
 
+    private fun extractFwTagFromName(name: String): String {
+        val m = Regex("(?:^|[_\\-.])(GPF|GPS|GT|STK|MOD)(?:[_\\-.]|$)").find(name.uppercase(Locale.US))
+        return m?.groupValues?.getOrNull(1).orEmpty()
+    }
+
     private fun customClientId(): String = prefs.getString("clientId", "")?.trim().orEmpty()
     private fun customClientSecret(): String = prefs.getString("clientSecret", "")?.trim().orEmpty()
 
@@ -430,13 +435,22 @@ class GDriveSync(private val ctx: Context) {
             val meta = if (desc.startsWith("{")) {
                 try { JSONObject(desc) } catch (_: Exception) { JSONObject() }
             } else JSONObject()
+            val countsObj = meta.optJSONObject("counts") ?: JSONObject()
+            var fwTag = meta.optString("firmwareTag", "").trim().uppercase(Locale.US)
+            if (fwTag.isEmpty()) fwTag = extractFwTagFromName(nm)
+            if (fwTag.isEmpty() && (countsObj.optInt("scenes", 0) > 0 || countsObj.optInt("nams", 0) > 0)) {
+                fwTag = "GT"
+            }
+            val fwMode = meta.optString("firmwareMode", "").trim()
             out.put(JSONObject().apply {
                 put("id", f.optString("id"))
                 put("name", nm)
                 put("size", f.optLong("size", 0L))
                 put("modifiedTime", f.optString("modifiedTime"))
                 put("sourceDevice", meta.optString("sourceDevice", ""))
-                put("counts", meta.optJSONObject("counts") ?: JSONObject())
+                put("firmwareTag", fwTag)
+                put("firmwareMode", fwMode)
+                put("counts", countsObj)
             })
         }
         return out
@@ -523,17 +537,29 @@ class GDriveSync(private val ctx: Context) {
         return JSONObject().put("ok", true).put("remote", remote).put("backups", backups).put("quota", quota).put("status", status())
     }
 
-    fun pushRig(zipBytes: ByteArray, counts: JSONObject, onProgress: ((Int, String) -> Unit)? = null): JSONObject {
+    fun pushRig(
+        zipBytes: ByteArray,
+        counts: JSONObject,
+        firmwareTag: String = "",
+        firmwareMode: String = "",
+        onProgress: ((Int, String) -> Unit)? = null
+    ): JSONObject {
         onProgress?.invoke(10, "Conectando con Google Drive...")
         val token = validAccessToken()
         val folderId = ensureFolder(token)
         val now = nowIso()
-        val snapName = "$RIG_PREFIX${nowFileStamp()}.zip"
+        val cleanTag = firmwareTag.trim().uppercase(Locale.US).takeIf {
+            it in setOf("GT", "GPF", "GPS", "STK", "MOD")
+        } ?: if (counts.optInt("scenes", 0) > 0 || counts.optInt("nams", 0) > 0) "GT" else "STK"
+        val cleanMode = firmwareMode.trim()
+        val snapName = "${RIG_PREFIX}${cleanTag}_${nowFileStamp()}.zip"
         val devName = "Android (${Build.MODEL ?: "Phone"})"
         val descJson = JSONObject().apply {
             put("format", "live-studio-rig-v1")
             put("updatedAt", now)
             put("sourceDevice", devName)
+            put("firmwareTag", cleanTag)
+            put("firmwareMode", cleanMode)
             put("counts", counts)
         }.toString()
 
@@ -559,14 +585,14 @@ class GDriveSync(private val ctx: Context) {
         var lsBytes = 0L
         for (i in 0 until kept.length()) lsBytes += kept.getJSONObject(i).optLong("size", 0L)
         val quota = fetchStorageQuota(token, lsBytes)
-        val latest = if (kept.length() > 0) kept.getJSONObject(0) else JSONObject().put("id", upId).put("name", snapName).put("size", zipBytes.size).put("modifiedTime", now)
+        val latest = if (kept.length() > 0) kept.getJSONObject(0) else JSONObject().put("id", upId).put("name", snapName).put("size", zipBytes.size).put("modifiedTime", now).put("firmwareTag", cleanTag).put("firmwareMode", cleanMode)
         val remote = JSONObject().apply {
             put("exists", true)
             put("fileId", latest.optString("id"))
             put("name", latest.optString("name"))
             put("size", latest.optLong("size", zipBytes.size.toLong()))
             put("modifiedTime", latest.optString("modifiedTime", now))
-            put("meta", JSONObject().put("counts", counts).put("sourceDevice", devName))
+            put("meta", JSONObject().put("counts", counts).put("sourceDevice", devName).put("firmwareTag", cleanTag).put("firmwareMode", cleanMode))
         }
         prefs.edit()
             .putString("lastPushAt", now)

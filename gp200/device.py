@@ -823,6 +823,76 @@ class Gp200Device:
             return "V1.8.x"
         return ""
 
+    @staticmethod
+    def firmware_tag_from_info(
+        mode: str = "",
+        profile: str = "",
+        caps: list[str] | None = None,
+        filename: str = "",
+        has_scenes: bool = False,
+        has_nams: bool = False,
+    ) -> str:
+        """Normalize firmware/mod origin to a short badge code: GT, GPF, GPS, STK, or MOD."""
+        fn = str(filename or "")
+        if fn:
+            m = re.search(r"(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)", fn.upper())
+            if m:
+                return m.group(1)
+        p = str(profile or "").strip().lower()
+        md = str(mode or "").strip().lower()
+        if p in ("gpforge", "forge", "gpf") or "forge" in md or "gpf1" in md or "neural" in md:
+            return "GPF"
+        if p in ("gpsnap", "snap", "gps") or "gp-snap" in md or "gpsnap" in md or "gsp1" in md or "groove gurus" in md:
+            return "GPS"
+        if p in ("goaltoday", "gt") or "goaltoday" in md or "mx42" in md or "mx43" in md:
+            return "GT"
+        if caps:
+            cap_set = {str(c).strip().lower() for c in caps}
+            if any(k in cap_set for k in ("namupload", "dualchain", "scenes", "drumlive", "autocabmatch")):
+                return "GT"
+            return "MOD"
+        if p == "stock" or "stock" in md or "valeton" in md or "v1.8" in md:
+            return "STK"
+        if has_nams or has_scenes:
+            return "GT"
+        if p and p != "offline":
+            return "MOD"
+        return ""
+
+    def current_firmware_tag(self) -> tuple[str, str]:
+        """Return (shortTag, humanModeLabel) for the active GP-200 or last synced Rig Vault."""
+        if self.connected and not self.offline_mode:
+            prof = self._firmware_profile()
+            mode_lbl = self._firmware_mode_label()
+            tag = self.firmware_tag_from_info(mode=mode_lbl, profile=prof, caps=self.cap_list) or "STK"
+            return tag, mode_lbl
+        meta = self._vault_load_meta()
+        saved_tag = str(meta.get("firmwareTag") or "").strip().upper()
+        saved_mode = str(meta.get("firmwareMode") or "").strip()
+        if saved_tag in ("GT", "GPF", "GPS", "STK", "MOD"):
+            return saved_tag, saved_mode
+        if saved_mode:
+            inferred = self.firmware_tag_from_info(mode=saved_mode)
+            if inferred:
+                return inferred, saved_mode
+        _, _, gl_path = self._vault_slot_dirs()
+        if os.path.isfile(gl_path):
+            try:
+                with open(gl_path, "r", encoding="utf-8") as gf:
+                    gobj = json.load(gf)
+                gt = str(gobj.get("firmwareTag") or "").strip().upper()
+                gm = str(gobj.get("firmwareMode") or "").strip()
+                if gt in ("GT", "GPF", "GPS", "STK", "MOD"):
+                    return gt, gm
+                inferred = self.firmware_tag_from_info(mode=gm)
+                if inferred:
+                    return inferred, gm
+            except Exception:
+                pass
+        if (meta.get("nams") or {}) or (meta.get("scenes") or []):
+            return "GT", "Mod Goaltoday"
+        return "STK", "Valeton GP-200 Stock"
+
     def _firmware_mode_label(self) -> str:
         if self.gpforge_info:
             vtxt = self._firmware_mod_version()
@@ -2411,11 +2481,12 @@ class Gp200Device:
             raise RuntimeError("Este firmware no soporta lectura directa de NAM por USB.")
         with self.midi.lock:
             ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            fw_tag, fw_mode = self.current_firmware_tag()
             nam_root = os.path.join(BACKUP_ROOT, "NAM")
-            bdir = os.path.join(nam_root, f"gp200_nams_{ts}")
+            bdir = os.path.join(nam_root, f"gp200_nams_{fw_tag}_{ts}")
             os.makedirs(bdir, exist_ok=True)
             exported = []
-            zip_name = f"gp200_nams_{ts}.zip"
+            zip_name = f"gp200_nams_{fw_tag}_{ts}.zip"
             zip_path = os.path.join(nam_root, zip_name)
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for s in range(32):
@@ -2449,6 +2520,8 @@ class Gp200Device:
                 manifest = {
                     "schema": "gp200-live-studio-nam-backup/v1",
                     "createdAt": ts,
+                    "firmwareTag": fw_tag,
+                    "firmwareMode": fw_mode,
                     "count": len(exported),
                     "slots": exported,
                 }
@@ -2461,6 +2534,8 @@ class Gp200Device:
                 "count": len(exported),
                 "directory": bdir,
                 "zipName": zip_name,
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "slots": exported,
             }
 
@@ -2511,7 +2586,8 @@ class Gp200Device:
         start = max(0, min(255, start))
         end = min(256, start + max(1, min(256, count)))
         ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        bdir = os.path.join(BACKUP_ROOT, f"full-backup-{ts}")
+        fw_tag, fw_mode = self.current_firmware_tag()
+        bdir = os.path.join(BACKUP_ROOT, f"full-backup-{fw_tag}-{ts}")
         os.makedirs(bdir, exist_ok=True)
         with self.midi.lock:
             saved = []
@@ -2525,13 +2601,15 @@ class Gp200Device:
             manifest = {
                 "schema": "gp200-mod-studio-presets-backup/v1",
                 "createdAt": ts,
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "count": len(saved),
                 "capabilities": self.cap_list,
                 "presets": saved,
             }
             with open(os.path.join(bdir, "manifest.json"), "w", encoding="utf-8") as f:
                 json.dump(manifest, f, indent=2, ensure_ascii=False)
-            zip_name = f"GP200_Presets_{ts}.zip"
+            zip_name = f"GP200_Presets_{fw_tag}_{ts}.zip"
             zip_path = os.path.join(BACKUP_ROOT, zip_name)
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for fn in sorted(os.listdir(bdir)):
@@ -2543,6 +2621,8 @@ class Gp200Device:
                 "directory": bdir,
                 "count": len(saved),
                 "zipName": zip_name,
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "hasZip": True,
             }
 
@@ -2605,11 +2685,15 @@ class Gp200Device:
                 if not (entry.startswith("presets-scenes-") or entry.startswith("full-backup-")):
                     continue
                 is_scenes = entry.startswith("presets-scenes-")
-                ts_part = entry.replace("presets-scenes-", "").replace("full-backup-", "")
+                m_ts = re.search(r"(\d{8}-\d{6})", entry)
+                ts_part = m_ts.group(1) if m_ts else entry.replace("presets-scenes-", "").replace("full-backup-", "")
                 manifest_path = os.path.join(full, "manifest.json")
                 preset_count = 0
                 scenes_count = 0
                 created_at = ts_part
+                fw_tag = ""
+                fw_mode = ""
+                man_caps = None
                 if os.path.isfile(manifest_path):
                     try:
                         with open(manifest_path, "r", encoding="utf-8") as mf:
@@ -2617,6 +2701,9 @@ class Gp200Device:
                         preset_count = int(man.get("count") or len(man.get("presets") or []))
                         scenes_count = int(man.get("presetsWithScenes") or 0)
                         created_at = str(man.get("createdAt") or ts_part)
+                        fw_tag = str(man.get("firmwareTag") or "").strip().upper()
+                        fw_mode = str(man.get("firmwareMode") or "").strip()
+                        man_caps = man.get("capabilities") if isinstance(man.get("capabilities"), list) else None
                     except Exception:
                         pass
                 if preset_count == 0:
@@ -2624,10 +2711,30 @@ class Gp200Device:
                         preset_count = sum(1 for fn in os.listdir(full) if fn.lower().endswith(".prst"))
                     except Exception:
                         pass
-                cand_zips = [
+                if not fw_tag:
+                    fw_tag = self.firmware_tag_from_info(
+                        mode=fw_mode,
+                        caps=man_caps,
+                        filename=entry,
+                        has_scenes=scenes_count > 0,
+                    )
+                    if not fw_tag and man_caps == []:
+                        fw_tag = "STK"
+                cand_zips = []
+                if fw_tag:
+                    cand_zips.append(f"GP200_Presets_Escenas_{fw_tag}_{ts_part}.zip" if is_scenes else f"GP200_Presets_{fw_tag}_{ts_part}.zip")
+                cand_zips.extend([
                     f"GP200_Presets_Escenas_{ts_part}.zip" if is_scenes else f"GP200_Presets_{ts_part}.zip",
                     f"{entry}.zip",
-                ]
+                ])
+                # Also match any tagged zip sharing the same timestamp and kind
+                prefix_want = "GP200_Presets_Escenas_" if is_scenes else "GP200_Presets_"
+                try:
+                    for fn in os.listdir(BACKUP_ROOT):
+                        if fn.startswith(prefix_want) and fn.endswith(f"_{ts_part}.zip") and fn not in cand_zips:
+                            cand_zips.append(fn)
+                except Exception:
+                    pass
                 zip_name = ""
                 zip_size = 0
                 for cz in cand_zips:
@@ -2637,17 +2744,26 @@ class Gp200Device:
                         zip_size = os.path.getsize(zp)
                         used_zips.add(cz)
                         break
+                if not fw_tag and zip_name:
+                    fw_tag = self.firmware_tag_from_info(filename=zip_name)
                 mtime = os.path.getmtime(full)
+                default_zip = (
+                    (f"GP200_Presets_Escenas_{fw_tag}_{ts_part}.zip" if fw_tag else f"GP200_Presets_Escenas_{ts_part}.zip")
+                    if is_scenes
+                    else (f"GP200_Presets_{fw_tag}_{ts_part}.zip" if fw_tag else f"GP200_Presets_{ts_part}.zip")
+                )
                 items.append({
                     "id": entry,
                     "kind": "presets-scenes" if is_scenes else "presets",
                     "kindLabel": "Presets + Escenas" if is_scenes else "Solo Presets",
+                    "firmwareTag": fw_tag,
+                    "firmwareMode": fw_mode,
                     "dateLabel": self._format_backup_ts(created_at, mtime),
                     "createdAt": created_at,
                     "mtime": int(mtime),
                     "presetCount": preset_count,
                     "scenesCount": scenes_count,
-                    "zipName": zip_name or (f"GP200_Presets_Escenas_{ts_part}.zip" if is_scenes else f"GP200_Presets_{ts_part}.zip"),
+                    "zipName": zip_name or default_zip,
                     "hasZip": bool(zip_name),
                     "zipSize": zip_size,
                     "directory": full,
@@ -2663,17 +2779,43 @@ class Gp200Device:
             mtime = os.path.getmtime(full)
             preset_count = 0
             scenes_count = 0
+            nams_count = 0
+            fw_tag = self.firmware_tag_from_info(filename=entry)
+            fw_mode = ""
             try:
                 with zipfile.ZipFile(full, "r") as zf:
                     names = zf.namelist()
                     preset_count = sum(1 for n in names if n.lower().endswith(".prst"))
                     scenes_count = sum(1 for n in names if n.lower().endswith(".gpscene"))
+                    nams_count = sum(1 for n in names if n.lower().startswith("nams/") and n.lower().endswith(".bin"))
+                    for mf_name in ("rig-manifest.json", "manifest.json"):
+                        if mf_name in names:
+                            try:
+                                man = json.loads(zf.read(mf_name).decode("utf-8"))
+                                if not fw_tag:
+                                    fw_tag = str(man.get("firmwareTag") or "").strip().upper()
+                                if not fw_mode:
+                                    fw_mode = str(man.get("firmwareMode") or "").strip()
+                                if not fw_tag:
+                                    fw_tag = self.firmware_tag_from_info(
+                                        mode=fw_mode,
+                                        caps=man.get("capabilities") if isinstance(man.get("capabilities"), list) else None,
+                                        has_scenes=scenes_count > 0,
+                                        has_nams=nams_count > 0,
+                                    )
+                            except Exception:
+                                pass
+                            break
             except Exception:
                 pass
+            if not fw_tag and (scenes_count > 0 or nams_count > 0):
+                fw_tag = "GT"
             items.append({
                 "id": entry,
                 "kind": "zip",
                 "kindLabel": "Archivo ZIP",
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "dateLabel": self._format_backup_ts(entry, mtime),
                 "createdAt": entry,
                 "mtime": int(mtime),
@@ -3160,8 +3302,9 @@ class Gp200Device:
 
         def worker():
             ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            bdir = os.path.join(BACKUP_ROOT, f"presets-scenes-{ts}")
-            zip_name = f"GP200_Presets_Escenas_{ts}.zip"
+            fw_tag, fw_mode = self.current_firmware_tag()
+            bdir = os.path.join(BACKUP_ROOT, f"presets-scenes-{fw_tag}-{ts}")
+            zip_name = f"GP200_Presets_Escenas_{fw_tag}_{ts}.zip"
             zip_path = os.path.join(BACKUP_ROOT, zip_name)
             os.makedirs(bdir, exist_ok=True)
             orig_slot = None
@@ -3241,6 +3384,8 @@ class Gp200Device:
                 manifest = {
                     "schema": "gp200-mod-studio-full-backup/v1",
                     "createdAt": ts,
+                    "firmwareTag": fw_tag,
+                    "firmwareMode": fw_mode,
                     "start": start,
                     "count": len(saved_entries),
                     "includeScenes": scenes_ok,
@@ -3265,6 +3410,8 @@ class Gp200Device:
                         "pct": 100,
                         "currentLabel": f"Completado: {len(saved_entries)} presets · {scenes_found} con Escenas activas",
                         "scenesFound": scenes_found,
+                        "firmwareTag": fw_tag,
+                        "firmwareMode": fw_mode,
                         "directory": bdir,
                         "zipPath": zip_path,
                         "zipName": zip_name,
@@ -5736,10 +5883,13 @@ class Gp200Device:
 
     def _vault_save_globals_snapshot(self, settings_dict: dict) -> dict:
         _, _, gl_path = self._vault_slot_dirs()
+        fw_tag, fw_mode_live = self.current_firmware_tag()
+        fw_mode = (settings_dict.get("system") or {}).get("firmwareMode") or fw_mode_live
         snap = {
             "format": "gp200-globals-v1",
             "savedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "firmwareMode": (settings_dict.get("system") or {}).get("firmwareMode") or self._firmware_mode_label(),
+            "firmwareTag": fw_tag,
+            "firmwareMode": fw_mode,
             "globalsMap": settings_dict.get("globalsMap") or {},
             "eqMap": settings_dict.get("eqMap") or {},
             "footswitchTemplates": settings_dict.get("footswitchTemplates") or [],
@@ -5753,6 +5903,8 @@ class Gp200Device:
         atomic_replace(tmp, gl_path)
         meta = self._vault_load_meta()
         meta["globalsSavedAt"] = snap["savedAt"]
+        meta["firmwareTag"] = fw_tag
+        meta["firmwareMode"] = fw_mode
         self._vault_save_meta(meta)
         return snap
 
@@ -5977,9 +6129,12 @@ class Gp200Device:
             if os.path.isfile(gl_path):
                 zf.write(gl_path, "globals.json")
                 counts["globals"] = True
+            fw_tag, fw_mode = self.current_firmware_tag()
             manifest = {
                 "format": "live-studio-rig-v1",
                 "exportedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "counts": counts,
                 "names": meta.get("names") or {},
                 "scenes": meta.get("scenes") or [],
@@ -5992,7 +6147,7 @@ class Gp200Device:
             }
             zf.writestr("rig-manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        return f"GP200_Rig_Completo_{ts}.zip", buf.getvalue()
+        return f"GP200_Rig_Completo_{fw_tag}_{ts}.zip", buf.getvalue()
 
     def import_rig_vault_zip(self, raw_zip_bytes: bytes) -> dict:
         import io
@@ -6095,7 +6250,15 @@ class Gp200Device:
                     with open(gl_path, "wb") as f:
                         f.write(g_raw)
                     meta["globalsSavedAt"] = g_obj.get("savedAt") or datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    if g_obj.get("firmwareTag"):
+                        meta["firmwareTag"] = str(g_obj.get("firmwareTag")).strip().upper()
+                    if g_obj.get("firmwareMode"):
+                        meta["firmwareMode"] = str(g_obj.get("firmwareMode")).strip()
                     imported["globals"] = True
+        if manifest.get("firmwareTag"):
+            meta["firmwareTag"] = str(manifest.get("firmwareTag")).strip().upper()
+        if manifest.get("firmwareMode"):
+            meta["firmwareMode"] = str(manifest.get("firmwareMode")).strip()
         meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         self._vault_save_meta(meta)
         return {"ok": True, "imported": imported, "vault": self.get_vault_status()}
@@ -6529,6 +6692,9 @@ class Gp200Device:
         meta["names"] = names
         meta["scenes"] = sorted(sc_set)
         meta["nams"] = nam_map
+        fw_tag, fw_mode = self.current_firmware_tag()
+        meta["firmwareTag"] = fw_tag
+        meta["firmwareMode"] = fw_mode
         meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         # On final/full sync chunk, also snapshot IR/SnapTone hardware slot names + Global settings
         if include_nams:

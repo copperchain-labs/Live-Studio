@@ -2035,10 +2035,21 @@ class MainActivity : Activity() {
                                 evalJs("window.__onGDriveProg && window.__onGDriveProg($pct, ${JSONObject.quote(stage)});")
                             }
                             emitProg(5, "Empaquetando Rig Completo...")
-                            val exp = JSONObject(vaultExportRigZip())
+                            val reqFwTag = body.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                            val reqFwMode = body.optString("firmwareMode", "").trim()
+                            if (reqFwTag.isNotEmpty() || reqFwMode.isNotEmpty()) {
+                                vaultSetFirmwareMeta(reqFwTag, reqFwMode)
+                            }
+                            val exp = JSONObject(vaultExportRigZipInternal(reqFwTag, reqFwMode))
                             if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error exportando Rig"))
                             val bytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
-                            val out = gdriveSync.pushRig(bytes, exp.optJSONObject("counts") ?: JSONObject(), emitProg)
+                            val out = gdriveSync.pushRig(
+                                bytes,
+                                exp.optJSONObject("counts") ?: JSONObject(),
+                                exp.optString("firmwareTag", reqFwTag),
+                                exp.optString("firmwareMode", reqFwMode),
+                                emitProg
+                            )
                             if (body.optBoolean("clearLocalAfter", false)) {
                                 try {
                                     // Optional: remove local preset/scene/nam copies to keep phone storage lean (cloud holds them!)
@@ -2600,6 +2611,13 @@ class MainActivity : Activity() {
                     "globals" -> {
                         File(vaultDir(), "globals.json").writeBytes(raw)
                         meta.put("globalsSavedAt", System.currentTimeMillis())
+                        try {
+                            val gObj = JSONObject(String(raw, Charsets.UTF_8))
+                            val gt = gObj.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                            val gm = gObj.optString("firmwareMode", "").trim()
+                            if (gt in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", gt)
+                            if (gm.isNotEmpty()) meta.put("firmwareMode", gm)
+                        } catch (_: Exception) {}
                     }
                     else -> return false
                 }
@@ -2808,7 +2826,59 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun vaultExportRigZip(): String {
+        fun vaultSetFirmwareMeta(tag: String, mode: String): Boolean {
+            return try {
+                val meta = vaultLoadMeta()
+                val t = tag.trim().uppercase(java.util.Locale.US)
+                val m = mode.trim()
+                if (t in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", t)
+                if (m.isNotEmpty()) meta.put("firmwareMode", m)
+                vaultSaveMeta(meta)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun vaultResolveFirmwareTag(
+            meta: JSONObject,
+            explicitTag: String = "",
+            explicitMode: String = "",
+            sCnt: Int = 0,
+            nCnt: Int = 0
+        ): Pair<String, String> {
+            val valid = setOf("GT", "GPF", "GPS", "STK", "MOD")
+            val expT = explicitTag.trim().uppercase(java.util.Locale.US)
+            val expM = explicitMode.trim()
+            if (expT in valid) return expT to expM
+            val mTag = meta.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+            val mMode = meta.optString("firmwareMode", "").trim()
+            if (mTag in valid) return mTag to mMode.ifEmpty { expM }
+            val glFile = File(vaultDir(), "globals.json")
+            if (glFile.isFile) {
+                try {
+                    val gObj = JSONObject(glFile.readText(Charsets.UTF_8))
+                    val gt = gObj.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                    val gm = gObj.optString("firmwareMode", "").trim()
+                    if (gt in valid) return gt to gm.ifEmpty { mMode }
+                } catch (_: Exception) {}
+            }
+            val modeLow = expM.ifEmpty { mMode }.lowercase(java.util.Locale.US)
+            val inferred = when {
+                modeLow.contains("forge") || modeLow.contains("gpf1") -> "GPF"
+                modeLow.contains("snap") || modeLow.contains("gsp1") -> "GPS"
+                modeLow.contains("goaltoday") || modeLow.contains("mx42") || modeLow.contains("mx43") -> "GT"
+                modeLow.contains("stock") || modeLow.contains("valeton") -> "STK"
+                sCnt > 0 || nCnt > 0 -> "GT"
+                else -> "STK"
+            }
+            return inferred to expM.ifEmpty { mMode }
+        }
+
+        @JavascriptInterface
+        fun vaultExportRigZip(): String = vaultExportRigZipInternal("", "")
+
+        private fun vaultExportRigZipInternal(explicitTag: String, explicitMode: String): String {
             return try {
                 val meta = vaultLoadMeta()
                 val pDir = vaultDir("presets")
@@ -2819,6 +2889,8 @@ class MainActivity : Activity() {
                 val glFile = File(vaultDir(), "globals.json")
                 val bos = java.io.ByteArrayOutputStream()
                 var pCnt = 0; var sCnt = 0; var nCnt = 0; var irCnt = 0; var stCnt = 0; var hasGl = false
+                var fwTag = "STK"
+                var fwMode = ""
                 java.util.zip.ZipOutputStream(bos).use { zos ->
                     fun addDir(dir: File, prefix: String, ext: String): Int {
                         var c = 0
@@ -2843,9 +2915,14 @@ class MainActivity : Activity() {
                         zos.closeEntry()
                         hasGl = true
                     }
+                    val resolved = vaultResolveFirmwareTag(meta, explicitTag, explicitMode, sCnt, nCnt)
+                    fwTag = resolved.first
+                    fwMode = resolved.second
                     val manifest = JSONObject().apply {
                         put("format", "live-studio-rig-v1")
                         put("exportedAt", System.currentTimeMillis())
+                        put("firmwareTag", fwTag)
+                        put("firmwareMode", fwMode)
                         put("counts", JSONObject().apply {
                             put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
                             put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
@@ -2860,10 +2937,12 @@ class MainActivity : Activity() {
                     zos.closeEntry()
                 }
                 val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
-                val fn = "GP200_Rig_Completo_$ts.zip"
+                val fn = "GP200_Rig_Completo_${fwTag}_$ts.zip"
                 JSONObject().apply {
                     put("ok", true)
                     put("filename", fn)
+                    put("firmwareTag", fwTag)
+                    put("firmwareMode", fwMode)
                     put("mime", "application/zip")
                     put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
                     put("counts", JSONObject().apply {
@@ -2966,10 +3045,21 @@ class MainActivity : Activity() {
                         entryName == "globals.json" -> {
                             File(vaultDir(), "globals.json").writeBytes(bytes)
                             meta.put("globalsSavedAt", System.currentTimeMillis())
+                            try {
+                                val gObj = JSONObject(String(bytes, Charsets.UTF_8))
+                                val gt = gObj.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                                val gm = gObj.optString("firmwareMode", "").trim()
+                                if (gt in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", gt)
+                                if (gm.isNotEmpty()) meta.put("firmwareMode", gm)
+                            } catch (_: Exception) {}
                             hasGl = true
                         }
                     }
                 }
+                val mFwTag = manifest?.optString("firmwareTag", "")?.trim()?.uppercase(java.util.Locale.US).orEmpty()
+                val mFwMode = manifest?.optString("firmwareMode", "")?.trim().orEmpty()
+                if (mFwTag in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", mFwTag)
+                if (mFwMode.isNotEmpty()) meta.put("firmwareMode", mFwMode)
                 meta.put("syncedAt", System.currentTimeMillis())
                 vaultSaveMeta(meta)
                 JSONObject().apply {

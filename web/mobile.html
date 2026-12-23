@@ -11387,6 +11387,42 @@
       } catch (err) { out.innerHTML = `<div class="card"><div class="hint">${esc(err.message)}</div></div>`; }
     }
 
+    function getMobileFwTagAndMode() {
+      const prof = getMobileFwProfile();
+      const mode = String(M.dev?.firmwareMode || M.dev?.system?.firmwareMode || "").trim();
+      if (prof === "gpforge") return { tag: "GPF", mode: mode || "GP-Forge" };
+      if (prof === "gpsnap") return { tag: "GPS", mode: mode || "GP-Snap" };
+      if (prof === "goaltoday") return { tag: "GT", mode: mode || "Mod Goaltoday" };
+      if (prof === "stock") return { tag: "STK", mode: mode || "Valeton GP-200 Stock" };
+      return { tag: "", mode };
+    }
+
+    function renderMobileFwBadge(tag, modeLabel, filename) {
+      let t = String(tag || "").trim().toUpperCase();
+      if (!t && filename) {
+        const m = String(filename).toUpperCase().match(/(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)/);
+        if (m) t = m[1];
+      }
+      if (!t && modeLabel) {
+        const ml = String(modeLabel).toLowerCase();
+        if (ml.includes("forge") || ml.includes("gpf1")) t = "GPF";
+        else if (ml.includes("snap") || ml.includes("gsp1")) t = "GPS";
+        else if (ml.includes("goaltoday") || ml.includes("mx42") || ml.includes("mx43")) t = "GT";
+        else if (ml.includes("stock") || ml.includes("valeton")) t = "STK";
+      }
+      if (!t) return "";
+      const styles = {
+        GT:  { fg: "#34d399", bg: "rgba(16,185,129,0.16)",  bd: "rgba(16,185,129,0.45)",  label: "Goaltoday Custom Mod" },
+        GPF: { fg: "#c084fc", bg: "rgba(168,85,247,0.16)",  bd: "rgba(168,85,247,0.45)",  label: "GP-Forge" },
+        GPS: { fg: "#38bdf8", bg: "rgba(56,189,248,0.16)",  bd: "rgba(56,189,248,0.45)",  label: "GP-Snap" },
+        STK: { fg: "#f87171", bg: "rgba(239,68,68,0.16)",   bd: "rgba(239,68,68,0.45)",   label: "Valeton Stock" },
+        MOD: { fg: "#f1f5f9", bg: "rgba(226,232,240,0.14)", bd: "rgba(226,232,240,0.40)", label: "Mod Personalizado" },
+      };
+      const st = styles[t] || styles.MOD;
+      const tip = modeLabel ? `${st.label} · ${modeLabel}` : st.label;
+      return `<span class="fw-mod-tag" title="${esc(tip)}" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.04em;font-family:ui-monospace,monospace;color:${st.fg};background:${st.bg};border:1px solid ${st.bd};line-height:1.4;">${esc(t)}</span>`;
+    }
+
     async function loadMobileBackups() {
       const out = $("mBackupsList");
       if (!out) return;
@@ -11409,7 +11445,7 @@
           card.innerHTML = `
             <div class="row" style="justify-content:space-between;align-items:flex-start;">
               <div>
-                <div class="m-cloud-title">${esc(bk.dateLabel)}</div>
+                <div class="m-cloud-title" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${renderMobileFwBadge(bk.firmwareTag, bk.firmwareMode, bk.zipName || bk.id)}<span>${esc(bk.dateLabel)}</span></div>
                 <div class="m-cloud-sub">${bk.presetCount} presets${bk.scenesCount ? ` · ★ ${bk.scenesCount} Escenas` : ""}${kb}</div>
               </div>
               <span class="m-folder-chip">${esc(bk.kindLabel)}</span>
@@ -16473,7 +16509,9 @@
             if (!_mVaultCancel && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
               try {
                 const gl = await api("/api/settings", { timeout: 9000 });
-                const snap = { format: "gp200-globals-v1", savedAt: Date.now(), globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+                const fw = getMobileFwTagAndMode();
+                const snap = { format: "gp200-globals-v1", savedAt: Date.now(), firmwareTag: fw.tag, firmwareMode: fw.mode, globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+                if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
                 window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
               } catch (_) {}
             }
@@ -16679,8 +16717,10 @@
         if (!isHardwareLive()) return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
         try {
           const gl = await api("/api/settings", { timeout: 9000 });
-          const snap = { format: "gp200-globals-v1", savedAt: Date.now(), globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+          const fw = getMobileFwTagAndMode();
+          const snap = { format: "gp200-globals-v1", savedAt: Date.now(), firmwareTag: fw.tag, firmwareMode: fw.mode, globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
           if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+            if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
             window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
           } else {
             await api("/api/vault/snapshot-globals", { method: "POST", body: {} });
@@ -16692,6 +16732,8 @@
       $("mBtnRigExport")?.addEventListener("click", async () => {
         try {
           if (HAS_ANDROID && typeof window.GP200Android?.vaultExportRigZip === "function") {
+            const fw = getMobileFwTagAndMode();
+            if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
             const res = JSON.parse(window.GP200Android.vaultExportRigZip() || "{}");
             if (!res.ok || !res.base64) throw new Error(res.error || "No se pudo exportar el Rig.");
             if (typeof window.GP200Android?.shareFileBase64 === "function") {
@@ -16960,6 +17002,7 @@
                 row.innerHTML = `
                   <div style="min-width:0;flex:1;">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      ${renderMobileFwBadge(bk.firmwareTag, bk.firmwareMode, bk.name)}
                       <strong style="font-size:12px;">${esc(dt)}</strong>
                       ${idx === 0 ? `<span style="font-size:10px;font-weight:800;color:#34d399;">Más reciente</span>` : ""}
                     </div>
@@ -17048,16 +17091,18 @@
         setMobileGdriveProgress(true, 4, "Preparando backup completo...");
         try {
           // If GP-200 is live and Vault has no presets yet, snapshot globals quickly before uploading
+          const fw = getMobileFwTagAndMode();
           if (isHardwareLive() && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
             try {
-              setMobileGdriveProgress(8, "Leyendo Ajustes Globales de la GP-200...");
+              setMobileGdriveProgress(true, 8, "Leyendo Ajustes Globales de la GP-200...");
               const gl = await api("/api/settings", { timeout: 8000 });
-              const snap = { format: "gp200-globals-v1", savedAt: Date.now(), globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+              const snap = { format: "gp200-globals-v1", savedAt: Date.now(), firmwareTag: fw.tag, firmwareMode: fw.mode, globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+              if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
               window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
             } catch (_) {}
           }
           const clearLocalAfter = !!$("mGdriveClearLocal")?.checked;
-          const r = await mGdriveCall("push", { clearLocalAfter }, 180000);
+          const r = await mGdriveCall("push", { clearLocalAfter, firmwareTag: fw.tag, firmwareMode: fw.mode }, 180000);
           if (r?.status) renderMobileGdrive(r.status);
           if (clearLocalAfter) renderMobileVaultCard();
           toast(`✓ Backup guardado en Google Drive (${fmtBytesHuman(r.size || 0)})`);

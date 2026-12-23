@@ -994,6 +994,27 @@
             </div>`;
           return;
         }
+        const fwBadgeHtml = (bk) => {
+          if (typeof window.renderFwModBadge === "function") {
+            return window.renderFwModBadge(bk.firmwareTag, bk.firmwareMode, bk.zipName || bk.id);
+          }
+          let t = String(bk.firmwareTag || "").trim().toUpperCase();
+          if (!t) {
+            const m = String(bk.zipName || bk.id || "").toUpperCase().match(/(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)/);
+            if (m) t = m[1];
+          }
+          if (!t) return "";
+          const styles = {
+            GT:  { fg: "#34d399", bg: "rgba(16,185,129,0.16)",  bd: "rgba(16,185,129,0.45)",  label: "Goaltoday Custom Mod" },
+            GPF: { fg: "#c084fc", bg: "rgba(168,85,247,0.16)",  bd: "rgba(168,85,247,0.45)",  label: "GP-Forge" },
+            GPS: { fg: "#38bdf8", bg: "rgba(56,189,248,0.16)",  bd: "rgba(56,189,248,0.45)",  label: "GP-Snap" },
+            STK: { fg: "#f87171", bg: "rgba(239,68,68,0.16)",   bd: "rgba(239,68,68,0.45)",   label: "Valeton Stock" },
+            MOD: { fg: "#f1f5f9", bg: "rgba(226,232,240,0.14)", bd: "rgba(226,232,240,0.40)", label: "Mod Personalizado" },
+          };
+          const st = styles[t] || styles.MOD;
+          const tip = bk.firmwareMode ? `${st.label} · ${bk.firmwareMode}` : st.label;
+          return `<span class="fw-mod-tag" title="${esc(tip)}" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.04em;font-family:ui-monospace,monospace;color:${st.fg};background:${st.bg};border:1px solid ${st.bd};line-height:1.45;">${esc(t)}</span>`;
+        };
         listEl.innerHTML = "";
         bks.forEach((bk) => {
           const card = document.createElement("div");
@@ -1004,6 +1025,7 @@
             <div class="lib-bk-row">
               <div class="lib-bk-meta">
                 <div class="lib-bk-title">
+                  ${fwBadgeHtml(bk)}
                   <strong>${esc(bk.dateLabel)}</strong>
                   <span class="badge">${esc(bk.kindLabel)}</span>
                   ${scenesPill}
