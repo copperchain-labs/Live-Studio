@@ -78,6 +78,14 @@ class Mx42Catalog:
                         "default": float(p["default"]),
                         "kind": p.get("kind", "Knob"),
                         "unit": p.get("unit", ""),
+                        **(
+                            {"syncSlot": int(p["attributes"]["bind"])}
+                            if isinstance(p.get("attributes"), dict)
+                            and p["attributes"].get("bind") not in (None, "")
+                            and p["attributes"].get("SubType") != "Power"
+                            and p.get("kind") != "Switch"
+                            else {}
+                        ),
                         "menus": [
                             {"name": m["Name"], "value": float(m["Value"])}
                             for m in p.get("menus", [])
@@ -183,6 +191,12 @@ class Mx42Catalog:
         if 0xE5 <= prefix <= 0xE9:
             fam = (code >> 16) & 0x0F
             ordinal = code & 0xFFFF
+            # Goaltoday 0.8.2 EQ universal swap: 0xE9060006 stays EQ NONE (ord 7), 0xE9060007 is Parametric EQ (ord 6)
+            if fam == 6 and self.counts[6] == 7:
+                if ordinal == 6:
+                    ordinal = 7
+                elif ordinal == 7:
+                    ordinal = 6
             has_ext = (fam, ordinal) in self.mod_extra_by_fam_ord
             ok = (code & 0x00F00000) == 0 and fam < 12 and (ordinal <= self.counts[fam] or has_ext)
             return {
@@ -256,7 +270,14 @@ class Mx42Catalog:
             return 0xEA0B0000 | ordinal
         if family == physical_slot and ordinal < self.counts[family]:
             return self.algorithms[(family, ordinal)]["nativeCode"]
-        return 0xE9000000 | (family << 16) | ordinal
+        # Goaltoday 0.8.2 EQ universal swap: Parametric EQ (ord 6) -> 0xE9060007, EQ NONE (ord 7) -> 0xE9060006
+        ext_ord = ordinal
+        if family == 6 and self.counts[6] == 7:
+            if ordinal == 6:
+                ext_ord = 7
+            elif ordinal == 7:
+                ext_ord = 6
+        return 0xE9000000 | (family << 16) | ext_ord
 
     def load_gpforge_overlay(self, enabled: bool):
         """Enable or disable the GP Forge catalog overlay (refs/data/gpforge-catalog.json, up to v12 / 80 models)."""

@@ -185,7 +185,7 @@ def check_goaltoday_updates(force: bool = False) -> dict:
         # Fallback 1 (no GitHub API rate limit): parse real root file list from github.com repo page
         try:
             page_html = _http_get_bytes(GOALTODAY_WEB, timeout=15).decode("utf-8", errors="replace")
-            web_names = sorted(set(re.findall(r"/Goaltoday/GP-200-FIRMWARE-MODS/blob/main/(Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)", page_html)))
+            web_names = sorted(set(re.findall(r"/Goaltoday/GP-200-FIRMWARE-MODS/blob/main/(Custom_?[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)", page_html)))
             for name in web_names:
                 html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
         except Exception:
@@ -195,20 +195,22 @@ def check_goaltoday_updates(force: bool = False) -> dict:
         if not html_files and readme_txt:
             vers = sorted(set(re.findall(r"\b(0\.\d+(?:\.\d+)?)\b", readme_txt)), key=_version_tuple, reverse=True)
             for v in vers[:4]:
-                cand = f"Custom{v}.html"
-                try:
-                    from .netsec import _default_ssl_context
+                for cand in (f"Custom_{v}.html", f"Custom{v}.html"):
+                    try:
+                        from .netsec import _default_ssl_context
 
-                    req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.0"})
-                    with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
-                        if r.status == 200:
-                            cl = int(r.headers.get("Content-Length") or 0)
-                            html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
-                            break
-                except Exception:
-                    continue
+                        req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.0"})
+                        with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
+                            if r.status == 200:
+                                cl = int(r.headers.get("Content-Length") or 0)
+                                html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
+                                break
+                    except Exception:
+                        continue
+                if html_files:
+                    break
         if not html_files and readme_txt:
-            found = sorted(set(re.findall(r"\b(?:Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
+            found = sorted(set(re.findall(r"\b(?:Custom_?[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
             for name in found:
                 html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
 

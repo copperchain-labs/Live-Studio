@@ -4158,21 +4158,47 @@
     }
   </style>
   <style id="mUxProStyles">
-    /* Practical Android UX Pack (preserving full stage-friendly touch targets) */
-    .m-algo-search-btn {
-      flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px;
-      display: inline-flex; align-items: center; justify-content: center;
-      border: 1px solid var(--s3); background: var(--s2); color: var(--fg); cursor: pointer;
+    /* Practical Android UX Pack: straight horizontal chain, compact Edit dropdown, smart drawer */
+    .m-edit-dd { position: relative; display: inline-flex; }
+    .m-edit-pop {
+      position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+      min-width: 168px; padding: 5px; border-radius: 12px;
+      background: var(--card, #151923); border: 1px solid var(--s3);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .55);
+      display: flex; flex-direction: column; gap: 3px;
     }
-    .m-algo-search-btn:active { transform: scale(.94); }
-    .m-tool-btn.tuner-on {
-      border-color: rgba(239, 68, 68, .75) !important;
-      background: rgba(239, 68, 68, .18) !important;
-      color: #f87171 !important;
+    .m-edit-pop.hidden { display: none !important; }
+    .m-edit-item {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 9px 10px; border-radius: 9px; border: 0;
+      background: transparent; color: var(--fg); font-size: 12.5px; font-weight: 700;
+      text-align: left; cursor: pointer;
     }
-    .m-tool-btn.has-clip {
-      border-color: rgba(34, 197, 94, .65) !important;
-      color: #4ade80 !important;
+    .m-edit-item:active { background: var(--s2); }
+    .m-edit-item:disabled { opacity: .4; cursor: not-allowed; }
+    .m-edit-item.has-clip { color: #4ade80; }
+    .m-edit-sep { height: 1px; background: var(--s2); margin: 2px 4px; }
+    /* Straight Horizontal Pedalboard Chain (clean 1-row signal flow IN -> 11 blocks -> OUT) */
+    .chain-line-board {
+      overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding: 6px 2px 8px;
+    }
+    .chain-line-board::-webkit-scrollbar { display: none; }
+    .chain-line-track {
+      position: relative; display: inline-flex; align-items: center; gap: 8px;
+      min-width: 100%; padding: 2px 4px;
+    }
+    .chain-line-track::before {
+      content: ""; position: absolute; left: 16px; right: 16px; top: 50%; height: 4px;
+      transform: translateY(-50%); border-radius: 99px; z-index: 0;
+      background: linear-gradient(90deg, rgba(148,163,184,.28), rgba(217,130,75,.52), rgba(148,163,184,.28));
+    }
+    .chain-line-track .cable-jack { position: relative; z-index: 1; flex-shrink: 0; }
+    .chain-line-slots {
+      position: relative; z-index: 1; display: inline-flex; align-items: stretch; gap: 7px;
+    }
+    .chain-line-slots .mblock {
+      width: 76px; min-width: 76px; flex: 0 0 76px;
     }
     .m-drawer-filters {
       display: flex; gap: 5px; overflow-x: auto; padding: 2px 0 4px;
@@ -4210,17 +4236,6 @@
       display: inline-flex; align-items: center; justify-content: center;
     }
     .m-fav-star.on { color: #f59e0b; }
-    .m-model-list {
-      max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
-      padding-right: 2px;
-    }
-    .m-model-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 9px 11px; border-radius: 11px;
-      border: 1px solid var(--s2); background: var(--bg); color: var(--fg);
-      font-size: 13px; font-weight: 700; cursor: pointer; text-align: left;
-    }
-    .m-model-row.active { border-color: var(--accent, #d9824b); background: rgba(217,130,75,.14); }
   </style>
 </head>
 <body data-theme="glyph-dark">
@@ -4235,8 +4250,7 @@
           <span class="dot"></span>
           <span id="mConnText">OFFLINE</span>
         </button>
-<button type="button" class="icon-btn" id="mBtnStyle" title="Apariencia y Perillas"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="15" cy="14" r="1"/></svg></button>
-        <span class="dsp-pill" id="mDsp">DSP —</span>
+        <button type="button" class="icon-btn" id="mBtnStyle" title="Apariencia y Perillas"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="15" cy="14" r="1"/></svg></button>
       </div>
     </header>
 
@@ -4305,29 +4319,12 @@
           <button type="button" class="btn btn-sm" id="mBtnDismissMissingDep" style="flex-shrink:0;padding:0 8px;">✕</button>
         </div>
 
-        <!-- TRUE S-CURVE PEDALBOARD CHAIN (3 ROWS: 4 -> 4 <- 3 · BIG PEDALS, ALL 11 VISIBLE) -->
+        <!-- STRAIGHT HORIZONTAL PEDALBOARD CHAIN (CLEAN 1-ROW SIGNAL FLOW IN -> 11 BLOCKS -> OUT) -->
         <div class="card chain-card">
-          <div class="chain-s-board" id="mChainSBoard">
-            <svg class="chain-s-svg" viewBox="0 0 400 282" preserveAspectRatio="none" aria-hidden="true">
-              <path class="chain-s-cable-shadow" d="M 24 47 L 385 47 C 397 47 397 141 385 141 L 15 141 C 3 141 3 235 15 235 L 372 235" transform="translate(0,3)"/>
-              <path class="chain-s-cable-outer"  d="M 24 47 L 385 47 C 397 47 397 141 385 141 L 15 141 C 3 141 3 235 15 235 L 372 235"/>
-              <path class="chain-s-cable-braid"  d="M 24 47 L 385 47 C 397 47 397 141 385 141 L 15 141 C 3 141 3 235 15 235 L 372 235"/>
-              <polygon class="chain-s-arrow" points="393,91 397,99 389,99"/>
-              <polygon class="chain-s-arrow" points="7,185 11,193 3,193"/>
-            </svg>
-            <div class="chain-s-row row-1">
+          <div class="chain-line-board" id="mChainSBoard">
+            <div class="chain-line-track" id="mChainLineTrack">
               <button type="button" class="cable-jack" id="mJackIn">IN</button>
-              <div class="chain-s-slots slots-4" id="mChainR1"></div>
-              <div></div>
-            </div>
-            <div class="chain-s-row row-2">
-              <div></div>
-              <div class="chain-s-slots slots-4" id="mChainR2"></div>
-              <div></div>
-            </div>
-            <div class="chain-s-row row-3">
-              <div></div>
-              <div class="chain-s-slots slots-3" id="mChainR3"></div>
+              <div class="chain-line-slots" id="mChainR1"></div>
               <button type="button" class="cable-jack" id="mJackOut">OUT</button>
             </div>
           </div>
@@ -4339,9 +4336,8 @@
         <div class="card deck-card" id="mKnobDeck">
           <div class="deck-head">
             <div class="deck-selects">
-              <select id="mFamSel" title="Familia del bloque" style="flex:0.8;"></select>
-              <select id="mAlgoSel" title="Modelo / Efecto" style="flex:1.55;"></select>
-              <button type="button" class="m-algo-search-btn" id="mBtnAlgoSearch" title="Buscar modelo"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+              <select id="mFamSel" title="Familia del bloque" style="flex:0.85;"></select>
+              <select id="mAlgoSel" title="Modelo / Efecto" style="flex:1.6;"></select>
             </div>
             <div class="row" style="gap:4px;">
               <button type="button" class="btn btn-sm" id="mMoveLeft" title="Mover bloque a la izquierda">◀</button>
@@ -4351,15 +4347,20 @@
           </div>
           <div class="m-studio-tools" id="mStudioToolsBar">
             <div class="m-tools-grp">
-              <button type="button" class="m-tool-btn" id="mBtnUndo" title="Deshacer cambio" disabled>↶</button>
-              <button type="button" class="m-tool-btn" id="mBtnRedo" title="Rehacer cambio" disabled>↷</button>
+              <div class="m-edit-dd" id="mEditDropdown">
+                <button type="button" class="m-tool-btn" id="mBtnEditMenu" title="Deshacer, Rehacer, Copiar y Pegar"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> Editar ▾</button>
+                <div class="m-edit-pop hidden" id="mEditMenuPop">
+                  <button type="button" class="m-edit-item" id="mBtnUndo" disabled><span>↶</span><span>Deshacer</span></button>
+                  <button type="button" class="m-edit-item" id="mBtnRedo" disabled><span>↷</span><span>Rehacer</span></button>
+                  <div class="m-edit-sep"></div>
+                  <button type="button" class="m-edit-item" id="mBtnCopyBlock"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar bloque</span></button>
+                  <button type="button" class="m-edit-item" id="mBtnPasteBlock" disabled><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span>Pegar bloque</span></button>
+                </div>
+              </div>
               <button type="button" class="m-tool-btn" id="mBtnABToggle" title="Comparar versión A / B">A/B · A</button>
               <button type="button" class="m-tool-btn" id="mBtnABCopy" title="Copiar actual al otro banco">A→B</button>
-              <button type="button" class="m-tool-btn" id="mBtnCopyBlock" title="Copiar este bloque"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-              <button type="button" class="m-tool-btn" id="mBtnPasteBlock" title="Pegar bloque copiado" disabled><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></button>
             </div>
             <div class="m-tools-grp">
-              <button type="button" class="m-tool-btn" id="mBtnStudioTuner" title="Afinador rápido"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M8 6v6a4 4 0 0 0 8 0V6"/><line x1="12" y1="16" x2="12" y2="22"/><line x1="9" y1="22" x2="15" y2="22"/></svg></button>
               <button type="button" class="m-tool-btn" id="mBtnBankMixer" title="Nivelador de volumen A/B/C/D del banco"><svg class="m-ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2"/></svg> Niveles</button>
               <button type="button" class="m-tool-btn gig-btn" id="mBtnGigView" title="Modo Escenario a pantalla completa"><svg class="m-ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Escenario</button>
             </div>
@@ -5405,24 +5406,6 @@
     <div class="drawer-list" id="mPresetList"></div>
   </div>
 
-  <!-- SEARCHABLE MODEL PICKER SHEET -->
-  <div class="overlay hidden" id="mModelPickerOverlay">
-    <div class="sheet" style="gap:10px;">
-      <div class="row" style="justify-content:space-between;">
-        <div>
-          <span class="eyebrow" id="mModelPickerFam">MODELOS</span>
-          <strong style="display:block;font-size:15px;">Elegir modelo / efecto</strong>
-        </div>
-        <button type="button" class="btn btn-sm" id="mCloseModelPicker">✕</button>
-      </div>
-      <div class="row" style="gap:6px;">
-        <input type="text" id="mModelPickerSearch" placeholder="Buscar ampli, overdrive, delay..." style="flex:1;min-width:0;">
-        <button type="button" class="m-df-pill" id="mModelPickerFavOnly"><svg class="m-ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Fav</button>
-      </div>
-      <div class="m-model-list" id="mModelPickerList"></div>
-    </div>
-  </div>
-
   <!-- INTUITIVE 4-MODE CONNECTION WIZARD -->
   <div class="overlay hidden" id="mConnOverlay">
     <div class="sheet">
@@ -6417,7 +6400,16 @@
         return { family: 11, ordinal: c & 0xFFFF };
       }
       if (prefix >= 0xE5 && prefix <= 0xE9) {
-        return { family: (c >>> 16) & 0x0F, ordinal: c & 0xFFFF };
+        const famId = (c >>> 16) & 0x0F;
+        let ord = c & 0xFFFF;
+        // Goaltoday 0.8.2 EQ universal swap: 0xE9060006 stays EQ NONE (ord 7), 0xE9060007 is Parametric EQ (ord 6)
+        const eqFam = M.cat.families.find((f) => f.id === 6);
+        const eqModels = eqFam ? (eqFam.algorithms || []).filter((a) => !a.isNone).length : 6;
+        if (famId === 6 && eqModels >= 7) {
+          if (ord === 6) ord = 7;
+          else if (ord === 7) ord = 6;
+        }
+        return { family: famId, ordinal: ord };
       }
       const fam = M.cat.families.find((f) => f.id === modIdx);
       const alg = fam?.algorithms?.find((a) => (Number(a.nativeCode) >>> 0) === c);
@@ -6443,7 +6435,15 @@
       if (family === modIdx && alg && !alg.isNone && alg.nativeCode) {
         return Number(alg.nativeCode) >>> 0;
       }
-      return (0xE9000000 | ((family & 0x0F) << 16) | (ordinal & 0xFFFF)) >>> 0;
+      let extOrd = ordinal & 0xFFFF;
+      if (family === 6) {
+        const eqModels = fam ? (fam.algorithms || []).filter((a) => !a.isNone).length : 6;
+        if (eqModels >= 7) {
+          if (extOrd === 6) extOrd = 7;
+          else if (extOrd === 7) extOrd = 6;
+        }
+      }
+      return (0xE9000000 | ((family & 0x0F) << 16) | extOrd) >>> 0;
     }
 
     function applyMobileModOverlay(profileName) {
@@ -7899,14 +7899,16 @@
 
       const off = isOffline();
       const hw = isHardwareLive();
-      if (M.dev?.dsp && !off) {
-        $("mDsp").textContent = M.dev.dsp.hwRealDsp ? `GPF ${M.dev.dsp.estimatedPct}%` : `DSP ${M.dev.dsp.estimatedPct}%`;
-      } else if (off || M.transport === "usb") {
-        const p = activePreset();
-        const onCount = p ? p.effects.filter((e) => e.enabled).length : 0;
-        $("mDsp").textContent = `${onCount}/11 ON`;
-      } else {
-        $("mDsp").textContent = "DSP —";
+      if ($("mDsp")) {
+        if (M.dev?.dsp && !off) {
+          $("mDsp").textContent = M.dev.dsp.hwRealDsp ? `GPF ${M.dev.dsp.estimatedPct}%` : `DSP ${M.dev.dsp.estimatedPct}%`;
+        } else if (off || M.transport === "usb") {
+          const p = activePreset();
+          const onCount = p ? p.effects.filter((e) => e.enabled).length : 0;
+          $("mDsp").textContent = `${onCount}/11 ON`;
+        } else {
+          $("mDsp").textContent = "DSP —";
+        }
       }
 
       const scenesVisible = !off && prof !== "stock" && M.dev?.scenes?.supported !== false;
@@ -7970,11 +7972,7 @@
       $("mPresetVolV").textContent = p.volume ?? 50;
 
       const r1 = $("mChainR1");
-      const r2 = $("mChainR2");
-      const r3 = $("mChainR3");
-      r1.innerHTML = "";
-      r2.innerHTML = "";
-      r3.innerHTML = "";
+      if (r1) r1.innerHTML = "";
       let suppressTapUntil = 0;
 
       const dcNow = !isOffline() ? M.dev?.dualChain : null;
@@ -8364,12 +8362,20 @@
       } else {
         if (sBoard) sBoard.classList.remove("hidden");
         if (dcBoard) dcBoard.classList.add("hidden");
-        // Row 1 (L -> R): blocks 0, 1, 2, 3
-        chainArr.slice(0, 4).forEach((modIdx, i) => { const el = makeChainBlock(modIdx, i); if (el) r1.appendChild(el); });
-        // Row 2 (R -> L): blocks 4, 5, 6, 7 reversed so signal flows continuously around the right bend
-        chainArr.slice(4, 8).map((modIdx, i) => ({ modIdx, pos: 4 + i })).reverse().forEach(({ modIdx, pos }) => { const el = makeChainBlock(modIdx, pos); if (el) r2.appendChild(el); });
-        // Row 3 (L -> R): blocks 8, 9, 10 -> OUT
-        chainArr.slice(8).forEach((modIdx, i) => { const el = makeChainBlock(modIdx, 8 + i); if (el) r3.appendChild(el); });
+        // Straight horizontal line (L -> R): all 11 blocks in exact signal order IN -> 0..10 -> OUT
+        let selEl = null;
+        chainArr.forEach((modIdx, i) => {
+          const el = makeChainBlock(modIdx, i);
+          if (el && r1) {
+            r1.appendChild(el);
+            if (modIdx === M.selMod) selEl = el;
+          }
+        });
+        if (selEl && sBoard && typeof selEl.scrollIntoView === "function") {
+          requestAnimationFrame(() => {
+            try { selEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" }); } catch (_) {}
+          });
+        }
       }
       if (typeof checkMobileMissingNamIrDeps === "function") checkMobileMissingNamIrDeps();
     }
@@ -8568,15 +8574,34 @@
         Array.from(pills.children).forEach((b, i) => b.classList.toggle("active", i === page));
       }
 
+      const SYNC_DIV_MENUS = [
+        { name: "1/1", value: 0 }, { name: "1/2", value: 1 }, { name: "1/2D", value: 2 },
+        { name: "1/2T", value: 3 }, { name: "1/4", value: 4 }, { name: "1/4D", value: 5 },
+        { name: "1/4T", value: 6 }, { name: "1/8", value: 7 }, { name: "1/8D", value: 8 },
+        { name: "1/8T", value: 9 }, { name: "1/16", value: 10 },
+      ];
+      const syncSwitchDef = ef.paramDefs.find((d) => String(d.name || "").trim().toLowerCase() === "sync" && d.menus?.length);
+      const isSyncParamActive = (pd) => {
+        const sSlot = pd.syncSlot != null
+          ? Number(pd.syncSlot)
+          : ((String(pd.name || "").trim().toLowerCase() === "time" || String(pd.name || "").trim().toLowerCase() === "rate") && syncSwitchDef ? Number(syncSwitchDef.slot) : null);
+        if (sSlot == null || Number.isNaN(sSlot)) return false;
+        return Number(ef.parameters[sSlot] ?? 0) >= 0.5;
+      };
+
       const frag = document.createDocumentFragment();
       const slice = ef.paramDefs.slice(page * perPage, (page + 1) * perPage);
       grid.dataset.kcount = String(slice.length);
       slice.forEach((pd) => {
         const cur = Number(ef.parameters[pd.slot] ?? pd.default);
-        if (pd.menus?.length) {
-          const isToggle = pd.menus.length === 2;
-          const activeOpt = pd.menus.find((m) => Number(m.value) === cur) || pd.menus[0];
-          const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(pd.menus[1].value);
+        const syncedNow = !pd.menus?.length && isSyncParamActive(pd);
+        const effMenus = syncedNow ? SYNC_DIV_MENUS : (pd.menus || []);
+        if (effMenus.length) {
+          const isToggle = !syncedNow && effMenus.length === 2;
+          const activeOpt = effMenus.find((m) => Math.round(Number(m.value)) === Math.round(cur))
+            || effMenus[Math.max(0, Math.min(effMenus.length - 1, Math.round(cur)))]
+            || effMenus[0];
+          const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(effMenus[1].value);
 
           const box = document.createElement("div");
           box.className = "kcell-menu" + (isOn ? " is-on" : "");
@@ -8587,15 +8612,15 @@
                 : `<span class="kcell-menu-caret">▾</span>`}
             </div>
             <div class="kcell-val">${esc(activeOpt?.name || "—")}</div>
-            <div class="kcell-label">${esc(pd.name)}</div>
+            <div class="kcell-label">${esc(pd.name)}${syncedNow ? " (Sync)" : ""}</div>
             <select data-custom-trigger="1" class="themed-select-backing" title="${esc(pd.name)}"></select>
           `;
           const s = box.querySelector("select");
-          s.innerHTML = pd.menus.map((m) => `<option value="${m.value}">${esc(m.name)}</option>`).join("");
-          s.value = String(cur);
+          s.innerHTML = effMenus.map((m) => `<option value="${m.value}">${esc(m.name)}</option>`).join("");
+          s.value = String(activeOpt ? activeOpt.value : effMenus[0].value);
           const syncMenuTile = (nv) => {
-            const opt = pd.menus.find((m) => Number(m.value) === nv) || pd.menus[0];
-            const onNow = isToggle && opt && Number(opt.value) === Number(pd.menus[1].value);
+            const opt = effMenus.find((m) => Math.round(Number(m.value)) === Math.round(nv)) || effMenus[0];
+            const onNow = isToggle && opt && Number(opt.value) === Number(effMenus[1].value);
             box.classList.toggle("is-on", onNow);
             box.querySelector(".kcell-val").textContent = opt?.name || "—";
             if (isToggle) {
@@ -8608,11 +8633,25 @@
             ef.parameters[pd.slot] = nv;
             syncMenuTile(nv);
             commitParam(ef.module, pd.slot, nv, true);
+            // If user toggled Sync ON/OFF, immediately switch linked Time/Rate control between 1/1..1/16 and ms/Hz!
+            if (String(pd.name || "").trim().toLowerCase() === "sync") {
+              ef.paramDefs.forEach((other) => {
+                const linked = (other.syncSlot != null && Number(other.syncSlot) === Number(pd.slot))
+                  || ((String(other.name || "").trim().toLowerCase() === "time" || String(other.name || "").trim().toLowerCase() === "rate") && !other.menus?.length);
+                if (!linked) return;
+                if (nv >= 0.5) {
+                  if (Number(ef.parameters[other.slot] ?? 0) > 10) ef.parameters[other.slot] = 4; // default 1/4
+                } else if (Number(ef.parameters[other.slot] ?? 0) <= 10 && Number(other.min) >= 20) {
+                  ef.parameters[other.slot] = Number(other.default || 500);
+                }
+              });
+              renderKnobDeck();
+            }
           });
           box.addEventListener("click", () => {
             haptic();
             if (isToggle) {
-              const nextOpt = Number(s.value) === Number(pd.menus[0].value) ? pd.menus[1] : pd.menus[0];
+              const nextOpt = Number(s.value) === Number(effMenus[0].value) ? effMenus[1] : effMenus[0];
               s.value = String(nextOpt.value);
               s.dispatchEvent(new Event("change", { bubbles: true }));
             } else {
@@ -15135,88 +15174,23 @@
       });
     });
 
-    // 2. Searchable Model Picker Sheet (#mBtnAlgoSearch) with persistent ★ Favorite Models
-    const M_FAV_MODELS_KEY = "ls_m_fav_models_v1";
-    let _mModelFavOnly = false;
-    function getFavModelsSet() {
-      try { return new Set(JSON.parse(localStorage.getItem(M_FAV_MODELS_KEY) || "[]")); }
-      catch (_) { return new Set(); }
-    }
-    function renderModelPickerSheet() {
-      const aSel = $("mAlgoSel");
-      const fSel = $("mFamSel");
-      const list = $("mModelPickerList");
-      if (!aSel || !list) return;
-      const famName = fSel?.selectedOptions?.[0]?.textContent || "MODELOS";
-      if ($("mModelPickerFam")) $("mModelPickerFam").textContent = famName.toUpperCase();
-      const q = ($("mModelPickerSearch")?.value || "").trim().toLowerCase();
-      const curVal = String(aSel.value);
-      const favs = getFavModelsSet();
-      const frag = document.createDocumentFragment();
-      Array.from(aSel.options).forEach((opt) => {
-        const key = `${fSel?.value || 0}:${opt.value}`;
-        const isFav = favs.has(key);
-        if (_mModelFavOnly && !isFav) return;
-        if (q && !opt.textContent.toLowerCase().includes(q)) return;
-        const row = document.createElement("div");
-        row.className = "m-model-row" + (String(opt.value) === curVal ? " active" : "");
-        const lbl = document.createElement("span");
-        lbl.textContent = opt.textContent;
-        lbl.style.flex = "1";
-        row.addEventListener("click", () => {
-          aSel.value = opt.value;
-          aSel.dispatchEvent(new Event("change", { bubbles: true }));
-          $("mModelPickerOverlay")?.classList.add("hidden");
-          haptic();
-        });
-        const stBtn = document.createElement("button");
-        stBtn.type = "button";
-        stBtn.className = "m-fav-star" + (isFav ? " on" : "");
-        stBtn.innerHTML = `<svg class="m-ico" style="width:15px;height:15px;" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
-        stBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const s = getFavModelsSet();
-          if (s.has(key)) s.delete(key); else s.add(key);
-          try { localStorage.setItem(M_FAV_MODELS_KEY, JSON.stringify(Array.from(s))); } catch (_) {}
-          haptic();
-          renderModelPickerSheet();
-        });
-        row.append(lbl, stBtn);
-        frag.appendChild(row);
-      });
-      if (!frag.childNodes.length) {
-        const em = document.createElement("div");
-        em.className = "hint";
-        em.style.padding = "12px";
-        em.textContent = "Sin modelos que coincidan.";
-        frag.appendChild(em);
-      }
-      list.replaceChildren(frag);
-    }
-    $("mBtnAlgoSearch")?.addEventListener("click", () => {
-      const ov = $("mModelPickerOverlay");
-      if (!ov) return;
-      _mModelFavOnly = false;
-      $("mModelPickerFavOnly")?.classList.remove("active");
-      if ($("mModelPickerSearch")) $("mModelPickerSearch").value = "";
-      renderModelPickerSheet();
-      ov.classList.remove("hidden");
-      setTimeout(() => $("mModelPickerSearch")?.focus(), 40);
+    // 2. Compact Edit dropdown menu (#mBtnEditMenu -> Undo, Redo, Copy Block, Paste Block)
+    const closeEditPop = () => $("mEditMenuPop")?.classList.add("hidden");
+    $("mBtnEditMenu")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      haptic();
+      $("mEditMenuPop")?.classList.toggle("hidden");
     });
-    $("mCloseModelPicker")?.addEventListener("click", () => $("mModelPickerOverlay")?.classList.add("hidden"));
-    $("mModelPickerOverlay")?.addEventListener("click", (e) => {
-      if (e.target === $("mModelPickerOverlay")) $("mModelPickerOverlay").classList.add("hidden");
+    document.addEventListener("click", (e) => {
+      if (!$("mEditDropdown")?.contains(e.target)) closeEditPop();
     });
-    $("mModelPickerSearch")?.addEventListener("input", renderModelPickerSheet);
-    $("mModelPickerFavOnly")?.addEventListener("click", () => {
-      _mModelFavOnly = !_mModelFavOnly;
-      $("mModelPickerFavOnly")?.classList.toggle("active", _mModelFavOnly);
-      renderModelPickerSheet();
-    });
+    $("mBtnUndo")?.addEventListener("click", closeEditPop);
+    $("mBtnRedo")?.addEventListener("click", closeEditPop);
 
     // 3. Copy / Paste Block across presets (Wi-Fi, USB-C OTG, Demo & Offline)
     let _mCopiedBlock = null;
     $("mBtnCopyBlock")?.addEventListener("click", () => {
+      closeEditPop();
       const p = activePreset();
       const ef = p?.effects?.[M.selMod];
       if (!ef) return;
@@ -15234,6 +15208,7 @@
       toast(`Bloque copiado: ${_mCopiedBlock.name}`);
     });
     $("mBtnPasteBlock")?.addEventListener("click", async () => {
+      closeEditPop();
       if (!_mCopiedBlock) return;
       const p = activePreset();
       const ef = p?.effects?.[M.selMod];
@@ -15273,23 +15248,7 @@
       }
     });
 
-    // 4. 1-Tap Studio Tuner toggle (GP-200 hardware tuner via CC 58, or native mic tuner offline)
-    let _mStudioTunerOn = false;
-    $("mBtnStudioTuner")?.addEventListener("click", () => {
-      haptic();
-      if (isHardwareLive()) {
-        _mStudioTunerOn = !_mStudioTunerOn;
-        $("mBtnStudioTuner")?.classList.toggle("tuner-on", _mStudioTunerOn);
-        void api("/api/midi/cc", { method: "POST", body: { cc: 58, value: _mStudioTunerOn ? 127 : 0 } }).catch(() => {});
-        toast(_mStudioTunerOn ? "Afinador GP-200 activado" : "Afinador desactivado");
-      } else {
-        // Offline -> jump to Global tab where native mic tuner lives
-        document.querySelector('.bnav button[data-pg="io"]')?.click();
-        toast("Afinador disponible en Global");
-      }
-    });
-
-    // 5. Natural One-Thumb Swipe Gestures (Preset cards + Knobs pager)
+    // 4. Natural One-Thumb Swipe Gestures (Preset cards + Knobs pager)
     function attachHorizontalSwipe(el, onLeft, onRight, guardFn = null) {
       if (!el) return;
       let sx = 0, sy = 0, tracking = false;

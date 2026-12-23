@@ -2168,6 +2168,21 @@ function renderGearInfo(ef) {
 
 const knobPageState = { key: "", page: 0 };
 
+// Goaltoday 0.8.2 / GP-200 official Sync rhythmic divisions (wire values 0..10)
+const PC_SYNC_DIV_MENUS = [
+  { name: "1/1", value: 0 },
+  { name: "1/2", value: 1 },
+  { name: "1/2D", value: 2 },
+  { name: "1/2T", value: 3 },
+  { name: "1/4", value: 4 },
+  { name: "1/4D", value: 5 },
+  { name: "1/4T", value: 6 },
+  { name: "1/8", value: 7 },
+  { name: "1/8D", value: 8 },
+  { name: "1/8T", value: 9 },
+  { name: "1/16", value: 10 },
+];
+
 function renderParams(ef, accentColor) {
   const grid = $("paramsGrid");
   const pager = $("knobsPager");
@@ -2186,9 +2201,9 @@ function renderParams(ef, accentColor) {
   }
 
   const total = ef.paramDefs.length;
-  // GP-200 style horizontal layout: 1 single row (up to 6 big knobs per page, max 2 pages)
-  const perPage = total <= 6 ? total : Math.ceil(total / 2);
-  const pageCount = total <= 6 ? 1 : 2;
+  // GP-200 style horizontal layout: 1 single row (up to 6 big knobs per page; 5/page for 13+ params like Parametric EQ)
+  const perPage = total <= 6 ? total : (total <= 12 ? Math.ceil(total / 2) : 5);
+  const pageCount = Math.ceil(total / perPage);
   if (knobPageState.page >= pageCount) knobPageState.page = 0;
 
   const start = knobPageState.page * perPage;
@@ -2229,17 +2244,22 @@ function renderParams(ef, accentColor) {
 
   visible.forEach((pd) => {
     const curVal = Number(ef.parameters[pd.slot] ?? pd.default);
-    if (pd.menus && pd.menus.length > 0) {
-      const isToggle = pd.menus.length === 2;
-      const activeOpt = pd.menus.find((m) => Number(m.value) === curVal) || pd.menus[0];
-      const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(pd.menus[1].value);
+    const isSyncBound = pd.syncSlot != null && Number(ef.parameters[pd.syncSlot] ?? 0) >= 0.5;
+    const effMenus = isSyncBound ? PC_SYNC_DIV_MENUS : (pd.menus && pd.menus.length > 0 ? pd.menus : null);
+    const dispName = isSyncBound ? `${pd.name} (Sync)` : pd.name;
+
+    if (effMenus && effMenus.length > 0) {
+      const isToggle = !isSyncBound && effMenus.length === 2;
+      const curMatch = isSyncBound ? Math.round(curVal) : curVal;
+      const activeOpt = effMenus.find((m) => Number(m.value) === curMatch) || (isSyncBound ? effMenus[4] : effMenus[0]);
+      const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(effMenus[1].value);
 
       const box = document.createElement("div");
       box.className = "kcell-menu" + (isOn ? " is-on" : "");
       box.style.setProperty("--menu-accent", accentColor || "var(--fg)");
       box.title = isToggle
-        ? `${pd.name}: clic para alternar (${pd.menus[0].name} / ${pd.menus[1].name})`
-        : `${pd.name}: clic para elegir opción o usá la rueda`;
+        ? `${dispName}: clic para alternar (${effMenus[0].name} / ${effMenus[1].name})`
+        : `${dispName}: clic para elegir opción o usá la rueda`;
       box.innerHTML = `
         <div class="kcell-menu-dial">
           ${isToggle
@@ -2247,12 +2267,12 @@ function renderParams(ef, accentColor) {
             : `<span class="kcell-menu-caret">▾</span>`}
         </div>
         <div class="kcell-val">${escHtml(activeOpt?.name || "—")}</div>
-        <div class="knob-label">${escHtml(pd.name)}</div>
+        <div class="knob-label">${escHtml(dispName)}</div>
       `;
 
       const applyMenuVal = (nv) => {
-        const opt = pd.menus.find((m) => Number(m.value) === Number(nv)) || pd.menus[0];
-        const onNow = isToggle && opt && Number(opt.value) === Number(pd.menus[1].value);
+        const opt = effMenus.find((m) => Number(m.value) === Number(nv)) || (isSyncBound ? effMenus[4] : effMenus[0]);
+        const onNow = isToggle && opt && Number(opt.value) === Number(effMenus[1].value);
         ef.parameters[pd.slot] = Number(opt.value);
         box.classList.toggle("is-on", onNow);
         const valEl = box.querySelector(".kcell-val");
@@ -2265,6 +2285,10 @@ function renderParams(ef, accentColor) {
           $("inspSvgWrap").innerHTML = window.PedalArt.render(ef, pedalArtMode());
         }
         sendParamDebounced(ef.module, pd.slot, Number(opt.value), true);
+        // If this toggle drives a Sync-bound Time/Rate parameter, immediately re-render knobs
+        if (ef.paramDefs.some((other) => other.syncSlot === pd.slot)) {
+          renderParams(ef, accentColor);
+        }
       };
 
       box.addEventListener("click", (ev) => {
@@ -2272,15 +2296,15 @@ function renderParams(ef, accentColor) {
         document.querySelectorAll(".pc-menu-popover").forEach((p) => p.remove());
         if (isToggle) {
           const curNow = Number(ef.parameters[pd.slot] ?? pd.default);
-          const nextOpt = curNow === Number(pd.menus[0].value) ? pd.menus[1] : pd.menus[0];
+          const nextOpt = curNow === Number(effMenus[0].value) ? effMenus[1] : effMenus[0];
           applyMenuVal(nextOpt.value);
           return;
         }
         const pop = document.createElement("div");
         pop.className = "pc-menu-popover";
         pop.style.setProperty("--menu-accent", accentColor || "var(--fg)");
-        const curNow = Number(ef.parameters[pd.slot] ?? pd.default);
-        pd.menus.forEach((m) => {
+        const curNow = isSyncBound ? Math.round(Number(ef.parameters[pd.slot] ?? 4)) : Number(ef.parameters[pd.slot] ?? pd.default);
+        effMenus.forEach((m) => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "pc-menu-opt" + (Number(m.value) === curNow ? " active" : "");
@@ -2311,10 +2335,11 @@ function renderParams(ef, accentColor) {
 
       box.addEventListener("wheel", (ev) => {
         ev.preventDefault();
-        const curNow = Number(ef.parameters[pd.slot] ?? pd.default);
-        const idx = Math.max(0, pd.menus.findIndex((m) => Number(m.value) === curNow));
-        const nextIdx = Math.max(0, Math.min(pd.menus.length - 1, idx + (ev.deltaY < 0 ? 1 : -1)));
-        if (nextIdx !== idx) applyMenuVal(pd.menus[nextIdx].value);
+        const curNow = isSyncBound ? Math.round(Number(ef.parameters[pd.slot] ?? 4)) : Number(ef.parameters[pd.slot] ?? pd.default);
+        const rawIdx = effMenus.findIndex((m) => Number(m.value) === curNow);
+        const idx = rawIdx >= 0 ? rawIdx : (isSyncBound ? 4 : 0);
+        const nextIdx = Math.max(0, Math.min(effMenus.length - 1, idx + (ev.deltaY < 0 ? 1 : -1)));
+        if (nextIdx !== idx) applyMenuVal(effMenus[nextIdx].value);
       }, { passive: false });
 
       grid.appendChild(box);
