@@ -10210,9 +10210,47 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
   });
   setTimeout(() => void loadPcVaultStatus(), 1100);
 
-  // === Google Drive Personal Rig Sync (PC) ===
+  // === Google Drive Personal Rig Sync (PC · Shared Live Stage Firebase Auth + Optional Custom PKCE) ===
+  const LS_FIREBASE_GDRIVE_CFG = {
+    apiKey: "AIzaSyClxUvVyktkhBuCeDxZ2fWxZW80Yv9jSZ8",
+    authDomain: "live-stage-e29de.firebaseapp.com",
+    projectId: "live-stage-e29de",
+    storageBucket: "live-stage-e29de.firebasestorage.app",
+    messagingSenderId: "715680114318",
+    appId: "1:715680114318:web:99ea9e943a7322f2c34bdf",
+  };
+  let _pcGdriveSt = null;
+  function _loadScriptOnce(src) {
+    return new Promise((res, rej) => {
+      if (document.querySelector(`script[src="${src}"]`)) return res();
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => res();
+      s.onerror = () => rej(new Error("Sin conexión para cargar Google Sign-In."));
+      document.head.appendChild(s);
+    });
+  }
+  async function _signInGdriveViaFirebase() {
+    await _loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js");
+    await _loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js");
+    if (!window.firebase.apps.length) window.firebase.initializeApp(LS_FIREBASE_GDRIVE_CFG);
+    const auth = window.firebase.auth();
+    const provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.addScope("https://www.googleapis.com/auth/drive.file");
+    provider.setCustomParameters({ prompt: "select_account" });
+    const res = await auth.signInWithPopup(provider);
+    const accessToken = res?.credential?.accessToken || "";
+    if (!accessToken) throw new Error("Google no devolvió permiso de Google Drive (drive.file).");
+    const u = res.user || {};
+    const st = await api("/api/gdrive/session", {
+      method: "POST",
+      body: { accessToken, email: u.email || "", name: u.displayName || "", picture: u.photoURL || "", expiresIn: 3500 },
+    });
+    return st;
+  }
   function renderPcGdriveStatus(st) {
     if (!st) return;
+    _pcGdriveSt = st;
     const badge = $("pcGdriveBadge");
     const sub = $("pcGdriveSub");
     const cBtn = $("btnPcGdriveConnect");
@@ -10238,7 +10276,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       pullBtn?.classList.remove("hidden");
       discBtn?.classList.remove("hidden");
     } else {
-      if (badge) { badge.textContent = st.configured ? "Desconectado" : "Sin Client ID"; badge.style.color = ""; }
+      if (badge) { badge.textContent = "Desconectado"; badge.style.color = ""; }
       if (sub) sub.textContent = "Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.";
       cBtn?.classList.remove("hidden");
       pushBtn?.classList.add("hidden");
@@ -10269,12 +10307,22 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     } catch (err) { toast(err.message, "error"); }
   });
   $("btnPcGdriveConnect")?.addEventListener("click", async () => {
+    const b = $("btnPcGdriveConnect");
+    if (b) b.disabled = true;
     try {
-      const r = await api("/api/gdrive/auth", { method: "POST", body: {} });
-      if (r?.authUrl) window.open(r.authUrl, "gp200_gdrive_oauth", "width=540,height=680");
+      if (_pcGdriveSt?.hasCustomClient) {
+        const r = await api("/api/gdrive/auth", { method: "POST", body: {} });
+        if (r?.authUrl) window.open(r.authUrl, "gp200_gdrive_oauth", "width=540,height=680");
+      } else {
+        const st = await _signInGdriveViaFirebase();
+        renderPcGdriveStatus(st);
+        toast(`✓ Conectado a Google Drive${st.email ? ` (${st.email})` : ""}`, "ok");
+        void loadPcGdriveStatus(true);
+      }
     } catch (err) {
-      $("pcGdriveCfgPanel")?.classList.remove("hidden");
-      toast(err.message, "error");
+      toast(err.message || "Error conectando Google Drive", "error");
+    } finally {
+      if (b) b.disabled = false;
     }
   });
   $("btnPcGdrivePush")?.addEventListener("click", async () => {

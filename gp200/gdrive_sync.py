@@ -133,6 +133,35 @@ class GoogleDriveSync:
             self._save(d)
         return self.status()
 
+    def set_session_token(
+        self,
+        access_token: str,
+        email: str = "",
+        name: str = "",
+        picture: str = "",
+        expires_in: int = 3500,
+    ) -> dict:
+        tok_str = str(access_token or "").strip()
+        if not tok_str:
+            raise ValueError("Falta access_token de Google Drive.")
+        with self._lock:
+            d = self._load()
+            prev_refresh = (d.get("token") or {}).get("refresh_token") or ""
+            d["token"] = {
+                "access_token": tok_str,
+                "refresh_token": prev_refresh,
+                "expires_at": time.time() + max(120, int(expires_in or 3500) - 60),
+                "source": "firebase",
+            }
+            if email or name or picture:
+                d["user"] = {
+                    "email": str(email or "").strip(),
+                    "name": str(name or "").strip(),
+                    "picture": str(picture or "").strip(),
+                }
+            self._save(d)
+        return self.status()
+
     def status(self) -> dict:
         d = self._load()
         cid, _ = self._client_creds(d)
@@ -141,8 +170,9 @@ class GoogleDriveSync:
         user = d.get("user") or {}
         return {
             "ok": True,
-            "configured": bool(cid),
-            "usingDefaultClient": bool(DEFAULT_GDRIVE_CLIENT_ID and cid == DEFAULT_GDRIVE_CLIENT_ID),
+            "configured": True,
+            "hasCustomClient": bool(cid),
+            "usingDefaultClient": not bool(cid),
             "clientIdHint": (cid[:14] + "…" + cid[-12:]) if len(cid) > 30 else cid,
             "redirectUri": self.redirect_uri(),
             "connected": connected,

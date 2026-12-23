@@ -1202,6 +1202,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(GDRIVE.save_config(str(body.get("clientId") or ""), str(body.get("clientSecret") or "")))
             if path == "/api/gdrive/auth":
                 return self._send_json(GDRIVE.start_auth(port=PORT))
+            if path == "/api/gdrive/session":
+                return self._send_json(GDRIVE.set_session_token(
+                    access_token=str(body.get("accessToken") or ""),
+                    email=str(body.get("email") or ""),
+                    name=str(body.get("name") or ""),
+                    picture=str(body.get("picture") or ""),
+                    expires_in=int(body.get("expiresIn") or 3500),
+                ))
             if path == "/api/gdrive/push":
                 return self._send_json(GDRIVE.push_rig(DEVICE))
             if path == "/api/gdrive/pull":

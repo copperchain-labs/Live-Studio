@@ -774,6 +774,22 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == GDriveSync.REQ_SIGN_IN) {
+            ioPool.execute {
+                val res = gdriveSync.handleNativeSignInResult(this@MainActivity, resultCode, data)
+                if (!res.optBoolean("pendingConsent", false)) {
+                    evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(res.toString())});")
+                }
+            }
+            return
+        }
+        if (requestCode == GDriveSync.REQ_CONSENT) {
+            ioPool.execute {
+                val res = gdriveSync.handleConsentResult(resultCode)
+                evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(res.toString())});")
+            }
+            return
+        }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -1994,13 +2010,24 @@ class MainActivity : Activity() {
                         "status" -> gdriveSync.status()
                         "config" -> gdriveSync.saveConfig(body.optString("clientId", ""), body.optString("clientSecret", ""))
                         "start_auth" -> {
-                            val authUrl = gdriveSync.buildAuthUrl()
-                            mainHandler.post {
-                                try {
-                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
-                                } catch (_: Exception) {}
+                            val st = gdriveSync.status()
+                            if (st.optBoolean("hasCustomClient", false)) {
+                                val authUrl = gdriveSync.buildAuthUrl()
+                                mainHandler.post {
+                                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))) } catch (_: Exception) {}
+                                }
+                                JSONObject().put("ok", true).put("authUrl", authUrl)
+                            } else {
+                                mainHandler.post {
+                                    try {
+                                        gdriveSync.launchNativeSignIn(this@MainActivity)
+                                    } catch (e: Exception) {
+                                        val errObj = JSONObject().put("ok", false).put("error", e.message ?: "Error Google Sign-In")
+                                        evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(errObj.toString())});")
+                                    }
+                                }
+                                JSONObject().put("ok", true).put("nativePicker", true)
                             }
-                            JSONObject().put("ok", true).put("authUrl", authUrl)
                         }
                         "refresh" -> gdriveSync.refreshRemote()
                         "push" -> {
