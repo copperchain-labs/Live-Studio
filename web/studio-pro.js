@@ -765,7 +765,7 @@
       <button type="button" class="lib-ctab active" data-libmode="device">En tu GP-200 <span class="lib-ctab-sub">01-A · 64-D</span></button>
       <button type="button" class="lib-ctab" data-libmode="cloud">${ICO.cloud} Explorar Nube <span class="lib-ctab-sub">Comunidad</span></button>
       <button type="button" class="lib-ctab" data-libmode="cloud-local">${ICO.folder} Descargados Nube <span class="lib-ctab-sub" id="tabCloudLocalCount">0</span></button>
-      <button type="button" class="lib-ctab" data-libmode="backups">${ICO.shield} Backups <span class="lib-ctab-sub" id="tabBackupsCount">0</span></button>
+      <button type="button" class="lib-ctab" data-libmode="backups">${ICO.shield} Respaldos <span class="lib-ctab-sub" id="tabBackupsCount">0</span></button>
     `;
     rightCard.insertBefore(tabs, head);
 
@@ -866,6 +866,11 @@
       <div class="lib-backups-list" id="backupsHubList"></div>
     `;
     rightCard.appendChild(backupsWrap);
+    // Move unified Google Drive + Rig Completo + Slot Vault dock cleanly into the Respaldos tab
+    const unifiedDock = document.getElementById("pcBackupsUnifiedDock");
+    if (unifiedDock) {
+      backupsWrap.insertBefore(unifiedDock, backupsWrap.firstChild);
+    }
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
     const fmtSize = (b) => !b ? "" : (b >= 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${Math.round(b / 1024)} KB`);

@@ -76,14 +76,13 @@
           <span class="offline-pill"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> BORRADOR OFFLINE</span>
           <div>
             <strong id="offlineFileLabel">Nuevo preset sin guardar</strong>
-            <div class="subtitle">Editás tranquilo sin tocar tu pedalera · Guardalo en tu biblioteca o probalo en vivo cuando quieras.</div>
           </div>
         </div>
         <div class="row-gap">
           <button class="btn btn-ghost btn-sm" id="btnOffNew">＋ Nuevo</button>
           <button class="btn btn-ghost btn-sm" id="btnOffImportBtn"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Importar</button>
           <input type="file" id="offImportFile" accept=".prst,.json" class="hidden">
-          <button class="btn btn-primary btn-sm" id="btnOffSave"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar borrador</button>
+          <button class="btn btn-primary btn-sm hidden" id="btnOffSave"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar borrador</button>
           <button class="btn btn-accent btn-sm" id="btnOffPushLive" title="Escuchá este borrador en vivo en tu GP-200 sin borrar ningún slot">▶ Probar en GP-200</button>
           <button class="btn btn-ghost btn-sm" id="btnOffExit">✕ Volver a GP-200</button>
         </div>
@@ -523,7 +522,7 @@
                 <button class="mode-pill" data-fsmode="0">Patch Mode</button>
                 <button class="mode-pill" data-fsmode="1">Stomp Mode</button>
                 <button class="mode-pill" data-fsmode="2">User Mode</button>
-                <button class="mode-pill mode-pill-mod" data-fsmode="3"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Scenes (Mod Goaltoday)</button>
+                <button class="mode-pill mode-pill-mod" data-fsmode="3"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Scenes (Mod)</button>
               </div>
 
               <div class="pedalboard-chassis">
@@ -1125,7 +1124,18 @@
             <button type="button" class="btn btn-ghost btn-sm" id="btnPcVaultShare">Compartir guardados</button>
           </div>
         </div>
-        <div class="row-gap" style="flex-wrap:wrap;margin-bottom:10px;gap:8px;align-items:center;">
+        <div id="pcVaultProgWrap" class="hidden" style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px;">
+          <div style="height:7px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
+            <div id="pcVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .22s;"></div>
+          </div>
+          <div class="hint" id="pcVaultProgText" style="font-size:12px;font-weight:700;">Preparando sincronización...</div>
+        </div>
+        <div class="pc-vault-grid" id="pcVaultGrid"></div>
+      </div>
+
+      <!-- CENTRO UNIFICADO DE RESPALDOS PC (MOVIDO AUTOMÁTICAMENTE A LA PESTAÑA RESPALDOS POR STUDIO-PRO) -->
+      <div id="pcBackupsUnifiedDock" style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px;">
+        <div class="row-gap" style="flex-wrap:wrap;gap:8px;align-items:center;">
           <button type="button" class="btn btn-accent btn-sm" id="btnPcRigExport" title="Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip">⬇ Rig Completo (.zip)</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigImport" title="Importar un .zip de Rig Completo a tu Bóveda">⬆ Importar Rig (.zip)</button>
           <input type="file" id="pcRigImportInput" accept=".zip,application/zip" class="hidden">
@@ -1134,7 +1144,7 @@
           <span class="badge" id="pcVaultSlotSummary" style="margin-left:auto;">IR 0/20 · SnapTone 0/10 · Globales —</span>
         </div>
         <!-- GOOGLE DRIVE PERSONAL CLOUD SYNC (QUOTA + PROGRESS + 5-SNAPSHOT HISTORY) -->
-        <div id="pcGdriveBox" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--surface-2,rgba(255,255,255,0.03));display:flex;flex-direction:column;gap:10px;">
+        <div id="pcGdriveBox" style="padding:12px 14px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--surface-2,rgba(255,255,255,0.03));display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div style="min-width:0;">
               <strong style="font-size:13px;">Respaldos en la Nube · Google Drive</strong>
@@ -1173,10 +1183,10 @@
               <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
               <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
             </div>
-            <div id="pcGdriveHistoryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:8px;"></div>
+            <div id="pcGdriveHistoryList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px;"></div>
           </div>
         </div>
-        <div id="pcRigRestorePanel" class="hidden" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border-strong,rgba(255,255,255,0.14));background:var(--surface-2,rgba(255,255,255,0.04));display:flex;flex-direction:column;gap:10px;">
+        <div id="pcRigRestorePanel" class="hidden" style="padding:12px 14px;border-radius:14px;border:1px solid var(--border-strong,rgba(255,255,255,0.14));background:var(--surface-2,rgba(255,255,255,0.04));display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong>Restaurar Rig Completo en la GP-200</strong>
             <span class="hint">Elegí qué secciones de la Bóveda escribir en tu pedalera</span>
@@ -1200,13 +1210,7 @@
             <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreClose">Cerrar</button>
           </div>
         </div>
-        <div id="pcVaultProgWrap" class="hidden" style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px;">
-          <div style="height:7px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
-            <div id="pcVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .22s;"></div>
-          </div>
-          <div class="hint" id="pcVaultProgText" style="font-size:12px;font-weight:700;">Preparando sincronización...</div>
-        </div>
-        <details id="pcSlotVaultDetails" style="margin-bottom:12px;border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:10px 12px;background:var(--surface-1,rgba(255,255,255,0.02));">
+        <details id="pcSlotVaultDetails" style="border:1px solid var(--border,rgba(255,255,255,0.1));border-radius:14px;padding:10px 12px;background:var(--surface-1,rgba(255,255,255,0.02));">
           <summary style="cursor:pointer;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
             <span>Bóveda por Slots (User IR 01–20 · SnapTone 01–10 · NAM 01–32)</span>
             <span class="hint" style="font-weight:500;">Auto-guardado al subir · Vinculación manual disponible</span>
@@ -1221,7 +1225,6 @@
             <div id="pcSlotVaultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;max-height:310px;overflow-y:auto;padding-right:2px;"></div>
           </div>
         </details>
-        <div class="pc-vault-grid" id="pcVaultGrid"></div>
       </div>
 
       <!-- OFFLINE PRESETS LIBRARY (INTUITIVE CARD STUDIO) -->

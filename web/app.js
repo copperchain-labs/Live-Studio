@@ -386,7 +386,11 @@ const $ = (id) => document.getElementById(id);
 
 function toast(msg, kind = "") {
   const el = $("toast");
-  const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(String(msg || "")) : String(msg || "");
+  let raw = String(msg || "");
+  if (/\/dev\/snd\/midi|USB-MIDI \(/i.test(raw)) {
+    raw = "Conectá tu GP-200 por USB.";
+  }
+  const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(raw) : raw;
   el.textContent = txt;
   el.className = "toast " + kind;
   clearTimeout(el._t);
@@ -7226,7 +7230,8 @@ function renderFwFlasherStatus(st) {
 
   const progWrap = $("fwProgressWrap");
   if (progWrap) {
-    const showProg = !!(st.running || st.completed || st.error || st.totalBlocks > 0);
+    if (st.running) fwFlasher.startedInThisSession = true;
+    const showProg = !!(st.running || st.error || (st.completed && fwFlasher.startedInThisSession));
     progWrap.classList.toggle("hidden", !showProg);
     if (showProg) {
       $("fwProgressSection").textContent = friendlyFwPhase(st);

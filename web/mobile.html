@@ -878,11 +878,22 @@
 
     .toast {
       position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 10060;
-      background: var(--fg); color: var(--ink); padding: 8px 16px; border-radius: 999px;
+      background: rgba(18, 22, 30, 0.94); color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: 9px 16px; border-radius: 999px;
       font-size: 12px; font-weight: 700; pointer-events: none; max-width: 90vw; text-align: center;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
     }
-    .toast.err { background: var(--red); color: #fff; }
+    body.light-mode .toast {
+      background: rgba(255, 252, 246, 0.96); color: #1f1914;
+      border-color: rgba(120, 96, 62, 0.28);
+    }
+    .toast.err {
+      background: rgba(153, 27, 27, 0.94);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fff;
+    }
 
     /* ==================== SONGBOOK & CHORD STUDIO (MODERN ONSTAGE DESIGN) ==================== */
     .sb-hero-head {
@@ -5932,7 +5943,7 @@
         </div>
 
         <!-- SUB 5: NATIVE ANDROID USB-C OTG FIRMWARE FLASHER -->
-        <div class="conn-pane" id="gsub-fw">
+        <div class="conn-pane" id="gsub-fw" style="padding-bottom:92px;">
           <div class="card" style="display:flex;flex-direction:column;gap:11px;">
             <div class="m-card-head">
               <div class="m-card-head-l">
@@ -7426,7 +7437,9 @@
 
     function toast(msg, err = false) {
       const t = $("mToast");
-      const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(String(msg || "")) : String(msg || "");
+      let raw = String(msg || "");
+      if (/\/dev\/snd\/midi/i.test(raw)) raw = "Conectá tu GP-200 por USB.";
+      const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(raw) : raw;
       t.textContent = txt;
       t.className = "toast" + (err ? " err" : "");
       clearTimeout(t._t);
