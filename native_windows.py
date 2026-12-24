@@ -399,9 +399,10 @@ def _wait_health(timeout: float = 10.0) -> bool:
 
 
 def _has_webview2_runtime() -> bool:
-    """Check official Windows Registry keys to verify Microsoft Edge WebView2 Runtime is installed."""
+    """Verify Microsoft Edge WebView2 Runtime is actually present (Registry AND msedgewebview2.exe on disk)."""
     if os.name != "nt":
         return False
+    has_reg = False
     try:
         import winreg
 
@@ -417,12 +418,15 @@ def _has_webview2_runtime() -> bool:
                     pv, _ = winreg.QueryValueEx(k, "pv")
                     pv_str = str(pv or "").strip()
                     if pv_str and pv_str != "0.0.0.0":
-                        return True
+                        has_reg = True
+                        break
             except OSError:
                 continue
     except Exception:
         pass
-    # Fallback file check for standalone Evergreen WebView2 installation
+    # Require actual msedgewebview2.exe binary on disk (stripped Windows ISOs like Tiny11
+    # can leave stale EdgeUpdate registry keys after deleting EdgeWebView binaries)
+    has_bin = False
     for base in (
         os.environ.get("ProgramFiles(x86)", ""),
         os.environ.get("ProgramFiles", ""),
@@ -435,10 +439,15 @@ def _has_webview2_runtime() -> bool:
             try:
                 for entry in os.listdir(cand_dir):
                     if os.path.isfile(os.path.join(cand_dir, entry, "msedgewebview2.exe")):
-                        return True
+                        has_bin = True
+                        break
             except OSError:
                 pass
-    return False
+        if has_bin:
+            break
+    if not (has_reg and has_bin):
+        sys.stderr.write(f"[Live Studio Windows] WebView2 check: registry={has_reg}, binary={has_bin}\n")
+    return has_reg and has_bin
 
 
 def _is_software_display_adapter() -> bool:
@@ -605,7 +614,10 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
     if _is_software_display_adapter():
         cur_args = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "").strip()
         if "--disable-gpu" not in cur_args:
-            os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (cur_args + " --disable-gpu").strip()
+            os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
+                cur_args + " --disable-gpu --disable-gpu-compositing"
+            ).strip()
+            sys.stderr.write("[Live Studio Windows] Software display adapter detected -> WebView2 --disable-gpu enabled.\n")
 
     win_state = _load_window_state()
     w = max(1024, min(3840, int(win_state.get("width") or 1400)))
@@ -618,9 +630,33 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         y = None
 
     quit_flag = {"force": False}
-    load_state = {"loaded": False, "timed_out": False}
+    load_state = {"loaded": False, "timed_out": False, "init_failed": False}
     tray_bundle = {"tray": None, "visible": None}
     win_holder = {"win": None}
+
+    # Route pywebview logs into livestudio.log and fail fast if CoreWebView2 raises InitializationException
+    import logging
+
+    class _Wv2DiagHandler(logging.Handler):
+        def emit(self, record):
+            try:
+                msg = self.format(record)
+                sys.stderr.write(f"[pywebview] {msg}\n")
+                sys.stderr.flush()
+                if "WebView2 initialization failed" in msg and not load_state["loaded"] and not quit_flag["force"]:
+                    load_state["init_failed"] = True
+                    load_state["timed_out"] = True
+                    quit_flag["force"] = True
+                    w_obj = win_holder.get("win")
+                    if w_obj is not None:
+                        threading.Timer(0.15, lambda: w_obj.destroy()).start()
+            except Exception:
+                pass
+
+    wv_logger = logging.getLogger("pywebview")
+    wv_logger.setLevel(logging.INFO)
+    wv_diag_handler = _Wv2DiagHandler()
+    wv_logger.addHandler(wv_diag_handler)
 
     class _WinControlsApi:
         def minimize(self):
@@ -724,11 +760,15 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         _apply_dwm_style_all()
 
     def _watchdog():
-        time.sleep(7.0)
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            if load_state["loaded"] or quit_flag["force"] or load_state["init_failed"]:
+                return
+            time.sleep(0.35)
         if not load_state["loaded"] and not quit_flag["force"]:
             load_state["timed_out"] = True
             quit_flag["force"] = True
-            sys.stderr.write("[Live Studio Windows] WebView2 failed to load within 7s; switching to browser fallback.\n")
+            sys.stderr.write("[Live Studio Windows] WebView2 failed to load within 20s; switching to browser fallback.\n")
             try:
                 win.destroy()
             except Exception:
@@ -790,6 +830,10 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         sys.stderr.write(f"[Live Studio Windows] WebView2 fallback: {e}\n")
         return False
     finally:
+        try:
+            wv_logger.removeHandler(wv_diag_handler)
+        except Exception:
+            pass
         if tray_bundle["tray"] is not None:
             try:
                 tray_bundle["tray"].stop()
