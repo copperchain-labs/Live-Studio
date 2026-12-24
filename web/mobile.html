@@ -16605,7 +16605,7 @@
         });
       } catch (err) { box.innerHTML = `<div class="hint">PC no disponible (${esc(err.message)}).</div>`; }
     });
-    $("mBtnDownloadApk").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/apk${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando GP200-Mod-Studio.apk..."); });
+    $("mBtnDownloadApk").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/apk${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando Live-Studio-Android.apk..."); });
     $("mBtnDownloadStandalone").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/offline-app${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando GP200-Studio-Offline.html..."); });
     $("mBtnExportJson").addEventListener("click", () => {
       if (!M.offlineLib.length) return toast("Biblioteca offline vacía", true);

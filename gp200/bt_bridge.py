@@ -159,7 +159,7 @@ class BtDiscoveryBridge:
                         SPP_UUID,
                         {
                             "Role": GLib.Variant("s", "server"),
-                            "Name": GLib.Variant("s", "GP-200 Mod Studio"),
+                            "Name": GLib.Variant("s", "Live Studio"),
                             "Channel": GLib.Variant("q", 14),
                             "AutoConnect": GLib.Variant("b", True),
                             "RequireAuthentication": GLib.Variant("b", False),

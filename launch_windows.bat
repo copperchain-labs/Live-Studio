@@ -1,5 +1,5 @@
 @echo off
-title GP-200 Mod Studio (Windows)
+title Live Studio
 cd /d "%~dp0"
 where python >nul 2>nul
 if %errorlevel% neq 0 (

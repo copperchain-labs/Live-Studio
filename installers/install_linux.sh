@@ -5,6 +5,8 @@ APP_DIR="$HOME/.local/share/live-studio"
 BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+ICON_PNG_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+APP_ID="com.copperchain.LiveStudio"
 REPO_URL="https://github.com/copperchain-labs/Live-Studio.git"
 TAR_URL="https://github.com/copperchain-labs/Live-Studio/archive/refs/heads/main.tar.gz"
 
@@ -15,7 +17,7 @@ echo "=========================================="
 if [[ "${1:-}" == "--uninstall" ]]; then
   echo "→ Desinstalando Live Studio..."
   rm -rf "$APP_DIR"
-  rm -f "$BIN_DIR/live-studio" "$DESKTOP_DIR/live-studio.desktop" "$ICON_DIR/live-studio.svg"
+  rm -f "$BIN_DIR/live-studio" "$DESKTOP_DIR/$APP_ID.desktop" "$DESKTOP_DIR/live-studio.desktop" "$DESKTOP_DIR/gp200-mod-studio.desktop" "$ICON_DIR/live-studio.svg" "$ICON_PNG_DIR/live-studio.png"
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
   echo "✓ Live Studio desinstalado."
   exit 0
@@ -29,7 +31,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$ICON_DIR"
+mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$ICON_DIR" "$ICON_PNG_DIR"
 
 if command -v git >/dev/null 2>&1; then
   if [ -d "$APP_DIR/.git" ]; then
@@ -68,6 +70,9 @@ chmod +x "$APP_DIR/launch.sh" "$APP_DIR/app.py"
 if [ -f "$APP_DIR/web/icon.svg" ]; then
   cp -f "$APP_DIR/web/icon.svg" "$ICON_DIR/live-studio.svg"
 fi
+if [ -f "$APP_DIR/installers/live_studio_1024.png" ]; then
+  cp -f "$APP_DIR/installers/live_studio_1024.png" "$ICON_PNG_DIR/live-studio.png"
+fi
 
 cat > "$BIN_DIR/live-studio" <<'EOF'
 #!/usr/bin/env bash
@@ -75,18 +80,21 @@ exec "$HOME/.local/share/live-studio/launch.sh" "$@"
 EOF
 chmod +x "$BIN_DIR/live-studio"
 
-cat > "$DESKTOP_DIR/live-studio.desktop" <<EOF
+rm -f "$DESKTOP_DIR/live-studio.desktop" "$DESKTOP_DIR/gp200-mod-studio.desktop"
+cat > "$DESKTOP_DIR/$APP_ID.desktop" <<EOF
 [Desktop Entry]
 Version=1.0
 Name=Live Studio
+GenericName=Valeton GP-200 Editor
 Comment=Editor profesional para Valeton GP-200 (Stock y MX42/MX43)
 Exec=$BIN_DIR/live-studio
 Icon=live-studio
-StartupWMClass=live-studio
+StartupWMClass=$APP_ID
+StartupNotify=true
 Terminal=false
 Type=Application
 Categories=AudioVideo;Audio;Music;
-Keywords=Valeton;GP-200;Guitar;MIDI;Pedal;Effects;
+Keywords=Live Studio;Valeton;GP-200;Guitar;MIDI;Pedal;Effects;
 EOF
 
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
