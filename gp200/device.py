@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from .catalog import FAMILIES, MODULES, NAM_RECORD_SIZE, Mx42Catalog
 from . import ir as ir_mod
+from . import saved_presets as SAVED_PRESETS
 from .preset import (
     PresetDocument,
     chain_fx_decode,
@@ -3967,8 +3968,13 @@ class Gp200Device:
         if not clean.lower().endswith(".prst"):
             clean += ".prst"
         full = os.path.join(CLOUD_PRESETS_DIR, clean)
+        raw_cloud = doc.to_bytes()
         with open(full, "wb") as f:
-            f.write(doc.to_bytes())
+            f.write(raw_cloud)
+        try:
+            SAVED_PRESETS.record_saved_preset(clean, raw_cloud, origin="cloud", meta=meta)
+        except Exception:
+            pass
         if isinstance(meta, dict):
             sidecar = {
                 "source": str(meta.get("source") or ""),
@@ -4067,13 +4073,34 @@ class Gp200Device:
 
     def read_collection_prst_bytes(self, collection: str, filename: str) -> tuple[str, bytes]:
         col = (collection or "offline").strip().lower()
+        if col == "saved":
+            return SAVED_PRESETS.read_saved_prst_bytes(filename)
         base_dir = CLOUD_PRESETS_DIR if col == "cloud" else OFFLINE_PRESETS_DIR
         clean = os.path.basename((filename or "").strip())
         full = os.path.join(base_dir, clean)
         if not clean or not clean.lower().endswith(".prst") or not os.path.isfile(full):
-            raise FileNotFoundError(f"Archivo .prst no encontrado: {clean}")
+            return SAVED_PRESETS.read_saved_prst_bytes(filename)
         with open(full, "rb") as f:
             return clean, f.read()
+
+    def open_saved_preset(self, filename: str) -> dict:
+        clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
+        self.offline_doc = PresetDocument(raw)
+        self.offline_chain = self.offline_doc.extract_dual_chain_local()
+        self.offline_filename = clean
+        self.offline_mode = True
+        return self._build_offline_payload()
+
+    def push_saved_preset(self, filename: str, save_slot: int | None = None) -> dict:
+        clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
+        src = PresetDocument(raw)
+        res = self._push_doc_to_device(src, src.extract_dual_chain_local(), save_slot=save_slot)
+        if save_slot is not None:
+            try:
+                SAVED_PRESETS.mark_uploaded_to_slot(clean, int(save_slot), raw)
+            except Exception:
+                pass
+        return res
 
     def enter_offline(self, mode: str = "new", filename: str | None = None, name: str | None = None) -> dict:
         os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
@@ -4123,8 +4150,13 @@ class Gp200Device:
         if not fname.lower().endswith(".prst"):
             fname += ".prst"
         full = os.path.join(OFFLINE_PRESETS_DIR, fname)
+        raw_saved = doc.to_bytes()
         with open(full, "wb") as f:
-            f.write(doc.to_bytes())
+            f.write(raw_saved)
+        try:
+            SAVED_PRESETS.record_saved_preset(fname, raw_saved, origin="offline")
+        except Exception:
+            pass
         if self.offline_mode:
             self.offline_filename = fname
         return {
@@ -4143,8 +4175,13 @@ class Gp200Device:
         if not clean.lower().endswith(".prst"):
             clean += ".prst"
         full = os.path.join(OFFLINE_PRESETS_DIR, clean)
+        raw_imp = doc.to_bytes()
         with open(full, "wb") as f:
-            f.write(doc.to_bytes())
+            f.write(raw_imp)
+        try:
+            SAVED_PRESETS.record_saved_preset(clean, raw_imp, origin="offline")
+        except Exception:
+            pass
         state_payload = None
         if open_now:
             self.offline_doc = doc
@@ -6464,6 +6501,10 @@ class Gp200Device:
             meta["scenes"] = sorted(sc_set)
             meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
             self._vault_save_meta(meta)
+            try:
+                SAVED_PRESETS.record_gp200_slot_hash(s, prst_bytes, sync_into_saved=True, name=str(name or ""))
+            except Exception:
+                pass
         except Exception:
             pass
 

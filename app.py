@@ -27,6 +27,7 @@ from gp200.remote import RemoteManager, is_local_client
 from gp200.gdrive_sync import GoogleDriveSync
 from gp200.tone3000 import Tone3000Manager
 from gp200.updater import DesktopUpdater
+from gp200 import saved_presets as SAVED_PRESETS
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(BASE_DIR, "web")
@@ -430,6 +431,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_bytes(data, "application/zip", filename=fname)
             if path == "/api/cloud/downloads":
                 return self._send_json(DEVICE.list_cloud_downloads())
+            if path == "/api/saved-presets":
+                return self._send_json(SAVED_PRESETS.list_saved_presets(DEVICE))
             if path == "/api/presets/download-file":
                 col = qs.get("collection", ["offline"])[0]
                 fn = qs.get("filename", [""])[0]
@@ -1606,6 +1609,29 @@ btn.addEventListener("click", async () => {{
                 )
             if path == "/api/cloud/downloads/delete":
                 return self._send_json(DEVICE.delete_cloud_preset(str(body.get("filename") or "")))
+            if path == "/api/saved-presets/open":
+                return self._send_json(DEVICE.open_saved_preset(str(body.get("filename") or "")))
+            if path == "/api/saved-presets/push":
+                slot = body.get("saveSlot")
+                st = DEVICE.push_saved_preset(
+                    filename=str(body.get("filename") or ""),
+                    save_slot=int(slot) if slot is not None and str(slot).strip() != "" else None,
+                )
+                return self._send_json({"ok": True, "state": st, "saved": SAVED_PRESETS.list_saved_presets(DEVICE)})
+            if path == "/api/saved-presets/delete":
+                fn = str(body.get("filename") or "")
+                ok = SAVED_PRESETS.delete_saved_preset(fn)
+                return self._send_json({"ok": ok, "deleted": fn, "saved": SAVED_PRESETS.list_saved_presets(DEVICE)})
+            if path == "/api/saved-presets/tags":
+                tags = body.get("tags") if isinstance(body.get("tags"), list) else []
+                fn = body.get("filename")
+                slot = body.get("slot")
+                res = SAVED_PRESETS.set_tags(
+                    tags=tags,
+                    filename=str(fn) if fn else None,
+                    slot=int(slot) if slot is not None and str(slot).strip() != "" else None,
+                )
+                return self._send_json(res)
             if path == "/api/backups/import-preset":
                 slot = body.get("saveSlot")
                 return self._send_json(

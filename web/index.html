@@ -7,7 +7,7 @@
   <title>Live Studio — Valeton GP-200</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <link rel="stylesheet" href="/styles.css?v=191">
+  <link rel="stylesheet" href="/styles.css?v=192">
   <link rel="stylesheet" href="/studio-pro.css?v=273">
 </head>
 <body>
@@ -1110,35 +1110,26 @@
       </div><!-- /namsec-nam-main -->
     </section>
 
-    <!-- ==================== TAB 4: LIBRERÍA DE PRESETS ==================== -->
-    <section id="tab-library" class="tab-panel">
-      <!-- OFFLINE PRESETS LIBRARY (LEFT COLUMN) -->
-      <div class="glass-card" style="margin-bottom:14px;">
-        <div class="card-head">
-          <div>
-            <h2>Mis Presets Offline <span class="badge" id="offlineLibCount">0</span></h2>
-            <div class="subtitle">Armá sonidos sin la pedalera o traelos desde tu celular.</div>
-          </div>
-          <div class="row-gap">
-            <input type="text" id="offlineLibSearch" class="pp-search" placeholder="Buscar preset offline..." style="width:200px;">
-            <button class="btn btn-ghost btn-sm" id="btnRefreshOfflineLib" title="Actualizar lista">↻</button>
-          </div>
-        </div>
-        <div class="offline-quick-actions">
-          <button class="btn btn-primary" id="btnLibNewOffline">＋ Crear desde cero</button>
-          <button class="btn btn-ghost" id="btnLibCloneOffline" title="Clonar sonido actual"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
-          <button class="btn btn-ghost" id="btnLibImportPrst" title="Importar archivo .prst o .json"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Importar</button>
-          <button class="btn btn-ghost" id="btnOfflineShareMulti" title="Seleccionar varios presets offline para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
-        </div>
-        <div class="offline-cards-grid" id="offlineLibList"></div>
+    <!-- ==================== TAB 4: LIBRERÍA UNIFICADA ==================== -->
+    <section id="tab-library" class="tab-panel lib-unified-layout">
+      <!-- HIDDEN COMPATIBILITY CONTAINER FOR LEGACY OFFLINE LIST HOOKS -->
+      <div class="hidden" aria-hidden="true">
+        <span id="offlineLibCount">0</span>
+        <input type="text" id="offlineLibSearch">
+        <button id="btnRefreshOfflineLib"></button>
+        <div id="offlineLibList"></div>
+        <span id="pcVaultCountBadge">0 presets</span>
+        <div id="pcVaultSub"></div>
+        <input type="text" id="pcVaultSearch">
+        <div id="pcVaultGrid"></div>
       </div>
 
-      <!-- PRESETS HUB (RIGHT COLUMN: EN TU GP-200 · GUARDADA OFFLINE · NUBE) -->
-      <div class="glass-card">
+      <!-- FULL-WIDTH STUDIO LIBRARY HUB (GP-200 · GUARDADOS · NUBE · RESPALDOS) -->
+      <div class="glass-card lib-main-card">
         <div class="card-head">
           <div>
             <h2>Librería de Presets (01-A a 64-D)</h2>
-            <div class="subtitle">Hacé clic en cualquier preset para cargarlo en vivo en la GP-200.</div>
+            <div class="subtitle">Clic para sonar · Doble clic para editar · Clic derecho en cualquier preset o banco para Organizar o Etiquetar.</div>
           </div>
           <div class="row-gap" style="flex-wrap:wrap;">
             <select id="libBankRange">
@@ -1154,29 +1145,31 @@
             </select>
             <button class="btn btn-ghost btn-sm" id="btnLoadLibRange">Leer rango</button>
             <button class="btn btn-ghost btn-sm" id="btnLibShareMulti" title="Seleccionar varios presets, bancos o escenas para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
-            <button class="btn btn-ghost btn-sm active" id="btnLibOrganizeToggle" title="Mostrar u ocultar el organizador Drag &amp; Drop">⇄ Organizar</button>
+            <button class="btn btn-primary btn-sm" id="btnLibOrganizeToggle" title="Abrir ventana Organizador (o clic derecho en cualquier preset/banco)">⇄ Organizar</button>
           </div>
         </div>
-        <div class="lib-org-panel" id="libOrganizerPanel">
+        <!-- TAG FILTER BAR FOR GP-200 SLOTS -->
+        <div class="lib-tag-filter-bar" id="libSlotTagFilterBar"></div>
+        <!-- LEGACY INLINE ORGANIZER (KEPT HIDDEN FOR COMPATIBILITY; RIGHT-CLICK OPENS #libOrgModal) -->
+        <div class="lib-org-panel hidden" id="libOrganizerPanel">
           <div class="lib-org-top">
             <div>
               <strong>Organizador Drag &amp; Drop · Presets, Bancos y Escenas</strong>
-              <div class="hint" id="libOrgHint">Clic en un preset para escucharlo sin salir · Doble clic para abrir en el Editor · Arrastrá cualquier preset, banco o escena (⋮⋮) sobre otro para reorganizar al instante.</div>
+              <div class="hint" id="libOrgHint">Clic derecho en cualquier preset o banco para abrir el Organizador.</div>
             </div>
             <div class="lib-org-modes">
-              <span class="hint">Al arrastrar:</span>
               <button type="button" class="btn btn-ghost btn-sm lib-org-mode active" data-orgmode="swap">⇄ Intercambiar</button>
               <button type="button" class="btn btn-ghost btn-sm lib-org-mode" data-orgmode="move">↕ Mover / Desplazar</button>
               <button type="button" class="btn btn-ghost btn-sm lib-org-mode" data-orgmode="copy">⧉ Copiar</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLibOrgUndo" title="Deshace el último movimiento de presets, bancos o escenas">↶ Deshacer</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLibOrgUndo">↶ Deshacer</button>
               <label class="lib-org-check"><input type="checkbox" id="libOrgIncludeScenes" checked /> Incluir Escenas</label>
             </div>
           </div>
           <div class="lib-org-progress hidden" id="libOrgProgress"><div class="lib-org-progress-bar"></div></div>
           <div class="lib-org-quick-box lib-org-scenes-box">
             <div class="lib-org-scenes-head">
-              <span class="lib-org-tag">ESCENAS DEL PRESET ACTUAL (A · B · C · D) · ARRASTRÁ PARA REORDENAR</span>
-              <span class="hint" id="libOrgScenePresetLbl" style="font-size:11px;">Arrastrá una escena sobre otra</span>
+              <span class="lib-org-tag">ESCENAS DEL PRESET ACTUAL (A · B · C · D)</span>
+              <span class="hint" id="libOrgScenePresetLbl" style="font-size:11px;"></span>
             </div>
             <div class="lib-scene-pills" id="libOrgScenePills"></div>
           </div>
@@ -1184,27 +1177,48 @@
         <div class="status-box hidden" id="libStatusBox"></div>
         <div class="library-grid" id="libraryGrid"></div>
 
-        <!-- OFFLINE GP-200 VAULT (EMBEDDED AS "GUARDADA OFFLINE" SUB-TAB) -->
-        <div class="pc-vault-embedded hidden" id="pcVaultCard">
-          <div class="lib-hub-head" style="margin-bottom:10px;">
+        <!-- UNIFIED "GUARDADOS" SUB-VIEW (OFFLINE + NUBE + GP-200 IN ONE FOLDER) -->
+        <div class="saved-unified-wrap hidden" id="savedPresetsUnifiedWrap">
+          <div class="saved-top-bar">
             <div>
-              <h3 style="margin:0;">Mi GP-200 Guardada <span class="badge" id="pcVaultCountBadge">0 presets</span></h3>
-              <div class="hint" id="pcVaultSub" style="margin-top:3px;">Guardá una copia completa de tus presets, escenas, NAMs e IRs para editarlos y compartirlos sin enchufar la pedalera.</div>
+              <h3 class="bk-sub-title">Presets Guardados <span class="badge" id="savedTotalBadge">0</span></h3>
+              <div class="hint" id="savedSyncHint">Todos tus presets Offline, de la Nube y de tu GP-200 unificados en una sola carpeta.</div>
             </div>
             <div class="row-gap" style="flex-wrap:wrap;">
-              <input type="text" id="pcVaultSearch" class="pp-search" placeholder="Buscar en tu GP-200 guardada..." style="width:210px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnPcVaultSync">↻ Sincronizar mi GP-200</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLibNewOffline">＋ Nuevo</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnLibCloneOffline" title="Clonar sonido actual">⧉ Clonar</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnLibImportPrst" title="Importar archivo .prst o .json">⬆ Importar</button>
+              <button type="button" class="btn btn-amber btn-sm" id="btnPcVaultSync" title="Leer los 256 presets de tu GP-200 y guardarlos en esta carpeta">↻ Sincronizar GP-200</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcVaultCancel">✕ Cancelar</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnPcVaultShare">Compartir guardados</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnOfflineShareMulti" title="Compartir presets guardados">Compartir</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcVaultShare"></button>
             </div>
           </div>
-          <div id="pcVaultProgWrap" class="hidden" style="margin-bottom:10px;display:flex;flex-direction:column;gap:5px;">
+
+          <div id="pcVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
             <div style="height:7px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
               <div id="pcVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .22s;"></div>
             </div>
             <div class="hint" id="pcVaultProgText" style="font-size:12px;font-weight:700;">Preparando sincronización...</div>
           </div>
-          <div class="pc-vault-grid pc-vault-grid-tall" id="pcVaultGrid"></div>
+
+          <div class="saved-filters-bar">
+            <div class="lib-cloud-searchbox" style="flex:1 1 240px;max-width:360px;">
+              <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="search" id="savedSearchInp" placeholder="Buscar por nombre, artista, ampli o etiqueta...">
+            </div>
+            <div class="saved-type-pills" id="savedTypePills" role="group" aria-label="Filtrar por tipo de preset">
+              <button type="button" class="saved-pill active" data-stype="all">Todos <span id="stCntAll">0</span></button>
+              <button type="button" class="saved-pill" data-stype="offline">Offline <span id="stCntOffline">0</span></button>
+              <button type="button" class="saved-pill" data-stype="cloud">Nube <span id="stCntCloud">0</span></button>
+              <button type="button" class="saved-pill" data-stype="gp200">GP-200 <span id="stCntGp200">0</span></button>
+              <button type="button" class="saved-pill" data-stype="pending">Sin subir <span id="stCntPending">0</span></button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshSavedUnified" title="Actualizar lista y estado GP-200">↻</button>
+          </div>
+
+          <div class="lib-tag-filter-bar" id="savedTagFilterBar"></div>
+          <div class="saved-cards-grid" id="savedPresetsGrid"></div>
         </div>
 
         <!-- UNIFIED BACKUPS SUB-VIEW INSIDE LIBRERÍA (FULL-WIDTH CLEAN WINDOW) -->
@@ -2328,8 +2342,139 @@
   <script src="/i18n.js?v=200"></script>
   <script src="/gear-info.js?v=203"></script>
   <script src="/nam-converter.js"></script>
-  <script src="/app.js?v=254"></script>
+  <!-- MODAL: ORGANIZADOR DE PRESETS Y BANCOS (CLIC DERECHO) -->
+  <div class="modal-backdrop hidden" id="libOrgModal">
+    <div class="modal glass-card org-popup-modal">
+      <div class="appear-head">
+        <div class="appear-head-left">
+          <div class="appear-head-ico" aria-hidden="true">
+            <svg class="ui-ico" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          </div>
+          <div>
+            <h2>Organizador de Presets y Bancos</h2>
+            <div class="subtitle" id="orgModalSub">Elegí acción, origen y destino — con o sin Escenas.</div>
+          </div>
+        </div>
+        <div class="row-gap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnOrgModalTagShortcut" title="Editar etiquetas del preset origen">🏷 Etiquetas</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCloseOrgModal" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+
+      <div class="org-modal-controls">
+        <div class="seg-row" id="orgModalActionRow" style="flex:1;">
+          <button type="button" class="seg-btn active" data-omact="swap">⇄ Intercambiar</button>
+          <button type="button" class="seg-btn" data-omact="copy">⧉ Copiar a</button>
+          <button type="button" class="seg-btn" data-omact="move">↕ Mover a</button>
+        </div>
+        <div class="org-modal-subrow">
+          <div class="seg-row" id="orgModalScopeRow" style="max-width:280px;">
+            <button type="button" class="seg-btn active" data-omscope="preset">Preset</button>
+            <button type="button" class="seg-btn" data-omscope="bank">Banco (4)</button>
+          </div>
+          <label class="org-modal-check">
+            <input type="checkbox" id="orgModalIncludeScenes" checked>
+            <span>Incluir Escenas (A–D)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="org-dual-cols">
+        <div class="org-col">
+          <div class="org-col-head">
+            <span class="eyebrow" id="orgFromLbl">ORIGEN (A MOVER)</span>
+            <span class="badge" id="orgFromBadge">01-A</span>
+          </div>
+          <input type="search" id="orgFromSearch" class="pp-search" placeholder="Filtrar origen...">
+          <div class="org-pick-list" id="orgFromList"></div>
+        </div>
+        <div class="org-dual-arrow" id="orgDualArrow" aria-hidden="true">⇄</div>
+        <div class="org-col">
+          <div class="org-col-head">
+            <span class="eyebrow" id="orgToLbl">DESTINO</span>
+            <span class="badge" id="orgToBadge">01-B</span>
+          </div>
+          <input type="search" id="orgToSearch" class="pp-search" placeholder="Filtrar destino...">
+          <div class="org-pick-list" id="orgToList"></div>
+        </div>
+      </div>
+
+      <div class="org-modal-scenes">
+        <div class="row-gap" style="justify-content:space-between;">
+          <span class="eyebrow" style="margin:0;">ESCENAS DEL PRESET ACTUAL (A · B · C · D)</span>
+          <span class="hint" id="orgModalSceneHint" style="font-size:11px;">Tocá dos escenas para intercambiarlas</span>
+        </div>
+        <div class="org-modal-scene-pills" id="orgModalScenePills"></div>
+      </div>
+
+      <div class="org-modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnOrgModalUndo">↶ Deshacer último</button>
+        <div class="row-gap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnOrgModalCancel">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnOrgModalApply">Aplicar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ETIQUETAS DE PRESET (ESTILO EDITOR OFICIAL + PERSONALIZADAS) -->
+  <div class="modal-backdrop hidden" id="presetTagModal">
+    <div class="modal glass-card tag-modal">
+      <div class="appear-head">
+        <div class="appear-head-left">
+          <div class="appear-head-ico" aria-hidden="true">
+            <svg class="ui-ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          </div>
+          <div>
+            <h2>Etiquetas del Preset</h2>
+            <div class="subtitle" id="tagModalTargetLbl">—</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseTagModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="tag-picker-grid" id="tagPickerGrid"></div>
+      <div class="row-gap" style="gap:8px;">
+        <input type="text" id="tagCustomInp" maxlength="24" placeholder="Nueva etiqueta personalizada (ej: Setlist Domingo, Strat)..." style="flex:1;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnAddCustomTag">＋ Agregar</button>
+      </div>
+      <div class="org-modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnClearPresetTags">Limpiar todas</button>
+        <div class="row-gap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelTagModal">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveTagModal">Guardar etiquetas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ELEGIR SLOT DESTINO AL SUBIR PRESET GUARDADO A GP-200 -->
+  <div class="modal-backdrop hidden" id="savedPushSlotModal">
+    <div class="modal glass-card" style="max-width:460px;gap:12px;">
+      <div class="appear-head">
+        <div class="appear-head-left">
+          <div>
+            <h2>Subir Preset a GP-200</h2>
+            <div class="subtitle" id="savedPushSub">Elegí el slot destino donde guardar este preset.</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnClosePushSlotModal" aria-label="Cerrar">✕</button>
+      </div>
+      <label class="field-mini">
+        <span>SLOT DESTINO EN GP-200 (01-A A 64-D)</span>
+        <select id="savedPushSlotSel"></select>
+      </label>
+      <div class="org-modal-foot">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnSavedPushLiveOnly" title="Escuchar sin sobrescribir ningún slot">▶ Solo probar en vivo</button>
+        <div class="row-gap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelPushSlotModal">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnConfirmPushSlotModal">⬆ Guardar en GP-200</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=255"></script>
   <script src="/pc-studio.js?v=177"></script>
-  <script src="/studio-pro.js?v=243"></script>
+  <script src="/studio-pro.js?v=244"></script>
 </body>
 </html>

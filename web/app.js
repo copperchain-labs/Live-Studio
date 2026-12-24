@@ -6829,6 +6829,11 @@ function renderLibraryItems(presets, start) {
       makePcDragGhost(e, bLabel);
     });
     head.addEventListener("dragend", cleanupOrgDragState);
+    head.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openLibOrgModal({ scope: "bank", fromBank: b });
+    });
     head.addEventListener("click", () => {
       if (libOrg.busy) return;
       libOrg.selectedSlot = null;
@@ -6866,16 +6871,34 @@ function renderLibraryItems(presets, start) {
     const slotsWrap = document.createElement("div");
     slotsWrap.className = "lib-bank-slots";
     const s0 = (b - 1) * 4;
+    const slotTagsMap = window.getSlotTagsMap?.() || {};
+    const activeTagF = (window.__gp200ActiveTag || "").toLowerCase();
+    let bankHasMatch = !activeTagF;
     for (let k = 0; k < 4; k++) {
       const s = s0 + k;
       const pr = bySlot.get(s) || { slot: s, position: slotLabel(s), name: "—" };
+      const sTags = slotTagsMap[String(s)] || [];
+      if (activeTagF && !sTags.some((t) => t.toLowerCase() === activeTagF)) {
+        continue;
+      }
+      bankHasMatch = true;
       const item = document.createElement("div");
       item.className = "lib-item org-draggable"
         + (s === curIdx ? " current" : "")
         + (libOrg.selectedSlot === s ? " org-selected" : "")
         + (libOrg.justMovedSlots.has(s) ? " org-just-moved" : "");
       item.draggable = true;
-      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span>`;
+      const tagChips = sTags.slice(0, 2).map((t) => (window.renderTagChipHtml ? window.renderTagChipHtml(t) : `<span class="tag-chip">${escHtml(t)}</span>`)).join("");
+      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span><span class="lib-item-tags">${tagChips}</span><button type="button" class="lib-item-tag-btn${sTags.length ? " has-tags" : ""}" title="Etiquetas de ${pr.position}">🏷</button>`;
+      item.querySelector(".lib-item-tag-btn")?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        window.openPresetTagModal?.({ slot: s, label: `${pr.position} · ${pr.name}`, tags: sTags });
+      });
+      item.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openLibOrgModal({ scope: "preset", fromSlot: s });
+      });
 
       item.addEventListener("dragstart", (e) => {
         if (libOrg.busy) { e.preventDefault(); return; }
@@ -6948,12 +6971,195 @@ function renderLibraryItems(presets, start) {
       slotsWrap.appendChild(item);
     }
 
+    if (!bankHasMatch) continue;
     card.appendChild(head);
     card.appendChild(slotsWrap);
     frag.appendChild(card);
   }
+  if (!frag.childNodes.length && window.__gp200ActiveTag) {
+    const empty = document.createElement("div");
+    empty.className = "lib-hub-empty";
+    empty.style.gridColumn = "1 / -1";
+    empty.innerHTML = `<strong>Sin presets en este rango con la etiqueta «${escHtml(window.__gp200ActiveTag)}»</strong><span>Elegí «Todos los Bancos (01–64)» arriba o quitá el filtro de etiqueta.</span>`;
+    frag.appendChild(empty);
+  }
   grid.replaceChildren(frag);
   grid.scrollTop = savedScrollTop;
+}
+
+window.__gp200ActiveTag = "";
+window.renderGp200TagFilterBar = function renderGp200TagFilterBar() {
+  const bar = $("libSlotTagFilterBar");
+  if (!bar) return;
+  const map = window.getSlotTagsMap?.() || {};
+  const used = new Set();
+  Object.values(map).forEach((arr) => (arr || []).forEach((t) => used.add(t)));
+  const tags = Array.from(used);
+  bar.innerHTML = "";
+  if (!tags.length) return;
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = `tag-chip tag-filter-btn${!window.__gp200ActiveTag ? " active" : ""}`;
+  allBtn.textContent = "Todas las etiquetas";
+  allBtn.addEventListener("click", () => {
+    window.__gp200ActiveTag = "";
+    window.renderGp200TagFilterBar();
+    renderLibraryFromCacheOrLoad();
+  });
+  bar.appendChild(allBtn);
+  tags.forEach((tag) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const on = window.__gp200ActiveTag.toLowerCase() === tag.toLowerCase();
+    b.className = `tag-chip tag-filter-btn${on ? " active" : ""}`;
+    b.textContent = tag;
+    b.addEventListener("click", () => {
+      window.__gp200ActiveTag = on ? "" : tag;
+      window.renderGp200TagFilterBar();
+      renderLibraryFromCacheOrLoad();
+    });
+    bar.appendChild(b);
+  });
+};
+window.renderGp200LibraryRefresh = () => {
+  window.renderGp200TagFilterBar?.();
+  renderLibraryFromCacheOrLoad();
+};
+
+/* ==================== RIGHT-CLICK ORGANIZER POPUP MODAL ==================== */
+const orgModalState = {
+  action: "swap",
+  scope: "preset",
+  fromSlot: 0,
+  toSlot: 1,
+  fromBank: 1,
+  toBank: 2,
+  selectedScene: null,
+};
+
+function renderOrgModalLists() {
+  const fromList = $("orgFromList");
+  const toList = $("orgToList");
+  if (!fromList || !toList) return;
+  const names = state.presetNames || {};
+  const fq = ($("orgFromSearch")?.value || "").trim().toLowerCase();
+  const tq = ($("orgToSearch")?.value || "").trim().toLowerCase();
+  const isBank = orgModalState.scope === "bank";
+
+  if ($("orgFromLbl")) $("orgFromLbl").textContent = isBank ? "BANCO ORIGEN (A MOVER)" : "PRESET ORIGEN (A MOVER)";
+  if ($("orgToLbl")) $("orgToLbl").textContent = isBank ? "BANCO DESTINO" : "PRESET DESTINO";
+  if ($("orgFromBadge")) $("orgFromBadge").textContent = isBank ? `Banco ${String(orgModalState.fromBank).padStart(2, "0")}` : slotLabel(orgModalState.fromSlot);
+  if ($("orgToBadge")) $("orgToBadge").textContent = isBank ? `Banco ${String(orgModalState.toBank).padStart(2, "0")}` : slotLabel(orgModalState.toSlot);
+  if ($("orgDualArrow")) $("orgDualArrow").textContent = orgModalState.action === "swap" ? "⇄" : (orgModalState.action === "copy" ? "⧉" : "→");
+  if ($("btnOrgModalTagShortcut")) $("btnOrgModalTagShortcut").classList.toggle("hidden", isBank);
+
+  const buildList = (container, query, selectedVal, onPick) => {
+    const frag = document.createDocumentFragment();
+    if (isBank) {
+      for (let b = 1; b <= 64; b++) {
+        const s0 = (b - 1) * 4;
+        const preview = [0, 1, 2, 3].map((k) => names[s0 + k] || names[String(s0 + k)] || "—").join(" · ");
+        const lbl = `Banco ${String(b).padStart(2, "0")}`;
+        if (query && !`${lbl} ${preview}`.toLowerCase().includes(query)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `org-pick-row${selectedVal === b ? " active" : ""}`;
+        btn.innerHTML = `<span class="org-pick-pos">B${String(b).padStart(2, "0")}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(preview)}</span>`;
+        btn.addEventListener("click", () => { onPick(b); renderOrgModalLists(); });
+        frag.appendChild(btn);
+      }
+    } else {
+      for (let s = 0; s < 256; s++) {
+        const pos = slotLabel(s);
+        const nm = names[s] || names[String(s)] || "—";
+        if (query && !`${pos} ${nm}`.toLowerCase().includes(query)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `org-pick-row${selectedVal === s ? " active" : ""}`;
+        btn.innerHTML = `<span class="org-pick-pos">${pos}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(nm)}</span>`;
+        btn.addEventListener("click", () => { onPick(s); renderOrgModalLists(); });
+        frag.appendChild(btn);
+      }
+    }
+    container.replaceChildren(frag);
+    const act = container.querySelector(".org-pick-row.active");
+    if (act) act.scrollIntoView({ block: "nearest" });
+  };
+
+  buildList(fromList, fq, isBank ? orgModalState.fromBank : orgModalState.fromSlot, (v) => {
+    if (isBank) orgModalState.fromBank = v;
+    else orgModalState.fromSlot = v;
+  });
+  buildList(toList, tq, isBank ? orgModalState.toBank : orgModalState.toSlot, (v) => {
+    if (isBank) orgModalState.toBank = v;
+    else orgModalState.toSlot = v;
+  });
+}
+
+function renderOrgModalScenes() {
+  const wrap = $("orgModalScenePills");
+  if (!wrap) return;
+  const sc = state.device?.scenes;
+  const letters = ["A", "B", "C", "D"];
+  wrap.innerHTML = "";
+  letters.forEach((L, idx) => {
+    const used = Array.isArray(sc?.captured) ? !!sc.captured[idx] : false;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `org-modal-scene-btn${orgModalState.selectedScene === idx ? " selected" : ""}`;
+    btn.innerHTML = `<span>Escena ${L}</span><span class="hint" style="font-size:10px;">${used ? "Lista" : "Vacía"}</span>`;
+    btn.addEventListener("click", async () => {
+      if (orgModalState.selectedScene === null) {
+        orgModalState.selectedScene = idx;
+        if ($("orgModalSceneHint")) $("orgModalSceneHint").textContent = `Escena ${L} elegida · tocá otra escena para aplicar (${orgModalState.action})`;
+        renderOrgModalScenes();
+      } else if (orgModalState.selectedScene === idx) {
+        orgModalState.selectedScene = null;
+        if ($("orgModalSceneHint")) $("orgModalSceneHint").textContent = "Tocá dos escenas para intercambiarlas o copiarlas";
+        renderOrgModalScenes();
+      } else {
+        const fromSc = orgModalState.selectedScene;
+        orgModalState.selectedScene = null;
+        await executeSceneOrganize(orgModalState.action, fromSc, idx);
+        renderOrgModalScenes();
+      }
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+function openLibOrgModal({ scope = "preset", fromSlot = null, fromBank = null, action = null } = {}) {
+  const modal = $("libOrgModal");
+  if (!modal) return;
+  const curIdx = Number(state.device?.preset?.index ?? 0);
+  orgModalState.scope = scope === "bank" ? "bank" : "preset";
+  if (action) orgModalState.action = action;
+  if (fromSlot != null) {
+    orgModalState.fromSlot = Math.max(0, Math.min(255, Number(fromSlot)));
+    orgModalState.toSlot = (orgModalState.fromSlot + 1) % 256;
+  } else if (scope !== "bank") {
+    orgModalState.fromSlot = curIdx;
+    orgModalState.toSlot = (curIdx + 1) % 256;
+  }
+  if (fromBank != null) {
+    orgModalState.fromBank = Math.max(1, Math.min(64, Number(fromBank)));
+    orgModalState.toBank = orgModalState.fromBank < 64 ? orgModalState.fromBank + 1 : 1;
+  } else {
+    orgModalState.fromBank = Math.floor(orgModalState.fromSlot / 4) + 1;
+    orgModalState.toBank = orgModalState.fromBank < 64 ? orgModalState.fromBank + 1 : 1;
+  }
+  orgModalState.selectedScene = null;
+
+  document.querySelectorAll("#orgModalActionRow .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.omact === orgModalState.action));
+  document.querySelectorAll("#orgModalScopeRow .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.omscope === orgModalState.scope));
+  if ($("orgModalIncludeScenes") && $("libOrgIncludeScenes")) {
+    $("orgModalIncludeScenes").checked = $("libOrgIncludeScenes").checked;
+  }
+  if ($("orgFromSearch")) $("orgFromSearch").value = "";
+  if ($("orgToSearch")) $("orgToSearch").value = "";
+  renderOrgModalLists();
+  renderOrgModalScenes();
+  modal.classList.remove("hidden");
 }
 
 function renderLibraryFromCacheOrLoad() {
@@ -7424,6 +7630,7 @@ async function connectAndSync(manual = false) {
     state.catalog = await api("/api/catalog");
     rememberSnapshot(state.device);
     renderAll();
+    window.refreshSavedPresetsUnified?.();
     toast(`Conectada · ${state.device.preset.position} ${state.device.preset.name}`, "ok");
   } catch (err) {
     $("connDot").classList.remove("online");
@@ -9355,13 +9562,59 @@ function wireEvents() {
   $("btnLoadLibRange").addEventListener("click", loadLibraryRange);
   $("libBankRange")?.addEventListener("change", renderLibraryFromCacheOrLoad);
   $("btnLibOrganizeToggle")?.addEventListener("click", () => {
-    libOrg.active = !libOrg.active;
-    libOrg.selectedSlot = null;
-    libOrg.selectedBank = null;
-    $("btnLibOrganizeToggle")?.classList.toggle("active", libOrg.active);
-    $("libOrganizerPanel")?.classList.toggle("hidden", !libOrg.active);
-    if (libOrg.active) populateLibOrganizerSelects();
-    renderLibraryFromCacheOrLoad();
+    openLibOrgModal({ scope: "preset", fromSlot: Number(state.device?.preset?.index ?? 0) });
+  });
+  document.querySelectorAll("#orgModalActionRow .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      orgModalState.action = b.dataset.omact || "swap";
+      libOrg.mode = orgModalState.action;
+      document.querySelectorAll("#orgModalActionRow .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+      renderOrgModalLists();
+    });
+  });
+  document.querySelectorAll("#orgModalScopeRow .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      orgModalState.scope = b.dataset.omscope || "preset";
+      document.querySelectorAll("#orgModalScopeRow .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+      renderOrgModalLists();
+    });
+  });
+  $("orgModalIncludeScenes")?.addEventListener("change", () => {
+    if ($("libOrgIncludeScenes")) $("libOrgIncludeScenes").checked = $("orgModalIncludeScenes").checked;
+  });
+  $("orgFromSearch")?.addEventListener("input", renderOrgModalLists);
+  $("orgToSearch")?.addEventListener("input", renderOrgModalLists);
+  $("btnCloseOrgModal")?.addEventListener("click", () => $("libOrgModal")?.classList.add("hidden"));
+  $("btnOrgModalCancel")?.addEventListener("click", () => $("libOrgModal")?.classList.add("hidden"));
+  $("libOrgModal")?.addEventListener("click", (e) => { if (e.target.id === "libOrgModal") $("libOrgModal")?.classList.add("hidden"); });
+  $("btnOrgModalUndo")?.addEventListener("click", async () => {
+    await executeOrganizerUndo();
+    renderOrgModalLists();
+  });
+  $("btnOrgModalTagShortcut")?.addEventListener("click", () => {
+    const s = orgModalState.fromSlot;
+    const nm = state.presetNames?.[s] || state.presetNames?.[String(s)] || "—";
+    const sTags = (window.getSlotTagsMap?.() || {})[String(s)] || [];
+    $("libOrgModal")?.classList.add("hidden");
+    window.openPresetTagModal?.({ slot: s, label: `${slotLabel(s)} · ${nm}`, tags: sTags });
+  });
+  $("btnOrgModalApply")?.addEventListener("click", async () => {
+    if ($("libOrgIncludeScenes") && $("orgModalIncludeScenes")) {
+      $("libOrgIncludeScenes").checked = $("orgModalIncludeScenes").checked;
+    }
+    const btn = $("btnOrgModalApply");
+    if (btn) btn.disabled = true;
+    try {
+      if (orgModalState.scope === "bank") {
+        await executeBankOrganize(orgModalState.action, orgModalState.fromBank, orgModalState.toBank);
+      } else {
+        await executePresetOrganize(orgModalState.action, orgModalState.fromSlot, orgModalState.toSlot);
+      }
+      renderOrgModalLists();
+      $("libOrgModal")?.classList.add("hidden");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
   $("btnLibOrgClickMode")?.addEventListener("click", () => {
     libOrg.clickPick = !libOrg.clickPick;
@@ -10236,7 +10489,8 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       } else {
         if (pFill) pFill.style.width = "100%";
         if (pText) pText.textContent = "✓ Sincronización completa (256 presets + escenas + NAMs)";
-        toast("✓ Tu GP-200 quedó guardada para editar y compartir sin pedalera", "ok");
+        toast("✓ Tu GP-200 quedó guardada en Guardados", "ok");
+        window.refreshSavedPresetsUnified?.();
       }
     } catch (err) {
       toast(err.message || "Error sincronizando Bóveda", "error");
