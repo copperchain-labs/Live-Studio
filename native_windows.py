@@ -399,10 +399,11 @@ def _wait_health(timeout: float = 10.0) -> bool:
 
 
 def _has_webview2_runtime() -> bool:
-    """Verify Microsoft Edge WebView2 Runtime is actually present (Registry AND msedgewebview2.exe on disk)."""
+    """Verify Microsoft Edge WebView2 Runtime >= 110 is installed (Registry version AND msedgewebview2.exe on disk)."""
     if os.name != "nt":
         return False
     has_reg = False
+    found_ver = ""
     try:
         import winreg
 
@@ -418,8 +419,15 @@ def _has_webview2_runtime() -> bool:
                     pv, _ = winreg.QueryValueEx(k, "pv")
                     pv_str = str(pv or "").strip()
                     if pv_str and pv_str != "0.0.0.0":
-                        has_reg = True
-                        break
+                        found_ver = pv_str
+                        try:
+                            major = int(pv_str.split(".", 1)[0])
+                        except ValueError:
+                            major = 0
+                        # pywebview 6.2+ requires ICoreWebView2Environment10 (WebView2 >= 102.0.1245); require >= 110
+                        if major >= 110:
+                            has_reg = True
+                            break
             except OSError:
                 continue
     except Exception:
@@ -446,7 +454,9 @@ def _has_webview2_runtime() -> bool:
         if has_bin:
             break
     if not (has_reg and has_bin):
-        sys.stderr.write(f"[Live Studio Windows] WebView2 check: registry={has_reg}, binary={has_bin}\n")
+        sys.stderr.write(
+            f"[Live Studio Windows] WebView2 check: registry_ok={has_reg} (ver={found_ver or 'none'}), binary={has_bin}\n"
+        )
     return has_reg and has_bin
 
 

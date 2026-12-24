@@ -85,17 +85,30 @@ begin
   end;
 end;
 
+function IsWebView2VersionOk(const Ver: String): Boolean;
+var
+  DotPos, Major: Integer;
+begin
+  Result := False;
+  if (Ver = '') or (Ver = '0.0.0.0') then Exit;
+  DotPos := Pos('.', Ver);
+  if DotPos <= 1 then Exit;
+  Major := StrToIntDef(Copy(Ver, 1, DotPos - 1), 0);
+  // pywebview 6.2+ requires ICoreWebView2Environment10 (WebView2 >= 102.0.1245); require >= 110 for full modern CSS/JS
+  Result := Major >= 110;
+end;
+
 function HasWebView2Registry(): Boolean;
 var
   Ver: String;
 begin
   Result := False;
   if RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) then
-    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := True; Exit; end;
+    if IsWebView2VersionOk(Ver) then begin Result := True; Exit; end;
   if RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) then
-    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := True; Exit; end;
+    if IsWebView2VersionOk(Ver) then begin Result := True; Exit; end;
   if RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) then
-    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := True; Exit; end;
+    if IsWebView2VersionOk(Ver) then begin Result := True; Exit; end;
 end;
 
 function HasWebView2Installed(): Boolean;
@@ -114,7 +127,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Bootstrapper: String;
+  Bootstrapper, FixCmd: String;
   ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
@@ -122,20 +135,27 @@ begin
     Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
     if NeedsWebView2() and FileExists(Bootstrapper) then
     begin
-      WizardForm.StatusLabel.Caption := 'Instalando Microsoft Edge WebView2 Runtime (ventana nativa)...';
+      WizardForm.StatusLabel.Caption := 'Instalando/actualizando Microsoft Edge WebView2 Runtime (ventana nativa)...';
       WizardForm.ProgressGauge.Style := npbstMarquee;
       try
-        // 1. Try silent install first (fast, non-intrusive)
+        // 1. Try silent install/upgrade first
         Exec(Bootstrapper, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-        // 2. If silent install failed or needed UAC elevation (common on Tiny11 / stripped Windows),
-        //    launch the official Microsoft installer with elevation & visible progress bar.
+        // 2. If still missing or outdated (< 110), run elevated with Microsoft's official progress dialog
         if NeedsWebView2() and (not WizardSilent()) then
         begin
-          WizardForm.StatusLabel.Caption := 'Completando instalación de Microsoft Edge WebView2 Runtime...';
+          WizardForm.StatusLabel.Caption := 'Actualizando Microsoft Edge WebView2 Runtime...';
           if not ShellExec('runas', Bootstrapper, '/install', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) then
           begin
             Exec(Bootstrapper, '/install', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode);
           end;
+        end;
+        // 3. If a stripped Windows build (e.g. Tiny11) left a stale <110 HKLM pv entry that caused
+        //    MicrosoftEdgeWebview2Setup.exe to exit with "already installed", clear the obsolete key and retry elevated.
+        if NeedsWebView2() and (not WizardSilent()) then
+        begin
+          WizardForm.StatusLabel.Caption := 'Reparando instalación previa de WebView2...';
+          FixCmd := '/C "reg delete "HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /f >nul 2>&1 & reg delete "HKLM\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /f >nul 2>&1 & "' + Bootstrapper + '" /install"';
+          ShellExec('runas', ExpandConstant('{sys}\cmd.exe'), FixCmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
         end;
       finally
         WizardForm.ProgressGauge.Style := npbstNormal;
