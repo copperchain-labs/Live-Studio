@@ -2432,6 +2432,13 @@
       "Proteja e restaure seus 256 presets, cenas, NAMs, User IRs, SnapTones e ajustes globais em um só lugar.",
     ],
     "Opciones puntuales:": ["Quick options:", "Opções pontuais:"],
+    "Respaldar GP-200": ["Back up GP-200", "Fazer backup da GP-200"],
+    "⬆ Importar .zip": ["⬆ Import .zip", "⬆ Importar .zip"],
+    "⋯ Más": ["⋯ More", "⋯ Mais"],
+    "Todo tu rig (256 presets, escenas, NAMs, User IRs, SnapTones y globales) en un solo lugar.": [
+      "Your entire rig (256 presets, scenes, NAMs, User IRs, SnapTones & globals) in one place.",
+      "Todo o seu rig (256 presets, cenas, NAMs, User IRs, SnapTones e globais) em um só lugar.",
+    ],
     "Importar Rig a Bóveda (.zip)": ["Import Rig to Vault (.zip)", "Importar Rig ao Cofre (.zip)"],
     "Nube · Google Drive": ["Cloud · Google Drive", "Nuvem · Google Drive"],
     "Historial Local": ["Local History", "Histórico Local"],

@@ -6137,84 +6137,95 @@ body.light-mode .toast {
   max-height: calc(100vh - 300px) !important;
 }
 
-/* Dedicated full-width Respaldos screen */
-.bk-clean-wrap {
-  max-width: 1320px;
-  margin: 0 auto;
+/* Unified Backups sub-window inside Library (expands cleanly full-width when active) */
+#libCloudTabs .lib-ctab {
+  white-space: nowrap;
+  padding-inline: 12px !important;
+}
+#tab-library.lib-mode-backups {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+#tab-library.lib-mode-backups > .glass-card:first-child {
+  display: none !important;
+}
+.bk-subview {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
-.bk-clean-top {
+.bk-sub-top {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 2px 4px;
-}
-.bk-hero-card {
-  display: flex;
-  flex-direction: column;
   gap: 12px;
-  padding: 16px 18px !important;
+  flex-wrap: wrap;
 }
-.bk-primary-actions {
+.bk-sub-title {
+  margin: 0 0 3px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bk-action-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.025);
 }
-.bk-secondary-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+body.light-mode .bk-action-bar {
+  border-color: rgba(94, 72, 42, 0.16);
+  background: rgba(248, 243, 232, 0.72);
 }
-body.light-mode .bk-secondary-actions {
-  border-top-color: rgba(94, 72, 42, 0.14);
+.bk-more-menu {
+  position: relative;
+  margin-left: auto;
 }
-.bk-sec-lbl {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--grey);
-  margin-right: 4px;
+.bk-more-menu > summary {
+  list-style: none;
+  cursor: pointer;
 }
-.bk-sub-btn {
-  padding: 5px 11px !important;
-  font-size: 10.5px !important;
-  opacity: 0.88;
-}
-.bk-sub-btn:hover {
-  opacity: 1;
-}
-.bk-left-col {
+.bk-more-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 168, 87, 0.30);
+  background: rgba(18, 21, 28, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 3px;
+  z-index: 60;
 }
-#tab-backups .lib-bk-card {
-  padding: 11px 14px !important;
+body.light-mode .bk-more-pop {
+  background: rgba(255, 252, 246, 0.98);
+  border-color: rgba(154, 83, 19, 0.24);
+  box-shadow: 0 14px 36px rgba(32, 24, 14, 0.16);
 }
-#tab-backups .lib-bk-row {
-  flex-wrap: wrap;
-  gap: 8px 12px;
+.bk-more-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fg);
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
 }
-#tab-backups .lib-bk-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-}
-#tab-backups .lib-bk-actions .btn {
-  padding: 5px 10px !important;
-  font-size: 11px !important;
-  white-space: nowrap;
+.bk-more-item:hover {
+  background: rgba(227, 168, 87, 0.14);
+  border-color: rgba(227, 168, 87, 0.30);
 }
 .bk-restore-drawer {
   padding: 14px 16px;
@@ -6231,20 +6242,32 @@ body.light-mode .bk-restore-drawer {
 }
 .bk-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  gap: 14px;
   align-items: start;
 }
-@media (max-width: 1080px) {
+@media (max-width: 1040px) {
   .bk-main-grid {
     grid-template-columns: 1fr;
   }
 }
-.bk-card {
+.bk-left-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px !important;
+  gap: 14px;
+}
+.bk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.02);
+}
+body.light-mode .bk-panel {
+  border-color: rgba(94, 72, 42, 0.16);
+  background: rgba(255, 252, 246, 0.65);
 }
 .bk-card-head {
   display: flex;
@@ -6257,17 +6280,14 @@ body.light-mode .bk-restore-drawer {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 440px;
+  max-height: 400px;
   overflow-y: auto;
   padding-right: 2px;
 }
 .bk-local-list {
-  max-height: 480px;
+  max-height: 460px;
   overflow-y: auto;
   padding-right: 4px;
-}
-.bk-slot-details {
-  padding: 14px 18px !important;
 }
 .bk-slot-details > summary {
   cursor: pointer;
@@ -6279,4 +6299,22 @@ body.light-mode .bk-restore-drawer {
   gap: 12px;
   flex-wrap: wrap;
   list-style: none;
+}
+#libBackupsSubView .lib-bk-card {
+  padding: 11px 14px !important;
+}
+#libBackupsSubView .lib-bk-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+#libBackupsSubView .lib-bk-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+#libBackupsSubView .lib-bk-actions .btn {
+  padding: 5px 10px !important;
+  font-size: 11px !important;
+  white-space: nowrap;
 }

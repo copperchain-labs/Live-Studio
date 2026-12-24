@@ -762,10 +762,11 @@
     };
 
     tabs.innerHTML = `
-      <button type="button" class="lib-ctab active" data-libmode="device">En tu GP-200 <span class="lib-ctab-sub">01-A · 64-D</span></button>
-      <button type="button" class="lib-ctab" data-libmode="vault">${ICO.shield} Guardada Offline <span class="lib-ctab-sub" id="tabVaultCount">0</span></button>
-      <button type="button" class="lib-ctab" data-libmode="cloud">${ICO.cloud} Explorar Nube <span class="lib-ctab-sub">Comunidad</span></button>
-      <button type="button" class="lib-ctab" data-libmode="cloud-local">${ICO.folder} Descargados Nube <span class="lib-ctab-sub" id="tabCloudLocalCount">0</span></button>
+      <button type="button" class="lib-ctab active" data-libmode="device">GP-200 <span class="lib-ctab-sub">01-A · 64-D</span></button>
+      <button type="button" class="lib-ctab" data-libmode="vault">${ICO.folder} Guardada <span class="lib-ctab-sub" id="tabVaultCount">0</span></button>
+      <button type="button" class="lib-ctab" data-libmode="cloud">${ICO.cloud} Nube <span class="lib-ctab-sub">Comunidad</span></button>
+      <button type="button" class="lib-ctab" data-libmode="cloud-local">${ICO.dl} Descargados <span class="lib-ctab-sub" id="tabCloudLocalCount">0</span></button>
+      <button type="button" class="lib-ctab" data-libmode="backups">${ICO.shield} Respaldos <span class="lib-ctab-sub" id="tabBackupsCount">0</span></button>
     `;
     rightCard.insertBefore(tabs, head);
 
@@ -834,8 +835,9 @@
     `;
     rightCard.appendChild(cloudLocalWrap);
 
-    /* Backups live in their own top-level #tab-backups screen now */
+    /* Unified Backups sub-view lives cleanly inside #tab-library */
     const vaultCard = document.getElementById("pcVaultCard");
+    const backupsSubView = document.getElementById("libBackupsSubView");
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
     const fmtSize = (b) => !b ? "" : (b >= 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${Math.round(b / 1024)} KB`);
@@ -954,11 +956,7 @@
         const res = await getAppApi()("/api/backups/list");
         const bks = res.backups || [];
         if (document.getElementById("backupsHubBadge")) document.getElementById("backupsHubBadge").textContent = String(bks.length);
-        const navBadge = document.getElementById("backupsNavBadge");
-        if (navBadge) {
-          navBadge.textContent = String(bks.length);
-          navBadge.classList.toggle("hidden", bks.length === 0);
-        }
+        if (document.getElementById("tabBackupsCount")) document.getElementById("tabBackupsCount").textContent = String(bks.length);
         if (!listEl) return;
         if (!bks.length) {
           listEl.innerHTML = `
@@ -1252,6 +1250,9 @@
       const isVault = mode === "vault";
       const isCloud = mode === "cloud";
       const isCloudLocal = mode === "cloud-local";
+      const isBackups = mode === "backups";
+      const libSection = document.getElementById("tab-library");
+      if (libSection) libSection.classList.toggle("lib-mode-backups", isBackups);
       head.classList.toggle("hidden", !isDev);
       grid.classList.toggle("hidden", !isDev);
       const orgPanel = document.getElementById("libOrganizerPanel");
@@ -1265,9 +1266,24 @@
       if (vaultCard) vaultCard.classList.toggle("hidden", !isVault);
       cloudWrap.classList.toggle("hidden", !isCloud);
       cloudLocalWrap.classList.toggle("hidden", !isCloudLocal);
+      if (backupsSubView) backupsSubView.classList.toggle("hidden", !isBackups);
       if (isCloud && !document.getElementById("cloudPresetsGrid").children.length) void loadCloud(1);
       if (isCloudLocal) void loadCloudLocal();
+      if (isBackups) {
+        void loadBackupsHub();
+        window.refreshPcBackupsCenter?.();
+      }
     };
+    window.openLibrarySubMode = setLibMode;
+
+    // Close the discreet "⋯ Más" backup popover when an option is clicked or clicking outside
+    const bkMore = document.getElementById("bkMoreMenu");
+    bkMore?.querySelectorAll(".bk-more-item").forEach((b) => {
+      b.addEventListener("click", () => bkMore.removeAttribute("open"));
+    });
+    document.addEventListener("click", (ev) => {
+      if (bkMore?.open && !bkMore.contains(ev.target)) bkMore.removeAttribute("open");
+    });
 
     tabs.querySelectorAll(".lib-ctab").forEach((btn) => {
       btn.addEventListener("click", () => setLibMode(btn.dataset.libmode || "device"));

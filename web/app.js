@@ -7403,10 +7403,6 @@ function switchTab(name) {
     window.refreshLibraryHubs?.();
     renderLibraryFromCacheOrLoad();
   }
-  if (name === "backups") {
-    window.refreshLibraryHubs?.();
-    window.refreshPcBackupsCenter?.();
-  }
   if (name === "firmware") {
     loadLocalFirmware();
     loadFwOnlineCatalog();
@@ -9556,7 +9552,10 @@ function wireEvents() {
     e.target.value = "";
     if (f) handleFwPickedFile(f);
   });
-  $("btnFwBackupQuick")?.addEventListener("click", () => switchTab("backups"));
+  $("btnFwBackupQuick")?.addEventListener("click", () => {
+    switchTab("library");
+    window.openLibrarySubMode?.("backups");
+  });
   $("btnFwRefreshUsb")?.addEventListener("click", () => {
     startFwFlasherPoll();
     toast("Escaneando puertos USB-MIDI...", "ok");

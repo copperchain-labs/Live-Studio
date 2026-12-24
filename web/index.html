@@ -7,7 +7,7 @@
   <title>Live Studio — Valeton GP-200</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <link rel="stylesheet" href="/styles.css?v=190">
+  <link rel="stylesheet" href="/styles.css?v=191">
   <link rel="stylesheet" href="/studio-pro.css?v=273">
 </head>
 <body>
@@ -37,14 +37,9 @@
         <svg class="tab-ico" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         <span>Música</span>
       </button>
-      <button class="tab" data-tab="library" title="Librería de Presets &amp; Comunidad">
+      <button class="tab" data-tab="library" title="Librería &amp; Respaldos">
         <svg class="tab-ico" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="5.5" rx="1.8"/><rect x="3.5" y="11" width="17" height="5.5" rx="1.8"/><line x1="6" y1="20" x2="18" y2="20"/><circle cx="7.2" cy="6.25" r="0.9" fill="currentColor" stroke="none"/><circle cx="7.2" cy="13.75" r="0.9" fill="currentColor" stroke="none"/></svg>
         <span>Librería</span>
-      </button>
-      <button class="tab" data-tab="backups" title="Centro de Respaldos, Google Drive &amp; Bóveda">
-        <svg class="tab-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg>
-        <span>Respaldos</span>
-        <span class="badge tab-badge hidden" id="backupsNavBadge">0</span>
       </button>
       <button class="tab" data-tab="nam" title="NAM &amp; IRs">
         <svg class="tab-ico" viewBox="0 0 24 24"><rect x="3.5" y="3" width="17" height="18" rx="3"/><line x1="3.5" y1="8.5" x2="20.5" y2="8.5"/><circle cx="7.2" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><line x1="11" y1="5.8" x2="17" y2="5.8"/><circle cx="12" cy="14.8" r="3.5"/><circle cx="12" cy="14.8" r="1.1" fill="currentColor" stroke="none"/></svg>
@@ -1208,42 +1203,40 @@
           </div>
           <div class="pc-vault-grid pc-vault-grid-tall" id="pcVaultGrid"></div>
         </div>
-      </div>
-    </section>
 
-    <!-- ==================== TAB 4B: CENTRO UNIFICADO DE RESPALDOS ==================== -->
-    <section id="tab-backups" class="tab-panel">
-      <div class="bk-clean-wrap">
-        <div class="bk-clean-top">
-          <div>
-            <div class="eyebrow">LIVE STUDIO · CENTRO DE RESPALDOS</div>
-            <h1 class="fw-clean-h1">Respaldos y Nube</h1>
-            <div class="hint" style="margin-top:4px;">Protegé y restaurá tus 256 presets, escenas, NAMs, User IRs, SnapTones y configuración global desde un solo lugar.</div>
+        <!-- UNIFIED BACKUPS SUB-VIEW INSIDE LIBRERÍA (FULL-WIDTH CLEAN WINDOW) -->
+        <div class="bk-subview hidden" id="libBackupsSubView">
+          <div class="bk-sub-top">
+            <div>
+              <h3 class="bk-sub-title">Respaldos y Nube</h3>
+              <div class="hint">Todo tu rig (256 presets, escenas, NAMs, User IRs, SnapTones y globales) en un solo lugar.</div>
+            </div>
+            <div class="row-gap" style="flex-wrap:wrap;">
+              <span class="badge" id="pcVaultSlotSummary">IR 0/20 · SnapTone 0/10 · Globales —</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBackupsHub" title="Actualizar respaldos y estado">↻</button>
+            </div>
           </div>
-          <div class="row-gap" style="flex-wrap:wrap;">
-            <span class="badge" id="pcVaultSlotSummary">IR 0/20 · SnapTone 0/10 · Globales —</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBackupsHub" title="Actualizar respaldos y estado">↻ Actualizar</button>
-          </div>
-        </div>
 
-        <!-- UNIFIED ACTION BAR (ZERO DUPLICATES) -->
-        <div class="glass-card bk-hero-card">
-          <div class="bk-primary-actions">
-            <button type="button" class="btn btn-primary btn-sm" id="btnFullBackupScenes" title="Respalda los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Backup Presets + Escenas</button>
+          <!-- SINGLE SIMPLE ACTION BAR + DISCREET "MÁS" MENU -->
+          <div class="bk-action-bar">
+            <button type="button" class="btn btn-primary btn-sm" id="btnFullBackupScenes" title="Respalda los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Respaldar GP-200</button>
             <button type="button" class="btn btn-amber btn-sm" id="btnPcRigExport" title="Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip">⬇ Rig Completo (.zip)</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreToggle" title="Restaurar en la GP-200 los elementos guardados en tu Bóveda">⚡ Restaurar Rig</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos">⬆ Importar Backup (.zip)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos">⬆ Importar .zip</button>
             <input type="file" id="hubImportBackupZipInput" accept=".zip,application/zip" class="hidden">
             <input type="file" id="pcRigImportInput" accept=".zip,application/zip" class="hidden">
-          </div>
-          <div class="bk-secondary-actions">
-            <span class="bk-sec-lbl">Opciones puntuales:</span>
-            <button type="button" class="btn btn-ghost btn-sm bk-sub-btn" id="btnFullBackup" title="Respaldo rápido solo de archivos .prst sin escenas">Solo Presets (256)</button>
-            <button type="button" class="btn btn-ghost btn-sm bk-sub-btn" id="btnPcSnapGlobals" title="Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda">Guardar Globales</button>
-            <button type="button" class="btn btn-ghost btn-sm bk-sub-btn" id="btnPcRigImport" title="Importar un .zip de Rig Completo a tu Bóveda local">Importar Rig a Bóveda (.zip)</button>
+
+            <details class="bk-more-menu" id="bkMoreMenu">
+              <summary class="btn btn-ghost btn-sm">⋯ Más</summary>
+              <div class="bk-more-pop">
+                <button type="button" class="bk-more-item" id="btnFullBackup" title="Respaldo rápido solo de archivos .prst sin escenas">Solo Presets (256)</button>
+                <button type="button" class="bk-more-item" id="btnPcSnapGlobals" title="Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda">Guardar Globales</button>
+                <button type="button" class="bk-more-item" id="btnPcRigImport" title="Importar un .zip de Rig Completo a tu Bóveda local">Importar Rig a Bóveda (.zip)</button>
+              </div>
+            </details>
           </div>
 
-          <!-- LIVE BACKUP / RESTORE PROGRESS & RIG RESTORE SELECTOR -->
+          <!-- INLINE PROGRESS & RESTORE PANELS -->
           <div class="lib-backup-box hidden" id="libBackupBox">
             <div class="lib-backup-head">
               <div>
@@ -1298,95 +1291,92 @@
               <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreClose">Cerrar</button>
             </div>
           </div>
-        </div>
 
-        <!-- 2-COLUMN STUDIO GRID: LEFT (GOOGLE DRIVE + SLOT VAULT) · RIGHT (HISTORIAL LOCAL) -->
-        <div class="bk-main-grid">
-          <div class="bk-left-col">
-            <!-- GOOGLE DRIVE CLOUD SYNC -->
-            <div class="glass-card bk-card" id="pcGdriveBox">
-              <div class="bk-card-head">
-                <div style="min-width:0;">
-                  <div class="row-gap" style="gap:8px;">
-                    <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-                    <h2 style="margin:0;font-size:16px;">Nube · Google Drive</h2>
-                    <span class="badge" id="pcGdriveBadge">Desconectado</span>
+          <!-- 2-COLUMN CLEAN SUB-LAYOUT: LEFT (GOOGLE DRIVE + SLOT VAULT) · RIGHT (HISTORIAL LOCAL) -->
+          <div class="bk-main-grid">
+            <div class="bk-left-col">
+              <div class="bk-panel" id="pcGdriveBox">
+                <div class="bk-card-head">
+                  <div style="min-width:0;">
+                    <div class="row-gap" style="gap:8px;">
+                      <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                      <strong style="font-size:14.5px;">Nube · Google Drive</strong>
+                      <span class="badge" id="pcGdriveBadge">Desconectado</span>
+                    </div>
+                    <div class="hint" id="pcGdriveSub" style="margin-top:4px;">Sincronizá tu Rig Completo en tu propio Google Drive.</div>
                   </div>
-                  <div class="hint" id="pcGdriveSub" style="margin-top:4px;">Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.</div>
+                  <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar Google Drive</button>
+                    <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Guardar una nueva copia de tu Rig Completo en Google Drive"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Nuevo Backup en Nube</button>
+                    <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y espacio">↻</button>
+                    <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
+                  </div>
                 </div>
-                <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar Google Drive</button>
-                  <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Guardar una nueva copia de tu Rig Completo en Google Drive"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Nuevo Backup en Nube</button>
-                  <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y espacio">↻</button>
-                  <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
+
+                <div id="pcGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+                  <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+                    <span id="pcGdriveQuotaLs" style="font-weight:700;color:var(--accent-copper,#d99044);">Live Studio: 0 MB</span>
+                    <span id="pcGdriveQuotaFree" class="hint" style="font-weight:700;">—</span>
+                  </div>
+                  <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;">
+                    <div id="pcGdriveBarLs" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .25s;"></div>
+                    <div id="pcGdriveBarOther" style="height:100%;width:0%;background:rgba(148,163,184,0.35);transition:width .25s;"></div>
+                  </div>
+                  <div class="hint" id="pcGdriveQuotaTotal" style="font-size:11px;">Almacenamiento de Google Drive</div>
+                </div>
+
+                <div id="pcGdriveProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;">
+                    <strong id="pcGdriveProgText">Preparando backup...</strong>
+                    <span id="pcGdriveProgPct" style="font-family:ui-monospace,monospace;font-weight:800;color:var(--accent-copper,#d99044);">0%</span>
+                  </div>
+                  <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
+                    <div id="pcGdriveProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .18s;"></div>
+                  </div>
+                </div>
+
+                <div id="pcGdriveHistoryWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
+                    <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
+                  </div>
+                  <div id="pcGdriveHistoryList" class="bk-gdrive-list"></div>
                 </div>
               </div>
 
-              <div id="pcGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
-                <div style="display:flex;justify-content:space-between;font-size:11.5px;">
-                  <span id="pcGdriveQuotaLs" style="font-weight:700;color:var(--accent-copper,#d99044);">Live Studio: 0 MB</span>
-                  <span id="pcGdriveQuotaFree" class="hint" style="font-weight:700;">—</span>
+              <details id="pcSlotVaultDetails" class="bk-panel bk-slot-details">
+                <summary>
+                  <div class="row-gap" style="gap:8px;">
+                    <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Bóveda por Slots</span>
+                  </div>
+                  <span class="hint" style="font-weight:500;">IR 01–20 · SnapTone 01–10 · NAM 01–32</span>
+                </summary>
+                <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+                  <div class="row-gap" id="pcSlotVaultTabs" style="gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" data-svtab="ir">User IR (01–20)</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-svtab="snaptone">SnapTone (01–10)</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-svtab="nam">NAM (01–32)</button>
+                  </div>
+                  <input type="file" id="pcSlotLinkInput" class="hidden">
+                  <div id="pcSlotVaultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:310px;overflow-y:auto;padding-right:2px;"></div>
                 </div>
-                <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;">
-                  <div id="pcGdriveBarLs" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .25s;"></div>
-                  <div id="pcGdriveBarOther" style="height:100%;width:0%;background:rgba(148,163,184,0.35);transition:width .25s;"></div>
-                </div>
-                <div class="hint" id="pcGdriveQuotaTotal" style="font-size:11px;">Almacenamiento de Google Drive</div>
-              </div>
-
-              <div id="pcGdriveProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
-                <div style="display:flex;justify-content:space-between;font-size:12px;">
-                  <strong id="pcGdriveProgText">Preparando backup...</strong>
-                  <span id="pcGdriveProgPct" style="font-family:ui-monospace,monospace;font-weight:800;color:var(--accent-copper,#d99044);">0%</span>
-                </div>
-                <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
-                  <div id="pcGdriveProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .18s;"></div>
-                </div>
-              </div>
-
-              <div id="pcGdriveHistoryWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
-                  <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
-                </div>
-                <div id="pcGdriveHistoryList" class="bk-gdrive-list"></div>
-              </div>
+              </details>
             </div>
 
-            <!-- BÓVEDA POR SLOTS (RIGHT BELOW GOOGLE DRIVE FOR BALANCED LAYOUT) -->
-            <details id="pcSlotVaultDetails" class="glass-card bk-slot-details">
-              <summary>
-                <div class="row-gap" style="gap:8px;">
-                  <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  <span>Bóveda por Slots</span>
+            <div class="bk-panel" id="libBackupsWrap">
+              <div class="bk-card-head">
+                <div>
+                  <div class="row-gap" style="gap:8px;">
+                    <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg>
+                    <strong style="font-size:14.5px;">Historial Local</strong>
+                    <span class="badge" id="backupsHubBadge">0</span>
+                  </div>
+                  <div class="hint" style="margin-top:4px;">Backups guardados en esta PC para restaurar completos o preset por preset.</div>
                 </div>
-                <span class="hint" style="font-weight:500;">IR 01–20 · SnapTone 01–10 · NAM 01–32</span>
-              </summary>
-              <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
-                <div class="row-gap" id="pcSlotVaultTabs" style="gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" data-svtab="ir">User IR (01–20)</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-svtab="snaptone">SnapTone (01–10)</button>
-                  <button type="button" class="btn btn-ghost btn-sm" data-svtab="nam">NAM (01–32)</button>
-                </div>
-                <input type="file" id="pcSlotLinkInput" class="hidden">
-                <div id="pcSlotVaultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:310px;overflow-y:auto;padding-right:2px;"></div>
               </div>
-            </details>
-          </div>
-
-          <!-- RIGHT: HISTORIAL LOCAL DE RESPALDOS -->
-          <div class="glass-card bk-card" id="libBackupsWrap">
-            <div class="bk-card-head">
-              <div>
-                <div class="row-gap" style="gap:8px;">
-                  <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg>
-                  <h2 style="margin:0;font-size:16px;">Historial Local</h2>
-                  <span class="badge" id="backupsHubBadge">0</span>
-                </div>
-                <div class="hint" style="margin-top:4px;">Backups guardados en esta PC listos para restaurar completos o preset por preset.</div>
-              </div>
+              <div class="lib-backups-list bk-local-list" id="backupsHubList"></div>
             </div>
-            <div class="lib-backups-list bk-local-list" id="backupsHubList"></div>
           </div>
         </div>
       </div>
@@ -2335,8 +2325,8 @@
   <script src="/i18n.js?v=200"></script>
   <script src="/gear-info.js?v=203"></script>
   <script src="/nam-converter.js"></script>
-  <script src="/app.js?v=252"></script>
+  <script src="/app.js?v=253"></script>
   <script src="/pc-studio.js?v=177"></script>
-  <script src="/studio-pro.js?v=242"></script>
+  <script src="/studio-pro.js?v=243"></script>
 </body>
 </html>
