@@ -629,7 +629,7 @@
       width: 14px; height: 14px; opacity: 0.55; pointer-events: none;
     }
     .m-sh-search input {
-      width: 100%; height: 36px; padding: 0 10px 0 30px; border-radius: 11px;
+      width: 100%; height: 36px; padding: 0 12px 0 34px !important; border-radius: 11px;
       background: var(--bg); border: 1px solid var(--s2); color: var(--fg); font-size: 12.5px;
     }
     .m-sh-item {
@@ -4839,6 +4839,18 @@
     .deck-head .btn-sm { min-height: 42px !important; min-width: 40px !important; padding: 0 10px !important; }
     .btn-sm { min-height: 40px; }
     .drawer-item { min-height: 48px !important; }
+    @media (min-width: 720px) {
+      .select-sheet-list.skin-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 380px) {
+      .deck-head { gap: 4px !important; }
+      .deck-head .themed-select-btn { padding: 8px 8px !important; font-size: 12px !important; }
+      .deck-head .btn-sm { min-width: 34px !important; padding: 0 6px !important; }
+      .deck-bypass { padding: 7px 9px !important; font-size: 11px !important; }
+    }
+    #pg-offline .m-sh-search input[type="search"], body.ls-skin .m-sh-search input[type="search"], body.ls-skin .m-sh-search input[type="text"], .m-sh-search input { padding-left: 36px !important; }
     .select-opt:not(.skin-card) { min-height: 46px !important; }
     .m-fs-pill { min-height: 42px !important; }
     input[type="range"] { height: 30px; }
@@ -7588,16 +7600,27 @@
       try {
         const branch = getOtaChannel();
         const isDev = branch === "dev";
-        const pagesSha = await resolveLatestCommitSha("copperchain-labs/copperchain-labs.github.io", "main");
         const verFile = isDev ? "downloads/dev-version.json" : "downloads/version.json";
-        const verUrl = `https://raw.githubusercontent.com/copperchain-labs/copperchain-labs.github.io/${pagesSha}/${verFile}?nocache=${Date.now()}`;
+        // Use GitHub Pages CDN first (unlimited, zero 403 rate limit); only resolve raw commit SHA on manual check if CDN fails
+        const cdnVerUrl = `https://copperchain-labs.github.io/${verFile}?nocache=${Date.now()}`;
         let rv = null;
         if (window.GP200Android.httpRequest) {
-          const { status, data } = await callNative("http", { url: verUrl, method: "GET" }, 8000);
+          const { status, data } = await callNative("http", { url: cdnVerUrl, method: "GET" }, 8000);
           if (status >= 200 && status < 300) rv = data;
         } else {
-          const resp = await fetch(verUrl, { cache: "no-store" });
+          const resp = await fetch(cdnVerUrl, { cache: "no-store" });
           if (resp.ok) rv = await resp.json();
+        }
+        if ((!rv || typeof rv !== "object") && manual) {
+          const pagesSha = await resolveLatestCommitSha("copperchain-labs/copperchain-labs.github.io", "main");
+          const verUrl = `https://raw.githubusercontent.com/copperchain-labs/copperchain-labs.github.io/${pagesSha}/${verFile}?nocache=${Date.now()}`;
+          if (window.GP200Android.httpRequest) {
+            const { status, data } = await callNative("http", { url: verUrl, method: "GET" }, 8000);
+            if (status >= 200 && status < 300) rv = data;
+          } else {
+            const resp = await fetch(verUrl, { cache: "no-store" });
+            if (resp.ok) rv = await resp.json();
+          }
         }
         if (!rv || typeof rv !== "object") { if (manual) toast("No se pudo leer " + verFile + " de la nube", true); return; }
         const lv = JSON.parse(window.GP200Android.getAppVersionInfo() || "{}");
@@ -11790,9 +11813,17 @@
       const key = `${lang}:${text}`;
       if (_mT3kTransCache.has(key)) { el.textContent = _mT3kTransCache.get(key); return; }
       try {
-        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(text)}`);
-        if (!r.ok) return;
-        const data = await r.json();
+        let data = null;
+        if (window.GP200Android?.httpRequest) {
+          const { status, data: nd } = await callNative("http", {
+            url: `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(text)}`,
+            method: "GET",
+          }, 6000);
+          if (status >= 200 && status < 300) data = nd;
+        } else {
+          // Avoid browser CORS error spam against translate.googleapis.com when outside native Android bridge
+          return;
+        }
         const tr = Array.isArray(data?.[0]) ? data[0].map((p) => p?.[0] || "").join("") : "";
         if (tr && tr.trim()) { _mT3kTransCache.set(key, tr.trim()); el.textContent = tr.trim(); }
       } catch (_) {}

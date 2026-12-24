@@ -5020,20 +5020,9 @@ async function browseT3k(mode = "trending") {
 
 const _t3kTransCache = new Map();
 async function autoTranslateT3kEl(el, text) {
-  const lang = (localStorage.getItem("gp200_lang_v1") || "es").toLowerCase();
-  if (!el || !text || lang === "en") return;
-  const key = `${lang}:${text}`;
-  if (_t3kTransCache.has(key)) { el.textContent = _t3kTransCache.get(key); return; }
-  try {
-    const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(text)}`);
-    if (!r.ok) return;
-    const data = await r.json();
-    const translated = Array.isArray(data?.[0]) ? data[0].map((p) => p?.[0] || "").join("") : "";
-    if (translated && translated.trim()) {
-      _t3kTransCache.set(key, translated.trim());
-      el.textContent = translated.trim();
-    }
-  } catch (_) {}
+  // Direct browser fetch to translate.googleapis.com is blocked by CORS from localhost; keep original capture notes cleanly.
+  void el;
+  void text;
 }
 
 async function openT3kModels(toneId) {
