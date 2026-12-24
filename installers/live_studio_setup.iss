@@ -50,24 +50,98 @@ Name: "{group}\Desinstalar Live Studio"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Live Studio"; Filename: "{app}\LiveStudio.exe"; IconFilename: "{app}\LiveStudio.exe"; Tasks: desktopicon; Comment: "Live Studio"
 
 [Run]
-#if FileExists("..\dist\MicrosoftEdgeWebview2Setup.exe")
-Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Instalando Microsoft Edge WebView2 Runtime..."; Flags: runhidden waituntilterminated; Check: NeedsWebView2
-#endif
 Filename: "{app}\LiveStudio.exe"; Description: "{cm:LaunchProgram,Live Studio}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\LiveStudio.exe"; Flags: nowait skipifnotsilent
 
 [Code]
-function NeedsWebView2(): Boolean;
+function HasWebView2ExecutableInDir(const BaseDir: String): Boolean;
+var
+  FindRec: TFindRec;
+  AppDir: String;
+begin
+  Result := False;
+  if BaseDir = '' then Exit;
+  AppDir := AddBackslash(BaseDir) + 'Microsoft\EdgeWebView\Application';
+  if not DirExists(AppDir) then Exit;
+  if FindFirst(AppDir + '\*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        begin
+          if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+          begin
+            if FileExists(AppDir + '\' + FindRec.Name + '\msedgewebview2.exe') then
+            begin
+              Result := True;
+              Exit;
+            end;
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function HasWebView2Registry(): Boolean;
 var
   Ver: String;
 begin
-  Result := True;
+  Result := False;
   if RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) then
-    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := False; Exit; end;
+    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := True; Exit; end;
   if RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) then
-    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := False; Exit; end;
+    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := True; Exit; end;
   if RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver) then
-    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := False; Exit; end;
+    if (Ver <> '') and (Ver <> '0.0.0.0') then begin Result := True; Exit; end;
+end;
+
+function HasWebView2Installed(): Boolean;
+begin
+  Result := False;
+  if not HasWebView2Registry() then Exit;
+  if HasWebView2ExecutableInDir(ExpandConstant('{commonpf32}')) then begin Result := True; Exit; end;
+  if HasWebView2ExecutableInDir(ExpandConstant('{commonpf64}')) then begin Result := True; Exit; end;
+  if HasWebView2ExecutableInDir(ExpandConstant('{localappdata}')) then begin Result := True; Exit; end;
+end;
+
+function NeedsWebView2(): Boolean;
+begin
+  Result := not HasWebView2Installed();
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Bootstrapper: String;
+  ResultCode: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
+    if NeedsWebView2() and FileExists(Bootstrapper) then
+    begin
+      WizardForm.StatusLabel.Caption := 'Instalando Microsoft Edge WebView2 Runtime (ventana nativa)...';
+      WizardForm.ProgressGauge.Style := npbstMarquee;
+      try
+        // 1. Try silent install first (fast, non-intrusive)
+        Exec(Bootstrapper, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+        // 2. If silent install failed or needed UAC elevation (common on Tiny11 / stripped Windows),
+        //    launch the official Microsoft installer with elevation & visible progress bar.
+        if NeedsWebView2() and (not WizardSilent()) then
+        begin
+          WizardForm.StatusLabel.Caption := 'Completando instalación de Microsoft Edge WebView2 Runtime...';
+          if not ShellExec('runas', Bootstrapper, '/install', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) then
+          begin
+            Exec(Bootstrapper, '/install', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode);
+          end;
+        end;
+      finally
+        WizardForm.ProgressGauge.Style := npbstNormal;
+      end;
+    end;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
