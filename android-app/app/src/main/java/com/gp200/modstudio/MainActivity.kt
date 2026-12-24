@@ -105,6 +105,8 @@ class MainActivity : Activity() {
     private var autoImportEnabled: Boolean = true
     private var pendingExtractRunnable: Runnable? = null
     private lateinit var usbMidi: Gp200UsbMidi
+    private lateinit var fwFlasher: Gp200FirmwareFlasher
+    private lateinit var gdriveSync: GDriveSync
     private var usbAttachReceiver: BroadcastReceiver? = null
     private var midiDeviceCallback: MidiManager.DeviceCallback? = null
     private var pendingUsbAttachCb: Runnable? = null
@@ -144,13 +146,36 @@ class MainActivity : Activity() {
         // Keep screen awake on stage
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         usbMidi = Gp200UsbMidi(this)
+        gdriveSync = GDriveSync(this)
+        fwFlasher = Gp200FirmwareFlasher(
+            this,
+            usbMidi,
+            onKeepScreenOn = { keep ->
+                runOnUiThread {
+                    try {
+                        if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } catch (_: Exception) {}
+                }
+            },
+            onStatePush = { snap ->
+                evalJs("window.__onFwFlashProg && window.__onFwFlashProg(${JSONObject.quote(snap.toString())});")
+            }
+        )
         usbMidi.onConnectionLost = { reason ->
             scheduleUsbDetached(reason)
         }
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            launchedByUsb = true
-            pendingUsbAttach = true
-            usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
+            val attDev = extractUsbDevice(intent)
+            val isBootloader = attDev != null && attDev.vendorId == 0x84EF && attDev.productId == 0x002B
+            if (isBootloader) {
+                mainHandler.postDelayed({
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                }, 260L)
+            } else {
+                launchedByUsb = true
+                pendingUsbAttach = true
+                usbMidi.onSystemUsbAttached(attDev)
+            }
         }
         registerUsbHotplugMonitors()
 
@@ -756,6 +781,22 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == GDriveSync.REQ_SIGN_IN) {
+            ioPool.execute {
+                val res = gdriveSync.handleNativeSignInResult(this@MainActivity, resultCode, data)
+                if (!res.optBoolean("pendingConsent", false)) {
+                    evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(res.toString())});")
+                }
+            }
+            return
+        }
+        if (requestCode == GDriveSync.REQ_CONSENT) {
+            ioPool.execute {
+                val res = gdriveSync.handleConsentResult(resultCode)
+                evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(res.toString())});")
+            }
+            return
+        }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -826,17 +867,28 @@ class MainActivity : Activity() {
             override fun onReceive(c: Context?, intent: Intent?) {
                 when (intent?.action) {
                     UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-                        usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
-                        scheduleUsbAttached()
+                        val attDev = extractUsbDevice(intent)
+                        val isBootloader = attDev != null && attDev.vendorId == 0x84EF && attDev.productId == 0x002B
+                        if (isBootloader || (::fwFlasher.isInitialized && fwFlasher.isActive())) {
+                            evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        } else {
+                            usbMidi.onSystemUsbAttached(attDev)
+                            scheduleUsbAttached()
+                            evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        }
                     }
                     UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                         val detDev = extractUsbDevice(intent)
+                        val isBootloader = detDev != null && detDev.vendorId == 0x84EF && detDev.productId == 0x002B
                         val isValeton = detDev == null || detDev.vendorId == 0x84EF
-                        if (usbMidi.isConnected && (isValeton || !usbMidi.hasGp200Connected())) {
+                        if (!isBootloader && !(::fwFlasher.isInitialized && fwFlasher.isActive()) &&
+                            usbMidi.isConnected && (isValeton || !usbMidi.hasGp200Connected())
+                        ) {
                             scheduleUsbDetached("GP-200 USB desconectada")
                         } else {
                             evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
                         }
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
                     }
                 }
             }
@@ -859,15 +911,34 @@ class MainActivity : Activity() {
         if (mm != null) {
             val cb = object : MidiManager.DeviceCallback() {
                 override fun onDeviceAdded(device: MidiDeviceInfo?) {
+                    val bootPresent = try {
+                        val um = getSystemService(Context.USB_SERVICE) as? UsbManager
+                        um?.deviceList?.values?.any { it.vendorId == 0x84EF && it.productId == 0x002B } == true
+                    } catch (_: Exception) { false }
+                    if (bootPresent || (::fwFlasher.isInitialized && fwFlasher.isActive())) {
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        return
+                    }
+                    val prod = device?.properties?.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: ""
+                    val name = device?.properties?.getString(MidiDeviceInfo.PROPERTY_NAME) ?: ""
+                    if (prod.contains("Update", true) || name.contains("Update", true) || prod.contains("Boot", true)) {
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        return
+                    }
                     scheduleUsbAttached()
                 }
 
                 override fun onDeviceRemoved(device: MidiDeviceInfo?) {
+                    if (::fwFlasher.isInitialized && fwFlasher.isActive()) {
+                        evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                        return
+                    }
                     if (usbMidi.isConnected && (usbMidi.connectedEngine == "midi-mgr" || !usbMidi.hasGp200Connected())) {
                         scheduleUsbDetached("GP-200 USB desconectada")
                     } else {
                         evalJs("window.__onUsbDevicesChanged && window.__onUsbDevicesChanged();")
                     }
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
                 }
             }
             try {
@@ -938,11 +1009,30 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            launchedByUsb = true
-            usbMidi.onSystemUsbAttached(extractUsbDevice(intent))
-            mainHandler.postDelayed({
-                evalJs("window.__onUsbAttached && window.__onUsbAttached();")
-            }, 220L)
+            val attDev = extractUsbDevice(intent)
+            val isBootloader = attDev != null && attDev.vendorId == 0x84EF && attDev.productId == 0x002B
+            if (isBootloader || (::fwFlasher.isInitialized && fwFlasher.isActive())) {
+                mainHandler.postDelayed({
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                }, 220L)
+            } else {
+                launchedByUsb = true
+                usbMidi.onSystemUsbAttached(attDev)
+                mainHandler.postDelayed({
+                    evalJs("window.__onUsbAttached && window.__onUsbAttached();")
+                    evalJs("window.__onFwUsbChanged && window.__onFwUsbChanged();")
+                }, 220L)
+            }
+        } else if (intent?.data?.scheme == "com.gp200.modstudio") {
+            val redirUri = intent.data!!
+            ioPool.execute {
+                val res = try {
+                    gdriveSync.handleRedirectUri(redirUri)
+                } catch (e: Exception) {
+                    JSONObject().put("ok", false).put("error", e.message ?: "Error OAuth Google Drive")
+                }
+                evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(res.toString())});")
+            }
         } else {
             handleIncomingFileIntent(intent)
         }
@@ -979,7 +1069,8 @@ class MainActivity : Activity() {
                     val buf = java.io.ByteArrayOutputStream()
                     val tmp = ByteArray(16384)
                     var total = 0
-                    val maxBytes = 6 * 1024 * 1024 // 6 MB cap (supports presets, NAM captures & WAV IRs)
+                    val lowerHint = displayName.lowercase(Locale.ROOT)
+                    val maxBytes = if (lowerHint.endsWith(".bin")) 24 * 1024 * 1024 else 8 * 1024 * 1024
                     while (true) {
                         val r = ins.read(tmp)
                         if (r <= 0) break
@@ -993,6 +1084,21 @@ class MainActivity : Activity() {
 
                 val lower = displayName.lowercase(Locale.ROOT)
                 val headAscii = String(raw, 0, minOf(512, raw.size), Charsets.ISO_8859_1)
+                if (raw.size >= 92 && headAscii.startsWith("FRMW")) {
+                    try {
+                        val staged = fwFlasher.inspectAndStageRaw(raw, displayName)
+                        mainHandler.post {
+                            evalJs("window.__onIncomingFirmwareBin && window.__onIncomingFirmwareBin(${JSONObject.quote(staged.toString())});")
+                        }
+                    } catch (e: Exception) {
+                        val errMsg = e.message ?: "Archivo .bin de firmware inválido"
+                        mainHandler.post {
+                            evalJs("window.toast && window.toast(${JSONObject.quote(errMsg)}, true);")
+                        }
+                    }
+                    return@execute
+                }
+                if (raw.size > 6 * 1024 * 1024) return@execute
                 val isPrst = raw.size <= 131072 && (lower.endsWith(".prst") || headAscii.contains("TSRP"))
                 val isWav = lower.endsWith(".wav") || lower.endsWith(".ir") ||
                     (raw.size >= 12 && headAscii.startsWith("RIFF") && headAscii.substring(8, 12) == "WAVE")
@@ -1215,7 +1321,9 @@ class MainActivity : Activity() {
         mainHandler.removeCallbacksAndMessages(null)
         pkgInstallReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         pkgInstallReceiver = null
-        WifiKeepAliveService.stop(this)
+        if (!(::fwFlasher.isInitialized && fwFlasher.isActive())) {
+            WifiKeepAliveService.stop(this)
+        }
         unregisterUsbHotplugMonitors()
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
@@ -1539,6 +1647,19 @@ class MainActivity : Activity() {
                 Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
             } catch (_: Exception) {
                 ""
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteImportedAsset(kind: String, filename: String): String {
+            return try {
+                val folder = assetFolder(kind)
+                val safeName = File(filename).name
+                val f = File(File(filesDir, "library/$folder"), safeName)
+                val deleted = if (f.isFile) f.delete() else false
+                JSONObject().put("ok", deleted).put("filename", safeName).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error eliminando archivo").toString()
             }
         }
 
@@ -1886,6 +2007,16 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun usbRequest(reqId: Int, path: String, bodyJson: String) {
+            if (::fwFlasher.isInitialized && fwFlasher.isActive()) {
+                val res = if (path == "/api/poll") {
+                    JSONObject().put("changed", false).put("flashing", true)
+                } else {
+                    JSONObject().put("error", "Actualización de firmware en curso.")
+                }
+                val code = if (path == "/api/poll") 200 else 503
+                evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, $code, ${JSONObject.quote(res.toString())});")
+                return
+            }
             val preSeq = if (path == "/api/preset/select") usbMidi.markPresetSelectQueued() else -1
             val exec = if (path == "/api/midi/cc" || path == "/api/poll" || path == "/api/usb/meta" || path.startsWith("/api/backups/restore")) ioPool else usbApiExec
             exec.execute {
@@ -1895,6 +2026,118 @@ class MainActivity : Activity() {
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
                 } catch (e: Exception) {
                     val err = JSONObject().put("error", e.message ?: "Error USB-MIDI GP-200").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun gdriveRequest(reqId: Int, action: String, bodyJson: String) {
+            ioPool.execute {
+                try {
+                    val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
+                    val res: JSONObject = when (action) {
+                        "status" -> gdriveSync.status()
+                        "config" -> gdriveSync.saveConfig(body.optString("clientId", ""), body.optString("clientSecret", ""))
+                        "start_auth" -> {
+                            val st = gdriveSync.status()
+                            if (st.optBoolean("hasCustomClient", false)) {
+                                val authUrl = gdriveSync.buildAuthUrl()
+                                mainHandler.post {
+                                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))) } catch (_: Exception) {}
+                                }
+                                JSONObject().put("ok", true).put("authUrl", authUrl)
+                            } else {
+                                mainHandler.post {
+                                    try {
+                                        gdriveSync.launchNativeSignIn(this@MainActivity)
+                                    } catch (e: Exception) {
+                                        val errObj = JSONObject().put("ok", false).put("error", e.message ?: "Error Google Sign-In")
+                                        evalJs("window.__onGDriveAuth && window.__onGDriveAuth(${JSONObject.quote(errObj.toString())});")
+                                    }
+                                }
+                                JSONObject().put("ok", true).put("nativePicker", true)
+                            }
+                        }
+                        "refresh" -> gdriveSync.refreshRemote()
+                        "push" -> {
+                            val emitProg = { pct: Int, stage: String ->
+                                evalJs("window.__onGDriveProg && window.__onGDriveProg($pct, ${JSONObject.quote(stage)});")
+                            }
+                            emitProg(5, "Empaquetando Rig Completo...")
+                            val reqFwTag = body.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                            val reqFwMode = body.optString("firmwareMode", "").trim()
+                            if (reqFwTag.isNotEmpty() || reqFwMode.isNotEmpty()) {
+                                vaultSetFirmwareMeta(reqFwTag, reqFwMode)
+                            }
+                            val exp = JSONObject(vaultExportRigZipInternal(reqFwTag, reqFwMode))
+                            if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error exportando Rig"))
+                            val bytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
+                            val out = gdriveSync.pushRig(
+                                bytes,
+                                exp.optJSONObject("counts") ?: JSONObject(),
+                                exp.optString("firmwareTag", reqFwTag),
+                                exp.optString("firmwareMode", reqFwMode),
+                                emitProg
+                            )
+                            if (body.optBoolean("clearLocalAfter", false)) {
+                                try {
+                                    // Optional: remove local preset/scene/nam copies to keep phone storage lean (cloud holds them!)
+                                    listOf("presets", "scenes", "nams").forEach { sub ->
+                                        vaultDir(sub).listFiles()?.forEach { it.delete() }
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                            out
+                        }
+                        "pull" -> {
+                            val emitProg = { pct: Int, stage: String ->
+                                evalJs("window.__onGDriveProg && window.__onGDriveProg($pct, ${JSONObject.quote(stage)});")
+                            }
+                            val fileId = body.optString("fileId", "").ifBlank { null }
+                            val rawZip = gdriveSync.pullRigBytes(fileId, emitProg)
+                            val b64 = Base64.encodeToString(rawZip, Base64.NO_WRAP)
+                            val imp = JSONObject(vaultImportRigZip(b64))
+                            if (!imp.optBoolean("ok", false)) throw IllegalStateException(imp.optString("error", "Error importando Rig"))
+                            emitProg(100, "✓ Backup descargado")
+                            JSONObject().put("ok", true).put("size", rawZip.size).put("imported", imp.optJSONObject("imported") ?: JSONObject()).put("status", gdriveSync.status())
+                        }
+                        "delete" -> gdriveSync.deleteBackup(body.optString("fileId", ""))
+                        "disconnect" -> gdriveSync.disconnect()
+                        else -> JSONObject().put("error", "Acción Google Drive desconocida: $action")
+                    }
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error Google Drive").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun fwFlasherRequest(reqId: Int, action: String, bodyJson: String) {
+            ioPool.execute {
+                try {
+                    val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
+                    val res = when (action) {
+                        "status" -> fwFlasher.getStatus()
+                        "enter_bootloader" -> fwFlasher.enterBootloaderMode()
+                        "probe" -> fwFlasher.probeBootloader()
+                        "inspect" -> fwFlasher.inspectAndStageBase64(
+                            body.optString("base64", ""),
+                            body.optString("filename", "firmware.bin")
+                        )
+                        "start_local" -> fwFlasher.startFlashStaged()
+                        "start_auto" -> fwFlasher.startAutoUpdate(
+                            body.optString("target", "mod"),
+                            body.optBoolean("preserveNams", true)
+                        )
+                        "cancel" -> fwFlasher.cancel()
+                        else -> throw IllegalArgumentException("Acción de flasher desconocida: $action")
+                    }
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error en flasheador GP-200").toString()
                     evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
                 }
             }
@@ -2348,9 +2591,21 @@ class MainActivity : Activity() {
                     }
                     "nams" -> {
                         val s = key.toIntOrNull()?.coerceIn(0, 31) ?: return false
-                        File(vaultDir("nams"), "%02d.bin".format(s)).writeBytes(raw)
+                        val isCompiledBin = raw.size == 7552 && raw[0] != '{'.code.toByte()
+                        val binF = File(vaultDir("nams"), "%02d.bin".format(s))
+                        val namF = File(vaultDir("nams"), "%02d.nam".format(s))
+                        if (isCompiledBin) {
+                            binF.writeBytes(raw)
+                            if (namF.isFile) namF.delete()
+                        } else {
+                            namF.writeBytes(raw)
+                            if (binF.isFile) binF.delete()
+                        }
                         val nams = meta.optJSONObject("nams") ?: JSONObject().also { meta.put("nams", it) }
                         nams.put(s.toString(), name.trim().ifEmpty { "NAM %02d".format(s + 1) })
+                    }
+                    "offline-presets" -> {
+                        File(vaultDir(), "offline-presets.json").writeBytes(raw)
                     }
                     "irs" -> {
                         val safe = key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "User_IR.wav" }
@@ -2360,9 +2615,86 @@ class MainActivity : Activity() {
                         val safe = key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "Capture.nam" }
                         File(vaultDir("namlib"), safe).writeBytes(raw)
                     }
+                    "ir-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 19) ?: return false
+                        File(vaultDir("ir-slots"), "%02d.wav".format(s)).writeBytes(raw)
+                        val irSlots = meta.optJSONObject("irSlots") ?: JSONObject().also { meta.put("irSlots", it) }
+                        val parts = name.split("|", limit = 3)
+                        val irNm = parts.getOrElse(0) { "IR %02d".format(s + 1) }.trim().ifEmpty { "IR %02d".format(s + 1) }.take(16)
+                        val irFn = parts.getOrElse(1) { "IR_%02d.wav".format(s + 1) }.trim().ifEmpty { "IR_%02d.wav".format(s + 1) }
+                        val irSum = parts.getOrElse(2) { "0" }.trim().toLongOrNull() ?: 0L
+                        irSlots.put(s.toString(), JSONObject().apply {
+                            put("slot", s)
+                            put("name", irNm)
+                            put("filename", irFn)
+                            put("checksum", irSum)
+                            put("size", raw.size)
+                            put("updatedAt", System.currentTimeMillis())
+                        })
+                    }
+                    "snaptone-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 9) ?: return false
+                        val blob = if (raw.size >= 0x1288) raw.copyOfRange(0, 0x1288) else raw
+                        if (blob.size != 0x1288 || blob[0] != 'V'.code.toByte() || blob[1] != 'T'.code.toByte() || blob[2] != 'S'.code.toByte() || blob[3] != 'I'.code.toByte()) return false
+                        File(vaultDir("snaptone-slots"), "%02d.clo".format(s)).writeBytes(blob)
+                        val stSlots = meta.optJSONObject("snaptoneSlots") ?: JSONObject().also { meta.put("snaptoneSlots", it) }
+                        val parts = name.split("|", limit = 2)
+                        val stNm = parts.getOrElse(0) { "SnapTone %02d".format(s + 1) }.trim().ifEmpty { "SnapTone %02d".format(s + 1) }.take(15)
+                        val stFn = parts.getOrElse(1) { "SnapTone_%02d.clo".format(s + 1) }.trim().ifEmpty { "SnapTone_%02d.clo".format(s + 1) }
+                        stSlots.put(s.toString(), JSONObject().apply {
+                            put("slot", s)
+                            put("block", if (s < 5) "AMP" else "DST")
+                            put("name", stNm)
+                            put("filename", stFn)
+                            put("size", blob.size)
+                            put("updatedAt", System.currentTimeMillis())
+                        })
+                    }
+                    "globals" -> {
+                        File(vaultDir(), "globals.json").writeBytes(raw)
+                        meta.put("globalsSavedAt", System.currentTimeMillis())
+                        try {
+                            val gObj = JSONObject(String(raw, Charsets.UTF_8))
+                            val gt = gObj.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                            val gm = gObj.optString("firmwareMode", "").trim()
+                            if (gt in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", gt)
+                            if (gm.isNotEmpty()) meta.put("firmwareMode", gm)
+                        } catch (_: Exception) {}
+                    }
                     else -> return false
                 }
                 meta.put("syncedAt", System.currentTimeMillis())
+                vaultSaveMeta(meta)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultDeleteItem(category: String, key: String): Boolean {
+            return try {
+                val cat = category.trim().lowercase()
+                val meta = vaultLoadMeta()
+                when (cat) {
+                    "ir-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 19) ?: return false
+                        File(vaultDir("ir-slots"), "%02d.wav".format(s)).delete()
+                        meta.optJSONObject("irSlots")?.remove(s.toString())
+                    }
+                    "snaptone-slots" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 9) ?: return false
+                        File(vaultDir("snaptone-slots"), "%02d.clo".format(s)).delete()
+                        meta.optJSONObject("snaptoneSlots")?.remove(s.toString())
+                    }
+                    "nams" -> {
+                        val s = key.toIntOrNull()?.coerceIn(0, 31) ?: return false
+                        File(vaultDir("nams"), "%02d.bin".format(s)).delete()
+                        File(vaultDir("nams"), "%02d.nam".format(s)).delete()
+                        meta.optJSONObject("nams")?.remove(s.toString())
+                    }
+                    else -> return false
+                }
                 vaultSaveMeta(meta)
                 true
             } catch (_: Exception) {
@@ -2400,13 +2732,15 @@ class MainActivity : Activity() {
                     }
                 }
                 val nArr = JSONArray()
+                val seenNamSlots = HashSet<Int>()
                 (nDir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
-                    if (f.isFile && f.name.endsWith(".bin") && f.name.length >= 6) {
+                    if (f.isFile && (f.name.endsWith(".bin") || f.name.endsWith(".nam")) && f.name.length >= 6) {
                         val s = f.name.substring(0, 2).toIntOrNull()
-                        if (s != null && s in 0..31) {
+                        if (s != null && s in 0..31 && seenNamSlots.add(s)) {
                             nArr.put(JSONObject().apply {
                                 put("slot", s)
                                 put("name", namNames.optString(s.toString(), "").ifEmpty { "NAM %02d".format(s + 1) })
+                                put("isRawNam", f.name.endsWith(".nam"))
                             })
                         }
                     }
@@ -2431,15 +2765,80 @@ class MainActivity : Activity() {
                         })
                     }
                 }
+                val irSlotsMeta = meta.optJSONObject("irSlots") ?: JSONObject()
+                val irSlotDir = vaultDir("ir-slots")
+                val irSlotsArr = JSONArray()
+                var irSlotCnt = 0
+                for (s in 0 until 20) {
+                    val f = File(irSlotDir, "%02d.wav".format(s))
+                    val archived = f.isFile
+                    if (archived) irSlotCnt++
+                    val e = irSlotsMeta.optJSONObject(s.toString())
+                    irSlotsArr.put(JSONObject().apply {
+                        put("slot", s)
+                        put("label", "IR %02d".format(s + 1))
+                        put("archived", archived)
+                        put("name", if (archived) (e?.optString("name", "")?.ifEmpty { "IR %02d".format(s + 1) } ?: "IR %02d".format(s + 1)) else "")
+                        put("filename", if (archived) (e?.optString("filename", "") ?: f.name) else "")
+                        put("checksum", if (archived) (e?.optLong("checksum", 0L) ?: 0L) else 0L)
+                        put("size", if (archived) f.length() else 0L)
+                    })
+                }
+                val stSlotsMeta = meta.optJSONObject("snaptoneSlots") ?: JSONObject()
+                val stSlotDir = vaultDir("snaptone-slots")
+                val stSlotsArr = JSONArray()
+                var stSlotCnt = 0
+                for (s in 0 until 10) {
+                    val f = File(stSlotDir, "%02d.clo".format(s))
+                    val archived = f.isFile
+                    if (archived) stSlotCnt++
+                    val e = stSlotsMeta.optJSONObject(s.toString())
+                    val blk = if (s < 5) "AMP" else "DST"
+                    stSlotsArr.put(JSONObject().apply {
+                        put("slot", s)
+                        put("block", blk)
+                        put("label", "$blk ${(s % 5) + 1}")
+                        put("archived", archived)
+                        put("name", if (archived) (e?.optString("name", "")?.ifEmpty { "$blk ${(s % 5) + 1}" } ?: "$blk ${(s % 5) + 1}") else "")
+                        put("filename", if (archived) (e?.optString("filename", "") ?: f.name) else "")
+                        put("size", if (archived) f.length() else 0L)
+                    })
+                }
+                val namSlotsFull = JSONArray()
+                for (s in 0 until 32) {
+                    val fBin = File(nDir, "%02d.bin".format(s))
+                    val fNam = File(nDir, "%02d.nam".format(s))
+                    val archived = fBin.isFile || fNam.isFile
+                    namSlotsFull.put(JSONObject().apply {
+                        put("slot", s)
+                        put("label", "NAM %02d".format(s + 1))
+                        put("archived", archived)
+                        put("isRawNam", !fBin.isFile && fNam.isFile)
+                        put("name", if (archived) namNames.optString(s.toString(), "NAM %02d".format(s + 1)) else "")
+                    })
+                }
+                val hasGlobals = File(vaultDir(), "globals.json").isFile
+                val hasOfflinePresets = File(vaultDir(), "offline-presets.json").isFile
+                val phoneNamLibCnt = File(filesDir, "library/nam-library").listFiles()?.count { it.isFile } ?: 0
+                val phoneIrLibCnt = File(filesDir, "library/ir-library").listFiles()?.count { it.isFile } ?: 0
                 JSONObject().apply {
                     put("ok", true)
                     put("syncedAt", meta.optLong("syncedAt", 0L))
                     put("presetCount", pArr.length())
                     put("scenesCount", scCnt)
-                    put("namCount", nArr.length() + nlArr.length())
-                    put("irCount", iArr.length())
+                    put("namCount", nArr.length() + nlArr.length() + phoneNamLibCnt)
+                    put("namSlotCount", nArr.length())
+                    put("irCount", iArr.length() + phoneIrLibCnt)
+                    put("irSlotCount", irSlotCnt)
+                    put("snaptoneSlotCount", stSlotCnt)
+                    put("hasGlobals", hasGlobals)
+                    put("hasOfflinePresets", hasOfflinePresets)
+                    put("globalsSavedAt", if (hasGlobals) meta.optLong("globalsSavedAt", 0L) else 0L)
                     put("presets", pArr)
                     put("nams", nArr)
+                    put("namSlots", namSlotsFull)
+                    put("irSlots", irSlotsArr)
+                    put("snaptoneSlots", stSlotsArr)
                     put("namLib", nlArr)
                     put("irs", iArr)
                     put("names", names)
@@ -2455,7 +2854,12 @@ class MainActivity : Activity() {
                 val f = when (category.trim().lowercase()) {
                     "presets" -> File(vaultDir("presets"), "%03d.prst".format(key.toInt()))
                     "scenes" -> File(vaultDir("scenes"), "%03d.gpscene".format(key.toInt()))
-                    "nams" -> File(vaultDir("nams"), "%02d.bin".format(key.toInt()))
+                    "nams" -> {
+                        val s = key.toInt()
+                        val fb = File(vaultDir("nams"), "%02d.bin".format(s))
+                        if (fb.isFile) fb else File(vaultDir("nams"), "%02d.nam".format(s))
+                    }
+                    "offline-presets" -> File(vaultDir(), "offline-presets.json")
                     "irs" -> {
                         val safe = File(key).name.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim()
                         if (safe.isEmpty() || safe == "." || safe == "..") return ""
@@ -2466,11 +2870,305 @@ class MainActivity : Activity() {
                         if (safe.isEmpty() || safe == "." || safe == "..") return ""
                         File(vaultDir("namlib"), safe)
                     }
+                    "ir-slots" -> File(vaultDir("ir-slots"), "%02d.wav".format(key.toInt()))
+                    "snaptone-slots" -> File(vaultDir("snaptone-slots"), "%02d.clo".format(key.toInt()))
+                    "globals" -> File(vaultDir(), "globals.json")
                     else -> return ""
                 }
                 if (!f.isFile) "" else Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
             } catch (_: Exception) {
                 ""
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultSetFirmwareMeta(tag: String, mode: String): Boolean {
+            return try {
+                val meta = vaultLoadMeta()
+                val t = tag.trim().uppercase(java.util.Locale.US)
+                val m = mode.trim()
+                if (t in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", t)
+                if (m.isNotEmpty()) meta.put("firmwareMode", m)
+                vaultSaveMeta(meta)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun vaultResolveFirmwareTag(
+            meta: JSONObject,
+            explicitTag: String = "",
+            explicitMode: String = "",
+            sCnt: Int = 0,
+            nCnt: Int = 0
+        ): Pair<String, String> {
+            val valid = setOf("GT", "GPF", "GPS", "STK", "MOD")
+            val expT = explicitTag.trim().uppercase(java.util.Locale.US)
+            val expM = explicitMode.trim()
+            if (expT in valid) return expT to expM
+            val mTag = meta.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+            val mMode = meta.optString("firmwareMode", "").trim()
+            if (mTag in valid) return mTag to mMode.ifEmpty { expM }
+            val glFile = File(vaultDir(), "globals.json")
+            if (glFile.isFile) {
+                try {
+                    val gObj = JSONObject(glFile.readText(Charsets.UTF_8))
+                    val gt = gObj.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                    val gm = gObj.optString("firmwareMode", "").trim()
+                    if (gt in valid) return gt to gm.ifEmpty { mMode }
+                } catch (_: Exception) {}
+            }
+            val modeLow = expM.ifEmpty { mMode }.lowercase(java.util.Locale.US)
+            val inferred = when {
+                modeLow.contains("forge") || modeLow.contains("gpf1") -> "GPF"
+                modeLow.contains("snap") || modeLow.contains("gsp1") -> "GPS"
+                modeLow.contains("goaltoday") || modeLow.contains("mx42") || modeLow.contains("mx43") -> "GT"
+                modeLow.contains("stock") || modeLow.contains("valeton") -> "STK"
+                sCnt > 0 || nCnt > 0 -> "GT"
+                else -> "STK"
+            }
+            return inferred to expM.ifEmpty { mMode }
+        }
+
+        @JavascriptInterface
+        fun vaultExportRigZip(): String = vaultExportRigZipInternal("", "")
+
+        private fun vaultExportRigZipInternal(explicitTag: String, explicitMode: String): String {
+            return try {
+                val meta = vaultLoadMeta()
+                val pDir = vaultDir("presets")
+                val sDir = vaultDir("scenes")
+                val nDir = vaultDir("nams")
+                val irDir = vaultDir("ir-slots")
+                val stDir = vaultDir("snaptone-slots")
+                val glFile = File(vaultDir(), "globals.json")
+                val bos = java.io.ByteArrayOutputStream()
+                var pCnt = 0; var sCnt = 0; var nCnt = 0; var irCnt = 0; var stCnt = 0; var hasGl = false
+                var fwTag = "STK"
+                var fwMode = ""
+                java.util.zip.ZipOutputStream(bos).use { zos ->
+                    fun addDir(dir: File, prefix: String, ext: String): Int {
+                        var c = 0
+                        (dir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                            if (f.isFile && f.name.endsWith(ext)) {
+                                zos.putNextEntry(java.util.zip.ZipEntry("$prefix/${f.name}"))
+                                zos.write(f.readBytes())
+                                zos.closeEntry()
+                                c++
+                            }
+                        }
+                        return c
+                    }
+                    fun addDirAll(dir: File, prefix: String): Int {
+                        var c = 0
+                        (dir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                            if (f.isFile && !f.name.startsWith(".")) {
+                                zos.putNextEntry(java.util.zip.ZipEntry("$prefix/${f.name}"))
+                                zos.write(f.readBytes())
+                                zos.closeEntry()
+                                c++
+                            }
+                        }
+                        return c
+                    }
+                    pCnt = addDir(pDir, "presets", ".prst")
+                    sCnt = addDir(sDir, "scenes", ".gpscene")
+                    nCnt = addDir(nDir, "nams", ".bin") + addDir(nDir, "nams", ".nam")
+                    irCnt = addDir(irDir, "ir-slots", ".wav")
+                    stCnt = addDir(stDir, "snaptone-slots", ".clo")
+                    val libNamCnt = addDirAll(File(filesDir, "library/nam-library"), "library/nam-library")
+                    val libIrCnt = addDirAll(File(filesDir, "library/ir-library"), "library/ir-library")
+                    val libStCnt = addDirAll(File(filesDir, "library/snaptone-library"), "library/snaptone-library")
+                    val offFile = File(vaultDir(), "offline-presets.json")
+                    var hasOff = false
+                    if (offFile.isFile) {
+                        zos.putNextEntry(java.util.zip.ZipEntry("offline-presets.json"))
+                        zos.write(offFile.readBytes())
+                        zos.closeEntry()
+                        hasOff = true
+                    }
+                    if (glFile.isFile) {
+                        zos.putNextEntry(java.util.zip.ZipEntry("globals.json"))
+                        zos.write(glFile.readBytes())
+                        zos.closeEntry()
+                        hasGl = true
+                    }
+                    val resolved = vaultResolveFirmwareTag(meta, explicitTag, explicitMode, sCnt, nCnt)
+                    fwTag = resolved.first
+                    fwMode = resolved.second
+                    val manifest = JSONObject().apply {
+                        put("format", "live-studio-rig-v1")
+                        put("exportedAt", System.currentTimeMillis())
+                        put("firmwareTag", fwTag)
+                        put("firmwareMode", fwMode)
+                        put("counts", JSONObject().apply {
+                            put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
+                            put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                            put("phoneNamLib", libNamCnt); put("phoneIrLib", libIrCnt); put("phoneSnaptoneLib", libStCnt)
+                            put("offlinePresets", hasOff)
+                        })
+                        put("names", meta.optJSONObject("names") ?: JSONObject())
+                        put("nams", meta.optJSONObject("nams") ?: JSONObject())
+                        put("irSlots", meta.optJSONObject("irSlots") ?: JSONObject())
+                        put("snaptoneSlots", meta.optJSONObject("snaptoneSlots") ?: JSONObject())
+                    }
+                    zos.putNextEntry(java.util.zip.ZipEntry("rig-manifest.json"))
+                    zos.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+                }
+                val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                val fn = "GP200_Rig_Completo_${fwTag}_$ts.zip"
+                JSONObject().apply {
+                    put("ok", true)
+                    put("filename", fn)
+                    put("firmwareTag", fwTag)
+                    put("firmwareMode", fwMode)
+                    put("mime", "application/zip")
+                    put("base64", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP))
+                    put("counts", JSONObject().apply {
+                        put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
+                        put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                    })
+                }.toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error exportando Rig").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun vaultImportRigZip(base64Zip: String): String {
+            return try {
+                val rawZip = Base64.decode(base64Zip, Base64.DEFAULT)
+                val meta = vaultLoadMeta()
+                val names = meta.optJSONObject("names") ?: JSONObject().also { meta.put("names", it) }
+                val nams = meta.optJSONObject("nams") ?: JSONObject().also { meta.put("nams", it) }
+                val irSlots = meta.optJSONObject("irSlots") ?: JSONObject().also { meta.put("irSlots", it) }
+                val stSlots = meta.optJSONObject("snaptoneSlots") ?: JSONObject().also { meta.put("snaptoneSlots", it) }
+                var manifest: JSONObject? = null
+                val entries = LinkedHashMap<String, ByteArray>()
+                java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(rawZip)).use { zis ->
+                    var e = zis.nextEntry
+                    while (e != null) {
+                        if (!e.isDirectory && !e.name.contains("..")) {
+                            val bytes = zis.readBytes()
+                            entries[e.name] = bytes
+                            if (e.name == "rig-manifest.json") {
+                                manifest = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (_: Exception) { null }
+                            }
+                        }
+                        zis.closeEntry()
+                        e = zis.nextEntry
+                    }
+                }
+                var pCnt = 0; var sCnt = 0; var nCnt = 0; var irCnt = 0; var stCnt = 0; var hasGl = false
+                val mNames = manifest?.optJSONObject("names")
+                val mNams = manifest?.optJSONObject("nams")
+                val mIrs = manifest?.optJSONObject("irSlots")
+                val mSts = manifest?.optJSONObject("snaptoneSlots")
+                for ((entryName, bytes) in entries) {
+                    val base = File(entryName).name
+                    when {
+                        entryName.startsWith("presets/") && base.endsWith(".prst") && base.length >= 8 -> {
+                            val s = base.substring(0, 3).toIntOrNull()
+                            if (s != null && s in 0..255) {
+                                File(vaultDir("presets"), "%03d.prst".format(s)).writeBytes(bytes)
+                                names.put(s.toString(), mNames?.optString(s.toString(), "")?.ifEmpty { "Preset %03d".format(s + 1) } ?: "Preset %03d".format(s + 1))
+                                pCnt++
+                            }
+                        }
+                        entryName.startsWith("scenes/") && base.endsWith(".gpscene") && base.length >= 11 -> {
+                            val s = base.substring(0, 3).toIntOrNull()
+                            if (s != null && s in 0..255) {
+                                File(vaultDir("scenes"), "%03d.gpscene".format(s)).writeBytes(bytes)
+                                sCnt++
+                            }
+                        }
+                        entryName.startsWith("nams/") && (base.endsWith(".bin") || base.endsWith(".nam")) && base.length >= 6 -> {
+                            val s = base.substring(0, 2).toIntOrNull()
+                            if (s != null && s in 0..31 && bytes.isNotEmpty()) {
+                                val isBin = base.endsWith(".bin") && bytes.size == 7552
+                                val dest = File(vaultDir("nams"), if (isBin) "%02d.bin".format(s) else "%02d.nam".format(s))
+                                dest.writeBytes(bytes)
+                                nams.put(s.toString(), mNams?.optString(s.toString(), "")?.ifEmpty { "NAM %02d".format(s + 1) } ?: "NAM %02d".format(s + 1))
+                                nCnt++
+                            }
+                        }
+                        entryName.startsWith("library/nam-library/") && base.isNotEmpty() -> {
+                            val d = File(filesDir, "library/nam-library").apply { mkdirs() }
+                            File(d, base).writeBytes(bytes)
+                        }
+                        entryName.startsWith("library/ir-library/") && base.isNotEmpty() -> {
+                            val d = File(filesDir, "library/ir-library").apply { mkdirs() }
+                            File(d, base).writeBytes(bytes)
+                        }
+                        entryName.startsWith("library/snaptone-library/") && base.isNotEmpty() -> {
+                            val d = File(filesDir, "library/snaptone-library").apply { mkdirs() }
+                            File(d, base).writeBytes(bytes)
+                        }
+                        entryName == "offline-presets.json" -> {
+                            File(vaultDir(), "offline-presets.json").writeBytes(bytes)
+                        }
+                        entryName.startsWith("ir-slots/") && base.endsWith(".wav") && base.length >= 6 -> {
+                            val s = base.substring(0, 2).toIntOrNull()
+                            if (s != null && s in 0..19) {
+                                File(vaultDir("ir-slots"), "%02d.wav".format(s)).writeBytes(bytes)
+                                val me = mIrs?.optJSONObject(s.toString())
+                                irSlots.put(s.toString(), JSONObject().apply {
+                                    put("slot", s)
+                                    put("name", me?.optString("name", "")?.ifEmpty { "IR %02d".format(s + 1) } ?: "IR %02d".format(s + 1))
+                                    put("filename", me?.optString("filename", "")?.ifEmpty { base } ?: base)
+                                    put("checksum", me?.optLong("checksum", 0L) ?: 0L)
+                                    put("size", bytes.size)
+                                })
+                                irCnt++
+                            }
+                        }
+                        entryName.startsWith("snaptone-slots/") && base.endsWith(".clo") && base.length >= 6 -> {
+                            val s = base.substring(0, 2).toIntOrNull()
+                            if (s != null && s in 0..9 && bytes.size >= 0x1288) {
+                                val blob = bytes.copyOfRange(0, 0x1288)
+                                File(vaultDir("snaptone-slots"), "%02d.clo".format(s)).writeBytes(blob)
+                                val me = mSts?.optJSONObject(s.toString())
+                                stSlots.put(s.toString(), JSONObject().apply {
+                                    put("slot", s)
+                                    put("block", if (s < 5) "AMP" else "DST")
+                                    put("name", me?.optString("name", "")?.ifEmpty { "SnapTone %02d".format(s + 1) } ?: "SnapTone %02d".format(s + 1))
+                                    put("filename", me?.optString("filename", "")?.ifEmpty { base } ?: base)
+                                    put("size", blob.size)
+                                })
+                                stCnt++
+                            }
+                        }
+                        entryName == "globals.json" -> {
+                            File(vaultDir(), "globals.json").writeBytes(bytes)
+                            meta.put("globalsSavedAt", System.currentTimeMillis())
+                            try {
+                                val gObj = JSONObject(String(bytes, Charsets.UTF_8))
+                                val gt = gObj.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                                val gm = gObj.optString("firmwareMode", "").trim()
+                                if (gt in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", gt)
+                                if (gm.isNotEmpty()) meta.put("firmwareMode", gm)
+                            } catch (_: Exception) {}
+                            hasGl = true
+                        }
+                    }
+                }
+                val mFwTag = manifest?.optString("firmwareTag", "")?.trim()?.uppercase(java.util.Locale.US).orEmpty()
+                val mFwMode = manifest?.optString("firmwareMode", "")?.trim().orEmpty()
+                if (mFwTag in setOf("GT", "GPF", "GPS", "STK", "MOD")) meta.put("firmwareTag", mFwTag)
+                if (mFwMode.isNotEmpty()) meta.put("firmwareMode", mFwMode)
+                meta.put("syncedAt", System.currentTimeMillis())
+                vaultSaveMeta(meta)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("imported", JSONObject().apply {
+                        put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
+                        put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                    })
+                }.toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error importando Rig").toString()
             }
         }
 
@@ -2699,6 +3397,38 @@ class MainActivity : Activity() {
         }
 
         /* ---------- NATIVE HTTP PROXY (LAN WI-FI) ---------- */
+        @JavascriptInterface
+        fun httpRequestAuth(reqId: Int, urlStr: String, method: String, authHeader: String, bodyJson: String) {
+            ioPool.execute {
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                        requestMethod = method
+                        connectTimeout = 8000
+                        readTimeout = 20000
+                        setRequestProperty("Accept", "application/json")
+                        setRequestProperty("User-Agent", "LiveStudio-Android/2.0")
+                        if (authHeader.isNotBlank()) setRequestProperty("Authorization", authHeader)
+                        if (method == "POST") {
+                            setRequestProperty("Content-Type", "application/json")
+                            doOutput = true
+                            val payload = if (bodyJson.isNotBlank()) bodyJson else "{}"
+                            outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        }
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, $code, ${JSONObject.quote(text)});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error de red").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 503, ${JSONObject.quote(err)});")
+                } finally {
+                    conn?.disconnect()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun httpRequest(reqId: Int, urlStr: String, method: String, pin: String, bodyJson: String) {
             ioPool.execute {

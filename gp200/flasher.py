@@ -279,14 +279,14 @@ def inspect_frmw_image(raw: bytes, filename: str = "firmware.bin") -> FrmwImage:
     digest = hashlib.sha256(raw).hexdigest()
     is_stock_182 = digest == STOCK_182_SHA256
     has_goaltoday_sig = any(sig in raw for sig in (b"MXE1", b"NAM1", b"A2L1", b"MX42"))
-    has_gpforge_sig = has_goaltoday_sig and any(sig in raw for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
+    has_gpforge_sig = has_goaltoday_sig and any(sig in raw for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
     has_gpsnap_sig = (b"GP-Snap" in raw) or (b"GPAJ" in raw and b"GG" in raw)
     has_tnt_sig = any(sig in raw for sig in (b"Carry-over", b"gp200-patcher"))
     has_mod_sig = has_goaltoday_sig or has_gpsnap_sig or has_tnt_sig
     if is_stock_182:
         label = "Valeton GP-200 Stock oficial V1.8.2 (SHA-256 verificado)"
     elif has_gpforge_sig:
-        label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + 72 efectos GPF1)"
+        label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + 93 efectos GPF1)"
     elif has_goaltoday_sig:
         label = f"Goaltoday Custom Firmware Mod (base {version_pretty} · MXE1/NAM detectado)"
     elif has_gpsnap_sig:
@@ -556,7 +556,7 @@ def detect_usb_mode() -> dict:
             "productName": found_normal["productName"],
             "message": (
                 f"GP-200 detectada en modo Normal ({found_normal['vidPid']}). "
-                "Para actualizar firmware, apagalá y volvela a encender manteniendo los 2 footswitches centrales superiores + la perilla PARA."
+                "Al tocar Actualizar, Live Studio la pasará automáticamente a Modo Update."
             ),
         }
     return {
@@ -1120,6 +1120,7 @@ class CoreMidiBootloaderIo(BootloaderIo):
         self.midi_path = str(midi_path or "")
         self._be = None
         self._rx_buf = bytearray()
+        self._rx_frames = collections.deque()
         self._in_sysex = False
 
     def open(self):
@@ -1141,6 +1142,7 @@ class CoreMidiBootloaderIo(BootloaderIo):
         self._be = CoreMidiBackend(want_bootloader=want_boot, explicit_refs=explicit)
         self._be.open()
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def close(self):
@@ -1155,6 +1157,7 @@ class CoreMidiBootloaderIo(BootloaderIo):
         if self._be is not None:
             self._be.drain()
         self._rx_buf.clear()
+        self._rx_frames.clear()
         self._in_sysex = False
 
     def write_frame(self, frame: bytes, timeout: float = ACTION_TIMEOUT_SEC):
@@ -1165,6 +1168,8 @@ class CoreMidiBootloaderIo(BootloaderIo):
     def read_frame(self, timeout: float = ACTION_TIMEOUT_SEC) -> bytes | None:
         if self._be is None:
             raise IOError("Puerto CoreMIDI cerrado.")
+        if self._rx_frames:
+            return self._rx_frames.popleft()
         deadline = time.monotonic() + max(0.05, timeout)
         while time.monotonic() < deadline:
             rem = max(0.01, deadline - time.monotonic())
@@ -1181,10 +1186,13 @@ class CoreMidiBootloaderIo(BootloaderIo):
                     self._rx_buf.append(b)
                     if b == 0xF7:
                         self._in_sysex = False
-                        return bytes(self._rx_buf)
+                        self._rx_frames.append(bytes(self._rx_buf))
+                        self._rx_buf.clear()
                     elif b >= 0x80:
                         self._in_sysex = False
                         self._rx_buf.clear()
+            if self._rx_frames:
+                return self._rx_frames.popleft()
         return None
 
 
@@ -1469,9 +1477,9 @@ class NativeFirmwareFlasher:
                     "message": (
                         "Buscando última versión del Mod Goaltoday..."
                         if target == "mod"
-                        else "Descargando GP-Snap (Groove Gurus) + Valeton Stock V1.8.2..."
+                        else "Descargando GP-Snap (Groove Gurus) verificado..."
                         if target == "gpsnap"
-                        else "Verificando imagen local GP Forge (FRMW + SHA-256)..."
+                        else "Descargando GP Forge (Neural-style) verificado..."
                         if target == "gpforge"
                         else "Buscando última versión Stock oficial en valeton.net..."
                     ),
@@ -1514,19 +1522,14 @@ class NativeFirmwareFlasher:
                     progress_cb=on_msg,
                 )
             elif target == "gpsnap":
-                from . import gpsnap as gpsnap_mod
+                try:
+                    raw, fname, _ = fw_mod.fetch_hosted_firmware_bin("gpsnap", progress_cb=on_msg)
+                except Exception:
+                    from . import gpsnap as gpsnap_mod
 
-                raw, fname, _ = gpsnap_mod.build_latest_gpsnap_bin(progress_cb=on_msg)
+                    raw, fname, _ = gpsnap_mod.build_latest_gpsnap_bin(progress_cb=on_msg)
             elif target == "gpforge":
-                local_gpf = fw_mod.find_local_gpforge_bin()
-                if not local_gpf or not os.path.isfile(local_gpf["path"]):
-                    raise RuntimeError(
-                        "No se encontró un archivo GP200_GPForge.bin local. Descargalo desde el Discord oficial de GP Forge y cargalo en esta tarjeta."
-                    )
-                on_msg(f"Cargando imagen local verificada {local_gpf['name']}...")
-                with open(local_gpf["path"], "rb") as gf:
-                    raw = gf.read()
-                fname = local_gpf["name"]
+                raw, fname, _ = fw_mod.fetch_hosted_firmware_bin("gpforge", progress_cb=on_msg)
             else:
                 raw, fname, _ = fw_mod.fetch_latest_stock_bin(progress_cb=on_msg)
 
@@ -1615,11 +1618,23 @@ class NativeFirmwareFlasher:
                         phase="entering_bootloader",
                         message="Enviando señal para reiniciar la GP-200 en Modo Update automáticamente...",
                     )
-                    try:
-                        self._trigger_bootloader_entry(normal_path)
-                    except Exception:
-                        # If normal write fails, fall through to waiting for bootloader seamlessly
-                        pass
+                    for attempt in range(2):
+                        try:
+                            self._trigger_bootloader_entry(normal_path)
+                        except Exception:
+                            pass
+                        t_chk = time.monotonic()
+                        switched = False
+                        while time.monotonic() - t_chk < 3.0:
+                            u_chk = detect_usb_mode()
+                            if u_chk.get("bootloaderReady") or not u_chk.get("normalReady"):
+                                switched = True
+                                break
+                            time.sleep(0.15)
+                        if switched:
+                            break
+                        u_now = detect_usb_mode()
+                        normal_path = u_now.get("midiPath") or normal_path
                 boot_midi_path = self._wait_for_bootloader_usb()
             io = create_bootloader_io(boot_midi_path)
             self.execute_flash_sync(image, io, wait_for_usb_return=True)

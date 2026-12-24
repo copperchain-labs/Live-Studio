@@ -22,23 +22,79 @@ from gp200 import firmware as fw
 from gp200 import flasher as fw_flasher
 from gp200 import fw_customizer as fw_custom
 from gp200.netsec import safe_urlopen, validate_public_http_url
-from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
+from gp200.paths import BACKUP_ROOT, GP200_ROOT, IR_LIB_DIR, NAM_LIB_DIR, OFFLINE_PRESETS_DIR, SCENES_DIR, SNAPTONE_LIB_DIR, atomic_replace
 from gp200.remote import RemoteManager, is_local_client
+from gp200.gdrive_sync import GoogleDriveSync
 from gp200.tone3000 import Tone3000Manager
+from gp200.updater import DesktopUpdater
+from gp200 import saved_presets as SAVED_PRESETS
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "refs", "data")
 WEB_DIR = os.path.join(BASE_DIR, "web")
 ARTWORK_DIR = os.path.join(WEB_DIR, "assets", "Editor", "Data", "OfficialImages")
 PORT = int(os.environ.get("GP200_PORT", "18420"))
 HOST = os.environ.get("GP200_HOST", "0.0.0.0")
 
+UPDATER = DesktopUpdater(BASE_DIR)
+DATA_DIR = UPDATER.resolve_data_dir()
+
 _REAL_DEVICE = Gp200Device(DATA_DIR, artwork_root=ARTWORK_DIR)
 DEVICE = DemoDeviceProxy(_REAL_DEVICE)
 FLASHER = fw_flasher.NativeFirmwareFlasher(_REAL_DEVICE)
 T3K = Tone3000Manager(DEVICE.catalog)
+GDRIVE = GoogleDriveSync(port=PORT)
 REMOTE = RemoteManager(port=PORT)
 BT_BRIDGE = BtDiscoveryBridge(PORT, REMOTE)
+_SHUTDOWN_LOCK = threading.Lock()
+_SHUTDOWN_CALLBACKS = []
+
+
+def register_shutdown_callback(cb):
+    with _SHUTDOWN_LOCK:
+        if cb not in _SHUTDOWN_CALLBACKS:
+            _SHUTDOWN_CALLBACKS.append(cb)
+
+
+def _request_clean_shutdown() -> None:
+    try:
+        DEVICE.midi.close()
+    except Exception:
+        pass
+    with _SHUTDOWN_LOCK:
+        cbs = list(_SHUTDOWN_CALLBACKS)
+    for cb in cbs:
+        try:
+            cb()
+        except Exception:
+            pass
+
+
+def _reload_hotpatch_catalog() -> None:
+    try:
+        from gp200.catalog import Mx42Catalog
+        old_cat = _REAL_DEVICE.catalog
+        new_cat = Mx42Catalog(UPDATER.resolve_data_dir())
+        # Preserve live runtime state (NAM names, user IR names, CAB map & active mod overlay)
+        new_cat.nam_labels = list(old_cat.nam_labels)
+        new_cat.nam_names_raw = list(old_cat.nam_names_raw)
+        if old_cat.has_device_cab_map and old_cat.cab_baseline:
+            new_cat.cab_baseline = list(old_cat.cab_baseline)
+            new_cat.has_device_cab_map = True
+        for (fam, ord_idx), alg in old_cat.algorithms.items():
+            if fam == 5 and ord_idx >= 70 and (fam, ord_idx) in new_cat.algorithms:
+                new_cat.algorithms[(fam, ord_idx)]["name"] = alg.get("name", new_cat.algorithms[(fam, ord_idx)]["name"])
+        if old_cat.active_mod_profile:
+            new_cat.active_mod_profile = old_cat.active_mod_profile
+            new_cat.mod_overrides = dict(old_cat.mod_overrides)
+            new_cat.mod_extra_by_fam_ord = dict(old_cat.mod_extra_by_fam_ord)
+        _REAL_DEVICE.catalog = new_cat
+        T3K.catalog = new_cat
+    except Exception:
+        pass
+
+
+UPDATER._on_hotpatch_applied = _reload_hotpatch_catalog
+UPDATER._on_request_shutdown = _request_clean_shutdown
 _SONGBOOK_LOCK = threading.Lock()
 _RIFFS_LOCK = threading.Lock()
 _WINDOW_STYLE_LOCK = threading.Lock()
@@ -93,48 +149,9 @@ def _is_within_dir(full_path: str, base_dir: str) -> bool:
         return False
 
 
-def _check_pc_app_update(force: bool = False) -> dict:
-    """Non-blocking cached check against copperchain-labs.github.io/downloads/version.json."""
-    now = time.monotonic()
-    if not force and _PC_UPDATE_CACHE["data"] is not None and (now - _PC_UPDATE_CACHE["ts"]) < 900.0:
-        return _PC_UPDATE_CACHE["data"]
-    local_ver, local_build = "2.0.0", 94
-    vpath = os.path.join(BASE_DIR, "version.json")
-    try:
-        if os.path.isfile(vpath):
-            lv = json.loads(open(vpath, "r", encoding="utf-8").read())
-            local_ver = str(lv.get("version") or local_ver)
-            local_build = int(lv.get("versionCode") or 0)
-    except Exception:
-        pass
-    out = {
-        "ok": True,
-        "currentVersion": local_ver,
-        "currentBuild": local_build,
-        "remoteVersion": local_ver,
-        "remoteBuild": local_build,
-        "updateAvailable": False,
-        "portalUrl": "https://copperchain-labs.github.io/",
-        "windowsUrl": "https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup.exe",
-    }
-    try:
-        raw = safe_urlopen(
-            "https://copperchain-labs.github.io/downloads/version.json",
-            timeout=5,
-            max_bytes=64 * 1024,
-            require_https=True,
-        )
-        rv = json.loads(raw.decode("utf-8", errors="replace"))
-        r_ver = str(rv.get("version") or local_ver)
-        r_build = int(rv.get("versionCode") or 0)
-        out["remoteVersion"] = r_ver
-        out["remoteBuild"] = r_build
-        out["updateAvailable"] = r_build > local_build
-    except Exception:
-        out["offline"] = True
-    _PC_UPDATE_CACHE["ts"] = now
-    _PC_UPDATE_CACHE["data"] = out
-    return out
+def _check_pc_app_update(force: bool = False, channel: str = "stable") -> dict:
+    """Non-blocking cached check delegating to gp200.updater.DesktopUpdater."""
+    return UPDATER.check(force=force, channel=channel)
 
 
 def register_window_style_callback(cb):
@@ -315,7 +332,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/health":
                 return self._send_json({"ok": True, "connected": DEVICE.connected, "demoMode": DEVICE.demo_enabled})
             if path == "/api/app/update-check":
-                return self._send_json(_check_pc_app_update(force=qs.get("force", ["0"])[0] == "1"))
+                ch = qs.get("channel", ["stable"])[0]
+                return self._send_json(_check_pc_app_update(force=qs.get("force", ["0"])[0] == "1", channel=ch))
+            if path == "/api/app/update-status":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo disponible desde el equipo local."}, 403)
+                return self._send_json(UPDATER.status())
             if path == "/api/demo/status":
                 return self._send_json({"enabled": DEVICE.demo_enabled})
             if path == "/manifest.webmanifest":
@@ -409,6 +431,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_bytes(data, "application/zip", filename=fname)
             if path == "/api/cloud/downloads":
                 return self._send_json(DEVICE.list_cloud_downloads())
+            if path == "/api/saved-presets":
+                return self._send_json(SAVED_PRESETS.list_saved_presets(DEVICE))
             if path == "/api/presets/download-file":
                 col = qs.get("collection", ["offline"])[0]
                 fn = qs.get("filename", [""])[0]
@@ -482,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
 
                 ui_h = hashlib.sha256()
                 for rel_f in ("mobile.html", "pedal-art.js", "gear-info.js", "i18n.js", "nam-converter.js", "songbook.js", "cloud-sync.js", "icon.svg"):
-                    fp = os.path.join(WEB_DIR, rel_f)
+                    fp = UPDATER.resolve_web_file(rel_f) or os.path.join(WEB_DIR, rel_f)
                     if os.path.isfile(fp):
                         with open(fp, "rb") as f:
                             ui_h.update(f.read())
@@ -518,7 +542,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path in ("/api/mobile/catalog.js", "/catalog.js"):
                 cat_json = json.dumps(DEVICE.catalog.export_families_summary(), ensure_ascii=False)
-                gpf_path = os.path.join(BASE_DIR, "refs", "data", "gpforge-catalog.json")
+                gpf_path = os.path.join(UPDATER.resolve_data_dir(), "gpforge-catalog.json")
+                if not os.path.isfile(gpf_path):
+                    gpf_path = os.path.join(BASE_DIR, "refs", "data", "gpforge-catalog.json")
                 gpf_json = "null"
                 if os.path.isfile(gpf_path):
                     try:
@@ -541,10 +567,13 @@ class Handler(BaseHTTPRequestHandler):
                         filename="GP200-Mod-Studio.apk",
                     )
             if path == "/api/mobile/offline-app":
-                with open(os.path.join(WEB_DIR, "mobile.html"), "r", encoding="utf-8") as f:
+                def _web_p(rel_name: str) -> str:
+                    return UPDATER.resolve_web_file(rel_name) or os.path.join(WEB_DIR, rel_name)
+
+                with open(_web_p("mobile.html"), "r", encoding="utf-8") as f:
                     html = f.read()
                 icon_b64 = ""
-                icon_path = os.path.join(WEB_DIR, "icon.svg")
+                icon_path = _web_p("icon.svg")
                 if os.path.isfile(icon_path):
                     with open(icon_path, "rb") as f:
                         icon_b64 = "data:image/svg+xml;base64," + base64.b64encode(f.read()).decode("ascii")
@@ -562,17 +591,17 @@ class Handler(BaseHTTPRequestHandler):
                     ensure_ascii=False,
                 ).replace("</", "<\\/")
                 pedal_art_js = ""
-                pa_path = os.path.join(WEB_DIR, "pedal-art.js")
+                pa_path = _web_p("pedal-art.js")
                 if os.path.isfile(pa_path):
                     with open(pa_path, "r", encoding="utf-8") as f:
                         pedal_art_js = f.read().replace("</", "<\\/")
                 gear_info_js = ""
-                gi_path = os.path.join(WEB_DIR, "gear-info.js")
+                gi_path = _web_p("gear-info.js")
                 if os.path.isfile(gi_path):
                     with open(gi_path, "r", encoding="utf-8") as f:
                         gear_info_js = f.read().replace("</", "<\\/")
                 songbook_js = ""
-                sb_path = os.path.join(WEB_DIR, "songbook.js")
+                sb_path = _web_p("songbook.js")
                 if os.path.isfile(sb_path):
                     with open(sb_path, "r", encoding="utf-8") as f:
                         songbook_js = f.read().replace("</", "<\\/")
@@ -663,6 +692,113 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"files": st_files, "dir": SNAPTONE_LIB_DIR})
             if path == "/api/vault/status":
                 return self._send_json(DEVICE.get_vault_status())
+            if path == "/api/vault/rig-export":
+                fname, data = DEVICE.export_rig_vault_zip()
+                return self._send_bytes(data, "application/zip", filename=fname)
+            if path == "/api/vault/rig-restore/status":
+                return self._send_json(DEVICE.get_rig_restore_status())
+            if path == "/api/gdrive/status":
+                return self._send_json(GDRIVE.status())
+            if path == "/api/gdrive/op-status":
+                return self._send_json(GDRIVE.get_op_status())
+            if path == "/api/gdrive/refresh":
+                return self._send_json(GDRIVE.refresh_remote())
+            if path == "/api/gdrive/login":
+                login_html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google Drive · Live Studio GP-200</title>
+<style>
+  body{{background:#0a0b0e;color:#f3f4f6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:18px;box-sizing:border-box;}}
+  .card{{background:#14161c;border:1px solid #2b2f3a;border-radius:20px;padding:28px 26px;max-width:440px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55);}}
+  h2{{margin:0 0 8px;font-size:20px;}}
+  p{{color:#a1a7b5;font-size:14px;line-height:1.5;margin:0 0 18px;}}
+  button{{background:#d99044;color:#0b0c10;border:none;border-radius:12px;padding:12px 22px;font-size:14px;font-weight:800;cursor:pointer;width:100%;}}
+  button:disabled{{opacity:.55;cursor:wait;}}
+  .ok{{color:#34d399;font-weight:700;}}
+  .err{{color:#f87171;font-size:13px;margin-top:12px;word-break:break-word;}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+</head><body><div class="card">
+  <h2>Conectar Google Drive</h2>
+  <p id="msg">Iniciá sesión con tu cuenta de Google para sincronizar tu Rig Completo de GP-200 en tu carpeta privada <strong>Live Studio GP-200</strong>.</p>
+  <button id="btnGo" type="button">Continuar con Google</button>
+  <div id="err" class="err"></div>
+</div>
+<script>
+if (location.hostname === "127.0.0.1") {{
+  location.replace("http://localhost:" + (location.port || "{PORT}") + "/api/gdrive/login");
+}}
+const cfg = {{
+  apiKey: "AIzaSyClxUvVyktkhBuCeDxZ2fWxZW80Yv9jSZ8",
+  authDomain: "live-stage-e29de.firebaseapp.com",
+  projectId: "live-stage-e29de",
+  storageBucket: "live-stage-e29de.firebasestorage.app",
+  messagingSenderId: "715680114318",
+  appId: "1:715680114318:web:99ea9e943a7322f2c34bdf"
+}};
+firebase.initializeApp(cfg);
+const auth = firebase.auth();
+const msgEl = document.getElementById("msg");
+const errEl = document.getElementById("err");
+const btn = document.getElementById("btnGo");
+
+async function finishSession(res) {{
+  const token = res && res.credential && res.credential.accessToken;
+  if (!token) throw new Error("Google no devolvió permiso de Google Drive (drive.file).");
+  const u = res.user || {{}};
+  const r = await fetch("/api/gdrive/session", {{
+    method: "POST",
+    headers: {{ "Content-Type": "application/json" }},
+    body: JSON.stringify({{ accessToken: token, email: u.email || "", name: u.displayName || "", picture: u.photoURL || "", expiresIn: 3500 }})
+  }});
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || "Error guardando sesión local.");
+  msgEl.innerHTML = '<span class="ok">✓ Conectado como ' + (u.email || "Google Drive") + '</span><br>Ya podés cerrar esta pestaña y volver a Live Studio.';
+  btn.style.display = "none";
+  try {{ if (window.opener) window.opener.postMessage({{ type: "gdrive-callback", ok: true, msg: "✓ Conectado a Google Drive (" + (u.email || "") + ")" }}, "*"); }} catch(_) {{}}
+  setTimeout(() => {{ try {{ window.close(); }} catch(_) {{}} }}, 1400);
+}}
+
+auth.getRedirectResult().then((res) => {{
+  if (res && res.credential && res.credential.accessToken) {{
+    btn.disabled = true;
+    msgEl.textContent = "Guardando conexión con Live Studio...";
+    return finishSession(res);
+  }}
+}}).catch((e) => {{ errEl.textContent = e.message || String(e); }});
+
+btn.addEventListener("click", async () => {{
+  errEl.textContent = "";
+  btn.disabled = true;
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.addScope("https://www.googleapis.com/auth/drive.file");
+  provider.setCustomParameters({{ prompt: "select_account" }});
+  try {{
+    const res = await auth.signInWithPopup(provider);
+    await finishSession(res);
+  }} catch (e) {{
+    const code = String(e && e.code || "");
+    if (code.includes("popup")) {{
+      msgEl.textContent = "Redirigiendo a Google...";
+      auth.signInWithRedirect(provider);
+      return;
+    }}
+    errEl.textContent = e.message || String(e);
+    btn.disabled = false;
+  }}
+}});
+</script></body></html>"""
+                return self._send_bytes(login_html.encode("utf-8"), "text/html; charset=utf-8")
+            if path == "/api/gdrive/callback":
+                ok, msg = GDRIVE.handle_callback(qs)
+                safe_msg = html_mod.escape(str(msg))
+                html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Google Drive · Live Studio GP-200</title>
+                <style>body{{background:#000;color:#f2f2f2;font-family:Space Grotesk,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}}
+                .box{{background:#0e0e0e;border:1px solid #2a2a2a;border-radius:24px;padding:28px 32px;max-width:460px;text-align:center;}}
+                h2{{margin:0 0 10px;}}p{{color:#8c8c8c;line-height:1.5;}}a{{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:999px;background:#f2f2f2;color:#000;text-decoration:none;font-weight:700;}}</style></head>
+                <body><div class="box"><h2>{'✓ Listo' if ok else 'Error Google Drive'}</h2><p>{safe_msg}</p><a href="http://127.0.0.1:{PORT}/">Volver a Live Studio</a></div>
+                <script>try{{if(window.opener){{window.opener.postMessage({{type:'gdrive-callback',ok:{'true' if ok else 'false'},msg:{json.dumps(str(msg))}}},'*');setTimeout(()=>window.close(),1200);}}}}catch(e){{}}</script></body></html>"""
+                return self._send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/vault/item":
                 from gp200.paths import VAULT_DIR
                 cat = qs.get("cat", [""])[0].strip().lower()
@@ -673,6 +809,12 @@ class Handler(BaseHTTPRequestHandler):
                     fp = self._safe_join(os.path.join(VAULT_DIR, "scenes"), f"{int(key):03d}.gpscene")
                 elif cat == "nams":
                     fp = self._safe_join(os.path.join(VAULT_DIR, "nams"), f"{int(key):02d}.bin")
+                elif cat == "ir-slots":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "ir-slots"), f"{int(key):02d}.wav")
+                elif cat == "snaptone-slots":
+                    fp = self._safe_join(os.path.join(VAULT_DIR, "snaptone-slots"), f"{int(key):02d}.clo")
+                elif cat == "globals":
+                    fp = os.path.join(VAULT_DIR, "globals.json")
                 elif cat == "irs":
                     ir_dir = T3K.status().get("irLibraryDir") or os.path.join(os.path.dirname(T3K.status()["libraryDir"]), "ir-library")
                     fp = self._safe_join(ir_dir, key)
@@ -732,9 +874,13 @@ class Handler(BaseHTTPRequestHandler):
                 rel = "index.html" if self._is_local() else "mobile.html"
             else:
                 rel = path.lstrip("/")
-            full = os.path.normpath(os.path.join(WEB_DIR, rel))
-            if not _is_within_dir(full, WEB_DIR) or not os.path.isfile(full):
-                return self._send_json({"error": "Not found"}, 404)
+            ota_full = UPDATER.resolve_web_file(rel)
+            if ota_full:
+                full = ota_full
+            else:
+                full = os.path.normpath(os.path.join(WEB_DIR, rel))
+                if not _is_within_dir(full, WEB_DIR) or not os.path.isfile(full):
+                    return self._send_json({"error": "Not found"}, 404)
             ctype = _guess_static_mime(full)
             with open(full, "rb") as f:
                 raw_bytes = f.read()
@@ -819,6 +965,15 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                 return self._send_json({"ok": True, "style": snap})
+            if path == "/api/app/update-install":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo disponible desde el equipo local."}, 403)
+                ch = str(body.get("channel") or "stable")
+                return self._send_json(UPDATER.start_update(channel=ch))
+            if path == "/api/app/update-rollback":
+                if not self._is_local():
+                    return self._send_json({"error": "Solo disponible desde el equipo local."}, 403)
+                return self._send_json(UPDATER.clear_overlay())
             if path == "/api/preset/select":
                 return self._send_json(DEVICE.select_preset(int(body["slot"]), fast=bool(body.get("fast", False))))
             if path == "/api/preset/save":
@@ -1097,6 +1252,75 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.sync_vault_from_device(start=start, count=count, include_scenes=inc_sc, include_nams=inc_nam))
             if path == "/api/vault/open-preset":
                 return self._send_json(DEVICE.open_vault_preset_offline(int(body["slot"])))
+            if path == "/api/vault/link-ir":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.vault_link_ir_slot(int(body["slot"]), str(body.get("name") or ""), raw, str(body.get("filename") or "User_IR.wav")))
+            if path == "/api/vault/unlink-ir":
+                return self._send_json(DEVICE.vault_unlink_ir_slot(int(body["slot"])))
+            if path == "/api/vault/restore-ir":
+                return self._send_json(DEVICE.vault_restore_ir_slot(int(body["slot"])))
+            if path == "/api/vault/link-snaptone":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.vault_link_snaptone_slot(int(body["slot"]), str(body.get("name") or ""), raw, str(body.get("filename") or "SnapTone.clo")))
+            if path == "/api/vault/unlink-snaptone":
+                return self._send_json(DEVICE.vault_unlink_snaptone_slot(int(body["slot"])))
+            if path == "/api/vault/restore-snaptone":
+                return self._send_json(DEVICE.vault_restore_snaptone_slot(int(body["slot"])))
+            if path == "/api/vault/link-nam":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.vault_link_nam_slot(int(body["slot"]), str(body.get("name") or ""), raw, str(body.get("filename") or "Capture.nam")))
+            if path == "/api/vault/unlink-nam":
+                return self._send_json(DEVICE.vault_unlink_nam_slot(int(body["slot"])))
+            if path == "/api/vault/restore-nam":
+                return self._send_json(DEVICE.vault_restore_nam_slot(int(body["slot"])))
+            if path == "/api/vault/snapshot-globals":
+                return self._send_json(DEVICE.vault_snapshot_globals())
+            if path == "/api/vault/rig-import":
+                raw = base64.b64decode(body["contentBase64"])
+                return self._send_json(DEVICE.import_rig_vault_zip(raw))
+            if path == "/api/vault/rig-restore/start":
+                return self._send_json(DEVICE.start_rig_restore(
+                    restore_globals=bool(body.get("globals", True)),
+                    restore_irs=bool(body.get("irs", True)),
+                    restore_snaptones=bool(body.get("snaptones", True)),
+                    restore_nams=bool(body.get("nams", True)),
+                    restore_presets=bool(body.get("presets", True)),
+                    restore_scenes=bool(body.get("scenes", True)),
+                ))
+            if path == "/api/vault/rig-restore/cancel":
+                return self._send_json(DEVICE.cancel_rig_restore())
+            if path == "/api/gdrive/config":
+                return self._send_json(GDRIVE.save_config(str(body.get("clientId") or ""), str(body.get("clientSecret") or "")))
+            if path == "/api/gdrive/auth":
+                return self._send_json(GDRIVE.start_auth(port=PORT))
+            if path == "/api/gdrive/open-login":
+                import webbrowser
+                url = f"http://localhost:{PORT}/api/gdrive/login"
+                try:
+                    webbrowser.open(url, new=2)
+                except Exception:
+                    pass
+                return self._send_json({"ok": True, "loginUrl": url})
+            if path == "/api/gdrive/session":
+                return self._send_json(GDRIVE.set_session_token(
+                    access_token=str(body.get("accessToken") or ""),
+                    email=str(body.get("email") or ""),
+                    name=str(body.get("name") or ""),
+                    picture=str(body.get("picture") or ""),
+                    expires_in=int(body.get("expiresIn") or 3500),
+                ))
+            if path == "/api/gdrive/push":
+                return self._send_json(GDRIVE.push_rig(DEVICE))
+            if path == "/api/gdrive/push-start":
+                return self._send_json(GDRIVE.start_push_rig(DEVICE))
+            if path == "/api/gdrive/pull":
+                return self._send_json(GDRIVE.pull_rig(DEVICE, file_id=body.get("fileId")))
+            if path == "/api/gdrive/pull-start":
+                return self._send_json(GDRIVE.start_pull_rig(DEVICE, file_id=body.get("fileId")))
+            if path == "/api/gdrive/delete":
+                return self._send_json(GDRIVE.delete_backup(str(body.get("fileId") or "")))
+            if path == "/api/gdrive/disconnect":
+                return self._send_json(GDRIVE.disconnect())
             if path == "/api/share/bundle":
                 import io
                 import zipfile
@@ -1127,14 +1351,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"ok": True, "filename": fname, "mime": mime, "count": len(picked), "base64": base64.b64encode(raw).decode("ascii")})
 
                 if kind == "offline_presets":
-                    from gp200.paths import OFFLINE_PRESETS_DIR
+                    from gp200.paths import OFFLINE_PRESETS_DIR, SAVED_PRESETS_DIR
 
                     files = [str(f) for f in (body.get("files") or []) if f]
                     if not files:
-                        raise ValueError("Seleccioná al menos un preset offline para compartir.")
+                        raise ValueError("Seleccioná al menos un preset guardado para compartir.")
                     picked = []
                     for fn in files:
-                        fp = self._safe_join(OFFLINE_PRESETS_DIR, fn)
+                        fp = self._safe_join(SAVED_PRESETS_DIR, fn)
+                        if not (fp and os.path.isfile(fp)):
+                            fp = self._safe_join(OFFLINE_PRESETS_DIR, fn)
                         if fp and os.path.isfile(fp) and fn.lower().endswith((".prst", ".json")):
                             with open(fp, "rb") as f:
                                 picked.append((os.path.basename(fp), f.read()))
@@ -1224,12 +1450,8 @@ class Handler(BaseHTTPRequestHandler):
                         low = base_n.lower()
                         if low.endswith(".prst") and prst_bytes is None:
                             prst_bytes = zf.read(info.filename)
-                            os.makedirs(OFFLINE_DIR, exist_ok=True)
-                            dest_p = self._safe_join(OFFLINE_DIR, base_n)
-                            if dest_p:
-                                with open(dest_p, "wb") as pf:
-                                    pf.write(prst_bytes)
-                                prst_saved = base_n
+                            rec = SAVED_PRESETS.record_saved_preset(base_n, prst_bytes, origin="offline")
+                            prst_saved = rec["filename"]
                         elif low.endswith(".gpscene") and scene_bytes is None:
                             scene_bytes = zf.read(info.filename)
                             os.makedirs(SCENES_DIR, exist_ok=True)
@@ -1243,7 +1465,7 @@ class Handler(BaseHTTPRequestHandler):
                 out_res = {"ok": True, "presetFile": prst_saved, "sceneFile": scene_saved}
                 if prst_saved and bool(body.get("openNow", False)):
                     try:
-                        out_res["state"] = DEVICE.enter_offline(mode="open", filename=prst_saved)
+                        out_res["state"] = DEVICE.open_saved_preset(prst_saved)
                     except Exception:
                         pass
                 return self._send_json(out_res)
@@ -1385,6 +1607,29 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path == "/api/cloud/downloads/delete":
                 return self._send_json(DEVICE.delete_cloud_preset(str(body.get("filename") or "")))
+            if path == "/api/saved-presets/open":
+                return self._send_json(DEVICE.open_saved_preset(str(body.get("filename") or "")))
+            if path == "/api/saved-presets/push":
+                slot = body.get("saveSlot")
+                st = DEVICE.push_saved_preset(
+                    filename=str(body.get("filename") or ""),
+                    save_slot=int(slot) if slot is not None and str(slot).strip() != "" else None,
+                )
+                return self._send_json({"ok": True, "state": st, "saved": SAVED_PRESETS.list_saved_presets(DEVICE)})
+            if path == "/api/saved-presets/delete":
+                fn = str(body.get("filename") or "")
+                ok = SAVED_PRESETS.delete_saved_preset(fn)
+                return self._send_json({"ok": ok, "deleted": fn, "saved": SAVED_PRESETS.list_saved_presets(DEVICE)})
+            if path == "/api/saved-presets/tags":
+                tags = body.get("tags") if isinstance(body.get("tags"), list) else []
+                fn = body.get("filename")
+                slot = body.get("slot")
+                res = SAVED_PRESETS.set_tags(
+                    tags=tags,
+                    filename=str(fn) if fn else None,
+                    slot=int(slot) if slot is not None and str(slot).strip() != "" else None,
+                )
+                return self._send_json(res)
             if path == "/api/backups/import-preset":
                 slot = body.get("saveSlot")
                 return self._send_json(

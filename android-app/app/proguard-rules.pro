@@ -6,4 +6,7 @@
 -keep class com.gp200.modstudio.MainActivity$GP200Bridge { *; }
 -keep class com.gp200.modstudio.Gp200UsbMidi { *; }
 -keep class com.gp200.modstudio.Gp200UsbMidi$* { *; }
+-keep class com.gp200.modstudio.GDriveSync { *; }
+-keep class com.google.android.gms.auth.** { *; }
 -dontwarn android.webkit.**
+-dontwarn com.google.android.gms.**

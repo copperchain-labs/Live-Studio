@@ -76,13 +76,10 @@ class DemoDeviceProxy:
             for m in range(11):
                 doc.patch_bypass_local(m, False)
             for m, fam, ord_i, en in mods:
-                alg = cat.algorithms.get((fam, ord_i))
-                code = (
-                    alg["nativeCode"]
-                    if (fam == m and alg and alg.get("nativeCode"))
-                    else ((0xEA0B0000 | (ord_i & 0xFFFF)) if fam == 11 else (0xE9000000 | ((fam & 0xF) << 16) | (ord_i & 0xFFFF)))
-                )
-                doc.patch_algorithm_local(m, code)
+                o = cat.resolve_ordinal(fam, ord_i)
+                code = cat.wire_code(m, fam, o)
+                alg = cat.find_algorithm(m, code)
+                doc.patch_algorithm_local(m, code, alg.get("parameters", []) if alg else [])
                 doc.patch_bypass_local(m, en)
             self._presets[slot] = doc
             self._names[str(slot)] = name
@@ -515,15 +512,11 @@ class DemoDeviceProxy:
         if not self.demo_enabled:
             return self._real.set_algorithm(module, family, ordinal, native_code=native_code)
         cat = self._real.catalog
-        m, f, o = int(module), int(family), int(ordinal)
-        if native_code:
-            code = int(native_code)
-        elif f == 11:
-            code = 0xEA0B0000 | (o & 0xFFFF)
-        else:
-            alg = cat.algorithms.get((f, o))
-            code = alg["nativeCode"] if (f == m and alg and alg.get("nativeCode")) else (0xE9000000 | ((f & 0xF) << 16) | (o & 0xFFFF))
-        self._doc.patch_algorithm_local(m, code)
+        m, f = int(module), int(family)
+        o = cat.resolve_ordinal(f, int(ordinal), native_code)
+        code = cat.wire_code(m, f, o)
+        alg = cat.find_algorithm(m, code)
+        self._doc.patch_algorithm_local(m, code, alg.get("parameters", []) if alg else [])
         return self._bump()
 
     def apply_block_snapshot(self, module: int, family: int, ordinal: int, enabled: bool, parameters: list):

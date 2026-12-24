@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from .catalog import FAMILIES, MODULES, NAM_RECORD_SIZE, Mx42Catalog
 from . import ir as ir_mod
+from . import saved_presets as SAVED_PRESETS
 from .preset import (
     PresetDocument,
     chain_fx_decode,
@@ -80,6 +81,9 @@ class Gp200Device:
         self.user_ir_cache: list[dict] = []
         self._last_admission_key: tuple[int, ...] | None = None
         self._last_admission_res: dict | None = None
+        self._rig_restore_lock = threading.Lock()
+        self._rig_restore_cancel = threading.Event()
+        self._rig_restore_state: dict = {"running": False, "pct": 0, "stage": "", "detail": "", "done": False, "error": None}
         self.preset_names: dict[str, str] = self._load_preset_names_cache()
         self.offline_mode: bool = False
         self.offline_doc: PresetDocument | None = None
@@ -811,7 +815,7 @@ class Gp200Device:
                 return f"v{v - 2000}"
             if v >= 100:
                 return f"g0.{v // 100}.{v % 100}" if (v % 100) else f"g0.{v // 100}"
-            return f"v{v}" if v else "v12"
+            return f"v{v}" if v else "v21"
         if self.capabilities:
             return self._infer_goaltoday_version(self.capabilities)
         if self.gpsnap_info:
@@ -819,6 +823,76 @@ class Gp200Device:
         if self.format_code >= 0x0200:
             return "V1.8.x"
         return ""
+
+    @staticmethod
+    def firmware_tag_from_info(
+        mode: str = "",
+        profile: str = "",
+        caps: list[str] | None = None,
+        filename: str = "",
+        has_scenes: bool = False,
+        has_nams: bool = False,
+    ) -> str:
+        """Normalize firmware/mod origin to a short badge code: GT, GPF, GPS, STK, or MOD."""
+        fn = str(filename or "")
+        if fn:
+            m = re.search(r"(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)", fn.upper())
+            if m:
+                return m.group(1)
+        p = str(profile or "").strip().lower()
+        md = str(mode or "").strip().lower()
+        if p in ("gpforge", "forge", "gpf") or "forge" in md or "gpf1" in md or "neural" in md:
+            return "GPF"
+        if p in ("gpsnap", "snap", "gps") or "gp-snap" in md or "gpsnap" in md or "gsp1" in md or "groove gurus" in md:
+            return "GPS"
+        if p in ("goaltoday", "gt") or "goaltoday" in md or "mx42" in md or "mx43" in md:
+            return "GT"
+        if caps:
+            cap_set = {str(c).strip().lower() for c in caps}
+            if any(k in cap_set for k in ("namupload", "dualchain", "scenes", "drumlive", "autocabmatch")):
+                return "GT"
+            return "MOD"
+        if p == "stock" or "stock" in md or "valeton" in md or "v1.8" in md:
+            return "STK"
+        if has_nams or has_scenes:
+            return "GT"
+        if p and p != "offline":
+            return "MOD"
+        return ""
+
+    def current_firmware_tag(self) -> tuple[str, str]:
+        """Return (shortTag, humanModeLabel) for the active GP-200 or last synced Rig Vault."""
+        if self.connected and not self.offline_mode:
+            prof = self._firmware_profile()
+            mode_lbl = self._firmware_mode_label()
+            tag = self.firmware_tag_from_info(mode=mode_lbl, profile=prof, caps=self.cap_list) or "STK"
+            return tag, mode_lbl
+        meta = self._vault_load_meta()
+        saved_tag = str(meta.get("firmwareTag") or "").strip().upper()
+        saved_mode = str(meta.get("firmwareMode") or "").strip()
+        if saved_tag in ("GT", "GPF", "GPS", "STK", "MOD"):
+            return saved_tag, saved_mode
+        if saved_mode:
+            inferred = self.firmware_tag_from_info(mode=saved_mode)
+            if inferred:
+                return inferred, saved_mode
+        _, _, gl_path = self._vault_slot_dirs()
+        if os.path.isfile(gl_path):
+            try:
+                with open(gl_path, "r", encoding="utf-8") as gf:
+                    gobj = json.load(gf)
+                gt = str(gobj.get("firmwareTag") or "").strip().upper()
+                gm = str(gobj.get("firmwareMode") or "").strip()
+                if gt in ("GT", "GPF", "GPS", "STK", "MOD"):
+                    return gt, gm
+                inferred = self.firmware_tag_from_info(mode=gm)
+                if inferred:
+                    return inferred, gm
+            except Exception:
+                pass
+        if (meta.get("nams") or {}) or (meta.get("scenes") or []):
+            return "GT", "Mod Goaltoday"
+        return "STK", "Valeton GP-200 Stock"
 
     def _firmware_mode_label(self) -> str:
         if self.gpforge_info:
@@ -1070,6 +1144,8 @@ class Gp200Device:
     def set_param(self, module: int, param_slot: int, value: float) -> dict:
         if not (0 <= module <= 10 and 0 <= param_slot <= 14):
             raise ValueError("Módulo o parámetro fuera de rango.")
+        if module == 10 and param_slot in (13, 14):
+            raise ValueError("En el bloque físico VOL (10) los slots 13 y 14 están reservados para CHAIN/BLEND.")
         if not math.isfinite(value):
             raise ValueError("Valor no finito.")
         if self.offline_mode and self.offline_doc is not None:
@@ -1114,7 +1190,13 @@ class Gp200Device:
             self.offline_doc.patch_algorithm_local(module, new_code, alg.get("parameters", []) if alg else [])
             return self._build_offline_payload()
         with self.midi.lock:
-            if self.auto_cab_match:
+            use_native_auto_cab = (
+                family == 3
+                and self.auto_cab_match
+                and self.supports(2)
+                and self.supports(131072)
+            )
+            if self.auto_cab_match and not use_native_auto_cab:
                 self.set_auto_cab_match(False)
 
             doc = self.last_preset or self._read_active_doc()
@@ -1137,7 +1219,11 @@ class Gp200Device:
                         self.midi.write_records([(0, bytes(4)), (0x16, rel_val)])
                         self._wait_idle()
 
-            sel_val = struct.pack("<BBHI", module, 0, 0, new_code)
+            if use_native_auto_cab:
+                # Goaltoday 1.2.6 (bits 1 + 17): tag bytes 1..3 = AC FF FF so GP-200 applies Auto CAB Match natively
+                sel_val = struct.pack("<BBHI", module, 0xAC, 0xFFFF, new_code)
+            else:
+                sel_val = struct.pack("<BBHI", module, 0, 0, new_code)
             self.midi.write_records([(0, bytes(4)), (0x16, sel_val)])
             self._wait_idle()
             return self._get_fast_state()
@@ -2193,8 +2279,20 @@ class Gp200Device:
             raise ValueError("Slot NAM inválido (debe ser 0..31).")
         if not self.supports(512) or not self.supports(1024):
             raise RuntimeError("El firmware no expone NamUpload + NamRecovery.")
-        weights = self.catalog.parse_nam_a2_lite(nam_json_bytes)
-        record = self.catalog.build_nam_record(slot, name, weights)
+        # Accept either a raw 7552-byte NAM1 record (.bin from Vault/Backup) OR standard .nam JSON
+        if len(nam_json_bytes) == NAM_RECORD_SIZE and nam_json_bytes[:4] == b"NAM1":
+            rec_buf = bytearray(nam_json_bytes)
+            struct.pack_into("<I", rec_buf, 4, slot)
+            if name and name.strip():
+                clean_nm = re.sub(r"[^A-Za-z0-9 _-]", "_", name.strip())[:16].strip() or f"NAM_{slot + 1:02d}"
+                rec_buf[16:48] = clean_nm.encode("ascii", errors="ignore").ljust(32, b"\x00")
+            else:
+                clean_nm = bytes(rec_buf[16:48]).split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip() or f"NAM_{slot + 1:02d}"
+            record = bytes(rec_buf)
+            name = clean_nm
+        else:
+            weights = self.catalog.parse_nam_a2_lite(nam_json_bytes)
+            record = self.catalog.build_nam_record(slot, name, weights)
         rec_crc = crc32_bytes(record)
 
         with self.midi.lock:
@@ -2258,6 +2356,7 @@ class Gp200Device:
                 raise IOError("La lectura posterior (readback) del NAM difiere. Revisá el slot.")
 
             self._refresh_nam_names()
+            self._vault_save_nam_bytes(slot, name.strip(), record)
             return {
                 "ok": True,
                 "slot": slot,
@@ -2351,6 +2450,7 @@ class Gp200Device:
                 raise IOError(f"La lectura posterior tras renombrar el NAM difiere. Respaldo en: {backup_file}")
 
             self._refresh_nam_names()
+            self._vault_save_nam_bytes(slot, name.strip(), record)
             return {
                 "ok": True,
                 "slot": slot,
@@ -2382,11 +2482,12 @@ class Gp200Device:
             raise RuntimeError("Este firmware no soporta lectura directa de NAM por USB.")
         with self.midi.lock:
             ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            fw_tag, fw_mode = self.current_firmware_tag()
             nam_root = os.path.join(BACKUP_ROOT, "NAM")
-            bdir = os.path.join(nam_root, f"gp200_nams_{ts}")
+            bdir = os.path.join(nam_root, f"gp200_nams_{fw_tag}_{ts}")
             os.makedirs(bdir, exist_ok=True)
             exported = []
-            zip_name = f"gp200_nams_{ts}.zip"
+            zip_name = f"gp200_nams_{fw_tag}_{ts}.zip"
             zip_path = os.path.join(nam_root, zip_name)
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for s in range(32):
@@ -2420,6 +2521,8 @@ class Gp200Device:
                 manifest = {
                     "schema": "gp200-live-studio-nam-backup/v1",
                     "createdAt": ts,
+                    "firmwareTag": fw_tag,
+                    "firmwareMode": fw_mode,
                     "count": len(exported),
                     "slots": exported,
                 }
@@ -2432,6 +2535,8 @@ class Gp200Device:
                 "count": len(exported),
                 "directory": bdir,
                 "zipName": zip_name,
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "slots": exported,
             }
 
@@ -2482,7 +2587,8 @@ class Gp200Device:
         start = max(0, min(255, start))
         end = min(256, start + max(1, min(256, count)))
         ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        bdir = os.path.join(BACKUP_ROOT, f"full-backup-{ts}")
+        fw_tag, fw_mode = self.current_firmware_tag()
+        bdir = os.path.join(BACKUP_ROOT, f"full-backup-{fw_tag}-{ts}")
         os.makedirs(bdir, exist_ok=True)
         with self.midi.lock:
             saved = []
@@ -2496,13 +2602,15 @@ class Gp200Device:
             manifest = {
                 "schema": "gp200-mod-studio-presets-backup/v1",
                 "createdAt": ts,
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "count": len(saved),
                 "capabilities": self.cap_list,
                 "presets": saved,
             }
             with open(os.path.join(bdir, "manifest.json"), "w", encoding="utf-8") as f:
                 json.dump(manifest, f, indent=2, ensure_ascii=False)
-            zip_name = f"GP200_Presets_{ts}.zip"
+            zip_name = f"GP200_Presets_{fw_tag}_{ts}.zip"
             zip_path = os.path.join(BACKUP_ROOT, zip_name)
             with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for fn in sorted(os.listdir(bdir)):
@@ -2514,6 +2622,8 @@ class Gp200Device:
                 "directory": bdir,
                 "count": len(saved),
                 "zipName": zip_name,
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "hasZip": True,
             }
 
@@ -2576,11 +2686,15 @@ class Gp200Device:
                 if not (entry.startswith("presets-scenes-") or entry.startswith("full-backup-")):
                     continue
                 is_scenes = entry.startswith("presets-scenes-")
-                ts_part = entry.replace("presets-scenes-", "").replace("full-backup-", "")
+                m_ts = re.search(r"(\d{8}-\d{6})", entry)
+                ts_part = m_ts.group(1) if m_ts else entry.replace("presets-scenes-", "").replace("full-backup-", "")
                 manifest_path = os.path.join(full, "manifest.json")
                 preset_count = 0
                 scenes_count = 0
                 created_at = ts_part
+                fw_tag = ""
+                fw_mode = ""
+                man_caps = None
                 if os.path.isfile(manifest_path):
                     try:
                         with open(manifest_path, "r", encoding="utf-8") as mf:
@@ -2588,6 +2702,9 @@ class Gp200Device:
                         preset_count = int(man.get("count") or len(man.get("presets") or []))
                         scenes_count = int(man.get("presetsWithScenes") or 0)
                         created_at = str(man.get("createdAt") or ts_part)
+                        fw_tag = str(man.get("firmwareTag") or "").strip().upper()
+                        fw_mode = str(man.get("firmwareMode") or "").strip()
+                        man_caps = man.get("capabilities") if isinstance(man.get("capabilities"), list) else None
                     except Exception:
                         pass
                 if preset_count == 0:
@@ -2595,10 +2712,30 @@ class Gp200Device:
                         preset_count = sum(1 for fn in os.listdir(full) if fn.lower().endswith(".prst"))
                     except Exception:
                         pass
-                cand_zips = [
+                if not fw_tag:
+                    fw_tag = self.firmware_tag_from_info(
+                        mode=fw_mode,
+                        caps=man_caps,
+                        filename=entry,
+                        has_scenes=scenes_count > 0,
+                    )
+                    if not fw_tag and man_caps == []:
+                        fw_tag = "STK"
+                cand_zips = []
+                if fw_tag:
+                    cand_zips.append(f"GP200_Presets_Escenas_{fw_tag}_{ts_part}.zip" if is_scenes else f"GP200_Presets_{fw_tag}_{ts_part}.zip")
+                cand_zips.extend([
                     f"GP200_Presets_Escenas_{ts_part}.zip" if is_scenes else f"GP200_Presets_{ts_part}.zip",
                     f"{entry}.zip",
-                ]
+                ])
+                # Also match any tagged zip sharing the same timestamp and kind
+                prefix_want = "GP200_Presets_Escenas_" if is_scenes else "GP200_Presets_"
+                try:
+                    for fn in os.listdir(BACKUP_ROOT):
+                        if fn.startswith(prefix_want) and fn.endswith(f"_{ts_part}.zip") and fn not in cand_zips:
+                            cand_zips.append(fn)
+                except Exception:
+                    pass
                 zip_name = ""
                 zip_size = 0
                 for cz in cand_zips:
@@ -2608,17 +2745,26 @@ class Gp200Device:
                         zip_size = os.path.getsize(zp)
                         used_zips.add(cz)
                         break
+                if not fw_tag and zip_name:
+                    fw_tag = self.firmware_tag_from_info(filename=zip_name)
                 mtime = os.path.getmtime(full)
+                default_zip = (
+                    (f"GP200_Presets_Escenas_{fw_tag}_{ts_part}.zip" if fw_tag else f"GP200_Presets_Escenas_{ts_part}.zip")
+                    if is_scenes
+                    else (f"GP200_Presets_{fw_tag}_{ts_part}.zip" if fw_tag else f"GP200_Presets_{ts_part}.zip")
+                )
                 items.append({
                     "id": entry,
                     "kind": "presets-scenes" if is_scenes else "presets",
                     "kindLabel": "Presets + Escenas" if is_scenes else "Solo Presets",
+                    "firmwareTag": fw_tag,
+                    "firmwareMode": fw_mode,
                     "dateLabel": self._format_backup_ts(created_at, mtime),
                     "createdAt": created_at,
                     "mtime": int(mtime),
                     "presetCount": preset_count,
                     "scenesCount": scenes_count,
-                    "zipName": zip_name or (f"GP200_Presets_Escenas_{ts_part}.zip" if is_scenes else f"GP200_Presets_{ts_part}.zip"),
+                    "zipName": zip_name or default_zip,
                     "hasZip": bool(zip_name),
                     "zipSize": zip_size,
                     "directory": full,
@@ -2634,17 +2780,43 @@ class Gp200Device:
             mtime = os.path.getmtime(full)
             preset_count = 0
             scenes_count = 0
+            nams_count = 0
+            fw_tag = self.firmware_tag_from_info(filename=entry)
+            fw_mode = ""
             try:
                 with zipfile.ZipFile(full, "r") as zf:
                     names = zf.namelist()
                     preset_count = sum(1 for n in names if n.lower().endswith(".prst"))
                     scenes_count = sum(1 for n in names if n.lower().endswith(".gpscene"))
+                    nams_count = sum(1 for n in names if n.lower().startswith("nams/") and n.lower().endswith(".bin"))
+                    for mf_name in ("rig-manifest.json", "manifest.json"):
+                        if mf_name in names:
+                            try:
+                                man = json.loads(zf.read(mf_name).decode("utf-8"))
+                                if not fw_tag:
+                                    fw_tag = str(man.get("firmwareTag") or "").strip().upper()
+                                if not fw_mode:
+                                    fw_mode = str(man.get("firmwareMode") or "").strip()
+                                if not fw_tag:
+                                    fw_tag = self.firmware_tag_from_info(
+                                        mode=fw_mode,
+                                        caps=man.get("capabilities") if isinstance(man.get("capabilities"), list) else None,
+                                        has_scenes=scenes_count > 0,
+                                        has_nams=nams_count > 0,
+                                    )
+                            except Exception:
+                                pass
+                            break
             except Exception:
                 pass
+            if not fw_tag and (scenes_count > 0 or nams_count > 0):
+                fw_tag = "GT"
             items.append({
                 "id": entry,
                 "kind": "zip",
                 "kindLabel": "Archivo ZIP",
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
                 "dateLabel": self._format_backup_ts(entry, mtime),
                 "createdAt": entry,
                 "mtime": int(mtime),
@@ -3131,8 +3303,9 @@ class Gp200Device:
 
         def worker():
             ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-            bdir = os.path.join(BACKUP_ROOT, f"presets-scenes-{ts}")
-            zip_name = f"GP200_Presets_Escenas_{ts}.zip"
+            fw_tag, fw_mode = self.current_firmware_tag()
+            bdir = os.path.join(BACKUP_ROOT, f"presets-scenes-{fw_tag}-{ts}")
+            zip_name = f"GP200_Presets_Escenas_{fw_tag}_{ts}.zip"
             zip_path = os.path.join(BACKUP_ROOT, zip_name)
             os.makedirs(bdir, exist_ok=True)
             orig_slot = None
@@ -3212,6 +3385,8 @@ class Gp200Device:
                 manifest = {
                     "schema": "gp200-mod-studio-full-backup/v1",
                     "createdAt": ts,
+                    "firmwareTag": fw_tag,
+                    "firmwareMode": fw_mode,
                     "start": start,
                     "count": len(saved_entries),
                     "includeScenes": scenes_ok,
@@ -3236,6 +3411,8 @@ class Gp200Device:
                         "pct": 100,
                         "currentLabel": f"Completado: {len(saved_entries)} presets · {scenes_found} con Escenas activas",
                         "scenesFound": scenes_found,
+                        "firmwareTag": fw_tag,
+                        "firmwareMode": fw_mode,
                         "directory": bdir,
                         "zipPath": zip_path,
                         "zipName": zip_name,
@@ -3734,47 +3911,18 @@ class Gp200Device:
                 "size": os.path.getsize(full),
             }
 
-    # --- OFFLINE PRESET STUDIO (Create/Edit .prst without GP-200 + Push/Import later) ---
+    # --- OFFLINE / CLOUD / UNIFIED SAVED PRESETS (Single folder: ~/Documentos/GP200/saved-presets) ---
     def list_offline_presets(self) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
-        items = []
-        for fn in sorted(os.listdir(OFFLINE_PRESETS_DIR)):
-            if not fn.lower().endswith(".prst"):
-                continue
-            full = os.path.join(OFFLINE_PRESETS_DIR, fn)
-            if os.path.isfile(full):
-                items.append(self._summarize_prst_file(full, fn))
-        items.sort(key=lambda x: x["mtime"], reverse=True)
-        return {"dir": OFFLINE_PRESETS_DIR, "presets": items}
+        data = SAVED_PRESETS.list_saved_presets(self)
+        items = [p for p in data["presets"] if p.get("origin") == "offline"]
+        items.sort(key=lambda x: x.get("mtime", 0), reverse=True)
+        return {"dir": data["dir"], "presets": items}
 
-    # --- DEDICATED CLOUD DOWNLOADS LIBRARY (~/Documentos/GP200/cloud-presets) ---
     def list_cloud_downloads(self) -> dict:
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
-        items = []
-        for fn in sorted(os.listdir(CLOUD_PRESETS_DIR)):
-            if not fn.lower().endswith(".prst"):
-                continue
-            full = os.path.join(CLOUD_PRESETS_DIR, fn)
-            if not os.path.isfile(full):
-                continue
-            entry = self._summarize_prst_file(full, fn)
-            meta_path = full[:-5] + ".meta.json"
-            if os.path.isfile(meta_path):
-                try:
-                    with open(meta_path, "r", encoding="utf-8") as mf:
-                        meta = json.load(mf)
-                    entry["source"] = str(meta.get("source") or "")
-                    entry["sourceLabel"] = str(meta.get("sourceLabel") or "")
-                    entry["artist"] = str(meta.get("artist") or "")
-                    entry["title"] = str(meta.get("title") or "")
-                    entry["description"] = str(meta.get("description") or "")
-                    entry["pageUrl"] = str(meta.get("pageUrl") or "")
-                    entry["importedAt"] = str(meta.get("importedAt") or "")
-                except Exception:
-                    pass
-            items.append(entry)
-        items.sort(key=lambda x: x["mtime"], reverse=True)
-        return {"dir": CLOUD_PRESETS_DIR, "presets": items}
+        data = SAVED_PRESETS.list_saved_presets(self)
+        items = [p for p in data["presets"] if p.get("origin") == "cloud"]
+        items.sort(key=lambda x: x.get("mtime", 0), reverse=True)
+        return {"dir": data["dir"], "presets": items}
 
     def import_cloud_prst(
         self,
@@ -3783,32 +3931,14 @@ class Gp200Device:
         meta: dict | None = None,
         open_now: bool = True,
     ) -> dict:
-        """Save a cloud-downloaded .prst into the dedicated CLOUD_PRESETS_DIR with sidecar metadata."""
+        """Save a cloud-downloaded .prst directly into the unified SAVED_PRESETS_DIR with metadata."""
         doc = PresetDocument(raw_bytes)  # validates TSRP/2-PG + checksum
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
-        clean = os.path.basename((filename or "").strip()) or f"{doc.name}.prst"
-        clean = "".join(c if c.isalnum() or c in "._- " else "_" for c in clean).strip()
-        if not clean.lower().endswith(".prst"):
-            clean += ".prst"
-        full = os.path.join(CLOUD_PRESETS_DIR, clean)
-        with open(full, "wb") as f:
-            f.write(doc.to_bytes())
-        if isinstance(meta, dict):
-            sidecar = {
-                "source": str(meta.get("source") or ""),
-                "sourceLabel": str(meta.get("sourceLabel") or ""),
-                "artist": str(meta.get("artist") or ""),
-                "title": str(meta.get("title") or doc.name),
-                "description": str(meta.get("description") or ""),
-                "pageUrl": str(meta.get("pageUrl") or ""),
-                "downloadUrl": str(meta.get("downloadUrl") or ""),
-                "importedAt": datetime.datetime.now().isoformat(timespec="seconds"),
-            }
-            try:
-                with open(full[:-5] + ".meta.json", "w", encoding="utf-8") as mf:
-                    json.dump(sidecar, mf, indent=2, ensure_ascii=False)
-            except Exception:
-                pass
+        clean = SAVED_PRESETS.sanitize_filename(filename or doc.name, fallback="Cloud_Preset")
+        raw_cloud = doc.to_bytes()
+        saved_meta = dict(meta) if isinstance(meta, dict) else {}
+        saved_meta.setdefault("title", doc.name)
+        rec = SAVED_PRESETS.record_saved_preset(clean, raw_cloud, origin="cloud", meta=saved_meta)
+        clean = rec["filename"]
         state_payload = None
         if open_now:
             self.offline_doc = doc
@@ -3819,97 +3949,69 @@ class Gp200Device:
         return {
             "ok": True,
             "filename": clean,
-            "dir": CLOUD_PRESETS_DIR,
+            "dir": SAVED_PRESETS.SAVED_PRESETS_DIR,
             "name": doc.name,
             "state": state_payload,
             "list": self.list_cloud_downloads()["presets"],
         }
 
     def open_cloud_preset(self, filename: str) -> dict:
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(CLOUD_PRESETS_DIR, clean)
-        if not clean or not os.path.isfile(full):
-            raise FileNotFoundError(f"Preset descargado de la nube no encontrado: {clean}")
-        with open(full, "rb") as f:
-            self.offline_doc = PresetDocument(f.read())
-        self.offline_chain = self.offline_doc.extract_dual_chain_local()
-        self.offline_filename = clean
-        self.offline_mode = True
-        return self._build_offline_payload()
+        return self.open_saved_preset(filename)
 
     def push_cloud_to_device(self, filename: str, save_slot: int | None = None) -> dict:
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(CLOUD_PRESETS_DIR, clean)
-        if not clean or not os.path.isfile(full):
-            raise FileNotFoundError(f"Preset de la nube no encontrado: {clean}")
-        with open(full, "rb") as f:
-            src = PresetDocument(f.read())
-        return self._push_doc_to_device(src, src.extract_dual_chain_local(), save_slot=save_slot)
+        return self.push_saved_preset(filename, save_slot=save_slot)
 
     def delete_cloud_preset(self, filename: str) -> dict:
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
         clean = os.path.basename((filename or "").replace("\\", "/").strip())
-        base_real = os.path.realpath(CLOUD_PRESETS_DIR)
-        full = os.path.realpath(os.path.join(base_real, clean)) if clean else ""
-        if (
-            not clean
-            or not clean.lower().endswith(".prst")
-            or not full
-            or os.path.commonpath([full, base_real]) != base_real
-            or not os.path.isfile(full)
-        ):
+        if not clean or not SAVED_PRESETS.delete_saved_preset(clean):
             raise FileNotFoundError(f"Preset descargado de la nube no encontrado: {clean}")
-        os.remove(full)
-        meta_path = full[:-5] + ".meta.json"
-        if os.path.isfile(meta_path) and os.path.commonpath([os.path.realpath(meta_path), base_real]) == base_real:
-            try:
-                os.remove(meta_path)
-            except OSError:
-                pass
         if self.offline_filename == clean:
             self.offline_filename = None
         return {"ok": True, "deleted": clean, "list": self.list_cloud_downloads()["presets"]}
 
     def delete_offline_preset(self, filename: str) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
         clean = os.path.basename((filename or "").replace("\\", "/").strip())
-        base_real = os.path.realpath(OFFLINE_PRESETS_DIR)
-        full = os.path.realpath(os.path.join(base_real, clean)) if clean else ""
-        if (
-            not clean
-            or not clean.lower().endswith(".prst")
-            or not full
-            or os.path.commonpath([full, base_real]) != base_real
-            or not os.path.isfile(full)
-        ):
+        if not clean or not SAVED_PRESETS.delete_saved_preset(clean):
             raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-        os.remove(full)
         if self.offline_filename == clean:
             self.offline_filename = None
         return {"ok": True, "deleted": clean, "list": self.list_offline_presets()["presets"]}
 
     def read_collection_prst_bytes(self, collection: str, filename: str) -> tuple[str, bytes]:
-        col = (collection or "offline").strip().lower()
-        base_dir = CLOUD_PRESETS_DIR if col == "cloud" else OFFLINE_PRESETS_DIR
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(base_dir, clean)
-        if not clean or not clean.lower().endswith(".prst") or not os.path.isfile(full):
-            raise FileNotFoundError(f"Archivo .prst no encontrado: {clean}")
-        with open(full, "rb") as f:
-            return clean, f.read()
+        try:
+            return SAVED_PRESETS.read_saved_prst_bytes(filename)
+        except FileNotFoundError:
+            col = (collection or "offline").strip().lower()
+            base_dir = CLOUD_PRESETS_DIR if col == "cloud" else OFFLINE_PRESETS_DIR
+            clean = os.path.basename((filename or "").strip())
+            full = os.path.join(base_dir, clean)
+            if not clean or not clean.lower().endswith(".prst") or not os.path.isfile(full):
+                raise FileNotFoundError(f"Preset guardado no encontrado: {clean}")
+            with open(full, "rb") as f:
+                return clean, f.read()
+
+    def open_saved_preset(self, filename: str) -> dict:
+        clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
+        self.offline_doc = PresetDocument(raw)
+        self.offline_chain = self.offline_doc.extract_dual_chain_local()
+        self.offline_filename = clean
+        self.offline_mode = True
+        return self._build_offline_payload()
+
+    def push_saved_preset(self, filename: str, save_slot: int | None = None) -> dict:
+        clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
+        src = PresetDocument(raw)
+        res = self._push_doc_to_device(src, src.extract_dual_chain_local(), save_slot=save_slot)
+        if save_slot is not None:
+            try:
+                SAVED_PRESETS.mark_uploaded_to_slot(clean, int(save_slot), raw)
+            except Exception:
+                pass
+        return res
 
     def enter_offline(self, mode: str = "new", filename: str | None = None, name: str | None = None) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
         if mode == "open" and filename:
-            clean = os.path.basename(filename)
-            full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-            if not os.path.isfile(full):
-                raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-            with open(full, "rb") as f:
-                self.offline_doc = PresetDocument(f.read())
-            self.offline_chain = self.offline_doc.extract_dual_chain_local()
-            self.offline_filename = clean
+            return self.open_saved_preset(filename)
         elif mode == "clone" and self.last_preset is not None:
             self.offline_doc = PresetDocument(self.last_preset.to_bytes())
             self.offline_chain = dict(self.last_chain) if self.last_chain else self.offline_doc.extract_dual_chain_local()
@@ -3928,7 +4030,6 @@ class Gp200Device:
         return self.connect()
 
     def save_offline(self, filename: str | None = None, name: str | None = None) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
         doc = self.offline_doc if (self.offline_mode and self.offline_doc is not None) else self.last_preset
         if doc is None:
             raise RuntimeError("No hay ningún preset abierto para guardar.")
@@ -3944,31 +4045,25 @@ class Gp200Device:
         else:
             safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in doc.name).strip() or "Offline_Preset"
             fname = f"{safe}.prst"
-        if not fname.lower().endswith(".prst"):
-            fname += ".prst"
-        full = os.path.join(OFFLINE_PRESETS_DIR, fname)
-        with open(full, "wb") as f:
-            f.write(doc.to_bytes())
+        raw_saved = doc.to_bytes()
+        rec = SAVED_PRESETS.record_saved_preset(fname, raw_saved, origin="offline")
+        fname = rec["filename"]
         if self.offline_mode:
             self.offline_filename = fname
         return {
             "ok": True,
             "filename": fname,
-            "path": full,
+            "path": rec["path"],
             "name": doc.name,
             "list": self.list_offline_presets()["presets"],
         }
 
     def import_offline_prst(self, filename: str, raw_bytes: bytes, open_now: bool = True) -> dict:
         doc = PresetDocument(raw_bytes)  # validates TSRP/2-PG + checksum
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
-        clean = os.path.basename(filename.strip()) or f"{doc.name}.prst"
-        clean = "".join(c if c.isalnum() or c in "._- " else "_" for c in clean)
-        if not clean.lower().endswith(".prst"):
-            clean += ".prst"
-        full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-        with open(full, "wb") as f:
-            f.write(doc.to_bytes())
+        clean = SAVED_PRESETS.sanitize_filename(filename or doc.name, fallback="Offline_Preset")
+        raw_imp = doc.to_bytes()
+        rec = SAVED_PRESETS.record_saved_preset(clean, raw_imp, origin="offline")
+        clean = rec["filename"]
         state_payload = None
         if open_now:
             self.offline_doc = doc
@@ -3985,17 +4080,12 @@ class Gp200Device:
         }
 
     def read_offline_preset_dict(self, filename: str) -> dict:
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-        if not clean or not os.path.isfile(full):
-            raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-        with open(full, "rb") as f:
-            doc = PresetDocument(f.read())
+        clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
+        doc = PresetDocument(raw)
         return {"filename": clean, "preset": doc.to_dict(self.catalog)}
 
     def save_mobile_offline_presets(self, presets: list[dict]) -> dict:
-        """Convert one or more mobile offline JSON presets into genuine binary GP-200 .prst files."""
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
+        """Convert one or more mobile offline JSON presets into genuine binary GP-200 .prst files in unified saved-presets."""
         saved: list[dict] = []
         for item in presets:
             if not isinstance(item, dict):
@@ -4032,18 +4122,23 @@ class Gp200Device:
                                 doc.patch_param_local(mod, pslot, float(pval))
 
             req_fn = str(item.get("pcFilename") or item.get("filename") or "").strip()
-            if req_fn:
-                fname = os.path.basename(req_fn)
-                fname = "".join(c if c.isalnum() or c in "._- " else "_" for c in fname).strip()
-            else:
-                safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in clean_name).strip() or "Mobile_Preset"
-                fname = f"{safe}.prst"
-            if not fname.lower().endswith(".prst"):
-                fname += ".prst"
-            full = os.path.join(OFFLINE_PRESETS_DIR, fname)
-            with open(full, "wb") as f:
-                f.write(doc.to_bytes())
-            saved.append({"id": item.get("id"), "filename": fname, "name": clean_name})
+            fname = SAVED_PRESETS.sanitize_filename(req_fn or clean_name, fallback="Mobile_Preset")
+            orig = str(item.get("origin") or "offline").strip().lower()
+            if orig not in ("offline", "cloud", "gp200"):
+                orig = "offline"
+            meta = {
+                "artist": item.get("artist") or "",
+                "sourceLabel": item.get("sourceLabel") or "",
+                "title": item.get("title") or "",
+            }
+            rec = SAVED_PRESETS.record_saved_preset(
+                fname,
+                doc.to_bytes(),
+                origin=orig,
+                source_slot=item.get("sourceSlot") if isinstance(item.get("sourceSlot"), int) else None,
+                meta=meta,
+            )
+            saved.append({"id": item.get("id"), "filename": rec["filename"], "name": clean_name})
 
         return {
             "ok": True,
@@ -4053,21 +4148,10 @@ class Gp200Device:
         }
 
     def push_offline_to_device(self, filename: str | None = None, save_slot: int | None = None) -> dict:
-        """Apply an offline .prst safely to the live GP-200 buffer using MX42/MX43 native live commands,
+        """Apply a saved/offline .prst safely to the live GP-200 buffer using MX42/MX43 native live commands,
         and optionally commit it to save_slot (with automatic pre-backup)."""
         if filename:
-            clean = os.path.basename(filename)
-            full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-            if not os.path.isfile(full):
-                # Fallback to CLOUD_PRESETS_DIR if editing a cloud-downloaded preset
-                alt = os.path.join(CLOUD_PRESETS_DIR, clean)
-                if os.path.isfile(alt):
-                    full = alt
-                else:
-                    raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-            with open(full, "rb") as f:
-                src = PresetDocument(f.read())
-            src_chain = src.extract_dual_chain_local()
+            return self.push_saved_preset(filename, save_slot=save_slot)
         elif self.offline_doc is not None:
             src = PresetDocument(self.offline_doc.to_bytes())
             src_chain = dict(self.offline_chain)
@@ -4269,12 +4353,18 @@ class Gp200Device:
         """Apply a complete block (family + ordinal + bypass + all parameters) — used by Paste Block."""
         if not (0 <= module <= 10 and 0 <= family <= 11):
             raise ValueError("Módulo o familia fuera de rango.")
-        new_code = self.catalog.wire_code(module, family, ordinal)
+        ordinal = self.catalog.resolve_ordinal(family, ordinal)
+        if self.gpsnap_info and not self.capabilities and family != module and (family, ordinal) in self.catalog.algorithms:
+            new_code = int(self.catalog.algorithms[(family, ordinal)]["nativeCode"])
+        else:
+            new_code = self.catalog.wire_code(module, family, ordinal)
         alg = self.catalog.find_algorithm(module, new_code)
         if self.offline_mode and self.offline_doc is not None:
             self.offline_doc.patch_algorithm_local(module, new_code, alg.get("parameters", []) if alg else [])
             for pd in (alg.get("parameters", []) if alg else []):
                 ps = pd["slot"]
+                if module == 10 and ps in (13, 14):
+                    continue
                 if ps < len(parameters) and parameters[ps] is not None and math.isfinite(float(parameters[ps])):
                     self.offline_doc.patch_param_local(module, ps, float(parameters[ps]))
             self.offline_doc.patch_bypass_local(module, bool(enabled))
@@ -4296,6 +4386,8 @@ class Gp200Device:
             self._wait_idle()
             for pd in (alg.get("parameters", []) if alg else []):
                 ps = pd["slot"]
+                if module == 10 and ps in (13, 14):
+                    continue
                 if ps < len(parameters) and parameters[ps] is not None and math.isfinite(float(parameters[ps])):
                     val = struct.pack("<BBHIf", module, ps, 0, new_code, float(parameters[ps]))
                     self.midi.write_records([(0, bytes(4)), (5, val)])
@@ -4373,10 +4465,10 @@ class Gp200Device:
                     "name": pr.get("name"),
                     "vol": round(float(pr.get("volume", 0) or 0), 2),
                     "tempo": round(float(pr.get("tempo", 0) or 0), 2),
-                    "order": pr.get("order"),
+                    "order": pr.get("chain"),
                     "fxMode": pr.get("fxLoopMode"),
-                    "fxSend": pr.get("fxLoopSend"),
-                    "fxRet": pr.get("fxLoopReturn"),
+                    "fxSend": pr.get("fxSendLevel"),
+                    "fxRet": pr.get("fxReturnLevel"),
                     "rw1": doc.routing_word(1),
                     "scene": (payload.get("scenes") or {}).get("status", -1),
                     "sceneSaved": (payload.get("scenes") or {}).get("savedMask", 0),
@@ -4449,6 +4541,7 @@ class Gp200Device:
                     "name": s["name"],
                     "used": s["state"] == 0 and bool(s["name"]),
                     "state": s["state"],
+                    "checksum": int(s.get("checksum", 0)),
                 }
                 for s in slots
             ],
@@ -4484,11 +4577,13 @@ class Gp200Device:
                 if match and match["state"] == 0 and match["name"].rstrip(" ") == parsed["name"].rstrip(" "):
                     confirmed = True
                     break
+            self._vault_save_ir_slot(slot, parsed["name"], wav_bytes, filename or f"{parsed['name']}.wav", parsed["checksum"], source="upload")
             return {
                 "ok": True,
                 "confirmed": confirmed,
                 "slot": slot,
                 "name": parsed["name"],
+                "checksum": int(parsed["checksum"]),
                 "savedWav": saved_wav,
                 "sourceRate": parsed["sourceRate"],
                 "sourceBits": parsed["sourceBits"],
@@ -4508,6 +4603,7 @@ class Gp200Device:
             self.midi.write_records([(0x100C, bytes(val))])
             time.sleep(0.15)
             self._refresh_user_ir_names()
+            self._vault_update_ir_slot_name(slot, clean)
             return {"ok": True, "slot": slot, "name": clean, "irs": self.list_user_irs()["slots"]}
 
     def clear_user_ir(self, slot: int) -> dict:
@@ -4517,6 +4613,7 @@ class Gp200Device:
             self.midi.write_records([(0x1008, struct.pack("<HH", 23, slot))])
             time.sleep(0.2)
             self._refresh_user_ir_names()
+            self._vault_remove_ir_slot(slot)
             return {"ok": True, "slot": slot, "irs": self.list_user_irs()["slots"]}
 
     # --- GP-200 Native SnapTone Slots (10 slots: 0-4 AMP 1-5, 5-9 DST 1-5; records 0x1012-0x1015 & 0x1008 id 41) ---
@@ -4607,6 +4704,7 @@ class Gp200Device:
                         break
                 except Exception:
                     pass
+        self._vault_save_snaptone_slot(slot, clean, blob, f"{clean}.clo", source="upload")
         return {"ok": True, "confirmed": confirmed, "slot": slot, "name": clean, "slots": self.list_snaptones()["slots"]}
 
     def rename_snaptone(self, slot: int, name: str) -> dict:
@@ -4621,6 +4719,7 @@ class Gp200Device:
         with self.midi.lock:
             self.midi.write_records([(0x1015, bytes(val))])
             time.sleep(0.18)
+        self._vault_update_snaptone_slot_name(slot, clean)
         return {"ok": True, "slot": slot, "name": clean, "slots": self.list_snaptones()["slots"]}
 
     def clear_snaptone(self, slot: int) -> dict:
@@ -4630,6 +4729,7 @@ class Gp200Device:
         with self.midi.lock:
             self.midi.write_records([(0x1008, struct.pack("<HH", 41, slot))])
             time.sleep(0.22)
+        self._vault_remove_snaptone_slot(slot)
         return {"ok": True, "slot": slot, "slots": self.list_snaptones()["slots"]}
 
     # --- Scenes .gpscene Snapshot Export & Restore (MXE1 Service 2) ---
@@ -5572,9 +5672,716 @@ class Gp200Device:
         p_dir = os.path.join(VAULT_DIR, "presets")
         s_dir = os.path.join(VAULT_DIR, "scenes")
         n_dir = os.path.join(VAULT_DIR, "nams")
-        for d in (VAULT_DIR, p_dir, s_dir, n_dir):
+        ir_s_dir = os.path.join(VAULT_DIR, "ir-slots")
+        st_s_dir = os.path.join(VAULT_DIR, "snaptone-slots")
+        for d in (VAULT_DIR, p_dir, s_dir, n_dir, ir_s_dir, st_s_dir):
             os.makedirs(d, exist_ok=True)
         return p_dir, s_dir, n_dir
+
+    @staticmethod
+    def _vault_slot_dirs() -> tuple[str, str, str]:
+        ir_s_dir = os.path.join(VAULT_DIR, "ir-slots")
+        st_s_dir = os.path.join(VAULT_DIR, "snaptone-slots")
+        gl_path = os.path.join(VAULT_DIR, "globals.json")
+        for d in (VAULT_DIR, ir_s_dir, st_s_dir):
+            os.makedirs(d, exist_ok=True)
+        return ir_s_dir, st_s_dir, gl_path
+
+    def _vault_save_ir_slot(self, slot: int, name: str, wav_bytes: bytes, filename: str, checksum: int, source: str = "upload") -> None:
+        try:
+            s = int(slot)
+            if not (0 <= s < 20):
+                return
+            ir_s_dir, _, _ = self._vault_slot_dirs()
+            with open(os.path.join(ir_s_dir, f"{s:02d}.wav"), "wb") as f:
+                f.write(wav_bytes)
+            meta = self._vault_load_meta()
+            ir_map = dict(meta.get("irSlots") or {})
+            ir_map[str(s)] = {
+                "slot": s,
+                "name": str(name or f"IR {s + 1:02d}").strip()[:16],
+                "filename": os.path.basename(filename or f"IR_{s + 1:02d}.wav"),
+                "checksum": int(checksum) & 0xFFFFFFFF,
+                "size": len(wav_bytes),
+                "source": source,
+                "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            }
+            meta["irSlots"] = ir_map
+            meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_update_ir_slot_name(self, slot: int, name: str) -> None:
+        try:
+            meta = self._vault_load_meta()
+            ir_map = dict(meta.get("irSlots") or {})
+            if str(slot) in ir_map:
+                ir_map[str(slot)]["name"] = str(name).strip()[:16]
+                meta["irSlots"] = ir_map
+                self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_remove_ir_slot(self, slot: int) -> None:
+        try:
+            ir_s_dir, _, _ = self._vault_slot_dirs()
+            fp = os.path.join(ir_s_dir, f"{int(slot):02d}.wav")
+            if os.path.isfile(fp):
+                os.unlink(fp)
+            meta = self._vault_load_meta()
+            ir_map = dict(meta.get("irSlots") or {})
+            if str(slot) in ir_map:
+                ir_map.pop(str(slot), None)
+                meta["irSlots"] = ir_map
+                self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_save_snaptone_slot(self, slot: int, name: str, blob: bytes, filename: str, source: str = "upload") -> None:
+        try:
+            s = int(slot)
+            if not (0 <= s < 10):
+                return
+            _, st_s_dir, _ = self._vault_slot_dirs()
+            with open(os.path.join(st_s_dir, f"{s:02d}.clo"), "wb") as f:
+                f.write(blob)
+            meta = self._vault_load_meta()
+            st_map = dict(meta.get("snaptoneSlots") or {})
+            st_map[str(s)] = {
+                "slot": s,
+                "block": "AMP" if s < 5 else "DST",
+                "name": str(name or f"SnapTone {s + 1:02d}").strip()[:15],
+                "filename": os.path.basename(filename or f"SnapTone_{s + 1:02d}.clo"),
+                "size": len(blob),
+                "source": source,
+                "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            }
+            meta["snaptoneSlots"] = st_map
+            meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_update_snaptone_slot_name(self, slot: int, name: str) -> None:
+        try:
+            meta = self._vault_load_meta()
+            st_map = dict(meta.get("snaptoneSlots") or {})
+            if str(slot) in st_map:
+                st_map[str(slot)]["name"] = str(name).strip()[:15]
+                meta["snaptoneSlots"] = st_map
+                self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_remove_snaptone_slot(self, slot: int) -> None:
+        try:
+            _, st_s_dir, _ = self._vault_slot_dirs()
+            fp = os.path.join(st_s_dir, f"{int(slot):02d}.clo")
+            if os.path.isfile(fp):
+                os.unlink(fp)
+            meta = self._vault_load_meta()
+            st_map = dict(meta.get("snaptoneSlots") or {})
+            if str(slot) in st_map:
+                st_map.pop(str(slot), None)
+                meta["snaptoneSlots"] = st_map
+                self._vault_save_meta(meta)
+        except Exception:
+            pass
+
+    def _vault_save_globals_snapshot(self, settings_dict: dict) -> dict:
+        _, _, gl_path = self._vault_slot_dirs()
+        fw_tag, fw_mode_live = self.current_firmware_tag()
+        fw_mode = (settings_dict.get("system") or {}).get("firmwareMode") or fw_mode_live
+        snap = {
+            "format": "gp200-globals-v1",
+            "savedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "firmwareTag": fw_tag,
+            "firmwareMode": fw_mode,
+            "globalsMap": settings_dict.get("globalsMap") or {},
+            "eqMap": settings_dict.get("eqMap") or {},
+            "footswitchTemplates": settings_dict.get("footswitchTemplates") or [],
+            "sceneFootswitches": settings_dict.get("sceneFootswitches"),
+            "drum": settings_dict.get("drum") or {},
+            "tunerConfig": settings_dict.get("tunerConfig"),
+        }
+        tmp = f"{gl_path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(snap, f, indent=2, ensure_ascii=False)
+        atomic_replace(tmp, gl_path)
+        meta = self._vault_load_meta()
+        meta["globalsSavedAt"] = snap["savedAt"]
+        meta["firmwareTag"] = fw_tag
+        meta["firmwareMode"] = fw_mode
+        self._vault_save_meta(meta)
+        return snap
+
+    def vault_snapshot_globals(self) -> dict:
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 por USB para respaldar los Ajustes Globales.")
+        s = self.get_settings()
+        snap = self._vault_save_globals_snapshot(s)
+        return {"ok": True, "globals": snap, "vault": self.get_vault_status()}
+
+    def vault_link_ir_slot(self, slot: int, name: str, wav_bytes: bytes, filename: str = "User_IR.wav") -> dict:
+        s = int(slot)
+        if not (0 <= s < 20):
+            raise ValueError("Slot User IR fuera de rango (0..19).")
+        parsed = ir_mod.parse_wav_for_gp200(wav_bytes, s, name or os.path.splitext(filename)[0] or f"IR_{s + 1:02d}")
+        ir_mod.save_ir_backup_wav(filename or f"{parsed['name']}.wav", wav_bytes)
+        self._vault_save_ir_slot(s, parsed["name"], wav_bytes, filename or f"{parsed['name']}.wav", parsed["checksum"], source="manual")
+        # Compare against cached/live hardware checksum for that slot
+        hw_slot = next((x for x in self.user_ir_cache if x.get("index", x.get("slot")) == s), None)
+        hw_sum = int(hw_slot.get("checksum", 0)) if hw_slot else 0
+        verified = bool(hw_sum and hw_sum == int(parsed["checksum"]))
+        return {
+            "ok": True,
+            "slot": s,
+            "name": parsed["name"],
+            "checksum": int(parsed["checksum"]),
+            "hwChecksum": hw_sum,
+            "verified": verified,
+            "vault": self.get_vault_status(),
+        }
+
+    def vault_unlink_ir_slot(self, slot: int) -> dict:
+        s = int(slot)
+        if not (0 <= s < 20):
+            raise ValueError("Slot User IR fuera de rango (0..19).")
+        self._vault_remove_ir_slot(s)
+        return {"ok": True, "slot": s, "vault": self.get_vault_status()}
+
+    def vault_link_snaptone_slot(self, slot: int, name: str, raw_bytes: bytes, filename: str = "SnapTone.clo") -> dict:
+        s = int(slot)
+        if not (0 <= s < 10):
+            raise ValueError("Slot SnapTone fuera de rango (0..9).")
+        blob = raw_bytes[:0x1288] if len(raw_bytes) >= 0x1288 else raw_bytes
+        self._validate_snaptone_blob(blob)
+        clean = ir_mod.sanitize_ir_name(name or os.path.splitext(filename)[0] or f"SnapTone_{s + 1}")[:15].strip() or f"SnapTone_{s + 1}"
+        try:
+            os.makedirs(SNAPTONE_LIB_DIR, exist_ok=True)
+            safe_fn = re.sub(r"[^A-Za-z0-9._-]+", "_", clean).strip("_") or f"snaptone_{s + 1}"
+            with open(os.path.join(SNAPTONE_LIB_DIR, f"{safe_fn}.clo"), "wb") as sf:
+                sf.write(blob)
+        except Exception:
+            pass
+        self._vault_save_snaptone_slot(s, clean, blob, filename or f"{clean}.clo", source="manual")
+        return {"ok": True, "slot": s, "name": clean, "vault": self.get_vault_status()}
+
+    def vault_unlink_snaptone_slot(self, slot: int) -> dict:
+        s = int(slot)
+        if not (0 <= s < 10):
+            raise ValueError("Slot SnapTone fuera de rango (0..9).")
+        self._vault_remove_snaptone_slot(s)
+        return {"ok": True, "slot": s, "vault": self.get_vault_status()}
+
+    def vault_link_nam_slot(self, slot: int, name: str, raw_bytes: bytes, filename: str = "Capture.nam") -> dict:
+        s = int(slot)
+        if not (0 <= s < 32):
+            raise ValueError("Slot NAM fuera de rango (0..31).")
+        if len(raw_bytes) == NAM_RECORD_SIZE and raw_bytes[:4] == b"NAM1":
+            rec = bytearray(raw_bytes)
+            struct.pack_into("<I", rec, 4, s)
+            clean = re.sub(r"[^A-Za-z0-9 _-]", "_", (name or "").strip())[:16].strip()
+            if clean:
+                rec[16:48] = clean.encode("ascii", errors="ignore").ljust(32, b"\x00")
+            else:
+                clean = bytes(rec[16:48]).split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip() or f"NAM_{s + 1:02d}"
+            record = bytes(rec)
+        else:
+            clean = re.sub(r"[^A-Za-z0-9 _-]", "_", (name or os.path.splitext(filename)[0]).strip())[:16].strip() or f"NAM_{s + 1:02d}"
+            weights = self.catalog.parse_nam_a2_lite(raw_bytes)
+            record = self.catalog.build_nam_record(s, clean, weights)
+        self._vault_save_nam_bytes(s, clean, record)
+        return {"ok": True, "slot": s, "name": clean, "vault": self.get_vault_status()}
+
+    def vault_unlink_nam_slot(self, slot: int) -> dict:
+        s = int(slot)
+        if not (0 <= s < 32):
+            raise ValueError("Slot NAM fuera de rango (0..31).")
+        _, _, n_dir = self._vault_dirs()
+        fp = os.path.join(n_dir, f"{s:02d}.bin")
+        if os.path.isfile(fp):
+            os.unlink(fp)
+        meta = self._vault_load_meta()
+        n_map = dict(meta.get("nams") or {})
+        n_map.pop(str(s), None)
+        meta["nams"] = n_map
+        self._vault_save_meta(meta)
+        return {"ok": True, "slot": s, "vault": self.get_vault_status()}
+
+    def vault_restore_ir_slot(self, slot: int) -> dict:
+        s = int(slot)
+        ir_s_dir, _, _ = self._vault_slot_dirs()
+        fp = os.path.join(ir_s_dir, f"{s:02d}.wav")
+        if not os.path.isfile(fp):
+            raise FileNotFoundError(f"No hay archivo .wav en la Bóveda para IR {s + 1:02d}.")
+        meta = self._vault_load_meta()
+        entry = (meta.get("irSlots") or {}).get(str(s)) or {}
+        with open(fp, "rb") as f:
+            wav_bytes = f.read()
+        return self.upload_user_ir(s, entry.get("name") or f"IR_{s + 1:02d}", wav_bytes, entry.get("filename") or f"IR_{s + 1:02d}.wav")
+
+    def vault_restore_snaptone_slot(self, slot: int) -> dict:
+        s = int(slot)
+        _, st_s_dir, _ = self._vault_slot_dirs()
+        fp = os.path.join(st_s_dir, f"{s:02d}.clo")
+        if not os.path.isfile(fp):
+            raise FileNotFoundError(f"No hay archivo .clo en la Bóveda para SnapTone {s + 1:02d}.")
+        meta = self._vault_load_meta()
+        entry = (meta.get("snaptoneSlots") or {}).get(str(s)) or {}
+        with open(fp, "rb") as f:
+            blob = f.read()
+        return self.upload_snaptone(s, entry.get("name") or f"SnapTone_{s + 1:02d}", blob)
+
+    def vault_restore_nam_slot(self, slot: int) -> dict:
+        s = int(slot)
+        _, _, n_dir = self._vault_dirs()
+        fp = os.path.join(n_dir, f"{s:02d}.bin")
+        if not os.path.isfile(fp):
+            raise FileNotFoundError(f"No hay captura NAM en la Bóveda para NAM {s + 1:02d}.")
+        meta = self._vault_load_meta()
+        nm = (meta.get("nams") or {}).get(str(s)) or f"NAM_{s + 1:02d}"
+        with open(fp, "rb") as f:
+            raw = f.read()
+        return self.upload_nam(s, nm, raw)
+
+    def vault_restore_globals(self, snap: dict | None = None) -> dict:
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 por USB para restaurar Ajustes Globales.")
+        if snap is None:
+            _, _, gl_path = self._vault_slot_dirs()
+            if not os.path.isfile(gl_path):
+                raise FileNotFoundError("No hay snapshot de Ajustes Globales guardado en la Bóveda.")
+            with open(gl_path, "r", encoding="utf-8") as f:
+                snap = json.load(f)
+        g_map = snap.get("globalsMap") or {}
+        applied_g = 0
+        for sel_s, val in g_map.items():
+            try:
+                sel = int(sel_s)
+                self.set_global_setting(sel, int(val))
+                applied_g += 1
+            except Exception:
+                continue
+        eq_map = snap.get("eqMap") or {}
+        eq_items = []
+        for sel_s, val in eq_map.items():
+            try:
+                eq_items.append((int(sel_s), float(val)))
+            except Exception:
+                continue
+        if eq_items:
+            try:
+                self.set_eq_batch(eq_items, fast=True)
+            except Exception:
+                pass
+        templates = snap.get("footswitchTemplates") or []
+        for t_idx, acts in enumerate(templates[:3]):
+            if isinstance(acts, list):
+                for slot_i, act in enumerate(acts[:20]):
+                    try:
+                        self.set_global_footswitch(t_idx, slot_i, int(act))
+                    except Exception:
+                        continue
+        sfu = snap.get("sceneFootswitches")
+        if isinstance(sfu, dict) and isinstance(sfu.get("actions"), list) and self.supports(16):
+            for slot_i, act in enumerate(sfu["actions"][:16]):
+                try:
+                    self.set_scene_footswitch(slot_i, int(act))
+                except Exception:
+                    continue
+        drum = snap.get("drum") or {}
+        if isinstance(drum, dict) and any(k in drum for k in ("pattern", "tempo", "volume")):
+            try:
+                self.set_drum(
+                    pattern=int(drum["pattern"]) if "pattern" in drum else None,
+                    tempo=int(drum["tempo"]) if "tempo" in drum else None,
+                    volume=int(drum["volume"]) if "volume" in drum else None,
+                )
+            except Exception:
+                pass
+        return {"ok": True, "globalsApplied": applied_g, "eqApplied": len(eq_items)}
+
+    def export_rig_vault_zip(self) -> tuple[str, bytes]:
+        import io
+        import zipfile
+
+        p_dir, s_dir, n_dir = self._vault_dirs()
+        ir_s_dir, st_s_dir, gl_path = self._vault_slot_dirs()
+        status = self.get_vault_status()
+        meta = self._vault_load_meta()
+        buf = io.BytesIO()
+        counts = {
+            "presets": 0, "scenes": 0, "nams": 0, "irSlots": 0, "snaptoneSlots": 0,
+            "phoneNamLib": 0, "phoneIrLib": 0, "globals": False,
+        }
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fn in sorted(os.listdir(p_dir)):
+                if fn.endswith(".prst"):
+                    zf.write(os.path.join(p_dir, fn), f"presets/{fn}")
+                    counts["presets"] += 1
+            for fn in sorted(os.listdir(s_dir)):
+                if fn.endswith(".gpscene"):
+                    zf.write(os.path.join(s_dir, fn), f"scenes/{fn}")
+                    counts["scenes"] += 1
+            for fn in sorted(os.listdir(n_dir)):
+                if fn.endswith((".bin", ".nam")):
+                    zf.write(os.path.join(n_dir, fn), f"nams/{fn}")
+                    counts["nams"] += 1
+            for fn in sorted(os.listdir(ir_s_dir)):
+                if fn.endswith(".wav"):
+                    zf.write(os.path.join(ir_s_dir, fn), f"ir-slots/{fn}")
+                    counts["irSlots"] += 1
+            for fn in sorted(os.listdir(st_s_dir)):
+                if fn.endswith(".clo"):
+                    zf.write(os.path.join(st_s_dir, fn), f"snaptone-slots/{fn}")
+                    counts["snaptoneSlots"] += 1
+            # Include PC offline NAM & IR libraries for 100% PC <-> Android Drive parity
+            from .paths import NAM_LIB_DIR, IR_LIB_DIR
+            if os.path.isdir(NAM_LIB_DIR):
+                for fn in sorted(os.listdir(NAM_LIB_DIR)):
+                    fp = os.path.join(NAM_LIB_DIR, fn)
+                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".nam", ".clo", ".bin")):
+                        zf.write(fp, f"library/nam-library/{fn}")
+                        counts["phoneNamLib"] += 1
+            if os.path.isdir(IR_LIB_DIR):
+                for fn in sorted(os.listdir(IR_LIB_DIR)):
+                    fp = os.path.join(IR_LIB_DIR, fn)
+                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".wav", ".ir")):
+                        zf.write(fp, f"library/ir-library/{fn}")
+                        counts["phoneIrLib"] += 1
+            if os.path.isfile(gl_path):
+                zf.write(gl_path, "globals.json")
+                counts["globals"] = True
+            # Include unified Saved Presets (Offline + Cloud + local edits + Tags) & Android offline-presets.json
+            try:
+                sp_entries, sp_counts = SAVED_PRESETS.export_for_rig_zip(catalog=self.catalog)
+                for arcname, raw_bytes in sp_entries:
+                    zf.writestr(arcname, raw_bytes)
+                counts["savedPresets"] = sp_counts.get("savedPresets", 0)
+                counts["slotTags"] = sp_counts.get("slotTags", 0)
+            except Exception:
+                pass
+            fw_tag, fw_mode = self.current_firmware_tag()
+            manifest = {
+                "format": "live-studio-rig-v1",
+                "exportedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "firmwareTag": fw_tag,
+                "firmwareMode": fw_mode,
+                "counts": counts,
+                "names": meta.get("names") or {},
+                "scenes": meta.get("scenes") or [],
+                "nams": meta.get("nams") or {},
+                "irSlots": meta.get("irSlots") or {},
+                "snaptoneSlots": meta.get("snaptoneSlots") or {},
+                "hwIrNames": meta.get("hwIrNames") or {},
+                "hwSnaptoneNames": meta.get("hwSnaptoneNames") or {},
+                "globalsSavedAt": meta.get("globalsSavedAt"),
+            }
+            zf.writestr("rig-manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        return f"GP200_Rig_Completo_{fw_tag}_{ts}.zip", buf.getvalue()
+
+    def import_rig_vault_zip(self, raw_zip_bytes: bytes) -> dict:
+        import io
+        import zipfile
+
+        p_dir, s_dir, n_dir = self._vault_dirs()
+        ir_s_dir, st_s_dir, gl_path = self._vault_slot_dirs()
+        imported = {"presets": 0, "scenes": 0, "nams": 0, "irSlots": 0, "snaptoneSlots": 0, "globals": False}
+        meta = self._vault_load_meta()
+        with zipfile.ZipFile(io.BytesIO(raw_zip_bytes), "r") as zf:
+            names_in_zip = set(zf.namelist())
+            manifest = {}
+            if "rig-manifest.json" in names_in_zip:
+                try:
+                    manifest = json.loads(zf.read("rig-manifest.json").decode("utf-8"))
+                except Exception:
+                    manifest = {}
+            for member in zf.namelist():
+                if member.endswith("/") or ".." in member:
+                    continue
+                base = os.path.basename(member)
+                if member.startswith("presets/") and base.endswith(".prst") and len(base) >= 8 and base[:3].isdigit():
+                    s = int(base[:3])
+                    if 0 <= s <= 255:
+                        raw = zf.read(member)
+                        with open(os.path.join(p_dir, f"{s:03d}.prst"), "wb") as f:
+                            f.write(raw)
+                        try:
+                            nm = (manifest.get("names") or {}).get(str(s)) or PresetDocument(raw).name
+                        except Exception:
+                            nm = f"Preset {s + 1:03d}"
+                        meta.setdefault("names", {})[str(s)] = nm
+                        try:
+                            SAVED_PRESETS.record_gp200_slot_hash(s, raw, sync_into_saved=True, name=nm)
+                        except Exception:
+                            pass
+                        imported["presets"] += 1
+                elif member.startswith("scenes/") and base.endswith(".gpscene") and len(base) >= 11 and base[:3].isdigit():
+                    s = int(base[:3])
+                    if 0 <= s <= 255:
+                        with open(os.path.join(s_dir, f"{s:03d}.gpscene"), "wb") as f:
+                            f.write(zf.read(member))
+                        sc_set = set(int(x) for x in (meta.get("scenes") or []))
+                        sc_set.add(s)
+                        meta["scenes"] = sorted(sc_set)
+                        imported["scenes"] += 1
+                elif member.startswith("nams/") and base.endswith((".bin", ".nam")) and len(base) >= 6 and base[:2].isdigit():
+                    s = int(base[:2])
+                    if 0 <= s < 32:
+                        raw = zf.read(member)
+                        nm = (manifest.get("nams") or {}).get(str(s)) or f"NAM {s + 1:02d}"
+                        if base.endswith(".bin") and len(raw) == NAM_RECORD_SIZE and raw[:4] == b"NAM1":
+                            with open(os.path.join(n_dir, f"{s:02d}.bin"), "wb") as f:
+                                f.write(raw)
+                            nm = (manifest.get("nams") or {}).get(str(s)) or bytes(raw[16:48]).split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip() or nm
+                            meta.setdefault("nams", {})[str(s)] = nm
+                            imported["nams"] += 1
+                        elif base.endswith(".nam") and raw:
+                            try:
+                                parsed_nam = self.catalog.parse_nam_a2_lite(raw)
+                                rec = self.catalog.build_nam_record(parsed_nam, nm)
+                                with open(os.path.join(n_dir, f"{s:02d}.bin"), "wb") as f:
+                                    f.write(rec)
+                            except Exception:
+                                with open(os.path.join(n_dir, f"{s:02d}.nam"), "wb") as f:
+                                    f.write(raw)
+                            meta.setdefault("nams", {})[str(s)] = nm
+                            imported["nams"] += 1
+                elif member.startswith("library/nam-library/") and base and not base.startswith("."):
+                    from .paths import NAM_LIB_DIR
+                    os.makedirs(NAM_LIB_DIR, exist_ok=True)
+                    with open(os.path.join(NAM_LIB_DIR, base), "wb") as f:
+                        f.write(zf.read(member))
+                elif member.startswith("library/ir-library/") and base and not base.startswith("."):
+                    from .paths import IR_LIB_DIR
+                    os.makedirs(IR_LIB_DIR, exist_ok=True)
+                    with open(os.path.join(IR_LIB_DIR, base), "wb") as f:
+                        f.write(zf.read(member))
+                elif member.startswith("ir-slots/") and base.endswith(".wav") and len(base) >= 6 and base[:2].isdigit():
+                    s = int(base[:2])
+                    if 0 <= s < 20:
+                        raw = zf.read(member)
+                        m_entry = (manifest.get("irSlots") or {}).get(str(s)) or {}
+                        nm = m_entry.get("name") or f"IR {s + 1:02d}"
+                        try:
+                            parsed = ir_mod.parse_wav_for_gp200(raw, s, nm)
+                            csum = parsed["checksum"]
+                            nm = parsed["name"]
+                        except Exception:
+                            csum = int(m_entry.get("checksum", 0))
+                        with open(os.path.join(ir_s_dir, f"{s:02d}.wav"), "wb") as f:
+                            f.write(raw)
+                        meta.setdefault("irSlots", {})[str(s)] = {
+                            "slot": s,
+                            "name": nm,
+                            "filename": m_entry.get("filename") or f"IR_{s + 1:02d}.wav",
+                            "checksum": csum,
+                            "size": len(raw),
+                            "source": "rig-import",
+                            "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                        }
+                        imported["irSlots"] += 1
+                elif member.startswith("snaptone-slots/") and base.endswith(".clo") and len(base) >= 6 and base[:2].isdigit():
+                    s = int(base[:2])
+                    if 0 <= s < 10:
+                        raw = zf.read(member)
+                        blob = raw[:0x1288] if len(raw) >= 0x1288 else raw
+                        self._validate_snaptone_blob(blob)
+                        m_entry = (manifest.get("snaptoneSlots") or {}).get(str(s)) or {}
+                        nm = m_entry.get("name") or f"SnapTone {s + 1:02d}"
+                        with open(os.path.join(st_s_dir, f"{s:02d}.clo"), "wb") as f:
+                            f.write(blob)
+                        meta.setdefault("snaptoneSlots", {})[str(s)] = {
+                            "slot": s,
+                            "block": "AMP" if s < 5 else "DST",
+                            "name": nm,
+                            "filename": m_entry.get("filename") or f"SnapTone_{s + 1:02d}.clo",
+                            "size": len(blob),
+                            "source": "rig-import",
+                            "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                        }
+                        imported["snaptoneSlots"] += 1
+                elif member == "globals.json":
+                    g_raw = zf.read(member)
+                    g_obj = json.loads(g_raw.decode("utf-8"))
+                    with open(gl_path, "wb") as f:
+                        f.write(g_raw)
+                    meta["globalsSavedAt"] = g_obj.get("savedAt") or datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    if g_obj.get("firmwareTag"):
+                        meta["firmwareTag"] = str(g_obj.get("firmwareTag")).strip().upper()
+                    if g_obj.get("firmwareMode"):
+                        meta["firmwareMode"] = str(g_obj.get("firmwareMode")).strip()
+                    imported["globals"] = True
+            try:
+                sp_imp = SAVED_PRESETS.import_from_rig_zip(zf, device=self)
+                imported["savedPresets"] = sp_imp.get("savedPresets", 0)
+                imported["slotTags"] = sp_imp.get("slotTags", 0)
+            except Exception:
+                pass
+        if manifest.get("firmwareTag"):
+            meta["firmwareTag"] = str(manifest.get("firmwareTag")).strip().upper()
+        if manifest.get("firmwareMode"):
+            meta["firmwareMode"] = str(manifest.get("firmwareMode")).strip()
+        meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        self._vault_save_meta(meta)
+        return {"ok": True, "imported": imported, "vault": self.get_vault_status()}
+
+    def get_rig_restore_status(self) -> dict:
+        with self._rig_restore_lock:
+            return dict(self._rig_restore_state)
+
+    def cancel_rig_restore(self) -> dict:
+        self._rig_restore_cancel.set()
+        return self.get_rig_restore_status()
+
+    def start_rig_restore(
+        self,
+        restore_globals: bool = True,
+        restore_irs: bool = True,
+        restore_snaptones: bool = True,
+        restore_nams: bool = True,
+        restore_presets: bool = True,
+        restore_scenes: bool = True,
+    ) -> dict:
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá tu GP-200 por USB para restaurar el Rig.")
+        with self._rig_restore_lock:
+            if self._rig_restore_state.get("running"):
+                return dict(self._rig_restore_state)
+            self._rig_restore_cancel.clear()
+            self._rig_restore_state = {
+                "running": True,
+                "done": False,
+                "cancelled": False,
+                "pct": 0,
+                "stage": "Preparando restauración del Rig...",
+                "detail": "",
+                "errors": [],
+                "restored": {"globals": False, "irs": 0, "snaptones": 0, "nams": 0, "presets": 0, "scenes": 0},
+            }
+
+        def _worker():
+            p_dir, s_dir, n_dir = self._vault_dirs()
+            ir_s_dir, st_s_dir, gl_path = self._vault_slot_dirs()
+            meta = self._vault_load_meta()
+            tasks: list[tuple[str, int]] = []
+            if restore_globals and os.path.isfile(gl_path):
+                tasks.append(("globals", 0))
+            if restore_irs:
+                for s in range(20):
+                    if os.path.isfile(os.path.join(ir_s_dir, f"{s:02d}.wav")):
+                        tasks.append(("ir", s))
+            if restore_snaptones:
+                for s in range(10):
+                    if os.path.isfile(os.path.join(st_s_dir, f"{s:02d}.clo")):
+                        tasks.append(("snaptone", s))
+            if restore_nams and self.supports(512) and self.supports(1024):
+                for s in range(32):
+                    if os.path.isfile(os.path.join(n_dir, f"{s:02d}.bin")):
+                        tasks.append(("nam", s))
+            if restore_presets:
+                for s in range(256):
+                    if os.path.isfile(os.path.join(p_dir, f"{s:03d}.prst")):
+                        tasks.append(("preset", s))
+
+            total = max(1, len(tasks))
+            done_n = 0
+            errs: list[str] = []
+            restored = {"globals": False, "irs": 0, "snaptones": 0, "nams": 0, "presets": 0, "scenes": 0}
+            orig_slot = int(self.last_preset.index) if self.last_preset is not None else None
+            try:
+                for kind, slot in tasks:
+                    if self._rig_restore_cancel.is_set():
+                        with self._rig_restore_lock:
+                            self._rig_restore_state.update({"running": False, "done": True, "cancelled": True, "stage": "Restauración cancelada"})
+                        return
+                    try:
+                        if kind == "globals":
+                            with self._rig_restore_lock:
+                                self._rig_restore_state.update({"stage": "Restaurando Ajustes Globales, EQ y Footswitches...", "detail": "globals.json"})
+                            self.vault_restore_globals()
+                            restored["globals"] = True
+                        elif kind == "ir":
+                            nm = ((meta.get("irSlots") or {}).get(str(slot)) or {}).get("name") or f"IR {slot + 1:02d}"
+                            with self._rig_restore_lock:
+                                self._rig_restore_state.update({"stage": f"Subiendo User IR {slot + 1:02d}/20...", "detail": nm})
+                            self.vault_restore_ir_slot(slot)
+                            restored["irs"] += 1
+                        elif kind == "snaptone":
+                            nm = ((meta.get("snaptoneSlots") or {}).get(str(slot)) or {}).get("name") or f"SnapTone {slot + 1:02d}"
+                            with self._rig_restore_lock:
+                                self._rig_restore_state.update({"stage": f"Subiendo SnapTone {slot + 1:02d}/10...", "detail": nm})
+                            self.vault_restore_snaptone_slot(slot)
+                            restored["snaptones"] += 1
+                        elif kind == "nam":
+                            nm = (meta.get("nams") or {}).get(str(slot)) or f"NAM {slot + 1:02d}"
+                            with self._rig_restore_lock:
+                                self._rig_restore_state.update({"stage": f"Subiendo NAM {slot + 1:02d}/32...", "detail": nm})
+                            self.vault_restore_nam_slot(slot)
+                            restored["nams"] += 1
+                        elif kind == "preset":
+                            pos = slot_label(slot)
+                            nm = (meta.get("names") or {}).get(str(slot)) or pos
+                            with self._rig_restore_lock:
+                                self._rig_restore_state.update({"stage": f"Restaurando presets ({pos})...", "detail": f"{pos} · {nm}"})
+                            with open(os.path.join(p_dir, f"{slot:03d}.prst"), "rb") as pf:
+                                doc = PresetDocument(pf.read())
+                            snap_bytes = None
+                            sc_fp = os.path.join(s_dir, f"{slot:03d}.gpscene")
+                            if restore_scenes and os.path.isfile(sc_fp):
+                                try:
+                                    with open(sc_fp, "rb") as sf:
+                                        bundle = json.loads(sf.read().decode("utf-8"))
+                                    b64 = bundle.get("sceneSnapshotBase64")
+                                    if b64:
+                                        snap_bytes = base64.b64decode(b64)
+                                except Exception:
+                                    snap_bytes = None
+                            with self.midi.lock:
+                                sc_ok = self._write_slot_package_locked(
+                                    slot,
+                                    {"doc": doc, "sceneSnap": snap_bytes},
+                                    include_scenes=bool(restore_scenes and snap_bytes is not None),
+                                )
+                                if sc_ok:
+                                    restored["scenes"] += 1
+                            restored["presets"] += 1
+                            time.sleep(0.025)
+                    except Exception as ex:
+                        errs.append(f"{kind}#{slot}: {ex}")
+                    done_n += 1
+                    with self._rig_restore_lock:
+                        self._rig_restore_state.update({
+                            "pct": int(round((done_n / total) * 100)),
+                            "restored": dict(restored),
+                            "errors": list(errs[-12:]),
+                        })
+                if orig_slot is not None and restore_presets:
+                    try:
+                        with self.midi.lock:
+                            self.midi.write_records([(0x1008, struct.pack("<HH", 0, orig_slot))])
+                            self._wait_idle(timeout=2.0)
+                    except Exception:
+                        pass
+                with self._rig_restore_lock:
+                    self._rig_restore_state.update({
+                        "running": False,
+                        "done": True,
+                        "pct": 100,
+                        "stage": "✓ Restauración del Rig completada",
+                        "detail": f"Presets: {restored['presets']} · IRs: {restored['irs']} · SnapTones: {restored['snaptones']} · NAMs: {restored['nams']}",
+                        "restored": dict(restored),
+                        "errors": list(errs[-12:]),
+                    })
+            except Exception as ex:
+                with self._rig_restore_lock:
+                    self._rig_restore_state.update({"running": False, "done": True, "error": str(ex), "stage": f"Error: {ex}"})
+
+        threading.Thread(target=_worker, daemon=True, name="gp200-rig-restore").start()
+        return self.get_rig_restore_status()
 
     @classmethod
     def _vault_meta_path(cls) -> str:
@@ -5623,6 +6430,10 @@ class Gp200Device:
             meta["scenes"] = sorted(sc_set)
             meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
             self._vault_save_meta(meta)
+            try:
+                SAVED_PRESETS.record_gp200_slot_hash(s, prst_bytes, sync_into_saved=True, name=str(name or ""))
+            except Exception:
+                pass
         except Exception:
             pass
 
@@ -5672,6 +6483,73 @@ class Gp200Device:
                 continue
             if 0 <= s < 32:
                 nams_list.append({"slot": s, "name": nam_names.get(str(s)) or f"NAM {s + 1:02d}"})
+        ir_s_dir, st_s_dir, gl_path = self._vault_slot_dirs()
+        ir_map = dict(meta.get("irSlots") or {})
+        st_map = dict(meta.get("snaptoneSlots") or {})
+        hw_ir_map = dict(meta.get("hwIrNames") or {})
+        hw_st_map = dict(meta.get("hwSnaptoneNames") or {})
+        # Overlay live hardware cache when available
+        for hw in self.user_ir_cache:
+            idx = int(hw.get("index", hw.get("slot", -1)))
+            if 0 <= idx < 20:
+                hw_ir_map[str(idx)] = {
+                    "name": hw.get("name") or "",
+                    "used": hw.get("state") == 0 and bool(hw.get("name")),
+                    "checksum": int(hw.get("checksum", 0)),
+                }
+        ir_slots = []
+        for s in range(20):
+            v_entry = ir_map.get(str(s)) or {}
+            archived = os.path.isfile(os.path.join(ir_s_dir, f"{s:02d}.wav"))
+            hw = hw_ir_map.get(str(s)) or {}
+            v_sum = int(v_entry.get("checksum", 0)) if archived else 0
+            hw_sum = int(hw.get("checksum", 0))
+            ir_slots.append({
+                "slot": s,
+                "label": f"IR {s + 1:02d}",
+                "archived": archived,
+                "name": v_entry.get("name") or "" if archived else "",
+                "filename": v_entry.get("filename") or "" if archived else "",
+                "checksum": v_sum,
+                "size": int(v_entry.get("size", 0)) if archived else 0,
+                "updatedAt": v_entry.get("updatedAt") if archived else None,
+                "hwUsed": bool(hw.get("used")),
+                "hwName": hw.get("name") or "",
+                "hwChecksum": hw_sum,
+                "verified": bool(archived and v_sum and hw_sum and v_sum == hw_sum),
+            })
+        snaptone_slots = []
+        for s in range(10):
+            v_entry = st_map.get(str(s)) or {}
+            archived = os.path.isfile(os.path.join(st_s_dir, f"{s:02d}.clo"))
+            hw = hw_st_map.get(str(s)) or {}
+            blk = "AMP" if s < 5 else "DST"
+            snaptone_slots.append({
+                "slot": s,
+                "block": blk,
+                "label": f"{blk} {(s % 5) + 1}",
+                "archived": archived,
+                "name": v_entry.get("name") or "" if archived else "",
+                "filename": v_entry.get("filename") or "" if archived else "",
+                "size": int(v_entry.get("size", 0)) if archived else 0,
+                "updatedAt": v_entry.get("updatedAt") if archived else None,
+                "hwUsed": bool(hw.get("used")),
+                "hwName": hw.get("name") or "",
+            })
+        hw_nam_by_idx = {int(x.get("index", -1)): x for x in self.nam_slots_cache}
+        nam_slots_full = []
+        for s in range(32):
+            archived = os.path.isfile(os.path.join(n_dir, f"{s:02d}.bin"))
+            hw = hw_nam_by_idx.get(s) or {}
+            nam_slots_full.append({
+                "slot": s,
+                "label": f"NAM {s + 1:02d}",
+                "archived": archived,
+                "name": nam_names.get(str(s)) or (f"NAM {s + 1:02d}" if archived else ""),
+                "hwUsed": bool(hw.get("used")),
+                "hwName": hw.get("name") or "",
+            })
+        has_globals = os.path.isfile(gl_path)
         ir_count = len([f for f in os.listdir(IR_LIB_DIR) if f.lower().endswith((".wav", ".ir"))]) if os.path.isdir(IR_LIB_DIR) else 0
         nam_lib_count = len([f for f in os.listdir(NAM_LIB_DIR) if f.lower().endswith((".nam", ".json", ".bin"))]) if os.path.isdir(NAM_LIB_DIR) else 0
         st_count = len([f for f in os.listdir(SNAPTONE_LIB_DIR) if f.lower().endswith((".clo", ".snt", ".snaptone"))]) if os.path.isdir(SNAPTONE_LIB_DIR) else 0
@@ -5684,8 +6562,15 @@ class Gp200Device:
             "namLibCount": nam_lib_count,
             "snaptoneCount": st_count,
             "irCount": ir_count,
+            "irSlotCount": sum(1 for x in ir_slots if x["archived"]),
+            "snaptoneSlotCount": sum(1 for x in snaptone_slots if x["archived"]),
+            "hasGlobals": has_globals,
+            "globalsSavedAt": meta.get("globalsSavedAt") if has_globals else None,
             "presets": presets_list,
             "nams": nams_list,
+            "namSlots": nam_slots_full,
+            "irSlots": ir_slots,
+            "snaptoneSlots": snaptone_slots,
             "names": names,
         }
 
@@ -5777,8 +6662,35 @@ class Gp200Device:
         meta["names"] = names
         meta["scenes"] = sorted(sc_set)
         meta["nams"] = nam_map
+        fw_tag, fw_mode = self.current_firmware_tag()
+        meta["firmwareTag"] = fw_tag
+        meta["firmwareMode"] = fw_mode
         meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        self._vault_save_meta(meta)
+        # On final/full sync chunk, also snapshot IR/SnapTone hardware slot names + Global settings
+        if include_nams:
+            try:
+                ir_list = self.list_user_irs().get("slots") or []
+                meta["hwIrNames"] = {
+                    str(x["slot"]): {"name": x.get("name") or "", "used": bool(x.get("used")), "checksum": int(x.get("checksum", 0))}
+                    for x in ir_list
+                }
+            except Exception:
+                pass
+            try:
+                st_list = self.list_snaptones().get("slots") or []
+                meta["hwSnaptoneNames"] = {
+                    str(x["slot"]): {"name": x.get("name") or "", "used": bool(x.get("used"))}
+                    for x in st_list
+                }
+            except Exception:
+                pass
+            self._vault_save_meta(meta)
+            try:
+                self._vault_save_globals_snapshot(self.get_settings())
+            except Exception:
+                pass
+        else:
+            self._vault_save_meta(meta)
         self._save_preset_names_cache()
         return self.get_vault_status()
 

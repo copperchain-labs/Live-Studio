@@ -48,7 +48,13 @@ window.showConfirmModal = function showConfirmModal({
   okBtn.textContent = confirmLabel;
   cancelBtn.textContent = cancelLabel;
   okBtn.classList.toggle("danger", !!danger);
-  icoEl?.classList.toggle("danger", !!danger);
+  okBtn.classList.toggle("btn-primary", !danger);
+  if (icoEl) {
+    icoEl.classList.toggle("danger", !!danger);
+    icoEl.innerHTML = danger
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>`;
+  }
 
   modal.classList.remove("hidden");
   return new Promise((resolve) => {
@@ -339,13 +345,16 @@ function syncNativeWindowTitlebar(isDark) {
   try {
     const cs = getComputedStyle(document.body);
     const bg = _cssColorToHex(cs.getPropertyValue("--bg"), isDark ? "#0b0e14" : "#f4f6fa");
-    const text = _cssColorToHex(cs.getPropertyValue("--text"), isDark ? "#eef2ff" : "#141926");
-    const accent = _cssColorToHex(cs.getPropertyValue("--accent"), "#e11d48");
+    const text = _cssColorToHex(cs.getPropertyValue("--text") || cs.getPropertyValue("--fg"), isDark ? "#eef2ff" : "#141926");
+    const accent = _cssColorToHex(cs.getPropertyValue("--accent") || cs.getPropertyValue("--red"), "#c2410c");
     const meta = document.getElementById("metaThemeColor");
     if (meta) meta.setAttribute("content", bg);
     const sig = `${isDark ? 1 : 0}|${bg}|${text}|${accent}`;
     if (sig === _lastTitlebarSig) return;
     _lastTitlebarSig = sig;
+    if (window.webkit?.messageHandlers?.setThemeBg) {
+      try { window.webkit.messageHandlers.setThemeBg.postMessage(bg); } catch (_) {}
+    }
     fetch("/api/window/style", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -383,7 +392,12 @@ const $ = (id) => document.getElementById(id);
 
 function toast(msg, kind = "") {
   const el = $("toast");
-  el.textContent = msg;
+  let raw = String(msg || "");
+  if (/\/dev\/snd\/midi|USB-MIDI \(/i.test(raw)) {
+    raw = "Conectá tu GP-200 por USB.";
+  }
+  const txt = window.LiveStudioI18n ? window.LiveStudioI18n.t(raw) : raw;
+  el.textContent = txt;
   el.className = "toast " + kind;
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.add("hidden"), 3800);
@@ -883,7 +897,7 @@ function renderAll() {
     $("offlineFileLabel").textContent = d.offlineFilename
       ? `Editando: ${d.offlineFilename}`
       : `Nuevo preset offline · "${d.preset.name}" (sin guardar)`;
-    $("btnOffPushLive").textContent = d.connected ? "⬆ Enviar a GP-200" : "⬆ Conectar y Enviar";
+    $("btnOffPushLive").textContent = d.connected ? "Enviar a GP-200" : "Conectar y Enviar";
     $("btnOffExit").classList.toggle("hidden", !d.connected);
   }
   $("btnPrevPreset").disabled = isOff;
@@ -2168,6 +2182,21 @@ function renderGearInfo(ef) {
 
 const knobPageState = { key: "", page: 0 };
 
+// Goaltoday 0.8.2 / GP-200 official Sync rhythmic divisions (wire values 0..10)
+const PC_SYNC_DIV_MENUS = [
+  { name: "1/1", value: 0 },
+  { name: "1/2", value: 1 },
+  { name: "1/2D", value: 2 },
+  { name: "1/2T", value: 3 },
+  { name: "1/4", value: 4 },
+  { name: "1/4D", value: 5 },
+  { name: "1/4T", value: 6 },
+  { name: "1/8", value: 7 },
+  { name: "1/8D", value: 8 },
+  { name: "1/8T", value: 9 },
+  { name: "1/16", value: 10 },
+];
+
 function renderParams(ef, accentColor) {
   const grid = $("paramsGrid");
   const pager = $("knobsPager");
@@ -2186,9 +2215,9 @@ function renderParams(ef, accentColor) {
   }
 
   const total = ef.paramDefs.length;
-  // GP-200 style horizontal layout: 1 single row (up to 6 big knobs per page, max 2 pages)
-  const perPage = total <= 6 ? total : Math.ceil(total / 2);
-  const pageCount = total <= 6 ? 1 : 2;
+  // GP-200 style horizontal layout: 1 single row (up to 6 big knobs per page; 5/page for 13+ params like Parametric EQ)
+  const perPage = total <= 6 ? total : (total <= 12 ? Math.ceil(total / 2) : 5);
+  const pageCount = Math.ceil(total / perPage);
   if (knobPageState.page >= pageCount) knobPageState.page = 0;
 
   const start = knobPageState.page * perPage;
@@ -2229,17 +2258,25 @@ function renderParams(ef, accentColor) {
 
   visible.forEach((pd) => {
     const curVal = Number(ef.parameters[pd.slot] ?? pd.default);
-    if (pd.menus && pd.menus.length > 0) {
-      const isToggle = pd.menus.length === 2;
-      const activeOpt = pd.menus.find((m) => Number(m.value) === curVal) || pd.menus[0];
-      const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(pd.menus[1].value);
+    const isSyncBound = pd.syncSlot != null && Number(ef.parameters[pd.syncSlot] ?? 0) >= 0.5;
+    const rawMenus = (pd.menus && pd.menus.length > 0)
+      ? pd.menus
+      : (pd.kind === "Switch" ? [{ name: "OFF", value: 0 }, { name: "ON", value: 1 }] : null);
+    const effMenus = isSyncBound ? PC_SYNC_DIV_MENUS : rawMenus;
+    const dispName = isSyncBound ? `${pd.name} (Sync)` : pd.name;
+
+    if (effMenus && effMenus.length > 0) {
+      const isToggle = !isSyncBound && effMenus.length === 2;
+      const curMatch = isSyncBound ? Math.round(curVal) : curVal;
+      const activeOpt = effMenus.find((m) => Number(m.value) === curMatch) || (isSyncBound ? effMenus[4] : effMenus[0]);
+      const isOn = isToggle && activeOpt && Number(activeOpt.value) === Number(effMenus[1].value);
 
       const box = document.createElement("div");
       box.className = "kcell-menu" + (isOn ? " is-on" : "");
       box.style.setProperty("--menu-accent", accentColor || "var(--fg)");
       box.title = isToggle
-        ? `${pd.name}: clic para alternar (${pd.menus[0].name} / ${pd.menus[1].name})`
-        : `${pd.name}: clic para elegir opción o usá la rueda`;
+        ? `${dispName}: clic para alternar (${effMenus[0].name} / ${effMenus[1].name})`
+        : `${dispName}: clic para elegir opción o usá la rueda`;
       box.innerHTML = `
         <div class="kcell-menu-dial">
           ${isToggle
@@ -2247,12 +2284,12 @@ function renderParams(ef, accentColor) {
             : `<span class="kcell-menu-caret">▾</span>`}
         </div>
         <div class="kcell-val">${escHtml(activeOpt?.name || "—")}</div>
-        <div class="knob-label">${escHtml(pd.name)}</div>
+        <div class="knob-label">${escHtml(dispName)}</div>
       `;
 
       const applyMenuVal = (nv) => {
-        const opt = pd.menus.find((m) => Number(m.value) === Number(nv)) || pd.menus[0];
-        const onNow = isToggle && opt && Number(opt.value) === Number(pd.menus[1].value);
+        const opt = effMenus.find((m) => Number(m.value) === Number(nv)) || (isSyncBound ? effMenus[4] : effMenus[0]);
+        const onNow = isToggle && opt && Number(opt.value) === Number(effMenus[1].value);
         ef.parameters[pd.slot] = Number(opt.value);
         box.classList.toggle("is-on", onNow);
         const valEl = box.querySelector(".kcell-val");
@@ -2265,6 +2302,24 @@ function renderParams(ef, accentColor) {
           $("inspSvgWrap").innerHTML = window.PedalArt.render(ef, pedalArtMode());
         }
         sendParamDebounced(ef.module, pd.slot, Number(opt.value), true);
+        // If this toggle drives a Sync-bound Time/Rate parameter, normalize linked slot and immediately re-render knobs
+        const linkedSync = ef.paramDefs.filter((other) => other.syncSlot === pd.slot);
+        if (linkedSync.length) {
+          linkedSync.forEach((other) => {
+            const curOther = Number(ef.parameters[other.slot] ?? other.default ?? 0);
+            if (Number(opt.value) >= 0.5) {
+              if (curOther > 10 || curOther < 0) {
+                ef.parameters[other.slot] = 4; // 1/4 default
+                sendParamDebounced(ef.module, other.slot, 4, true);
+              }
+            } else if (curOther <= 10 && Number(other.min) >= 20) {
+              const defVal = Number(other.default || 500);
+              ef.parameters[other.slot] = defVal;
+              sendParamDebounced(ef.module, other.slot, defVal, true);
+            }
+          });
+          renderParams(ef, accentColor);
+        }
       };
 
       box.addEventListener("click", (ev) => {
@@ -2272,15 +2327,15 @@ function renderParams(ef, accentColor) {
         document.querySelectorAll(".pc-menu-popover").forEach((p) => p.remove());
         if (isToggle) {
           const curNow = Number(ef.parameters[pd.slot] ?? pd.default);
-          const nextOpt = curNow === Number(pd.menus[0].value) ? pd.menus[1] : pd.menus[0];
+          const nextOpt = curNow === Number(effMenus[0].value) ? effMenus[1] : effMenus[0];
           applyMenuVal(nextOpt.value);
           return;
         }
         const pop = document.createElement("div");
         pop.className = "pc-menu-popover";
         pop.style.setProperty("--menu-accent", accentColor || "var(--fg)");
-        const curNow = Number(ef.parameters[pd.slot] ?? pd.default);
-        pd.menus.forEach((m) => {
+        const curNow = isSyncBound ? Math.round(Number(ef.parameters[pd.slot] ?? 4)) : Number(ef.parameters[pd.slot] ?? pd.default);
+        effMenus.forEach((m) => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "pc-menu-opt" + (Number(m.value) === curNow ? " active" : "");
@@ -2311,10 +2366,11 @@ function renderParams(ef, accentColor) {
 
       box.addEventListener("wheel", (ev) => {
         ev.preventDefault();
-        const curNow = Number(ef.parameters[pd.slot] ?? pd.default);
-        const idx = Math.max(0, pd.menus.findIndex((m) => Number(m.value) === curNow));
-        const nextIdx = Math.max(0, Math.min(pd.menus.length - 1, idx + (ev.deltaY < 0 ? 1 : -1)));
-        if (nextIdx !== idx) applyMenuVal(pd.menus[nextIdx].value);
+        const curNow = isSyncBound ? Math.round(Number(ef.parameters[pd.slot] ?? 4)) : Number(ef.parameters[pd.slot] ?? pd.default);
+        const rawIdx = effMenus.findIndex((m) => Number(m.value) === curNow);
+        const idx = rawIdx >= 0 ? rawIdx : (isSyncBound ? 4 : 0);
+        const nextIdx = Math.max(0, Math.min(effMenus.length - 1, idx + (ev.deltaY < 0 ? 1 : -1)));
+        if (nextIdx !== idx) applyMenuVal(effMenus[nextIdx].value);
       }, { passive: false });
 
       grid.appendChild(box);
@@ -3535,6 +3591,17 @@ function renderGlobalSystemInfo(s) {
   const sys = s.system || {};
   const dispChoices = ["Footswitch", "Patch", "Signal Chain"];
   const midiInChoices = ["DIN Only", "USB Only", "Mixed"];
+  const tc = s.tunerConfig || null;
+  const tcBadge = $("gTunerCfgBadge");
+  if (tcBadge) {
+    if (tc && tc.refHz) {
+      tcBadge.textContent = `${tc.refHz} Hz · ${tc.modeLabel || "Mute"}`;
+      tcBadge.classList.remove("hidden");
+    } else {
+      tcBadge.textContent = "";
+      tcBadge.classList.add("hidden");
+    }
+  }
   const tiles = [
     ["Conexión USB-MIDI", (sys.devPath || state.device?.connected) ? "Conectada (Activa)" : "Desconectada"],
     ["Firmware Detectado", sys.firmwareMode || (s.scenesSupported ? "Mod Goaltoday (MX42)" : "Stock Valeton")],
@@ -3543,6 +3610,9 @@ function renderGlobalSystemInfo(s) {
     ["Entrada MIDI", midiInChoices[s.globalsMap?.[14] ?? 2] || "Mixed"],
     ["Global EQ", (s.globalsMap?.[30] ?? 0) ? "Activado (ON)" : "Bypass (OFF)"],
   ];
+  if (tc && tc.refHz) {
+    tiles.push(["Afinador (HW)", `${tc.refHz} Hz · ${tc.modeLabel || "Mute"}`]);
+  }
   grid.innerHTML = tiles.map(([k, v]) => `<div class="sys-info-tile"><span>${escHtml(k)}</span><strong>${escHtml(v)}</strong></div>`).join("");
 
   const caps = Array.isArray(sys.capabilities) ? sys.capabilities : [];
@@ -4613,7 +4683,7 @@ async function applyDrumGrid() {
   }
 }
 
-function applyDrumLength() {
+async function applyDrumLength() {
   const dg = state.drumGrid;
   if (!dg?.data?.lengthEditable) return;
   const beats = Number($("drumMeterBeats")?.value || 4);
@@ -4623,7 +4693,12 @@ function applyDrumLength() {
   const newDur = barTicks * bars;
   const pat = dg.data.pattern;
   const dropped = pat.hits.filter((h) => h.tick >= newDur).length;
-  if (dropped > 0 && !confirm(`Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final. ¿Continuar?`)) return;
+  if (dropped > 0 && !(await window.showConfirmModal({
+    title: "Acortar patrón de batería",
+    message: `Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final.`,
+    confirmLabel: "Continuar",
+    danger: true,
+  }))) return;
   pat.hits = pat.hits.filter((h) => h.tick < newDur);
   pat.duration = newDur;
   pat.meter = { beats, unit };
@@ -4636,7 +4711,12 @@ function applyDrumLength() {
 async function saveDrumBank() {
   const dg = state.drumGrid;
   if (!dg?.data?.bankEditable) return;
-  if (!confirm("Esto graba el patrón actual en la memoria Flash de la GP-200 (detené batería y looper antes). No apagues la pedalera hasta que termine. ¿Grabar?")) return;
+  if (!(await window.showConfirmModal({
+    title: "Grabar patrón en Flash",
+    message: "Esto graba el patrón actual en la memoria Flash de la GP-200 (detené batería y looper antes). No apagues la pedalera hasta que termine.",
+    confirmLabel: "Grabar patrón",
+    danger: false,
+  }))) return;
   const btn = $("btnDrumBankSave");
   if (btn) btn.disabled = true;
   setDrumGridStatus("Grabando Flash…");
@@ -4811,7 +4891,7 @@ async function loadNamLibrary() {
         </div>
         <div class="nam-lib-actions">
           <input type="text" class="nam-lib-name-input" maxlength="16" value="${escHtml(f.suggestedName)}" title="Nombre en pantalla GP-200 (máx. 16)">
-          <button class="btn ${f.compatible ? "btn-primary" : "btn-ghost"} btn-sm btn-lib-up" ${f.compatible ? "" : "disabled"}>⬆ Subir al slot elegido</button>
+          <button class="btn ${f.compatible ? "btn-primary" : "btn-ghost"} btn-sm btn-lib-up" ${f.compatible ? "" : "disabled"}>Subir al slot elegido</button>
         </div>
       `;
       const nameIn = row.querySelector(".nam-lib-name-input");
@@ -4993,7 +5073,7 @@ async function openT3kModels(toneId) {
           <strong>${escHtml(m.name)}</strong>
           <span class="compat-badge ${badgeCls}">${escHtml(badgeTxt)}</span>
         </div>
-        <button class="btn btn-primary btn-sm btn-dl-model">⬇ Instalar en GP-200</button>
+        <button class="btn btn-primary btn-sm btn-dl-model">Instalar en GP-200</button>
       `;
       const btn = row.querySelector(".btn-dl-model");
       btn.addEventListener("click", async () => {
@@ -5037,7 +5117,7 @@ async function openT3kModels(toneId) {
               toast(err.message, "error");
             } finally {
               btn.disabled = false;
-              btn.textContent = "⬇ Instalar en GP-200";
+              btn.textContent = "Instalar en GP-200";
             }
           },
         });
@@ -5101,7 +5181,7 @@ function openSmartUploadDestinationModal({ title, isIr, isA2Lite, gear, onSelect
         <label style="font-size:12px;color:var(--grey);">Slot destino:
           <select id="smartDestSlot" style="margin-left:6px;"></select>
         </label>
-        <button type="button" class="btn btn-primary" id="btnConfirmSmartDest">⬇ Cargar en pedalera</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmSmartDest">Cargar en pedalera</button>
       </div>
     </div>
   `;
@@ -5309,7 +5389,7 @@ function renderOfflineLibraryCards(query = "") {
         <button class="btn btn-primary btn-sm btn-off-open" style="flex:1;">${uiIco("edit")} Editar</button>
         <button class="btn btn-ghost btn-sm btn-off-live" title="${hwOnline ? "Probar ahora mismo en la GP-200 sin sobrescribir ningún slot" : "Conectá la GP-200 por USB para probarlo en vivo"}">▶ Probar</button>
         <button class="btn btn-ghost btn-sm btn-off-toggle-flash" title="Elegir un slot de la GP-200 y grabarlo">${uiIco("save")} Grabar ▾</button>
-        <button class="btn btn-ghost btn-sm btn-off-export" title="Exportar archivo .prst eligiendo carpeta">⬇</button>
+        <button class="btn btn-ghost btn-sm btn-off-export" title="Exportar archivo .prst eligiendo carpeta">${uiIco("download")}</button>
         <button class="btn btn-ghost btn-sm btn-del-soft btn-off-del" title="Eliminar preset de la biblioteca">${uiIco("trash")}</button>
       </div>
       <div class="offline-flash-bar hidden">
@@ -5353,7 +5433,12 @@ function renderOfflineLibraryCards(query = "") {
 
     card.querySelector(".btn-off-flash").addEventListener("click", async () => {
       const slot = Number(slotSel.value);
-      if (!confirm(`¿Grabar '${p.name}' en el slot ${slotLabel(slot)} de tu GP-200? (Se hace backup automático del slot previo)`)) return;
+      if (!(await window.showConfirmModal({
+        title: "Guardar preset en GP-200",
+        message: `Se grabará «${p.name}» en el slot ${slotLabel(slot)} de tu GP-200. Se guarda un backup automático del slot previo.`,
+        confirmLabel: "Grabar en slot",
+        danger: false,
+      }))) return;
       toast(`Grabando '${p.name}' en ${slotLabel(slot)}...`);
       try {
         state.device = await api("/api/offline/push", { method: "POST", body: { filename: p.filename, saveSlot: slot } });
@@ -6765,6 +6850,11 @@ function renderLibraryItems(presets, start) {
       makePcDragGhost(e, bLabel);
     });
     head.addEventListener("dragend", cleanupOrgDragState);
+    head.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openLibOrgModal({ scope: "bank", fromBank: b });
+    });
     head.addEventListener("click", () => {
       if (libOrg.busy) return;
       libOrg.selectedSlot = null;
@@ -6802,16 +6892,34 @@ function renderLibraryItems(presets, start) {
     const slotsWrap = document.createElement("div");
     slotsWrap.className = "lib-bank-slots";
     const s0 = (b - 1) * 4;
+    const slotTagsMap = window.getSlotTagsMap?.() || {};
+    const activeTagF = (window.__gp200ActiveTag || "").toLowerCase();
+    let bankHasMatch = !activeTagF;
     for (let k = 0; k < 4; k++) {
       const s = s0 + k;
       const pr = bySlot.get(s) || { slot: s, position: slotLabel(s), name: "—" };
+      const sTags = slotTagsMap[String(s)] || [];
+      if (activeTagF && !sTags.some((t) => t.toLowerCase() === activeTagF)) {
+        continue;
+      }
+      bankHasMatch = true;
       const item = document.createElement("div");
       item.className = "lib-item org-draggable"
         + (s === curIdx ? " current" : "")
         + (libOrg.selectedSlot === s ? " org-selected" : "")
         + (libOrg.justMovedSlots.has(s) ? " org-just-moved" : "");
       item.draggable = true;
-      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span>`;
+      const tagChips = sTags.slice(0, 2).map((t) => (window.renderTagChipHtml ? window.renderTagChipHtml(t) : `<span class="tag-chip">${escHtml(t)}</span>`)).join("");
+      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span><span class="lib-item-tags">${tagChips}</span><button type="button" class="lib-item-tag-btn${sTags.length ? " has-tags" : ""}" title="Etiquetas de ${pr.position}"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></button>`;
+      item.querySelector(".lib-item-tag-btn")?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        window.openPresetTagModal?.({ slot: s, label: `${pr.position} · ${pr.name}`, tags: sTags });
+      });
+      item.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openLibOrgModal({ scope: "preset", fromSlot: s });
+      });
 
       item.addEventListener("dragstart", (e) => {
         if (libOrg.busy) { e.preventDefault(); return; }
@@ -6884,12 +6992,195 @@ function renderLibraryItems(presets, start) {
       slotsWrap.appendChild(item);
     }
 
+    if (!bankHasMatch) continue;
     card.appendChild(head);
     card.appendChild(slotsWrap);
     frag.appendChild(card);
   }
+  if (!frag.childNodes.length && window.__gp200ActiveTag) {
+    const empty = document.createElement("div");
+    empty.className = "lib-hub-empty";
+    empty.style.gridColumn = "1 / -1";
+    empty.innerHTML = `<strong>Sin presets en este rango con la etiqueta «${escHtml(window.__gp200ActiveTag)}»</strong><span>Elegí «Todos los Bancos (01–64)» arriba o quitá el filtro de etiqueta.</span>`;
+    frag.appendChild(empty);
+  }
   grid.replaceChildren(frag);
   grid.scrollTop = savedScrollTop;
+}
+
+window.__gp200ActiveTag = "";
+window.renderGp200TagFilterBar = function renderGp200TagFilterBar() {
+  const bar = $("libSlotTagFilterBar");
+  if (!bar) return;
+  const map = window.getSlotTagsMap?.() || {};
+  const used = new Set();
+  Object.values(map).forEach((arr) => (arr || []).forEach((t) => used.add(t)));
+  const tags = Array.from(used);
+  bar.innerHTML = "";
+  if (!tags.length) return;
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = `tag-chip tag-filter-btn${!window.__gp200ActiveTag ? " active" : ""}`;
+  allBtn.textContent = "Todas las etiquetas";
+  allBtn.addEventListener("click", () => {
+    window.__gp200ActiveTag = "";
+    window.renderGp200TagFilterBar();
+    renderLibraryFromCacheOrLoad();
+  });
+  bar.appendChild(allBtn);
+  tags.forEach((tag) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const on = window.__gp200ActiveTag.toLowerCase() === tag.toLowerCase();
+    b.className = `tag-chip tag-filter-btn${on ? " active" : ""}`;
+    b.textContent = tag;
+    b.addEventListener("click", () => {
+      window.__gp200ActiveTag = on ? "" : tag;
+      window.renderGp200TagFilterBar();
+      renderLibraryFromCacheOrLoad();
+    });
+    bar.appendChild(b);
+  });
+};
+window.renderGp200LibraryRefresh = () => {
+  window.renderGp200TagFilterBar?.();
+  renderLibraryFromCacheOrLoad();
+};
+
+/* ==================== RIGHT-CLICK ORGANIZER POPUP MODAL ==================== */
+const orgModalState = {
+  action: "swap",
+  scope: "preset",
+  fromSlot: 0,
+  toSlot: 1,
+  fromBank: 1,
+  toBank: 2,
+  selectedScene: null,
+};
+
+function renderOrgModalLists() {
+  const fromList = $("orgFromList");
+  const toList = $("orgToList");
+  if (!fromList || !toList) return;
+  const names = state.presetNames || {};
+  const fq = ($("orgFromSearch")?.value || "").trim().toLowerCase();
+  const tq = ($("orgToSearch")?.value || "").trim().toLowerCase();
+  const isBank = orgModalState.scope === "bank";
+
+  if ($("orgFromLbl")) $("orgFromLbl").textContent = isBank ? "BANCO ORIGEN (A MOVER)" : "PRESET ORIGEN (A MOVER)";
+  if ($("orgToLbl")) $("orgToLbl").textContent = isBank ? "BANCO DESTINO" : "PRESET DESTINO";
+  if ($("orgFromBadge")) $("orgFromBadge").textContent = isBank ? `Banco ${String(orgModalState.fromBank).padStart(2, "0")}` : slotLabel(orgModalState.fromSlot);
+  if ($("orgToBadge")) $("orgToBadge").textContent = isBank ? `Banco ${String(orgModalState.toBank).padStart(2, "0")}` : slotLabel(orgModalState.toSlot);
+  if ($("orgDualArrow")) $("orgDualArrow").textContent = orgModalState.action === "swap" ? "⇄" : (orgModalState.action === "copy" ? "⧉" : "→");
+  if ($("btnOrgModalTagShortcut")) $("btnOrgModalTagShortcut").classList.toggle("hidden", isBank);
+
+  const buildList = (container, query, selectedVal, onPick) => {
+    const frag = document.createDocumentFragment();
+    if (isBank) {
+      for (let b = 1; b <= 64; b++) {
+        const s0 = (b - 1) * 4;
+        const preview = [0, 1, 2, 3].map((k) => names[s0 + k] || names[String(s0 + k)] || "—").join(" · ");
+        const lbl = `Banco ${String(b).padStart(2, "0")}`;
+        if (query && !`${lbl} ${preview}`.toLowerCase().includes(query)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `org-pick-row${selectedVal === b ? " active" : ""}`;
+        btn.innerHTML = `<span class="org-pick-pos">B${String(b).padStart(2, "0")}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(preview)}</span>`;
+        btn.addEventListener("click", () => { onPick(b); renderOrgModalLists(); });
+        frag.appendChild(btn);
+      }
+    } else {
+      for (let s = 0; s < 256; s++) {
+        const pos = slotLabel(s);
+        const nm = names[s] || names[String(s)] || "—";
+        if (query && !`${pos} ${nm}`.toLowerCase().includes(query)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `org-pick-row${selectedVal === s ? " active" : ""}`;
+        btn.innerHTML = `<span class="org-pick-pos">${pos}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(nm)}</span>`;
+        btn.addEventListener("click", () => { onPick(s); renderOrgModalLists(); });
+        frag.appendChild(btn);
+      }
+    }
+    container.replaceChildren(frag);
+    const act = container.querySelector(".org-pick-row.active");
+    if (act) act.scrollIntoView({ block: "nearest" });
+  };
+
+  buildList(fromList, fq, isBank ? orgModalState.fromBank : orgModalState.fromSlot, (v) => {
+    if (isBank) orgModalState.fromBank = v;
+    else orgModalState.fromSlot = v;
+  });
+  buildList(toList, tq, isBank ? orgModalState.toBank : orgModalState.toSlot, (v) => {
+    if (isBank) orgModalState.toBank = v;
+    else orgModalState.toSlot = v;
+  });
+}
+
+function renderOrgModalScenes() {
+  const wrap = $("orgModalScenePills");
+  if (!wrap) return;
+  const sc = state.device?.scenes;
+  const letters = ["A", "B", "C", "D"];
+  wrap.innerHTML = "";
+  letters.forEach((L, idx) => {
+    const used = Array.isArray(sc?.captured) ? !!sc.captured[idx] : false;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `org-modal-scene-btn${orgModalState.selectedScene === idx ? " selected" : ""}`;
+    btn.innerHTML = `<span>Escena ${L}</span><span class="hint" style="font-size:10px;">${used ? "Lista" : "Vacía"}</span>`;
+    btn.addEventListener("click", async () => {
+      if (orgModalState.selectedScene === null) {
+        orgModalState.selectedScene = idx;
+        if ($("orgModalSceneHint")) $("orgModalSceneHint").textContent = `Escena ${L} elegida · tocá otra escena para aplicar (${orgModalState.action})`;
+        renderOrgModalScenes();
+      } else if (orgModalState.selectedScene === idx) {
+        orgModalState.selectedScene = null;
+        if ($("orgModalSceneHint")) $("orgModalSceneHint").textContent = "Tocá dos escenas para intercambiarlas o copiarlas";
+        renderOrgModalScenes();
+      } else {
+        const fromSc = orgModalState.selectedScene;
+        orgModalState.selectedScene = null;
+        await executeSceneOrganize(orgModalState.action, fromSc, idx);
+        renderOrgModalScenes();
+      }
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+function openLibOrgModal({ scope = "preset", fromSlot = null, fromBank = null, action = null } = {}) {
+  const modal = $("libOrgModal");
+  if (!modal) return;
+  const curIdx = Number(state.device?.preset?.index ?? 0);
+  orgModalState.scope = scope === "bank" ? "bank" : "preset";
+  if (action) orgModalState.action = action;
+  if (fromSlot != null) {
+    orgModalState.fromSlot = Math.max(0, Math.min(255, Number(fromSlot)));
+    orgModalState.toSlot = (orgModalState.fromSlot + 1) % 256;
+  } else if (scope !== "bank") {
+    orgModalState.fromSlot = curIdx;
+    orgModalState.toSlot = (curIdx + 1) % 256;
+  }
+  if (fromBank != null) {
+    orgModalState.fromBank = Math.max(1, Math.min(64, Number(fromBank)));
+    orgModalState.toBank = orgModalState.fromBank < 64 ? orgModalState.fromBank + 1 : 1;
+  } else {
+    orgModalState.fromBank = Math.floor(orgModalState.fromSlot / 4) + 1;
+    orgModalState.toBank = orgModalState.fromBank < 64 ? orgModalState.fromBank + 1 : 1;
+  }
+  orgModalState.selectedScene = null;
+
+  document.querySelectorAll("#orgModalActionRow .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.omact === orgModalState.action));
+  document.querySelectorAll("#orgModalScopeRow .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.omscope === orgModalState.scope));
+  if ($("orgModalIncludeScenes") && $("libOrgIncludeScenes")) {
+    $("orgModalIncludeScenes").checked = $("libOrgIncludeScenes").checked;
+  }
+  if ($("orgFromSearch")) $("orgFromSearch").value = "";
+  if ($("orgToSearch")) $("orgToSearch").value = "";
+  renderOrgModalLists();
+  renderOrgModalScenes();
+  modal.classList.remove("hidden");
 }
 
 function renderLibraryFromCacheOrLoad() {
@@ -6995,13 +7286,13 @@ function setFwFlashMode(mode) {
   document.querySelectorAll(".fw-source-card").forEach((c) => {
     c.classList.toggle("active", c.dataset.fwsrc === mode);
   });
-  const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
+  const gpfReady = true;
   $("fwAutoModOpts")?.classList.toggle("hidden", mode !== "mod");
   $("fwGpForgeOpts")?.classList.toggle("hidden", mode !== "gpforge");
   $("fwGpSnapOpts")?.classList.toggle("hidden", mode !== "gpsnap");
   $("fwStockOpts")?.classList.toggle("hidden", mode !== "stock");
-  $("fwDropzone")?.classList.toggle("hidden", mode !== "manual" && !(mode === "gpforge" && !gpfReady));
-  if (mode !== "manual" && mode !== "gpforge") $("fwInspectErr")?.classList.add("hidden");
+  $("fwDropzone")?.classList.toggle("hidden", mode !== "manual");
+  if (mode !== "manual") $("fwInspectErr")?.classList.add("hidden");
   renderFwGpForgeStatus();
   updateFwFlashButtonState();
 }
@@ -7010,17 +7301,17 @@ function renderFwGpForgeStatus() {
   const gpf = fwFlasher.catalog?.latestGpForge;
   const badge = $("fwOnlineGpForgeVer");
   const txt = $("fwGpForgeStatusText");
+  const ver = gpf?.version || "v21";
   if (badge) {
-    badge.textContent = gpf?.localReady ? "LISTO LOCAL" : "DISCORD · .BIN";
-    badge.classList.toggle("is-gpf-ready", !!gpf?.localReady);
+    badge.textContent = `GP FORGE · ${ver}`;
+    badge.classList.add("is-gpf-ready");
   }
   if (txt) {
-    if (gpf?.localReady) {
-      const mb = gpf.size ? ` (${(gpf.size / (1024 * 1024)).toFixed(2)} MB · FRMW verificado)` : "";
-      txt.innerHTML = `<strong>✓ Imagen lista:</strong> <code>${escHtml(gpf.filename)}</code>${mb} · Reemplaza 72 efectos de fábrica (hacé backup de presets primero).`;
-    } else {
-      txt.textContent = "GP Forge publica sus archivos .bin gratis en su Discord oficial. Descargalo y arrastralo acá una sola vez para tenerlo listo en 1 click.";
-    }
+    const fn = gpf?.filename || "GP200_GPForge_v21.bin";
+    const mb = gpf?.size ? ` (${(gpf.size / (1024 * 1024)).toFixed(2)} MB · SHA-256 verificado)` : " (SHA-256 verificado)";
+    txt.innerHTML = gpf?.localReady
+      ? `<strong>✓ Imagen lista en caché:</strong> <code>${escHtml(fn)}</code>${mb} · Instalación directa en 1 clic.`
+      : `<strong>✓ Descarga directa 1-clic:</strong> <code>${escHtml(fn)}</code>${mb} · Se descarga, verifica e instala automáticamente sin necesitar ningún .bin previo.`;
   }
   if ($("fwGpForgeDiscordLink") && gpf?.discordUrl) $("fwGpForgeDiscordLink").href = gpf.discordUrl;
   if ($("fwGpForgeSiteLink") && gpf?.siteUrl) $("fwGpForgeSiteLink").href = gpf.siteUrl;
@@ -7045,7 +7336,7 @@ async function loadFwOnlineCatalog() {
     }
     renderFwGpForgeStatus();
     if (fwFlasher.mode === "gpforge") {
-      $("fwDropzone")?.classList.toggle("hidden", !!cat.latestGpForge?.localReady);
+      $("fwDropzone")?.classList.add("hidden");
     }
     const stkEl = $("fwOnlineStockVer");
     if (stkEl) {
@@ -7069,13 +7360,7 @@ function updateFwFlashButtonState() {
   const usbNormal = !!st?.usb?.normalReady;
   const usbAny = usbBoot || usbNormal;
   const running = !!st?.running;
-  const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
-  const readyForMode =
-    fwFlasher.mode === "manual"
-      ? !!fwFlasher.summary
-      : fwFlasher.mode === "gpforge"
-        ? gpfReady
-        : true;
+  const readyForMode = fwFlasher.mode === "manual" ? !!fwFlasher.summary : true;
   btn.disabled = running || !usbAny || !readyForMode;
   if (running) {
     btn.innerHTML = `${uiIco("loader", "ui-ico-spin")} Actualizando...`;
@@ -7083,9 +7368,8 @@ function updateFwFlashButtonState() {
     const v = fwFlasher.catalog?.latestMod?.name ? fwFlasher.catalog.latestMod.name.replace(/\.html$/i, "") : "Mod";
     btn.innerHTML = `${uiIco("bolt")} Actualizar a ${escHtml(v)}`;
   } else if (fwFlasher.mode === "gpforge") {
-    btn.innerHTML = gpfReady
-      ? `${uiIco("bolt")} Instalar GP Forge`
-      : `${uiIco("bolt")} Cargá GP200_GPForge.bin primero`;
+    const v = fwFlasher.catalog?.latestGpForge?.version || "v21";
+    btn.innerHTML = `${uiIco("bolt")} Instalar GP Forge ${escHtml(v)}`;
   } else if (fwFlasher.mode === "gpsnap") {
     const v = fwFlasher.catalog?.latestGpSnap?.version || "1.0.0";
     btn.innerHTML = `${uiIco("bolt")} Instalar GP-Snap v${escHtml(v)}`;
@@ -7166,7 +7450,8 @@ function renderFwFlasherStatus(st) {
 
   const progWrap = $("fwProgressWrap");
   if (progWrap) {
-    const showProg = !!(st.running || st.completed || st.error || st.totalBlocks > 0);
+    if (st.running) fwFlasher.startedInThisSession = true;
+    const showProg = !!(st.running || st.error || (st.completed && fwFlasher.startedInThisSession));
     progWrap.classList.toggle("hidden", !showProg);
     if (showProg) {
       $("fwProgressSection").textContent = friendlyFwPhase(st);
@@ -7265,7 +7550,7 @@ async function checkFwUpdates() {
       const top = document.createElement("div");
       top.className = "fw-item";
       top.style.marginBottom = "10px";
-      top.innerHTML = `<div><strong>Último patcher: ${escHtml(res.latestPatcher.name)}</strong><div class="hint">${(res.latestPatcher.size / 1024 / 1024).toFixed(2)} MB · ${res.latestPatcher.downloaded ? "Ya descargado" : "Disponible"}</div></div><button class="btn btn-accent btn-sm" id="btnDlLatest">⬇ Descargar offline</button>`;
+      top.innerHTML = `<div><strong>Último patcher: ${escHtml(res.latestPatcher.name)}</strong><div class="hint">${(res.latestPatcher.size / 1024 / 1024).toFixed(2)} MB · ${res.latestPatcher.downloaded ? "Ya descargado" : "Disponible"}</div></div><button class="btn btn-accent btn-sm" id="btnDlLatest">Descargar offline</button>`;
       box.appendChild(top);
       top.querySelector("#btnDlLatest").addEventListener("click", async () => {
         toast(`Descargando ${res.latestPatcher.name}...`);
@@ -7296,6 +7581,7 @@ async function runFullBackup(statusEl) {
     const msg = `Backup completo: ${res.count} presets guardados en ${res.directory}${res.zipName ? ` (${res.zipName})` : ""}`;
     if (statusEl) statusEl.textContent = msg;
     toast(msg, "ok");
+    window.refreshLibraryHubs?.();
     if (res.zipName) {
       state.lastBackupZipName = res.zipName;
       state.lastBackupZipUrl = `/api/backups/download?id=${encodeURIComponent(res.zipName)}`;
@@ -7358,6 +7644,7 @@ async function connectAndSync(manual = false) {
     state.catalog = await api("/api/catalog");
     rememberSnapshot(state.device);
     renderAll();
+    window.refreshSavedPresetsUnified?.();
     toast(`Conectada · ${state.device.preset.position} ${state.device.preset.name}`, "ok");
   } catch (err) {
     $("connDot").classList.remove("online");
@@ -7400,7 +7687,8 @@ function wireEvents() {
   let presetReqSeq = 0;
   async function selectPresetFast(slot) {
     if (state.device?.offlineMode) return;
-    if (slot < 0 || slot > 255) return;
+    if (!Number.isFinite(slot)) return;
+    slot = ((Math.trunc(slot) % 256) + 256) % 256;
     resetToneHistory();
     state.lastPollFp = null;
     updatePresetPickerLabel(slot, state.presetNames[String(slot)] || "", false);
@@ -8273,9 +8561,17 @@ function wireEvents() {
     ef.ordinal = alg.ordinal;
     ef.isNone = !!alg.isNone;
     ef.algorithmName = alg.name;
-    ef.paramDefs = alg.parameters || [];
+    const prevParams = Array.isArray(ef.parameters) ? ef.parameters : [];
+    const rawDefs = alg.parameters || [];
+    ef.paramDefs = (Number(modIdx) === 10 && Number(fam.id) === 6 && Number(alg.ordinal) === 6)
+      ? rawDefs.filter((pd) => Number(pd.slot) < 13)
+      : rawDefs;
     const params = new Array(15).fill(0);
     ef.paramDefs.forEach((pd) => { params[pd.slot] = pd.default; });
+    if (Number(modIdx) === 10) {
+      if (prevParams.length > 13) params[13] = prevParams[13];
+      if (prevParams.length > 14) params[14] = prevParams[14];
+    }
     ef.parameters = params;
     renderChain(p, state.device.dualChain);
     renderInspector(p);
@@ -8556,7 +8852,12 @@ function wireEvents() {
       });
 
       card.querySelector(".gs-btn-del")?.addEventListener("click", async () => {
-        if (!confirm(`¿Borrar la Escena ${sc.letter} de este preset en GP-Snap?`)) return;
+        if (!(await window.showConfirmModal({
+          title: "Borrar escena GP-Snap",
+          message: `¿Borrar la Escena ${sc.letter} de este preset en GP-Snap?`,
+          confirmLabel: "Borrar escena",
+          danger: true,
+        }))) return;
         try {
           const fresh = await api("/api/gpsnap/scene", {
             method: "POST",
@@ -8800,7 +9101,12 @@ function wireEvents() {
   $("sceneImportFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (!confirm(`¿Restaurar las 4 escenas de '${f.name}' sobre el preset activo de la GP-200?`)) {
+    if (!(await window.showConfirmModal({
+      title: "Restaurar escenas",
+      message: `¿Restaurar las 4 escenas de «${f.name}» sobre el preset activo de la GP-200?`,
+      confirmLabel: "Restaurar escenas",
+      danger: false,
+    }))) {
       e.target.value = "";
       return;
     }
@@ -8859,6 +9165,16 @@ function wireEvents() {
       toast(err.message, "error");
     } finally { $("btnUploadIr").disabled = false; }
   });
+  $("btnSaveIrOffline")?.addEventListener("click", async () => {
+    const f = $("irFileInput")?.files?.[0];
+    if (!f) return toast("Elegí un archivo .wav primero", "error");
+    try {
+      const b64 = await fileToBase64(f);
+      const res = await api("/api/ir/library/save", { method: "POST", body: { filename: f.name, contentBase64: b64 } });
+      $("irStatusBox").textContent = `✓ '${res.filename}' guardado en tu biblioteca offline de IRs (ir-library).`;
+      toast(`✓ IR '${res.filename}' guardado offline`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
   $("btnRenameIr").addEventListener("click", async () => {
     const slot = Number($("irSlotSelect").value || 0);
     const name = $("irNameInput").value.trim();
@@ -8873,7 +9189,12 @@ function wireEvents() {
   });
   $("btnClearIr").addEventListener("click", async () => {
     const slot = Number($("irSlotSelect").value || 0);
-    if (!confirm(`¿Vaciar el slot User IR ${String(slot + 1).padStart(2, "0")} en tu GP-200?`)) return;
+    if (!(await window.showConfirmModal({
+      title: "Vaciar slot User IR",
+      message: `¿Vaciar el slot User IR ${String(slot + 1).padStart(2, "0")} en tu GP-200?`,
+      confirmLabel: "Vaciar slot",
+      danger: true,
+    }))) return;
     try {
       const res = await api("/api/ir/clear", { method: "POST", body: { slot } });
       state.userIrs = res.irs || [];
@@ -8883,13 +9204,31 @@ function wireEvents() {
     } catch (err) { toast(err.message, "error"); }
   });
 
+  /* Native Desktop Feel: suppress browser context menu outside editable inputs (Shift+RightClick keeps devtools) */
+  document.addEventListener("contextmenu", (e) => {
+    if (e.shiftKey) return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable || t.closest?.("input, textarea, [contenteditable='true']"))) {
+      return;
+    }
+    e.preventDefault();
+  });
+
   /* Global Keyboard Shortcuts */
   document.addEventListener("keydown", (e) => {
+    const kLow = (e.key || "").toLowerCase();
+    // Block browser-only shortcuts (Print, View Source, Find Next, accidental F5 reload)
+    if (((e.ctrlKey || e.metaKey) && (kLow === "p" || kLow === "u" || kLow === "g")) || e.key === "F3" || (e.key === "F5" && !e.ctrlKey && !e.shiftKey)) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === "Escape") {
       $("patchModal").classList.add("hidden");
       $("shortcutsModal").classList.add("hidden");
       $("appearanceModal").classList.add("hidden");
       $("remoteModal").classList.add("hidden");
+      document.getElementById("pcUpdClose")?.click();
+      document.getElementById("pcShareModal")?.remove();
       closePresetPicker();
       closeThemePicker();
       closeBlockPicker();
@@ -8900,7 +9239,7 @@ function wireEvents() {
       e.preventDefault();
       const modalOpen = ["patchModal", "shortcutsModal", "appearanceModal", "remoteModal"].some(
         (id) => !$(id).classList.contains("hidden")
-      );
+      ) || !!document.querySelector("#pcUpdateModal, #pcShareModal, .pro-mp-overlay:not(.hidden), .pro-mp-backdrop:not(.hidden)");
       if (!modalOpen && $("tab-editor").classList.contains("active")) {
         $("btnSavePreset").click();
       }
@@ -8915,7 +9254,8 @@ function wireEvents() {
       !$("remoteModal").classList.contains("hidden") ||
       !$("presetPickerMenu").classList.contains("hidden") ||
       !$("blockPickerMenu").classList.contains("hidden") ||
-      !$("ioPopoverMenu").classList.contains("hidden");
+      !$("ioPopoverMenu").classList.contains("hidden") ||
+      !!document.querySelector("#pcUpdateModal, #pcShareModal, .pro-mp-overlay:not(.hidden), .pro-mp-backdrop:not(.hidden)");
     if (e.key === "?") {
       e.preventDefault();
       $("shortcutsModal").classList.toggle("hidden");
@@ -8941,10 +9281,10 @@ function wireEvents() {
       triggerTapTempo();
       const tb = $("btnTapTempo");
       if (tb) { tb.classList.add("btn-primary"); clearTimeout(tb._fl); tb._fl = setTimeout(() => tb.classList.remove("btn-primary"), 160); }
-    } else if (e.key.toLowerCase() === "b") {
+    } else if (e.key.toLowerCase() === "b" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       toggleSelectedBypass();
-    } else if (e.key.toLowerCase() === "t") {
+    } else if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       triggerTapTempo();
     } else if (e.key === "0" && !state.device?.offlineMode) {
@@ -9002,7 +9342,12 @@ function wireEvents() {
   $("btnResetFsTemplate").addEventListener("click", async () => {
     const mode = state.settings?.activeFootswitchMode ?? 0;
     if (mode > 2) return;
-    if (!confirm("¿Restablecer esta plantilla de Footswitches a fábrica? (Se guarda backup previo automático)")) return;
+    if (!(await window.showConfirmModal({
+      title: "Restablecer Footswitches",
+      message: "¿Restablecer esta plantilla de Footswitches a fábrica? Se guarda un backup previo automático.",
+      confirmLabel: "Restablecer",
+      danger: true,
+    }))) return;
     try {
       state.settings = await api("/api/settings/footswitch-reset", { method: "POST", body: { template: mode } });
       renderGlobalSettings();
@@ -9017,7 +9362,12 @@ function wireEvents() {
     } catch (err) { toast(err.message, "error"); }
   });
   $("btnResetGlobalEq")?.addEventListener("click", async () => {
-    if (!confirm("¿Restablecer todas las bandas del Global EQ a plano (0 dB)? (Mantiene tu Master Volume)")) return;
+    if (!(await window.showConfirmModal({
+      title: "Restablecer Global EQ",
+      message: "¿Restablecer todas las bandas del Global EQ a plano (0 dB)? Mantiene tu Master Volume.",
+      confirmLabel: "Restablecer",
+      danger: false,
+    }))) return;
     try {
       state.settings = await api("/api/settings/eq-reset", { method: "POST", body: {} });
       renderGlobalSettings();
@@ -9117,7 +9467,12 @@ function wireEvents() {
     if (!slotObj.canLoad) return toast(`Slot ${slotObj.slotLabel} bloqueado: ${slotObj.reason}`, "error");
     if (!newName || newName.length > 16) return toast("Escribí un nombre ASCII de 1 a 16 caracteres", "error");
     if (newName === slotObj.name) return toast("El slot ya tiene ese nombre", "ok");
-    if (!confirm(`¿Renombrar ${slotObj.slotLabel} de «${slotObj.name}» a «${newName}»?\nSe hará un respaldo previo y verificación byte a byte.`)) return;
+    if (!(await window.showConfirmModal({
+      title: `Renombrar ${slotObj.slotLabel}`,
+      message: `Se renombrará de «${slotObj.name}» a «${newName}» con respaldo previo y verificación byte a byte.`,
+      confirmLabel: "Renombrar",
+      danger: false,
+    }))) return;
     const btn = $("btnRenameNamSlot");
     btn.disabled = true;
     $("namStatusBox").textContent = `Respaldando y renombrando ${slotObj.slotLabel} a «${newName}»... No desconectes la GP-200.`;
@@ -9191,6 +9546,24 @@ function wireEvents() {
   });
 
   /* TONE3000 & Local NAM Library */
+  $("btnPcSaveNamOffline")?.addEventListener("click", () => $("pcSaveNamOfflineInput")?.click());
+  $("pcSaveNamOfflineInput")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    let saved = 0;
+    for (const f of files) {
+      try {
+        const b64 = await fileToBase64(f);
+        await api("/api/nam/library/save", { method: "POST", body: { filename: f.name, contentBase64: b64 } });
+        saved++;
+      } catch (err) { toast(`${f.name}: ${err.message}`, "error"); }
+    }
+    if (saved > 0) {
+      toast(`✓ ${saved} archivo(s) .nam guardado(s) en tu biblioteca offline`, "ok");
+      await loadNamLibrary();
+    }
+  });
   $("btnRefreshNamLib").addEventListener("click", loadNamLibrary);
   $("namLibOnlyCompat").addEventListener("change", loadNamLibrary);
 
@@ -9233,13 +9606,59 @@ function wireEvents() {
   $("btnLoadLibRange").addEventListener("click", loadLibraryRange);
   $("libBankRange")?.addEventListener("change", renderLibraryFromCacheOrLoad);
   $("btnLibOrganizeToggle")?.addEventListener("click", () => {
-    libOrg.active = !libOrg.active;
-    libOrg.selectedSlot = null;
-    libOrg.selectedBank = null;
-    $("btnLibOrganizeToggle")?.classList.toggle("active", libOrg.active);
-    $("libOrganizerPanel")?.classList.toggle("hidden", !libOrg.active);
-    if (libOrg.active) populateLibOrganizerSelects();
-    renderLibraryFromCacheOrLoad();
+    openLibOrgModal({ scope: "preset", fromSlot: Number(state.device?.preset?.index ?? 0) });
+  });
+  document.querySelectorAll("#orgModalActionRow .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      orgModalState.action = b.dataset.omact || "swap";
+      libOrg.mode = orgModalState.action;
+      document.querySelectorAll("#orgModalActionRow .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+      renderOrgModalLists();
+    });
+  });
+  document.querySelectorAll("#orgModalScopeRow .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      orgModalState.scope = b.dataset.omscope || "preset";
+      document.querySelectorAll("#orgModalScopeRow .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+      renderOrgModalLists();
+    });
+  });
+  $("orgModalIncludeScenes")?.addEventListener("change", () => {
+    if ($("libOrgIncludeScenes")) $("libOrgIncludeScenes").checked = $("orgModalIncludeScenes").checked;
+  });
+  $("orgFromSearch")?.addEventListener("input", renderOrgModalLists);
+  $("orgToSearch")?.addEventListener("input", renderOrgModalLists);
+  $("btnCloseOrgModal")?.addEventListener("click", () => $("libOrgModal")?.classList.add("hidden"));
+  $("btnOrgModalCancel")?.addEventListener("click", () => $("libOrgModal")?.classList.add("hidden"));
+  $("libOrgModal")?.addEventListener("click", (e) => { if (e.target.id === "libOrgModal") $("libOrgModal")?.classList.add("hidden"); });
+  $("btnOrgModalUndo")?.addEventListener("click", async () => {
+    await executeOrganizerUndo();
+    renderOrgModalLists();
+  });
+  $("btnOrgModalTagShortcut")?.addEventListener("click", () => {
+    const s = orgModalState.fromSlot;
+    const nm = state.presetNames?.[s] || state.presetNames?.[String(s)] || "—";
+    const sTags = (window.getSlotTagsMap?.() || {})[String(s)] || [];
+    $("libOrgModal")?.classList.add("hidden");
+    window.openPresetTagModal?.({ slot: s, label: `${slotLabel(s)} · ${nm}`, tags: sTags });
+  });
+  $("btnOrgModalApply")?.addEventListener("click", async () => {
+    if ($("libOrgIncludeScenes") && $("orgModalIncludeScenes")) {
+      $("libOrgIncludeScenes").checked = $("orgModalIncludeScenes").checked;
+    }
+    const btn = $("btnOrgModalApply");
+    if (btn) btn.disabled = true;
+    try {
+      if (orgModalState.scope === "bank") {
+        await executeBankOrganize(orgModalState.action, orgModalState.fromBank, orgModalState.toBank);
+      } else {
+        await executePresetOrganize(orgModalState.action, orgModalState.fromSlot, orgModalState.toSlot);
+      }
+      renderOrgModalLists();
+      $("libOrgModal")?.classList.add("hidden");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
   $("btnLibOrgClickMode")?.addEventListener("click", () => {
     libOrg.clickPick = !libOrg.clickPick;
@@ -9281,7 +9700,7 @@ function wireEvents() {
     );
   });
   $("btnLibOrgUndo")?.addEventListener("click", () => void executeOrganizerUndo());
-  $("btnFullBackup").addEventListener("click", () => runFullBackup($("libStatusBox")));
+  $("btnFullBackup")?.addEventListener("click", () => runFullBackup(null));
 
   /* Native Presets + Scenes Full Backup with live progress & ZIP */
   function renderLibBackupStatus(st) {
@@ -9347,7 +9766,12 @@ function wireEvents() {
     if (!state.device?.connected || state.device?.offlineMode) {
       return toast("Conectá la GP-200 en vivo para respaldar Presets + Escenas.", "error");
     }
-    if (!confirm("¿Respaldar los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)? Tarda ~25 segundos y al terminar vuelve automáticamente a tu preset actual.")) return;
+    if (!(await window.showConfirmModal({
+      title: "Respaldar Presets + Escenas",
+      message: "Se respaldarán los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip). Tarda ~25 segundos y al terminar vuelve automáticamente a tu preset actual.",
+      confirmLabel: "Iniciar respaldo",
+      danger: false,
+    }))) return;
     try {
       const st = await api("/api/backup/presets-scenes/start", {
         method: "POST",
@@ -9458,7 +9882,10 @@ function wireEvents() {
     e.target.value = "";
     if (f) handleFwPickedFile(f);
   });
-  $("btnFwBackupQuick")?.addEventListener("click", () => runFullBackup(null));
+  $("btnFwBackupQuick")?.addEventListener("click", () => {
+    switchTab("library");
+    window.openLibrarySubMode?.("backups");
+  });
   $("btnFwRefreshUsb")?.addEventListener("click", () => {
     startFwFlasherPoll();
     toast("Escaneando puertos USB-MIDI...", "ok");
@@ -9492,7 +9919,12 @@ function wireEvents() {
         `• Imagen: ${s.detectedLabel}\n` +
         `• Tiempo estimado: ~1 min 45 seg\n\n` +
         `No desconectes la fuente ni el cable USB hasta que reinicie.`;
-      if (!confirm(msg)) return;
+      if (!(await window.showConfirmModal({
+        title: "Confirmar instalación de firmware",
+        message: msg,
+        confirmLabel: "Instalar firmware",
+        danger: true,
+      }))) return;
       try {
         $("btnFwStartFlash").disabled = true;
         const st = await api("/api/firmware/flasher/start", { method: "POST", body: fwFlasher.source });
@@ -9529,7 +9961,12 @@ function wireEvents() {
             : "• Vuelve al firmware de fábrica oficial de valeton.net\n") +
       `• Tiempo estimado: ~2 minutos\n\n` +
       `No desconectes la fuente ni el cable USB hasta que reinicie.`;
-    if (!confirm(msg)) return;
+    if (!(await window.showConfirmModal({
+      title: "Confirmar actualización automática",
+      message: msg,
+      confirmLabel: "Actualizar GP-200",
+      danger: true,
+    }))) return;
     try {
       $("btnFwStartFlash").disabled = true;
       const st = await api("/api/firmware/flasher/auto-update", {
@@ -9545,7 +9982,12 @@ function wireEvents() {
     }
   });
   $("btnFwCancelFlash")?.addEventListener("click", async () => {
-    if (!confirm("¿Detener la actualización ahora?")) return;
+    if (!(await window.showConfirmModal({
+      title: "Detener actualización",
+      message: "¿Detener la actualización de firmware ahora?",
+      confirmLabel: "Detener",
+      danger: true,
+    }))) return;
     try {
       const st = await api("/api/firmware/flasher/cancel", { method: "POST", body: {}, allowErrorField: true });
       renderFwFlasherStatus(st);
@@ -9871,15 +10313,204 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     });
     grid.replaceChildren(frag);
   }
+  let _pcSlotVaultTab = "ir";
+  let _pcSlotLinkPending = null;
+  function renderPcSlotVault() {
+    const grid = $("pcSlotVaultGrid");
+    const v = _pcVaultCache;
+    if (!grid || !v) return;
+    const sumEl = $("pcVaultSlotSummary");
+    if (sumEl) {
+      sumEl.textContent = `IR ${v.irSlotCount || 0}/20 · SnapTone ${v.snaptoneSlotCount || 0}/10 · NAM ${v.namCount || 0}/32 · Globales ${v.hasGlobals ? "✓" : "—"}`;
+    }
+    document.querySelectorAll("#pcSlotVaultTabs button[data-svtab]").forEach((b) => {
+      const active = b.dataset.svtab === _pcSlotVaultTab;
+      b.classList.toggle("btn-primary", active);
+      b.classList.toggle("btn-ghost", !active);
+    });
+    const list = _pcSlotVaultTab === "ir"
+      ? (v.irSlots || [])
+      : (_pcSlotVaultTab === "snaptone" ? (v.snaptoneSlots || []) : (v.namSlots || []));
+    const frag = document.createDocumentFragment();
+    list.forEach((item) => {
+      const card = document.createElement("div");
+      card.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid var(--border,rgba(255,255,255,0.1));background:var(--surface-2,rgba(255,255,255,0.03));";
+      const badgeHtml = item.verified
+        ? `<span class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;border-color:rgba(16,185,129,0.4);">✓ Verificado</span>`
+        : (item.archived
+          ? `<span class="badge" style="background:rgba(217,144,68,0.16);color:#f0b26b;border-color:rgba(217,144,68,0.35);">En Bóveda</span>`
+          : `<span class="hint" style="font-size:11px;">Sin archivo</span>`);
+      const titleTxt = item.archived ? (item.name || item.filename || item.label) : (item.hwUsed && item.hwName ? item.hwName : "Vacío");
+      const subTxt = item.archived && item.hwUsed && item.hwName && item.hwName !== item.name
+        ? `GP-200: ${item.hwName}`
+        : (item.archived ? (item.filename || "Guardado en Bóveda") : (item.hwUsed ? "En GP-200 · sin respaldo local" : "Slot vacío"));
+      card.innerHTML = `
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:11px;font-family:ui-monospace,monospace;opacity:.85;">${escHtml(item.label)}</strong>
+            ${badgeHtml}
+          </div>
+          <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escHtml(titleTxt)}</div>
+          <div class="hint" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(subTxt)}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button type="button" class="btn btn-ghost btn-sm sv-link" style="padding:4px 8px;font-size:11px;" title="Vincular archivo local a este slot">Vincular</button>
+          ${item.archived ? `<button type="button" class="btn btn-primary btn-sm sv-up" style="padding:4px 8px;font-size:11px;" title="Subir este archivo al slot de la GP-200">Subir</button><button type="button" class="btn btn-ghost btn-sm sv-del" style="padding:4px 7px;font-size:11px;" title="Quitar de la Bóveda">✕</button>` : ""}
+        </div>
+      `;
+      card.querySelector(".sv-link")?.addEventListener("click", () => {
+        _pcSlotLinkPending = { kind: _pcSlotVaultTab, slot: item.slot, label: item.label };
+        const inp = $("pcSlotLinkInput");
+        if (!inp) return;
+        inp.value = "";
+        inp.accept = _pcSlotVaultTab === "ir" ? ".wav,audio/wav" : (_pcSlotVaultTab === "snaptone" ? ".clo,.snt,.snaptone" : ".nam,.json,.bin");
+        inp.click();
+      });
+      card.querySelector(".sv-up")?.addEventListener("click", async () => {
+        try {
+          const ep = _pcSlotVaultTab === "ir" ? "/api/vault/restore-ir" : (_pcSlotVaultTab === "snaptone" ? "/api/vault/restore-snaptone" : "/api/vault/restore-nam");
+          toast(`Subiendo ${item.label} a tu GP-200...`);
+          await api(ep, { method: "POST", body: { slot: item.slot }, timeout: 45000 });
+          toast(`✓ ${item.label} restaurado en tu GP-200`, "ok");
+          await loadPcVaultStatus();
+        } catch (err) { toast(err.message, "error"); }
+      });
+      card.querySelector(".sv-del")?.addEventListener("click", async () => {
+        try {
+          const ep = _pcSlotVaultTab === "ir" ? "/api/vault/unlink-ir" : (_pcSlotVaultTab === "snaptone" ? "/api/vault/unlink-snaptone" : "/api/vault/unlink-nam");
+          await api(ep, { method: "POST", body: { slot: item.slot } });
+          toast(`${item.label} quitado de la Bóveda`, "ok");
+          await loadPcVaultStatus();
+        } catch (err) { toast(err.message, "error"); }
+      });
+      frag.appendChild(card);
+    });
+    grid.replaceChildren(frag);
+  }
+  document.querySelectorAll("#pcSlotVaultTabs button[data-svtab]").forEach((b) => {
+    b.addEventListener("click", () => { _pcSlotVaultTab = b.dataset.svtab; renderPcSlotVault(); });
+  });
+  $("pcSlotLinkInput")?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    const p = _pcSlotLinkPending;
+    if (!f || !p) return;
+    try {
+      const b64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || "").split(",")[1] || "");
+        r.onerror = () => rej(new Error("No se pudo leer el archivo"));
+        r.readAsDataURL(f);
+      });
+      const ep = p.kind === "ir" ? "/api/vault/link-ir" : (p.kind === "snaptone" ? "/api/vault/link-snaptone" : "/api/vault/link-nam");
+      const out = await api(ep, { method: "POST", body: { slot: p.slot, name: f.name.replace(/\.[^.]+$/, ""), filename: f.name, contentBase64: b64 }, timeout: 30000 });
+      if (out?.vault) _pcVaultCache = out.vault;
+      renderPcSlotVault();
+      if (p.kind === "ir" && out?.verified) {
+        toast(`✓ ${p.label} vinculado y verificado con la GP-200`, "ok");
+      } else {
+        toast(`✓ ${p.label} archivado en la Bóveda`, "ok");
+      }
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcSnapGlobals")?.addEventListener("click", async () => {
+    try {
+      const out = await api("/api/vault/snapshot-globals", { method: "POST", body: {} });
+      if (out?.vault) _pcVaultCache = out.vault;
+      renderPcSlotVault();
+      toast("✓ Ajustes Globales, EQ y Footswitches guardados en la Bóveda", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcRigExport")?.addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = "/api/vault/rig-export";
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast("Exportando Rig Completo (.zip)...", "ok");
+  });
+  $("btnPcRigImport")?.addEventListener("click", () => {
+    const inp = $("pcRigImportInput");
+    if (inp) { inp.value = ""; inp.click(); }
+  });
+  $("pcRigImportInput")?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      toast("Importando Rig Completo a la Bóveda...");
+      const b64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result || "").split(",")[1] || "");
+        r.onerror = () => rej(new Error("No se pudo leer el archivo"));
+        r.readAsDataURL(f);
+      });
+      const out = await api("/api/vault/rig-import", { method: "POST", body: { filename: f.name, contentBase64: b64 }, timeout: 60000 });
+      if (out?.vault) _pcVaultCache = out.vault;
+      await loadPcVaultStatus();
+      const c = out?.imported || {};
+      toast(`✓ Rig importado: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} SnapTone · ${c.nams || 0} NAM`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnPcRigRestoreToggle")?.addEventListener("click", () => $("pcRigRestorePanel")?.classList.toggle("hidden"));
+  $("btnPcRigRestoreClose")?.addEventListener("click", () => $("pcRigRestorePanel")?.classList.add("hidden"));
+  $("btnPcRigRestoreCancel")?.addEventListener("click", async () => {
+    await api("/api/vault/rig-restore/cancel", { method: "POST", body: {} }).catch(() => {});
+  });
+  $("btnPcRigRestoreStart")?.addEventListener("click", async () => {
+    const body = {
+      globals: !!$("pcRigChkGlobals")?.checked,
+      irs: !!$("pcRigChkIrs")?.checked,
+      snaptones: !!$("pcRigChkSnaptones")?.checked,
+      nams: !!$("pcRigChkNams")?.checked,
+      presets: !!$("pcRigChkPresets")?.checked,
+      scenes: !!$("pcRigChkPresets")?.checked,
+    };
+    if (!(await window.showConfirmModal({
+      title: "Restaurar Rig en la GP-200",
+      message: "¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.",
+      confirmLabel: "Iniciar restauración",
+      danger: true,
+    }))) return;
+    const startBtn = $("btnPcRigRestoreStart");
+    const cancelBtn = $("btnPcRigRestoreCancel");
+    const wrap = $("pcRigRestoreProgWrap");
+    const fill = $("pcRigRestoreFill");
+    const txt = $("pcRigRestoreText");
+    if (startBtn) startBtn.disabled = true;
+    cancelBtn?.classList.remove("hidden");
+    wrap?.classList.remove("hidden");
+    try {
+      await api("/api/vault/rig-restore/start", { method: "POST", body });
+      while (true) {
+        await new Promise((r) => setTimeout(r, 450));
+        const st = await api("/api/vault/rig-restore/status");
+        if (fill) fill.style.width = `${Math.max(4, st.pct || 0)}%`;
+        if (txt) txt.textContent = st.detail ? `${st.stage} · ${st.detail}` : (st.stage || "Restaurando...");
+        if (!st.running) {
+          if (st.error) toast(st.error, "error");
+          else if (st.cancelled) toast("Restauración cancelada", "ok");
+          else toast(st.stage || "✓ Restauración del Rig completada", "ok");
+          break;
+        }
+      }
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      if (startBtn) startBtn.disabled = false;
+      cancelBtn?.classList.add("hidden");
+    }
+  });
   async function loadPcVaultStatus() {
     try {
       const v = await api("/api/vault/status", { timeout: 6000 });
       _pcVaultCache = v;
-      if ($("pcVaultCountBadge")) $("pcVaultCountBadge").textContent = `${v.presetCount || 0} presets · ${v.namCount || 0} NAM · ${v.irCount || 0} IR`;
+      if ($("pcVaultCountBadge")) $("pcVaultCountBadge").textContent = `${v.presetCount || 0} presets · ${v.namCount || 0} NAM · ${v.irSlotCount || 0} IR`;
+      if ($("tabVaultCount")) $("tabVaultCount").textContent = String(v.presetCount || 0);
       if ($("pcVaultSub") && v.syncedAt) {
         const dt = v.syncedAt === "demo" ? "Modo Demo" : new Date(v.syncedAt).toLocaleString();
         $("pcVaultSub").textContent = `Última copia: ${dt} · ${v.scenesCount || 0} presets con escenas · Disponible aunque la GP-200 esté desenchufada.`;
       }
+      renderPcSlotVault();
       renderPcVaultGrid();
     } catch (_) {}
   }
@@ -9927,7 +10558,8 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       } else {
         if (pFill) pFill.style.width = "100%";
         if (pText) pText.textContent = "✓ Sincronización completa (256 presets + escenas + NAMs)";
-        toast("✓ Tu GP-200 quedó guardada para editar y compartir sin pedalera", "ok");
+        toast("✓ Tu GP-200 quedó guardada en Guardados", "ok");
+        window.refreshSavedPresetsUnified?.();
       }
     } catch (err) {
       toast(err.message || "Error sincronizando Bóveda", "error");
@@ -9938,6 +10570,344 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     }
   });
   setTimeout(() => void loadPcVaultStatus(), 1100);
+
+  // === Google Drive Personal Rig Sync (PC · Shared Live Stage Firebase Auth + Optional Custom PKCE) ===
+  const LS_FIREBASE_GDRIVE_CFG = {
+    apiKey: "AIzaSyClxUvVyktkhBuCeDxZ2fWxZW80Yv9jSZ8",
+    authDomain: "live-stage-e29de.firebaseapp.com",
+    projectId: "live-stage-e29de",
+    storageBucket: "live-stage-e29de.firebasestorage.app",
+    messagingSenderId: "715680114318",
+    appId: "1:715680114318:web:99ea9e943a7322f2c34bdf",
+  };
+  let _pcGdriveSt = null;
+  function _loadScriptOnce(src) {
+    return new Promise((res, rej) => {
+      if (document.querySelector(`script[src="${src}"]`)) return res();
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => res();
+      s.onerror = () => rej(new Error("Sin conexión para cargar Google Sign-In."));
+      document.head.appendChild(s);
+    });
+  }
+  async function _signInGdriveViaFirebase() {
+    await _loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js");
+    await _loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js");
+    if (!window.firebase.apps.length) window.firebase.initializeApp(LS_FIREBASE_GDRIVE_CFG);
+    const auth = window.firebase.auth();
+    const provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.addScope("https://www.googleapis.com/auth/drive.file");
+    provider.setCustomParameters({ prompt: "select_account" });
+    const res = await auth.signInWithPopup(provider);
+    const accessToken = res?.credential?.accessToken || "";
+    if (!accessToken) throw new Error("Google no devolvió permiso de Google Drive (drive.file).");
+    const u = res.user || {};
+    const st = await api("/api/gdrive/session", {
+      method: "POST",
+      body: { accessToken, email: u.email || "", name: u.displayName || "", picture: u.photoURL || "", expiresIn: 3500 },
+    });
+    return st;
+  }
+  function fmtBytesPc(b) {
+    const n = Number(b || 0);
+    if (n >= 1024 ** 3) return `${(n / (1024 ** 3)).toFixed(2)} GB`;
+    if (n >= 1024 ** 2) return `${(n / (1024 ** 2)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(n / 1024))} KB`;
+  }
+  function setPcGdriveProg(show, pct = 0, text = "") {
+    const wrap = $("pcGdriveProgWrap");
+    if (!wrap) return;
+    wrap.classList.toggle("hidden", !show);
+    if (show) {
+      const p = Math.max(2, Math.min(100, Math.round(pct)));
+      if ($("pcGdriveProgFill")) $("pcGdriveProgFill").style.width = `${p}%`;
+      if ($("pcGdriveProgPct")) $("pcGdriveProgPct").textContent = `${p}%`;
+      if ($("pcGdriveProgText") && text) $("pcGdriveProgText").textContent = text;
+    }
+  }
+  async function pollPcGdriveOp() {
+    while (true) {
+      await new Promise((r) => setTimeout(r, 250));
+      const st = await api("/api/gdrive/op-status", { timeout: 5000 });
+      setPcGdriveProg(true, st.pct || 0, st.stage || "Sincronizando...");
+      if (!st.running) {
+        if (st.error) throw new Error(st.error);
+        return st.result || {};
+      }
+    }
+  }
+  async function runPcGdrivePull(fileId = null, openRestoreAfter = false) {
+    setPcGdriveProg(true, 4, "Conectando con Google Drive...");
+    try {
+      await api("/api/gdrive/pull-start", { method: "POST", body: fileId ? { fileId } : {} });
+      const r = await pollPcGdriveOp();
+      if (r?.status) renderPcGdriveStatus(r.status);
+      await loadPcVaultStatus();
+      const c = r?.imported || {};
+      toast(`✓ Rig traído de Google Drive: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} SnapTone · ${c.nams || 0} NAM`, "ok");
+      if (openRestoreAfter) $("pcRigRestorePanel")?.classList.remove("hidden");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setTimeout(() => setPcGdriveProg(false), 1200);
+    }
+  }
+  function renderFwModBadge(tag, modeLabel, filename) {
+    let t = String(tag || "").trim().toUpperCase();
+    if (!t && filename) {
+      const m = String(filename).toUpperCase().match(/(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)/);
+      if (m) t = m[1];
+    }
+    if (!t && modeLabel) {
+      const ml = String(modeLabel).toLowerCase();
+      if (ml.includes("forge") || ml.includes("gpf1")) t = "GPF";
+      else if (ml.includes("snap") || ml.includes("gsp1")) t = "GPS";
+      else if (ml.includes("goaltoday") || ml.includes("mx42") || ml.includes("mx43")) t = "GT";
+      else if (ml.includes("stock") || ml.includes("valeton")) t = "STK";
+    }
+    if (!t) return "";
+    const styles = {
+      GT:  { fg: "#34d399", bg: "rgba(16,185,129,0.16)",  bd: "rgba(16,185,129,0.45)",  label: "Goaltoday Custom Mod" },
+      GPF: { fg: "#c084fc", bg: "rgba(168,85,247,0.16)",  bd: "rgba(168,85,247,0.45)",  label: "GP-Forge" },
+      GPS: { fg: "#38bdf8", bg: "rgba(56,189,248,0.16)",  bd: "rgba(56,189,248,0.45)",  label: "GP-Snap" },
+      STK: { fg: "#f87171", bg: "rgba(239,68,68,0.16)",   bd: "rgba(239,68,68,0.45)",   label: "Valeton Stock" },
+      MOD: { fg: "#f1f5f9", bg: "rgba(226,232,240,0.14)", bd: "rgba(226,232,240,0.40)", label: "Mod Personalizado" },
+    };
+    const st = styles[t] || styles.MOD;
+    const tip = modeLabel ? `${st.label} · ${modeLabel}` : st.label;
+    return `<span class="fw-mod-tag" title="${escHtml(tip)}" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.04em;font-family:ui-monospace,monospace;color:${st.fg};background:${st.bg};border:1px solid ${st.bd};line-height:1.45;">${escHtml(t)}</span>`;
+  }
+  window.renderFwModBadge = renderFwModBadge;
+
+  function shortDevicePc(src) {
+    const s = String(src || "").trim().toLowerCase();
+    if (!s) return "";
+    if (s.includes("android")) return "Android";
+    if (s.includes("windows")) return "Windows";
+    if (s.includes("darwin") || s.includes("mac")) return "Mac";
+    if (s.includes("linux")) return "PC";
+    return String(src).split("(")[0].trim();
+  }
+  function fmtShortDatePc(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    const pad = (x) => String(x).padStart(2, "0");
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function renderPcGdriveStatus(st) {
+    if (!st) return;
+    _pcGdriveSt = st;
+    const badge = $("pcGdriveBadge");
+    const sub = $("pcGdriveSub");
+    const cBtn = $("btnPcGdriveConnect");
+    const pushBtn = $("btnPcGdrivePush");
+    const discBtn = $("btnPcGdriveDisconnect");
+    const refBtn = $("btnPcGdriveRefresh");
+    const qWrap = $("pcGdriveQuotaWrap");
+    const hWrap = $("pcGdriveHistoryWrap");
+    if (st.connected) {
+      if (badge) { badge.textContent = st.email || "Conectado"; badge.style.color = "#34d399"; }
+      const backups = Array.isArray(st.backups) ? st.backups : [];
+      const maxB = Number(st.maxBackups || 5);
+      if (sub) {
+        sub.textContent = backups.length
+          ? `Sincronizado con tu Google Drive · Se conservan las últimas ${maxB} copias.`
+          : "Conectado a tu Google Drive · Tocá «Nuevo Backup en Nube» para guardar tu primer Rig Completo.";
+      }
+      cBtn?.classList.add("hidden");
+      pushBtn?.classList.remove("hidden");
+      discBtn?.classList.remove("hidden");
+      refBtn?.classList.remove("hidden");
+      const q = st.quota;
+      if (qWrap && q) {
+        qWrap.classList.remove("hidden");
+        const limit = Number(q.limit || 0);
+        const usage = Number(q.usage || 0);
+        const lsB = Number(q.liveStudioBytes || 0);
+        const otherB = Math.max(0, usage - lsB);
+        const freeB = Math.max(0, Number(q.free || (limit > 0 ? limit - usage : 0)));
+        if ($("pcGdriveQuotaLs")) $("pcGdriveQuotaLs").textContent = `Live Studio: ${fmtBytesPc(lsB)}`;
+        if ($("pcGdriveQuotaFree")) $("pcGdriveQuotaFree").textContent = limit > 0 ? `${fmtBytesPc(freeB)} libres` : "Ilimitado";
+        if ($("pcGdriveQuotaTotal")) $("pcGdriveQuotaTotal").textContent = limit > 0
+          ? `Usado total: ${fmtBytesPc(usage)} de ${fmtBytesPc(limit)} en tu Google Drive`
+          : `Ocupado por Live Studio: ${fmtBytesPc(lsB)}`;
+        const lsPct = limit > 0 ? Math.min(100, Math.max(lsB > 0 ? 1.5 : 0, (lsB / limit) * 100)) : (lsB > 0 ? 4 : 0);
+        const othPct = limit > 0 ? Math.min(100 - lsPct, (otherB / limit) * 100) : 0;
+        if ($("pcGdriveBarLs")) $("pcGdriveBarLs").style.width = `${lsPct.toFixed(2)}%`;
+        if ($("pcGdriveBarOther")) $("pcGdriveBarOther").style.width = `${othPct.toFixed(2)}%`;
+      } else {
+        qWrap?.classList.add("hidden");
+      }
+      const hList = $("pcGdriveHistoryList");
+      if (hWrap && hList) {
+        hWrap.classList.remove("hidden");
+        if ($("pcGdriveHistCount")) $("pcGdriveHistCount").textContent = `${backups.length} / ${maxB} copias`;
+        if (!backups.length) {
+          hList.innerHTML = `<div class="hint" style="font-size:12px;">Todavía no hay copias en tu Google Drive.</div>`;
+        } else {
+          const frag = document.createDocumentFragment();
+          backups.forEach((bk, idx) => {
+            const dt = bk.modifiedTime ? fmtShortDatePc(bk.modifiedTime) : bk.name;
+            const c = bk.counts || {};
+            const parts = [];
+            if (c.presets) parts.push(`${c.presets} presets`);
+            if (c.irSlots) parts.push(`${c.irSlots} IR`);
+            if (c.snaptoneSlots) parts.push(`${c.snaptoneSlots} ST`);
+            if (c.nams) parts.push(`${c.nams} NAM`);
+            if (c.globals) parts.push("Globales");
+            const dev = shortDevicePc(bk.sourceDevice);
+            const metaLine = [fmtBytesPc(bk.size), ...parts, dev].filter(Boolean).join(" · ");
+            const card = document.createElement("div");
+            card.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid var(--border,rgba(255,255,255,0.1));background:var(--surface-1,rgba(255,255,255,0.02));";
+            card.innerHTML = `
+              <div style="min-width:0;flex:1;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  ${renderFwModBadge(bk.firmwareTag, bk.firmwareMode, bk.name)}
+                  <strong style="font-size:12.5px;">${escHtml(dt)}</strong>
+                  ${idx === 0 ? `<span class="badge" style="color:#34d399;border-color:rgba(16,185,129,0.4);">Más reciente</span>` : ""}
+                </div>
+                <div class="hint" style="font-size:11px;line-height:1.4;margin-top:3px;white-space:normal;">${escHtml(metaLine)}</div>
+              </div>
+              <div style="display:flex;gap:5px;flex-shrink:0;">
+                <button type="button" class="btn btn-primary btn-sm pgd-rest" style="padding:5px 10px;font-size:11px;">Restaurar</button>
+                <button type="button" class="btn btn-ghost btn-sm pgd-del" style="padding:5px 8px;font-size:11px;" title="Eliminar de Drive">✕</button>
+              </div>
+            `;
+            card.querySelector(".pgd-rest")?.addEventListener("click", () => void runPcGdrivePull(bk.id, true));
+            card.querySelector(".pgd-del")?.addEventListener("click", async () => {
+              if (!(await window.showConfirmModal({
+                title: "Eliminar backup de Google Drive",
+                message: "Se eliminará este archivo de respaldo de tu Google Drive y no se puede deshacer.",
+                confirmLabel: "Eliminar",
+                danger: true,
+              }))) return;
+              try {
+                const out = await api("/api/gdrive/delete", { method: "POST", body: { fileId: bk.id } });
+                if (out?.status) renderPcGdriveStatus(out.status);
+                toast("Backup eliminado de Google Drive", "ok");
+              } catch (err) { toast(err.message, "error"); }
+            });
+            frag.appendChild(card);
+          });
+          hList.replaceChildren(frag);
+        }
+      }
+    } else {
+      if (badge) { badge.textContent = "Desconectado"; badge.style.color = ""; }
+      if (sub) sub.textContent = "Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.";
+      cBtn?.classList.remove("hidden");
+      pushBtn?.classList.add("hidden");
+      discBtn?.classList.add("hidden");
+      refBtn?.classList.add("hidden");
+      qWrap?.classList.add("hidden");
+      hWrap?.classList.add("hidden");
+    }
+  }
+  async function loadPcGdriveStatus(refreshRemote = false) {
+    try {
+      const st = await api("/api/gdrive/status", { timeout: 6000 });
+      renderPcGdriveStatus(st);
+      if (refreshRemote && st.connected) {
+        const ref = await api("/api/gdrive/refresh", { timeout: 15000 }).catch(() => null);
+        if (ref?.status) renderPcGdriveStatus(ref.status);
+      }
+    } catch (_) {}
+  }
+  $("btnPcGdriveCfgToggle")?.addEventListener("click", () => $("pcGdriveCfgPanel")?.classList.toggle("hidden"));
+  $("btnPcGdriveSaveCfg")?.addEventListener("click", async () => {
+    try {
+      const st = await api("/api/gdrive/config", {
+        method: "POST",
+        body: { clientId: ($("pcGdriveClientId")?.value || "").trim(), clientSecret: ($("pcGdriveClientSecret")?.value || "").trim() },
+      });
+      renderPcGdriveStatus(st);
+      $("pcGdriveCfgPanel")?.classList.add("hidden");
+      toast("✓ Configuración de Google Drive guardada", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  let _pcGdrivePollTimer = null;
+  function _startGdriveLoginPoll() {
+    clearInterval(_pcGdrivePollTimer);
+    let tries = 0;
+    _pcGdrivePollTimer = setInterval(async () => {
+      tries++;
+      if (tries > 90) { clearInterval(_pcGdrivePollTimer); return; }
+      try {
+        const st = await api("/api/gdrive/status", { timeout: 4000 });
+        if (st?.connected) {
+          clearInterval(_pcGdrivePollTimer);
+          renderPcGdriveStatus(st);
+          toast(`✓ Conectado a Google Drive${st.email ? ` (${st.email})` : ""}`, "ok");
+          void loadPcGdriveStatus(true);
+        }
+      } catch (_) {}
+    }, 1500);
+  }
+  $("btnPcGdriveConnect")?.addEventListener("click", async () => {
+    const b = $("btnPcGdriveConnect");
+    if (b) b.disabled = true;
+    try {
+      if (_pcGdriveSt?.hasCustomClient) {
+        const r = await api("/api/gdrive/auth", { method: "POST", body: {} });
+        if (r?.authUrl) window.open(r.authUrl, "gp200_gdrive_oauth", "width=540,height=680");
+        _startGdriveLoginPoll();
+      } else {
+        // Open on http://localhost:<port>/api/gdrive/login in the real system browser
+        // (localhost is Firebase-authorized & avoids WebKitGTK/WebView2 popup/useragent blocks)
+        await api("/api/gdrive/open-login", { method: "POST", body: {} });
+        toast("Se abrió Google en tu navegador · Completá el inicio de sesión ahí", "ok");
+        _startGdriveLoginPoll();
+      }
+    } catch (err) {
+      toast(err.message || "Error conectando Google Drive", "error");
+    } finally {
+      if (b) b.disabled = false;
+    }
+  });
+  $("btnPcGdriveRefresh")?.addEventListener("click", () => {
+    toast("Actualizando historial y cuota de Google Drive...");
+    void loadPcGdriveStatus(true);
+  });
+  $("btnPcGdrivePush")?.addEventListener("click", async () => {
+    const b = $("btnPcGdrivePush");
+    if (b) b.disabled = true;
+    setPcGdriveProg(true, 4, "Iniciando backup en la nube...");
+    try {
+      await api("/api/gdrive/push-start", { method: "POST", body: {} });
+      const r = await pollPcGdriveOp();
+      if (r?.status) renderPcGdriveStatus(r.status);
+      toast(`✓ Backup guardado en Google Drive (${fmtBytesPc(r.size || 0)})`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+    finally {
+      if (b) b.disabled = false;
+      setTimeout(() => setPcGdriveProg(false), 1400);
+    }
+  });
+  $("btnPcGdrivePull")?.addEventListener("click", () => void runPcGdrivePull(null, true));
+  $("btnPcGdriveDisconnect")?.addEventListener("click", async () => {
+    try {
+      const st = await api("/api/gdrive/disconnect", { method: "POST", body: {} });
+      renderPcGdriveStatus(st);
+      toast("Desconectado de Google Drive", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  window.addEventListener("message", (ev) => {
+    if (ev?.data?.type === "gdrive-callback") {
+      if (ev.data.ok) {
+        toast(ev.data.msg || "✓ Conectado a Google Drive", "ok");
+        void loadPcGdriveStatus(true);
+      } else {
+        toast(ev.data.msg || "Error conectando Google Drive", "error");
+      }
+    }
+  });
+  window.refreshPcBackupsCenter = () => {
+    void loadPcVaultStatus();
+    void loadPcGdriveStatus(false);
+  };
+  setTimeout(() => void loadPcGdriveStatus(false), 1500);
   $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
 

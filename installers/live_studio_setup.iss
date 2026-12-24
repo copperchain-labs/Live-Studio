@@ -48,6 +48,7 @@ Name: "{autodesktop}\Live Studio"; Filename: "{app}\LiveStudio.exe"; IconFilenam
 
 [Run]
 Filename: "{app}\LiveStudio.exe"; Description: "{cm:LaunchProgram,Live Studio}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LiveStudio.exe"; Flags: nowait skipifnotsilent
 
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;

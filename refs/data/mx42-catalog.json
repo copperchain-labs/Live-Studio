@@ -9,7 +9,7 @@
     76,
     4,
     90,
-    6,
+    7,
     28,
     22,
     15,
@@ -27666,6 +27666,300 @@
       ]
     },
     {
+      "family": 6,
+      "ordinal": 6,
+      "nativeCode": 16838786,
+      "name": "Parametric EQ",
+      "resourceName": "",
+      "parameters": [
+        {
+          "index": 0,
+          "name": "Low Cut",
+          "min": 19,
+          "max": 20000,
+          "step": 1,
+          "default": 19,
+          "kind": "Slider",
+          "unit": "Hz",
+          "attributes": {
+            "Name": "Low Cut",
+            "idx": "0",
+            "Min": "19",
+            "Max": "20000",
+            "step": "1",
+            "default": "19"
+          },
+          "menus": []
+        },
+        {
+          "index": 1,
+          "name": "Freq 1",
+          "min": 20,
+          "max": 20000,
+          "step": 1,
+          "default": 100,
+          "kind": "Slider",
+          "unit": "Hz",
+          "attributes": {
+            "Name": "Freq 1",
+            "idx": "1",
+            "Min": "20",
+            "Max": "20000",
+            "step": "1",
+            "default": "100"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Q 1",
+          "min": 0.1,
+          "max": 10,
+          "step": 0.1,
+          "default": 0.71,
+          "kind": "Slider",
+          "unit": "",
+          "attributes": {
+            "Name": "Q 1",
+            "idx": "2",
+            "Min": "0.1",
+            "Max": "10",
+            "step": "0.1",
+            "default": "0.71"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Gain 1",
+          "min": -20,
+          "max": 20,
+          "step": 1,
+          "default": 0,
+          "kind": "Slider",
+          "unit": "dB",
+          "attributes": {
+            "Name": "Gain 1",
+            "idx": "3",
+            "Min": "-20",
+            "Max": "20",
+            "step": "1",
+            "default": "0"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Freq 2",
+          "min": 20,
+          "max": 20000,
+          "step": 1,
+          "default": 500,
+          "kind": "Slider",
+          "unit": "Hz",
+          "attributes": {
+            "Name": "Freq 2",
+            "idx": "4",
+            "Min": "20",
+            "Max": "20000",
+            "step": "1",
+            "default": "500"
+          },
+          "menus": []
+        },
+        {
+          "index": 5,
+          "name": "Q 2",
+          "min": 0.1,
+          "max": 10,
+          "step": 0.1,
+          "default": 0.71,
+          "kind": "Slider",
+          "unit": "",
+          "attributes": {
+            "Name": "Q 2",
+            "idx": "5",
+            "Min": "0.1",
+            "Max": "10",
+            "step": "0.1",
+            "default": "0.71"
+          },
+          "menus": []
+        },
+        {
+          "index": 6,
+          "name": "Gain 2",
+          "min": -20,
+          "max": 20,
+          "step": 1,
+          "default": 0,
+          "kind": "Slider",
+          "unit": "dB",
+          "attributes": {
+            "Name": "Gain 2",
+            "idx": "6",
+            "Min": "-20",
+            "Max": "20",
+            "step": "1",
+            "default": "0"
+          },
+          "menus": []
+        },
+        {
+          "index": 7,
+          "name": "Freq 3",
+          "min": 20,
+          "max": 20000,
+          "step": 1,
+          "default": 1000,
+          "kind": "Slider",
+          "unit": "Hz",
+          "attributes": {
+            "Name": "Freq 3",
+            "idx": "7",
+            "Min": "20",
+            "Max": "20000",
+            "step": "1",
+            "default": "1000"
+          },
+          "menus": []
+        },
+        {
+          "index": 8,
+          "name": "Q 3",
+          "min": 0.1,
+          "max": 10,
+          "step": 0.1,
+          "default": 0.71,
+          "kind": "Slider",
+          "unit": "",
+          "attributes": {
+            "Name": "Q 3",
+            "idx": "8",
+            "Min": "0.1",
+            "Max": "10",
+            "step": "0.1",
+            "default": "0.71"
+          },
+          "menus": []
+        },
+        {
+          "index": 9,
+          "name": "Gain 3",
+          "min": -20,
+          "max": 20,
+          "step": 1,
+          "default": 0,
+          "kind": "Slider",
+          "unit": "dB",
+          "attributes": {
+            "Name": "Gain 3",
+            "idx": "9",
+            "Min": "-20",
+            "Max": "20",
+            "step": "1",
+            "default": "0"
+          },
+          "menus": []
+        },
+        {
+          "index": 10,
+          "name": "Freq 4",
+          "min": 20,
+          "max": 20000,
+          "step": 1,
+          "default": 5000,
+          "kind": "Slider",
+          "unit": "Hz",
+          "attributes": {
+            "Name": "Freq 4",
+            "idx": "10",
+            "Min": "20",
+            "Max": "20000",
+            "step": "1",
+            "default": "5000"
+          },
+          "menus": []
+        },
+        {
+          "index": 11,
+          "name": "Q 4",
+          "min": 0.1,
+          "max": 10,
+          "step": 0.1,
+          "default": 0.71,
+          "kind": "Slider",
+          "unit": "",
+          "attributes": {
+            "Name": "Q 4",
+            "idx": "11",
+            "Min": "0.1",
+            "Max": "10",
+            "step": "0.1",
+            "default": "0.71"
+          },
+          "menus": []
+        },
+        {
+          "index": 12,
+          "name": "Gain 4",
+          "min": -20,
+          "max": 20,
+          "step": 1,
+          "default": 0,
+          "kind": "Slider",
+          "unit": "dB",
+          "attributes": {
+            "Name": "Gain 4",
+            "idx": "12",
+            "Min": "-20",
+            "Max": "20",
+            "step": "1",
+            "default": "0"
+          },
+          "menus": []
+        },
+        {
+          "index": 13,
+          "name": "High Cut",
+          "min": 20,
+          "max": 20001,
+          "step": 1,
+          "default": 20001,
+          "kind": "Slider",
+          "unit": "Hz",
+          "attributes": {
+            "Name": "High Cut",
+            "idx": "13",
+            "Min": "20",
+            "Max": "20001",
+            "step": "1",
+            "default": "20001"
+          },
+          "menus": []
+        },
+        {
+          "index": 14,
+          "name": "Volume",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 50,
+          "kind": "Slider",
+          "unit": "",
+          "attributes": {
+            "Name": "Volume",
+            "idx": "14",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        }
+      ]
+    },
+    {
       "family": 7,
       "ordinal": 0,
       "nativeCode": 67108864,
@@ -27764,6 +28058,34 @@
             "step": "1.0",
             "bind": "1",
             "SubType": "Power"
+          },
+          "menus": [
+            {
+              "Name": "OFF",
+              "Value": 0.0
+            },
+            {
+              "Name": "ON",
+              "Value": 1.0
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Stereo In",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "attributes": {
+            "Name": "Stereo In",
+            "idx": "4",
+            "Min": "0",
+            "Max": "1",
+            "step": "1",
+            "default": "0"
           },
           "menus": [
             {
@@ -27888,6 +28210,34 @@
               "Value": 1.0
             }
           ]
+        },
+        {
+          "index": 4,
+          "name": "Stereo In",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "attributes": {
+            "Name": "Stereo In",
+            "idx": "4",
+            "Min": "0",
+            "Max": "1",
+            "step": "1",
+            "default": "0"
+          },
+          "menus": [
+            {
+              "Name": "OFF",
+              "Value": 0.0
+            },
+            {
+              "Name": "ON",
+              "Value": 1.0
+            }
+          ]
         }
       ]
     },
@@ -27933,6 +28283,34 @@
             {
               "Name": "4",
               "Value": 3.0
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "name": "Stereo In",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "attributes": {
+            "Name": "Stereo In",
+            "idx": "1",
+            "Min": "0",
+            "Max": "1",
+            "step": "1",
+            "default": "0"
+          },
+          "menus": [
+            {
+              "Name": "OFF",
+              "Value": 0.0
+            },
+            {
+              "Name": "ON",
+              "Value": 1.0
             }
           ]
         }
@@ -28037,6 +28415,34 @@
             "step": "1.0",
             "bind": "1",
             "SubType": "Power"
+          },
+          "menus": [
+            {
+              "Name": "OFF",
+              "Value": 0.0
+            },
+            {
+              "Name": "ON",
+              "Value": 1.0
+            }
+          ]
+        },
+        {
+          "index": 4,
+          "name": "Stereo In",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "attributes": {
+            "Name": "Stereo In",
+            "idx": "4",
+            "Min": "0",
+            "Max": "1",
+            "step": "1",
+            "default": "0"
           },
           "menus": [
             {
@@ -28219,6 +28625,34 @@
             "step": "1.0",
             "bind": "1",
             "SubType": "Power"
+          },
+          "menus": [
+            {
+              "Name": "OFF",
+              "Value": 0.0
+            },
+            {
+              "Name": "ON",
+              "Value": 1.0
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "name": "Stereo In",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 1.0,
+          "default": 0.0,
+          "kind": "Switch",
+          "unit": "",
+          "attributes": {
+            "Name": "Stereo In",
+            "idx": "7",
+            "Min": "0",
+            "Max": "1",
+            "step": "1",
+            "default": "0"
           },
           "menus": [
             {
@@ -37291,6 +37725,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37334,6 +37825,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37381,6 +37929,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37424,6 +38029,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37471,6 +38133,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37514,6 +38233,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37561,6 +38337,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37604,6 +38437,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37651,6 +38541,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37694,6 +38641,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37741,6 +38745,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37784,6 +38845,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37831,6 +38949,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37874,6 +39049,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -37921,6 +39153,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -37964,6 +39253,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38011,6 +39357,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38054,6 +39457,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38101,6 +39561,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38144,6 +39661,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38191,6 +39765,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38234,6 +39865,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38281,6 +39969,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38324,6 +40069,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38371,6 +40173,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38414,6 +40273,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38461,6 +40377,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38504,6 +40477,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38551,6 +40581,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38594,6 +40681,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }
@@ -38641,6 +40785,63 @@
             "step": "1"
           },
           "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
         }
       ]
     },
@@ -38684,6 +40885,63 @@
             "Dmin": "0",
             "Dmax": "100",
             "step": "1"
+          },
+          "menus": []
+        },
+        {
+          "index": 2,
+          "name": "Bass",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Bass",
+            "idx": "2",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 3,
+          "name": "Middle",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Middle",
+            "idx": "3",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
+          },
+          "menus": []
+        },
+        {
+          "index": 4,
+          "name": "Treble",
+          "min": 0.0,
+          "max": 100.0,
+          "step": 1.0,
+          "default": 50.0,
+          "kind": "Knob",
+          "unit": "",
+          "attributes": {
+            "Name": "Treble",
+            "idx": "4",
+            "Min": "0",
+            "Max": "100",
+            "step": "1",
+            "default": "50"
           },
           "menus": []
         }

@@ -95,7 +95,7 @@ def parse_wav_for_gp200(raw_wav: bytes, slot: int, name: str) -> dict:
         raise ValueError("El archivo no es un WAV RIFF válido.")
 
     declared = struct.unpack_from("<I", raw_wav, 4)[0]
-    end = min(len(raw_wav), declared + 8)
+    end = declared + 8 if (36 <= declared and declared + 8 <= len(raw_wav)) else len(raw_wav)
     pos = 12
     fmt = channels = bits = align = 0
     rate = 0
@@ -105,9 +105,14 @@ def parse_wav_for_gp200(raw_wav: bytes, slot: int, name: str) -> dict:
         cid = raw_wav[pos : pos + 4]
         csize = struct.unpack_from("<I", raw_wav, pos + 4)[0]
         body_start = pos + 8
-        body_end = body_start + csize
+        body_end = end if (cid == b"data" and csize == 0 and body_start < end) else (body_start + csize)
         if body_end > len(raw_wav):
-            raise ValueError("Chunk WAV truncado.")
+            if cid == b"data" and data_slice is None and len(raw_wav) > body_start:
+                body_end = len(raw_wav)
+            elif fmt and data_slice is not None:
+                break
+            else:
+                raise ValueError("Chunk WAV truncado.")
         if cid == b"fmt ":
             if csize < 16:
                 raise ValueError("Cabecera fmt del WAV truncada.")
@@ -123,13 +128,16 @@ def parse_wav_for_gp200(raw_wav: bytes, slot: int, name: str) -> dict:
             data_slice = raw_wav[body_start:body_end]
         pos = body_end + (csize & 1)
 
-    is_int = fmt == 1 and bits in (16, 24, 32)
-    is_flt = fmt == 3 and bits == 32
+    is_int = fmt == 1 and bits in (8, 16, 24, 32)
+    is_flt = fmt == 3 and bits in (32, 64)
     if (not is_int and not is_flt) or channels not in (1, 2) or not (8000 <= rate <= 384000):
         raise ValueError(
-            f"Formato WAV no soportado ({channels} ch, {rate} Hz, {bits}-bit). Usa PCM 16/24/32 o Float32 mono/estéreo."
+            f"Formato WAV no soportado ({channels} ch, {rate} Hz, {bits}-bit). Usa PCM 8/16/24/32 o Float 32/64 mono/estéreo."
         )
-    if align != (bits // 8) * channels or data_slice is None or len(data_slice) < align:
+    if align <= 0:
+        align = (bits // 8) * channels
+    bytes_per_sample = align // channels if channels > 0 else (bits // 8)
+    if bytes_per_sample not in (1, 2, 3, 4, 8) or data_slice is None or len(data_slice) < align:
         raise ValueError("Datos PCM del WAV ausentes o incompletos.")
 
     total_frames = len(data_slice) // align
@@ -139,17 +147,19 @@ def parse_wav_for_gp200(raw_wav: bytes, slot: int, name: str) -> dict:
     for i in range(needed_src):
         off = i * align
         if is_flt:
-            val = struct.unpack_from("<f", data_slice, off)[0]
+            val = struct.unpack_from("<d" if bytes_per_sample == 8 else "<f", data_slice, off)[0]
             val = val if math.isfinite(val) else 0.0
-        elif bits == 16:
+        elif bytes_per_sample == 1:
+            val = (data_slice[off] - 128) / 128.0
+        elif bytes_per_sample == 2:
             val = struct.unpack_from("<h", data_slice, off)[0] / 32768.0
-        elif bits == 24:
+        elif bytes_per_sample == 3:
             b0, b1, b2 = data_slice[off], data_slice[off + 1], data_slice[off + 2]
             iv = b0 | (b1 << 8) | (b2 << 16)
             if iv & 0x800000:
                 iv -= 0x1000000
             val = iv / 8388608.0
-        else:  # 32-bit PCM
+        else:  # 32-bit PCM (also covers 24-in-32 padded container)
             val = struct.unpack_from("<i", data_slice, off)[0] / 2147483648.0
         samples.append(val)
 

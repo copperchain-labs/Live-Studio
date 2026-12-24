@@ -62,8 +62,8 @@ def inspect_bin(path: str) -> dict:
             blob = f.read()
         if b"MXE1" in blob or b"NAM1" in blob or b"A2L1" in blob or b"MX42" in blob:
             detected_mod = True
-            if b"GP-PETRUCCI" in blob or b"GP GOJIRA" in blob or b"EQ - FORTIN" in blob:
-                mod_label = "GP Forge Custom Mod (MX42 + 72 efectos GPF1)"
+            if any(sig in blob for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K")):
+                mod_label = "GP Forge Custom Mod (MX42 + 93 efectos GPF1)"
             else:
                 mod_label = "Firmware Mod Goaltoday (MX42/NAM detectado)"
         elif b"GP-Snap" in blob or b"GPAJ" in blob:
@@ -185,7 +185,7 @@ def check_goaltoday_updates(force: bool = False) -> dict:
         # Fallback 1 (no GitHub API rate limit): parse real root file list from github.com repo page
         try:
             page_html = _http_get_bytes(GOALTODAY_WEB, timeout=15).decode("utf-8", errors="replace")
-            web_names = sorted(set(re.findall(r"/Goaltoday/GP-200-FIRMWARE-MODS/blob/main/(Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)", page_html)))
+            web_names = sorted(set(re.findall(r"/Goaltoday/GP-200-FIRMWARE-MODS/blob/main/(Custom_?[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)", page_html)))
             for name in web_names:
                 html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
         except Exception:
@@ -195,20 +195,22 @@ def check_goaltoday_updates(force: bool = False) -> dict:
         if not html_files and readme_txt:
             vers = sorted(set(re.findall(r"\b(0\.\d+(?:\.\d+)?)\b", readme_txt)), key=_version_tuple, reverse=True)
             for v in vers[:4]:
-                cand = f"Custom{v}.html"
-                try:
-                    from .netsec import _default_ssl_context
+                for cand in (f"Custom_{v}.html", f"Custom{v}.html"):
+                    try:
+                        from .netsec import _default_ssl_context
 
-                    req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.0"})
-                    with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
-                        if r.status == 200:
-                            cl = int(r.headers.get("Content-Length") or 0)
-                            html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
-                            break
-                except Exception:
-                    continue
+                        req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.0"})
+                        with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
+                            if r.status == 200:
+                                cl = int(r.headers.get("Content-Length") or 0)
+                                html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
+                                break
+                    except Exception:
+                        continue
+                if html_files:
+                    break
         if not html_files and readme_txt:
-            found = sorted(set(re.findall(r"\b(?:Custom[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
+            found = sorted(set(re.findall(r"\b(?:Custom_?[0-9.]+\.html|GP200_Load_NAM_[A-Z]+\.html)\b", readme_txt)), reverse=True)
             for name in found:
                 html_files.append({"name": name, "size": 0, "downloadUrl": f"{GOALTODAY_RAW}/{name}"})
 
@@ -331,10 +333,98 @@ def check_valeton_stock_updates() -> dict:
 
 GPFORGE_DISCORD_URL = "https://discord.gg/7J4j6fFyd"
 GPFORGE_SITE_URL = "https://fabulous-custard-156fb3.netlify.app"
+HOSTED_FW_CATALOG_URL = "https://copperchain-labs.github.io/downloads/firmware/catalog.json"
+
+_HOSTED_FW_FALLBACK = {
+    "gpforge": {
+        "version": "v21",
+        "label": "GP Forge Custom Mod v21 (Neural-style + 32 NAMs)",
+        "filename": "GP200_GPForge_v21.bin",
+        "url": "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v21.bin",
+        "size": 6519240,
+        "sha256": "b9793e36f41a59784354226d11313f5a6112ddf4420281196d126392639aad37",
+        "baseVersion": "V1.8.2",
+    },
+    "gpsnap": {
+        "version": "1.0.0",
+        "label": "GP-Snap v1.0.0 (Groove Gurus · Escenas A-D + 4 CTRLs)",
+        "filename": "gp-snap-1.0.0-V182.bin",
+        "url": "https://copperchain-labs.github.io/downloads/firmware/gp-snap-1.0.0-V182.bin",
+        "size": 6610560,
+        "sha256": "22e874d4c90a6bc4824dfbc21dcbedd69f9e1f40fd6e710b437b2ae8c118a35d",
+        "baseVersion": "V1.8.2",
+    },
+}
+
+
+def get_hosted_firmware_catalog() -> dict:
+    """Fetch hosted firmware catalog.json from CopperChain CDN with exact SHA-256 fallback."""
+    out = {k: dict(v) for k, v in _HOSTED_FW_FALLBACK.items()}
+    try:
+        req = urllib.request.Request(
+            HOSTED_FW_CATALOG_URL,
+            headers={"User-Agent": "LiveStudio-GP200/2.0", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict):
+            for key in ("gpforge", "gpsnap"):
+                if isinstance(data.get(key), dict) and data[key].get("url") and data[key].get("sha256"):
+                    out[key].update(data[key])
+    except Exception:
+        pass
+    return out
+
+
+def fetch_hosted_firmware_bin(key: str, progress_cb=None) -> tuple[bytes, str, dict]:
+    """Download (or reuse SHA-256 verified cached) hosted GP Forge / GP-Snap .bin directly."""
+    from .flasher import inspect_frmw_image
+
+    ensure_dirs()
+    cat = get_hosted_firmware_catalog()
+    entry = cat.get(key)
+    if not entry or not entry.get("url"):
+        raise RuntimeError(f"Firmware '{key}' no encontrado en el catálogo online.")
+
+    fname = os.path.basename(str(entry.get("filename") or f"{key}.bin"))
+    expected_sha = str(entry.get("sha256") or "").strip().lower()
+    cached_path = os.path.join(MOD_DIR, fname)
+
+    if os.path.isfile(cached_path):
+        try:
+            with open(cached_path, "rb") as f:
+                cached = f.read()
+            if not expected_sha or hashlib.sha256(cached).hexdigest().lower() == expected_sha:
+                if progress_cb:
+                    progress_cb(f"Usando {fname} verificado en caché local...")
+                inspect_frmw_image(cached, fname)
+                return cached, fname, entry
+        except Exception:
+            pass
+
+    if progress_cb:
+        progress_cb(f"Descargando {fname} ({entry.get('version', '')}) desde CopperChain CDN...")
+    req = urllib.request.Request(entry["url"], headers={"User-Agent": "LiveStudio-GP200/2.0"})
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        raw = resp.read()
+
+    actual_sha = hashlib.sha256(raw).hexdigest().lower()
+    if expected_sha and actual_sha != expected_sha:
+        raise ValueError(
+            f"SHA-256 de {fname} no coincide (esperado {expected_sha[:12]}…, recibido {actual_sha[:12]}…)."
+        )
+    inspect_frmw_image(raw, fname)
+    with open(cached_path, "wb") as f:
+        f.write(raw)
+    if progress_cb:
+        progress_cb(f"✓ {fname} descargado y verificado por SHA-256.")
+    return raw, fname, entry
 
 
 def find_local_gpforge_bin() -> dict | None:
     """Return metadata for the newest verified local GP Forge .bin in MOD_DIR, if present."""
+    from .flasher import inspect_frmw_image
+
     ensure_dirs()
     candidates = []
     for name in sorted(os.listdir(MOD_DIR)):
@@ -344,14 +434,17 @@ def find_local_gpforge_bin() -> dict | None:
         if not os.path.isfile(p):
             continue
         try:
+            st = os.stat(p)
+            if st.st_size < 1024 * 1024 or st.st_size > 32 * 1024 * 1024:
+                continue
             with open(p, "rb") as f:
                 blob = f.read()
             if not blob.startswith(b"FRMW"):
                 continue
             has_mxe = any(sig in blob for sig in (b"MXE1", b"NAM1", b"MX42"))
-            has_gpf = any(sig in blob for sig in (b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
+            has_gpf = any(sig in blob for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K"))
             if has_mxe and has_gpf:
-                st = os.stat(p)
+                inspect_frmw_image(blob)
                 candidates.append({
                     "name": name,
                     "path": p,
@@ -386,19 +479,33 @@ def get_online_catalog() -> dict:
 
     latest_stock = stock_info.get("latestStock")
     cached_stock = [s for s in local.get("stock", []) if s.get("isVerifiedStock") or s["name"].lower().endswith(".bin")]
+    hosted = get_hosted_firmware_catalog()
+    h_gpsnap = hosted.get("gpsnap") or {}
+    h_gpforge = hosted.get("gpforge") or {}
+
     try:
         from . import gpsnap as gpsnap_mod
 
         latest_gpsnap = gpsnap_mod.fetch_gpsnap_catalog()
     except Exception:
         latest_gpsnap = None
+    if not isinstance(latest_gpsnap, dict):
+        latest_gpsnap = {}
+    latest_gpsnap.setdefault("version", h_gpsnap.get("version") or "1.0.0")
+    latest_gpsnap["onlineReady"] = True
+    latest_gpsnap["hostedUrl"] = h_gpsnap.get("url")
+    latest_gpsnap["filename"] = h_gpsnap.get("filename") or "gp-snap-1.0.0-V182.bin"
+    latest_gpsnap["sha256"] = h_gpsnap.get("sha256")
 
     local_gpforge = find_local_gpforge_bin()
     latest_gpforge = {
+        "onlineReady": True,
         "localReady": bool(local_gpforge),
-        "filename": local_gpforge["name"] if local_gpforge else None,
-        "size": local_gpforge["size"] if local_gpforge else 0,
-        "sha256": local_gpforge["sha256"] if local_gpforge else None,
+        "version": h_gpforge.get("version") or "v21",
+        "filename": (local_gpforge["name"] if local_gpforge else h_gpforge.get("filename")),
+        "url": h_gpforge.get("url"),
+        "size": (local_gpforge["size"] if local_gpforge else h_gpforge.get("size", 0)),
+        "sha256": (local_gpforge["sha256"] if local_gpforge else h_gpforge.get("sha256")),
         "discordUrl": GPFORGE_DISCORD_URL,
         "siteUrl": GPFORGE_SITE_URL,
     }

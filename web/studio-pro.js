@@ -587,6 +587,7 @@
       return;
     }
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (document.querySelector("#pcUpdateModal, #pcShareModal, .modal:not(.hidden)")) return;
     if ((e.key === "g" || e.key === "G" || e.key === "m" || e.key === "M") && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (document.getElementById("tab-editor")?.classList.contains("active")) {
         e.preventDefault();
@@ -761,10 +762,10 @@
     };
 
     tabs.innerHTML = `
-      <button type="button" class="lib-ctab active" data-libmode="device">En tu GP-200 <span class="lib-ctab-sub">01-A · 64-D</span></button>
-      <button type="button" class="lib-ctab" data-libmode="cloud">${ICO.cloud} Explorar Nube <span class="lib-ctab-sub">Comunidad</span></button>
-      <button type="button" class="lib-ctab" data-libmode="cloud-local">${ICO.folder} Descargados Nube <span class="lib-ctab-sub" id="tabCloudLocalCount">0</span></button>
-      <button type="button" class="lib-ctab" data-libmode="backups">${ICO.shield} Backups <span class="lib-ctab-sub" id="tabBackupsCount">0</span></button>
+      <button type="button" class="lib-ctab active" data-libmode="device">GP-200 <span class="lib-ctab-sub">01-A · 64-D</span></button>
+      <button type="button" class="lib-ctab" data-libmode="saved">${ICO.folder} Guardados <span class="lib-ctab-sub" id="tabSavedCount">0</span></button>
+      <button type="button" class="lib-ctab" data-libmode="cloud">${ICO.cloud} Nube <span class="lib-ctab-sub">Comunidad</span></button>
+      <button type="button" class="lib-ctab" data-libmode="backups">${ICO.shield} Respaldos <span class="lib-ctab-sub" id="tabBackupsCount">0</span></button>
     `;
     rightCard.insertBefore(tabs, head);
 
@@ -833,38 +834,407 @@
     `;
     rightCard.appendChild(cloudLocalWrap);
 
-    /* DEDICATED SECTION: BACKUPS AUTOMÁTICOS */
-    const backupsWrap = document.createElement("div");
-    backupsWrap.id = "libBackupsWrap";
-    backupsWrap.className = "lib-hub-wrap hidden";
-    backupsWrap.innerHTML = `
-      <div class="lib-hub-head">
-        <div>
-          <h3>Backups Automáticos <span class="badge" id="backupsHubBadge">0</span></h3>
-        </div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos">⬆ Importar backup (.zip)</button>
-          <input type="file" id="hubImportBackupZipInput" accept=".zip,application/zip" class="hidden">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnHubBackupPresets">${ICO.shield} Solo Presets (256)</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnHubBackupScenes">${ICO.shield} Backup Presets + Escenas</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBackupsHub" title="Actualizar backups">↻</button>
-        </div>
-      </div>
-      <div class="lib-bk-card hidden" id="bkRestoreProgressBox" style="padding:12px 14px;margin-bottom:10px;border-color:rgba(217,155,67,0.45);">
-        <div class="lib-bk-row" style="align-items:center;">
-          <div style="flex:1;min-width:0;">
-            <strong id="bkRestoreTitle" style="font-size:13px;">Restaurando bancos en la GP-200...</strong>
-            <div class="hint" id="bkRestoreSub" style="margin-top:3px;font-size:12px;">Preparando restauración...</div>
-            <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;margin-top:8px;">
-              <div id="bkRestoreBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c97a34,#e5a958);transition:width 0.2s ease;"></div>
+    /* Unified Guardados & Backups sub-views live cleanly inside #tab-library */
+    const savedUnifiedWrap = document.getElementById("savedPresetsUnifiedWrap");
+    const backupsSubView = document.getElementById("libBackupsSubView");
+    const slotTagFilterBar = document.getElementById("libSlotTagFilterBar");
+
+    const TAG_COLORS = {
+      clean:      { fg: "#38bdf8", bg: "rgba(56,189,248,0.16)",  bd: "rgba(56,189,248,0.40)" },
+      crunch:     { fg: "#fbbf24", bg: "rgba(245,158,11,0.16)",  bd: "rgba(245,158,11,0.40)" },
+      overdrive:  { fg: "#fb923c", bg: "rgba(249,115,22,0.16)",  bd: "rgba(249,115,22,0.40)" },
+      distortion: { fg: "#f87171", bg: "rgba(239,68,68,0.16)",   bd: "rgba(239,68,68,0.40)" },
+      "high gain":{ fg: "#f43f5e", bg: "rgba(244,63,94,0.16)",   bd: "rgba(244,63,94,0.40)" },
+      lead:       { fg: "#c084fc", bg: "rgba(168,85,247,0.16)",  bd: "rgba(168,85,247,0.42)" },
+      metal:      { fg: "#e879f9", bg: "rgba(217,70,239,0.16)",  bd: "rgba(217,70,239,0.40)" },
+      rock:       { fg: "#f97316", bg: "rgba(249,115,22,0.16)",  bd: "rgba(249,115,22,0.40)" },
+      blues:      { fg: "#60a5fa", bg: "rgba(59,130,246,0.16)",  bd: "rgba(59,130,246,0.40)" },
+      funk:       { fg: "#facc15", bg: "rgba(234,179,8,0.16)",   bd: "rgba(234,179,8,0.40)" },
+      jazz:       { fg: "#a78bfa", bg: "rgba(139,92,246,0.16)",  bd: "rgba(139,92,246,0.40)" },
+      acoustic:   { fg: "#34d399", bg: "rgba(16,185,129,0.16)",  bd: "rgba(16,185,129,0.40)" },
+      ambient:    { fg: "#2dd4bf", bg: "rgba(20,184,166,0.16)",  bd: "rgba(20,184,166,0.40)" },
+      worship:    { fg: "#67e8f9", bg: "rgba(6,182,212,0.16)",   bd: "rgba(6,182,212,0.40)" },
+      bass:       { fg: "#818cf8", bg: "rgba(99,102,241,0.16)",  bd: "rgba(99,102,241,0.40)" },
+      fx:         { fg: "#f472b6", bg: "rgba(236,72,153,0.16)",  bd: "rgba(236,72,153,0.40)" },
+      favorito:   { fg: "#fde047", bg: "rgba(234,179,8,0.22)",   bd: "rgba(234,179,8,0.52)" },
+    };
+    const tagStyleAttr = (tag) => {
+      const k = String(tag || "").trim().toLowerCase();
+      const c = TAG_COLORS[k] || { fg: "#cbd5e1", bg: "rgba(148,163,184,0.16)", bd: "rgba(148,163,184,0.38)" };
+      return `--tc-fg:${c.fg};--tc-bg:${c.bg};--tc-bd:${c.bd};`;
+    };
+    window.renderTagChipHtml = (tag, extraCls = "") =>
+      `<span class="tag-chip ${extraCls}" style="${tagStyleAttr(tag)}">${esc(tag)}</span>`;
+
+    let savedState = {
+      presets: [],
+      connected: false,
+      counts: { all: 0, offline: 0, cloud: 0, gp200: 0, pending: 0 },
+      defaultTags: ["Clean", "Crunch", "Overdrive", "Distortion", "High Gain", "Lead", "Metal", "Rock", "Blues", "Funk", "Jazz", "Acoustic", "Ambient", "Worship", "Bass", "FX", "Favorito"],
+      customTags: [],
+      slotTags: {},
+      typeFilter: "all",
+      tagFilter: "",
+    };
+    window.getSlotTagsMap = () => savedState.slotTags || {};
+    window.getAllKnownTags = () => {
+      const seen = new Set();
+      const out = [];
+      [...(savedState.defaultTags || []), ...(savedState.customTags || [])].forEach((t) => {
+        const low = String(t).toLowerCase();
+        if (!seen.has(low)) { seen.add(low); out.push(t); }
+      });
+      return out;
+    };
+
+    /* Push-to-GP200 Slot Picker Modal for Saved Presets */
+    let _pushTargetPreset = null;
+    const openSavedPushModal = (p) => {
+      const modal = document.getElementById("savedPushSlotModal");
+      const sel = document.getElementById("savedPushSlotSel");
+      const sub = document.getElementById("savedPushSub");
+      if (!modal || !sel) return;
+      _pushTargetPreset = p;
+      const names = getAppState()?.presetNames || {};
+      const opts = [];
+      for (let i = 0; i < 256; i++) {
+        const pos = `${String(Math.floor(i / 4) + 1).padStart(2, "0")}-${"ABCD"[i % 4]}`;
+        const curNm = names[i] || names[String(i)] || "—";
+        opts.push(`<option value="${i}">${pos} · ${esc(curNm)}</option>`);
+      }
+      sel.innerHTML = opts.join("");
+      const defSlot = Number.isInteger(p.sourceSlot) ? p.sourceSlot : Number(getAppState()?.device?.preset?.index ?? 0);
+      sel.value = String(Math.max(0, Math.min(255, defSlot)));
+      if (sub) {
+        sub.textContent = p.syncState === "modified" && p.sourcePosition
+          ? `«${p.name}» tiene cambios locales respecto al slot ${p.sourcePosition} de tu GP-200.`
+          : `Elegí el slot destino donde guardar «${p.name}» en tu GP-200.`;
+      }
+      modal.classList.remove("hidden");
+    };
+    const closeSavedPushModal = () => {
+      document.getElementById("savedPushSlotModal")?.classList.add("hidden");
+      _pushTargetPreset = null;
+    };
+    document.getElementById("btnClosePushSlotModal")?.addEventListener("click", closeSavedPushModal);
+    document.getElementById("btnCancelPushSlotModal")?.addEventListener("click", closeSavedPushModal);
+    document.getElementById("savedPushSlotModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "savedPushSlotModal") closeSavedPushModal();
+    });
+    document.getElementById("btnSavedPushLiveOnly")?.addEventListener("click", async () => {
+      const p = _pushTargetPreset;
+      if (!p) return;
+      closeSavedPushModal();
+      window.toast?.(`Probando «${p.name}» en vivo en tu GP-200...`);
+      try {
+        const res = await getAppApi()("/api/saved-presets/push", { method: "POST", body: { filename: p.filename } });
+        if (res.state) getAppState().device = res.state;
+        callRenderAll();
+        document.querySelector('.tab[data-tab="editor"]')?.click();
+        window.toast?.(`✓ «${p.name}» sonando en vivo (sin sobrescribir slot)`, "ok");
+      } catch (err) { window.toast?.(err.message, "error"); }
+    });
+    document.getElementById("btnConfirmPushSlotModal")?.addEventListener("click", async () => {
+      const p = _pushTargetPreset;
+      const slot = Number(document.getElementById("savedPushSlotSel")?.value ?? 0);
+      if (!p) return;
+      closeSavedPushModal();
+      const pos = `${String(Math.floor(slot / 4) + 1).padStart(2, "0")}-${"ABCD"[slot % 4]}`;
+      window.toast?.(`Subiendo «${p.name}» al slot ${pos} de tu GP-200...`);
+      try {
+        const res = await getAppApi()("/api/saved-presets/push", { method: "POST", body: { filename: p.filename, saveSlot: slot } });
+        if (res.state) getAppState().device = res.state;
+        if (res.saved) applySavedPayload(res.saved);
+        callRenderAll();
+        window.toast?.(`✓ «${p.name}» cargado y guardado en ${pos}`, "ok");
+      } catch (err) { window.toast?.(err.message, "error"); }
+    });
+
+    /* Preset Tag Editor Modal */
+    let _tagCtx = null;
+    let _tagDraft = new Set();
+    const renderTagModalGrid = () => {
+      const g = document.getElementById("tagPickerGrid");
+      if (!g) return;
+      const all = window.getAllKnownTags();
+      _tagDraft.forEach((t) => { if (!all.some((x) => x.toLowerCase() === t.toLowerCase())) all.push(t); });
+      g.innerHTML = "";
+      all.forEach((tag) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isOn = Array.from(_tagDraft).some((x) => x.toLowerCase() === tag.toLowerCase());
+        btn.className = `tag-chip tag-picker-btn${isOn ? " active" : ""}`;
+        btn.style.cssText = tagStyleAttr(tag);
+        btn.textContent = isOn ? `✓ ${tag}` : tag;
+        btn.addEventListener("click", () => {
+          const hit = Array.from(_tagDraft).find((x) => x.toLowerCase() === tag.toLowerCase());
+          if (hit) _tagDraft.delete(hit);
+          else _tagDraft.add(tag);
+          renderTagModalGrid();
+        });
+        g.appendChild(btn);
+      });
+    };
+    window.openPresetTagModal = ({ filename = null, slot = null, label = "", tags = [] } = {}) => {
+      const modal = document.getElementById("presetTagModal");
+      if (!modal) return;
+      _tagCtx = { filename, slot };
+      _tagDraft = new Set(tags || []);
+      const lbl = document.getElementById("tagModalTargetLbl");
+      if (lbl) lbl.textContent = label || filename || (slot != null ? `Slot ${slot + 1}` : "Preset");
+      const inp = document.getElementById("tagCustomInp");
+      if (inp) inp.value = "";
+      renderTagModalGrid();
+      modal.classList.remove("hidden");
+    };
+    const closeTagModal = () => {
+      document.getElementById("presetTagModal")?.classList.add("hidden");
+      _tagCtx = null;
+    };
+    document.getElementById("btnCloseTagModal")?.addEventListener("click", closeTagModal);
+    document.getElementById("btnCancelTagModal")?.addEventListener("click", closeTagModal);
+    document.getElementById("presetTagModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "presetTagModal") closeTagModal();
+    });
+    document.getElementById("btnClearPresetTags")?.addEventListener("click", () => {
+      _tagDraft.clear();
+      renderTagModalGrid();
+    });
+    const addCustomTagFromInput = () => {
+      const inp = document.getElementById("tagCustomInp");
+      const v = (inp?.value || "").trim().slice(0, 24);
+      if (!v) return;
+      _tagDraft.add(v);
+      inp.value = "";
+      renderTagModalGrid();
+    };
+    document.getElementById("btnAddCustomTag")?.addEventListener("click", addCustomTagFromInput);
+    document.getElementById("tagCustomInp")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addCustomTagFromInput(); }
+    });
+    document.getElementById("btnSaveTagModal")?.addEventListener("click", async () => {
+      if (!_tagCtx) return;
+      try {
+        await getAppApi()("/api/saved-presets/tags", {
+          method: "POST",
+          body: { filename: _tagCtx.filename, slot: _tagCtx.slot, tags: Array.from(_tagDraft) },
+        });
+        closeTagModal();
+        await loadSavedPresetsUnified();
+        window.renderGp200LibraryRefresh?.();
+        window.toast?.("✓ Etiquetas actualizadas", "ok");
+      } catch (err) { window.toast?.(err.message, "error"); }
+    });
+
+    const renderSavedTagFilterBar = () => {
+      const bar = document.getElementById("savedTagFilterBar");
+      if (!bar) return;
+      const usedSet = new Set();
+      savedState.presets.forEach((p) => (p.tags || []).forEach((t) => usedSet.add(t)));
+      const list = Array.from(usedSet);
+      bar.innerHTML = "";
+      if (!list.length) return;
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = `tag-chip tag-filter-btn${!savedState.tagFilter ? " active" : ""}`;
+      allBtn.textContent = "Todas las etiquetas";
+      allBtn.addEventListener("click", () => { savedState.tagFilter = ""; renderSavedTagFilterBar(); renderSavedPresetsUnified(); });
+      bar.appendChild(allBtn);
+      list.forEach((tag) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        const active = savedState.tagFilter.toLowerCase() === tag.toLowerCase();
+        b.className = `tag-chip tag-filter-btn${active ? " active" : ""}`;
+        b.style.cssText = tagStyleAttr(tag);
+        b.textContent = tag;
+        b.addEventListener("click", () => {
+          savedState.tagFilter = active ? "" : tag;
+          renderSavedTagFilterBar();
+          renderSavedPresetsUnified();
+        });
+        bar.appendChild(b);
+      });
+    };
+
+    const renderSavedPresetsUnified = () => {
+      const gridEl = document.getElementById("savedPresetsGrid");
+      if (!gridEl) return;
+      const q = (document.getElementById("savedSearchInp")?.value || "").trim().toLowerCase();
+      const tf = savedState.typeFilter || "all";
+      const tagF = (savedState.tagFilter || "").toLowerCase();
+
+      const filtered = savedState.presets.filter((p) => {
+        if (tf === "pending") { if (!p.needsUpload) return false; }
+        else if (tf !== "all" && p.origin !== tf) return false;
+        if (tagF && !(p.tags || []).some((t) => t.toLowerCase() === tagF)) return false;
+        if (q) {
+          const hay = `${p.name} ${p.title || ""} ${p.artist || ""} ${p.amp || ""} ${p.sourcePosition || ""} ${(p.tags || []).join(" ")} ${p.filename}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!savedState.presets.length) {
+        gridEl.innerHTML = `<div class="lib-hub-empty" style="grid-column:1/-1;"><strong>Tu carpeta de Guardados está vacía</strong><span>Creá un preset offline, importá un <code>.prst</code>, descargá de la Nube o tocá <b>Sincronizar GP-200</b> para traer los 256 presets de tu pedalera acá.</span></div>`;
+        return;
+      }
+      if (!filtered.length) {
+        gridEl.innerHTML = `<div class="lib-hub-empty" style="grid-column:1/-1;"><strong>Sin presets para este filtro</strong><span>Probá cambiar el tipo de preset, la etiqueta o limpiar la búsqueda.</span></div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "saved-card";
+        const originCls = p.origin === "gp200" ? "is-gp200" : (p.origin === "cloud" ? "is-cloud" : "is-offline");
+        const originLbl = p.origin === "gp200"
+          ? `GP-200${p.sourcePosition ? ` · ${p.sourcePosition}` : ""}`
+          : (p.origin === "cloud" ? (p.sourceLabel || "Nube") : "Offline");
+
+        let syncHtml = "";
+        if (savedState.connected) {
+          if (p.syncState === "loaded") {
+            syncHtml = `<span class="saved-sync-pill is-loaded">✓ En GP-200${p.syncPosition ? ` (${esc(p.syncPosition)})` : ""}</span>`;
+          } else if (p.syncState === "modified") {
+            syncHtml = `
+              <span class="saved-sync-pill is-modified">● Cambios locales${p.sourcePosition ? ` (${esc(p.sourcePosition)})` : ""}</span>
+              <button type="button" class="btn btn-amber btn-sm btn-sv-upload">Subir a GP-200</button>
+            `;
+          } else {
+            syncHtml = `<button type="button" class="btn btn-primary btn-sm btn-sv-upload">Subir a GP-200</button>`;
+          }
+        }
+
+        const tagsHtml = (p.tags || []).map((t) => window.renderTagChipHtml(t)).join("");
+        const metaParts = [p.artist, p.amp, `${p.tempo ?? 120} BPM`].filter(Boolean).join(" · ");
+
+        card.innerHTML = `
+          <div class="saved-card-top">
+            <div style="min-width:0;">
+              <div class="saved-card-title" title="${esc(p.filename)}">${esc(p.title || p.name)}</div>
+              <div class="saved-card-meta">${esc(metaParts || "Preset GP-200")}</div>
             </div>
+            <span class="saved-origin-badge ${originCls}">${esc(originLbl)}</span>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnBkRestoreCancel">✕ Cancelar</button>
-        </div>
-      </div>
-      <div class="lib-backups-list" id="backupsHubList"></div>
-    `;
-    rightCard.appendChild(backupsWrap);
+          ${syncHtml ? `<div class="saved-sync-row">${syncHtml}</div>` : ""}
+          <div class="saved-tags-row">
+            ${tagsHtml}
+            <button type="button" class="saved-add-tag-btn btn-sv-tags">＋ Etiqueta</button>
+          </div>
+          <div class="saved-card-actions">
+            <button type="button" class="btn btn-primary btn-sm btn-sv-edit">${ICO.edit} Editar</button>
+            ${savedState.connected ? `<button type="button" class="btn btn-ghost btn-sm btn-sv-live" title="Escuchar en vivo en la GP-200 sin sobrescribir">▶ Probar</button>` : ""}
+            <button type="button" class="btn btn-ghost btn-sm btn-sv-dl" title="Exportar archivo .prst">${ICO.dl} .prst</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-del-soft btn-sv-del" title="Eliminar preset guardado">${ICO.trash}</button>
+          </div>
+        `;
+
+        card.querySelector(".btn-sv-edit")?.addEventListener("click", async () => {
+          try {
+            const st = await getAppApi()("/api/saved-presets/open", { method: "POST", body: { filename: p.filename } });
+            getAppState().device = st;
+            callRenderAll();
+            document.querySelector('.tab[data-tab="editor"]')?.click();
+            window.toast?.(`Editando «${p.name}»`, "ok");
+          } catch (err) { window.toast?.(err.message, "error"); }
+        });
+        card.querySelector(".btn-sv-upload")?.addEventListener("click", () => openSavedPushModal(p));
+        card.querySelector(".btn-sv-live")?.addEventListener("click", async () => {
+          window.toast?.(`Probando «${p.name}» en vivo...`);
+          try {
+            const res = await getAppApi()("/api/saved-presets/push", { method: "POST", body: { filename: p.filename } });
+            if (res.state) getAppState().device = res.state;
+            callRenderAll();
+            document.querySelector('.tab[data-tab="editor"]')?.click();
+            window.toast?.(`✓ «${p.name}» sonando en vivo`, "ok");
+          } catch (err) { window.toast?.(err.message, "error"); }
+        });
+        card.querySelector(".btn-sv-dl")?.addEventListener("click", async () => {
+          try {
+            await window.saveUrlWithFolderPicker?.(
+              `/api/presets/download-file?collection=saved&filename=${encodeURIComponent(p.filename)}`,
+              p.filename,
+              { desc: "Preset GP-200 (.prst)", mime: "application/octet-stream", ext: ".prst" }
+            );
+          } catch (err) { window.toast?.(err.message, "error"); }
+        });
+        card.querySelector(".btn-sv-tags")?.addEventListener("click", () => {
+          window.openPresetTagModal({ filename: p.filename, slot: p.sourceSlot, label: p.title || p.name, tags: p.tags || [] });
+        });
+        card.querySelector(".btn-sv-del")?.addEventListener("click", async () => {
+          const ok = await (window.showConfirmModal
+            ? window.showConfirmModal({
+                title: "Eliminar preset guardado",
+                message: "Se borrará este archivo de tu carpeta Guardados y no se puede deshacer.",
+                detail: `${p.title || p.name} (${p.filename})`,
+                confirmLabel: "Eliminar preset",
+                cancelLabel: "Cancelar",
+                danger: true,
+              })
+            : Promise.resolve(window.confirm(`¿Eliminar "${p.name}"?`)));
+          if (!ok) return;
+          try {
+            const res = await getAppApi()("/api/saved-presets/delete", { method: "POST", body: { filename: p.filename } });
+            if (res.saved) applySavedPayload(res.saved);
+            else await loadSavedPresetsUnified();
+            window.toast?.(`Eliminado: ${p.name}`, "ok");
+          } catch (err) { window.toast?.(err.message, "error"); }
+        });
+
+        frag.appendChild(card);
+      });
+      gridEl.replaceChildren(frag);
+    };
+
+    const applySavedPayload = (res) => {
+      if (!res) return;
+      savedState.presets = res.presets || [];
+      savedState.connected = !!res.connected;
+      savedState.counts = res.counts || { all: savedState.presets.length, offline: 0, cloud: 0, gp200: 0, pending: 0 };
+      if (Array.isArray(res.defaultTags)) savedState.defaultTags = res.defaultTags;
+      if (Array.isArray(res.customTags)) savedState.customTags = res.customTags;
+      if (res.slotTags && typeof res.slotTags === "object") savedState.slotTags = res.slotTags;
+
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+      setTxt("tabSavedCount", savedState.counts.all);
+      setTxt("savedTotalBadge", savedState.counts.all);
+      setTxt("stCntAll", savedState.counts.all);
+      setTxt("stCntOffline", savedState.counts.offline);
+      setTxt("stCntCloud", savedState.counts.cloud);
+      setTxt("stCntGp200", savedState.counts.gp200);
+      setTxt("stCntPending", savedState.counts.pending);
+      const hint = document.getElementById("savedSyncHint");
+      if (hint) {
+        hint.textContent = savedState.connected
+          ? `GP-200 conectada · ${savedState.counts.pending} preset(s) con cambios o sin subir a la pedalera.`
+          : "GP-200 desconectada · Todos tus presets Offline, Nube y GP-200 están disponibles para editar y etiquetar.";
+      }
+      renderSavedTagFilterBar();
+      renderSavedPresetsUnified();
+      window.renderGp200TagFilterBar?.();
+    };
+
+    const loadSavedPresetsUnified = async () => {
+      try {
+        const res = await getAppApi()("/api/saved-presets");
+        applySavedPayload(res);
+      } catch (err) {
+        const g = document.getElementById("savedPresetsGrid");
+        if (g) g.innerHTML = `<div class="lib-hub-empty"><strong>Error cargando Guardados</strong><span>${esc(err.message)}</span></div>`;
+      }
+    };
+    window.refreshSavedPresetsUnified = loadSavedPresetsUnified;
+
+    document.querySelectorAll("#savedTypePills .saved-pill").forEach((b) => {
+      b.addEventListener("click", () => {
+        savedState.typeFilter = b.dataset.stype || "all";
+        document.querySelectorAll("#savedTypePills .saved-pill").forEach((x) => x.classList.toggle("active", x === b));
+        renderSavedPresetsUnified();
+      });
+    });
+    document.getElementById("savedSearchInp")?.addEventListener("input", renderSavedPresetsUnified);
+    document.getElementById("btnRefreshSavedUnified")?.addEventListener("click", () => void loadSavedPresetsUnified());
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
     const fmtSize = (b) => !b ? "" : (b >= 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${Math.round(b / 1024)} KB`);
@@ -993,6 +1363,27 @@
             </div>`;
           return;
         }
+        const fwBadgeHtml = (bk) => {
+          if (typeof window.renderFwModBadge === "function") {
+            return window.renderFwModBadge(bk.firmwareTag, bk.firmwareMode, bk.zipName || bk.id);
+          }
+          let t = String(bk.firmwareTag || "").trim().toUpperCase();
+          if (!t) {
+            const m = String(bk.zipName || bk.id || "").toUpperCase().match(/(?:^|[_\-.])(GPF|GPS|GT|STK|MOD)(?:[_\-.]|$)/);
+            if (m) t = m[1];
+          }
+          if (!t) return "";
+          const styles = {
+            GT:  { fg: "#34d399", bg: "rgba(16,185,129,0.16)",  bd: "rgba(16,185,129,0.45)",  label: "Goaltoday Custom Mod" },
+            GPF: { fg: "#c084fc", bg: "rgba(168,85,247,0.16)",  bd: "rgba(168,85,247,0.45)",  label: "GP-Forge" },
+            GPS: { fg: "#38bdf8", bg: "rgba(56,189,248,0.16)",  bd: "rgba(56,189,248,0.45)",  label: "GP-Snap" },
+            STK: { fg: "#f87171", bg: "rgba(239,68,68,0.16)",   bd: "rgba(239,68,68,0.45)",   label: "Valeton Stock" },
+            MOD: { fg: "#f1f5f9", bg: "rgba(226,232,240,0.14)", bd: "rgba(226,232,240,0.40)", label: "Mod Personalizado" },
+          };
+          const st = styles[t] || styles.MOD;
+          const tip = bk.firmwareMode ? `${st.label} · ${bk.firmwareMode}` : st.label;
+          return `<span class="fw-mod-tag" title="${esc(tip)}" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.04em;font-family:ui-monospace,monospace;color:${st.fg};background:${st.bg};border:1px solid ${st.bd};line-height:1.45;">${esc(t)}</span>`;
+        };
         listEl.innerHTML = "";
         bks.forEach((bk) => {
           const card = document.createElement("div");
@@ -1003,16 +1394,17 @@
             <div class="lib-bk-row">
               <div class="lib-bk-meta">
                 <div class="lib-bk-title">
+                  ${fwBadgeHtml(bk)}
                   <strong>${esc(bk.dateLabel)}</strong>
                   <span class="badge">${esc(bk.kindLabel)}</span>
                   ${scenesPill}
                 </div>
-                <div class="lib-bk-sub">${bk.presetCount} presets${sizeTxt} · <code>${esc(bk.id)}</code></div>
+                <div class="lib-bk-sub" title="${esc(bk.zipName || bk.id)}">${bk.presetCount} presets${sizeTxt}</div>
               </div>
               <div class="lib-bk-actions">
-                <button type="button" class="btn btn-ghost btn-sm btn-bk-browse">${ICO.folder} Ver / Importar presets</button>
-                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets de este backup en tu GP-200">⬆ Restaurar todos (${bk.presetCount})</button>
-                <button type="button" class="btn btn-primary btn-sm btn-bk-zip">${ICO.dl} Guardar .zip...</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-bk-browse" title="Explorar e importar presets individuales">${ICO.folder} Explorar</button>
+                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets (${bk.presetCount}) en tu GP-200">Restaurar</button>
+                <button type="button" class="btn btn-primary btn-sm btn-bk-zip" title="Guardar archivo .zip en tu PC">${ICO.dl} .zip</button>
               </div>
             </div>
             <div class="lib-bk-drawer hidden">
@@ -1096,7 +1488,13 @@
                 } catch (err) { window.toast?.(err.message, "error"); }
               });
               row.querySelector(".bk-p-restore").addEventListener("click", async () => {
-                if (!confirm(`¿Restaurar "${pr.name}" en su slot original ${pr.position} de la GP-200?`)) return;
+                const ok = await window.showConfirmModal({
+                  title: "Restaurar preset en GP-200",
+                  message: `¿Restaurar «${pr.name}» en su slot original ${pr.position} de la GP-200?`,
+                  confirmLabel: "Restaurar",
+                  danger: false,
+                });
+                if (!ok) return;
                 window.toast?.(`Restaurando ${pr.position} ${pr.name}...`);
                 try {
                   const r = await getAppApi()("/api/backups/import-preset", {
@@ -1136,7 +1534,7 @@
     };
 
     window.refreshLibraryHubs = () => {
-      void loadCloudLocal();
+      void loadSavedPresetsUnified();
       void loadBackupsHub();
     };
 
@@ -1250,28 +1648,38 @@
     };
 
     const setLibMode = (mode) => {
-      tabs.querySelectorAll(".lib-ctab").forEach((x) => x.classList.toggle("active", x.dataset.libmode === mode));
-      const isDev = mode === "device";
-      const isCloud = mode === "cloud";
-      const isCloudLocal = mode === "cloud-local";
-      const isBackups = mode === "backups";
+      const norm = (mode === "vault" || mode === "cloud-local") ? "saved" : mode;
+      tabs.querySelectorAll(".lib-ctab").forEach((x) => x.classList.toggle("active", x.dataset.libmode === norm));
+      const isDev = norm === "device";
+      const isSaved = norm === "saved";
+      const isCloud = norm === "cloud";
+      const isBackups = norm === "backups";
       head.classList.toggle("hidden", !isDev);
       grid.classList.toggle("hidden", !isDev);
-      const orgPanel = document.getElementById("libOrganizerPanel");
-      const orgToggle = document.getElementById("btnLibOrganizeToggle");
-      if (orgPanel) {
-        const orgOn = orgToggle ? orgToggle.classList.contains("active") : true;
-        orgPanel.classList.toggle("hidden", !isDev || !orgOn);
-      }
+      if (slotTagFilterBar) slotTagFilterBar.classList.toggle("hidden", !isDev);
       const libStatus = document.getElementById("libStatusBox");
       if (libStatus && !isDev) libStatus.classList.add("hidden");
+      if (savedUnifiedWrap) savedUnifiedWrap.classList.toggle("hidden", !isSaved);
       cloudWrap.classList.toggle("hidden", !isCloud);
-      cloudLocalWrap.classList.toggle("hidden", !isCloudLocal);
-      backupsWrap.classList.toggle("hidden", !isBackups);
+      cloudLocalWrap.classList.add("hidden");
+      if (backupsSubView) backupsSubView.classList.toggle("hidden", !isBackups);
+      if (isSaved) void loadSavedPresetsUnified();
       if (isCloud && !document.getElementById("cloudPresetsGrid").children.length) void loadCloud(1);
-      if (isCloudLocal) void loadCloudLocal();
-      if (isBackups) void loadBackupsHub();
+      if (isBackups) {
+        void loadBackupsHub();
+        window.refreshPcBackupsCenter?.();
+      }
     };
+    window.openLibrarySubMode = setLibMode;
+
+    // Close the discreet "⋯ Más" backup popover when an option is clicked or clicking outside
+    const bkMore = document.getElementById("bkMoreMenu");
+    bkMore?.querySelectorAll(".bk-more-item").forEach((b) => {
+      b.addEventListener("click", () => bkMore.removeAttribute("open"));
+    });
+    document.addEventListener("click", (ev) => {
+      if (bkMore?.open && !bkMore.contains(ev.target)) bkMore.removeAttribute("open");
+    });
 
     tabs.querySelectorAll(".lib-ctab").forEach((btn) => {
       btn.addEventListener("click", () => setLibMode(btn.dataset.libmode || "device"));
@@ -1316,9 +1724,13 @@
 
     const startFullBackupRestore = async (backupId, presetCount, scenesCount) => {
       const scNote = scenesCount > 0 ? ` (+ ${scenesCount} con Escenas)` : "";
-      if (!confirm(`¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`)) {
-        return;
-      }
+      const ok = await window.showConfirmModal({
+        title: "Restaurar todos los bancos",
+        message: `¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`,
+        confirmLabel: "Restaurar bancos",
+        danger: true,
+      });
+      if (!ok) return;
       try {
         const st = await getAppApi()("/api/backups/restore/start", {
           method: "POST",
@@ -1396,12 +1808,13 @@
       }
     });
 
-    document.getElementById("btnRefreshBackupsHub")?.addEventListener("click", () => void loadBackupsHub());
-    document.getElementById("btnHubBackupPresets")?.addEventListener("click", () => document.getElementById("btnFullBackup")?.click());
-    document.getElementById("btnHubBackupScenes")?.addEventListener("click", () => document.getElementById("btnFullBackupScenes")?.click());
+    document.getElementById("btnRefreshBackupsHub")?.addEventListener("click", () => {
+      void loadBackupsHub();
+      window.refreshPcBackupsCenter?.();
+    });
 
     // Initial counts load in background
-    void loadCloudLocal();
+    void loadSavedPresetsUnified();
     void loadBackupsHub();
 
     document.getElementById("cloudSearchInp").addEventListener("keydown", (e) => { if (e.key === "Enter") void loadCloud(1); });
@@ -1438,9 +1851,9 @@
         });
         if (r.state) getAppState().device = r.state;
         callRenderAll();
-        void loadCloudLocal();
+        void loadSavedPresetsUnified();
         document.querySelector('.tab[data-tab="editor"]')?.click();
-        window.toast?.("✓ Preset guardado en Descargados Nube y abierto en el Editor", "ok");
+        window.toast?.("✓ Preset guardado en Guardados (Nube) y abierto en el Editor", "ok");
       } catch (err) {
         window.toast?.(err.message || "URL inválida o no es un .prst de GP-200", "error");
       }
@@ -1685,7 +2098,191 @@
     }, 650);
   });
 
-  /* ---- PC Auto-Update Notice (checks /api/app/update-check silently) ---- */
+  /* ---- PC Native 2-Tier Auto-Updater (Hot-Update + Silent Windows/macOS/Linux) ---- */
+  function _fmtBytes(n) {
+    const b = Number(n) || 0;
+    if (b <= 0) return "";
+    if (b < 1024 * 1024) return `${Math.max(1, Math.round(b / 1024))} KB`;
+    return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function openPcUpdateModal(info) {
+    let modal = document.getElementById("pcUpdateModal");
+    if (modal) modal.remove();
+
+    const modeLabels = {
+      hotpatch: "Actualización instantánea · sin reinstalar",
+      native: info.platform === "windows"
+        ? "Actualización silenciosa nativa · Windows"
+        : (info.platform?.startsWith("macos") ? "Actualización automática nativa · macOS" : "Actualización nativa"),
+      git: "Actualización directa · Linux",
+      portal: "Descarga manual desde el portal",
+    };
+    const sizeTxt = _fmtBytes(info.downloadSize);
+    const modeBadge = (modeLabels[info.mode] || "Actualización disponible") + (sizeTxt ? ` (${sizeTxt})` : "");
+    const _esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const rawPortal = String(info.portalUrl || "https://copperchain-labs.github.io/").trim();
+    const safePortalUrl = /^https?:\/\//i.test(rawPortal) ? rawPortal : "https://copperchain-labs.github.io/";
+    const notesHtml = info.notes
+      ? `<div class="pc-upd-notes">${_esc(info.notes).replace(/\n/g, "<br>")}</div>`
+      : "";
+
+    modal = document.createElement("div");
+    modal.id = "pcUpdateModal";
+    modal.className = "pc-upd-backdrop";
+    modal.innerHTML = `
+      <div class="pc-upd-card" role="dialog" aria-modal="true" aria-label="Actualizar Live Studio">
+        <div class="pc-upd-head">
+          <div class="pc-upd-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/>
+            </svg>
+          </div>
+          <div>
+            <h3>Nueva versión de Live Studio</h3>
+            <div class="pc-upd-sub">v${_esc(info.currentVersion)} (b${_esc(info.currentBuild)}) → <strong>v${_esc(info.remoteVersion)} (b${_esc(info.remoteBuild)})</strong></div>
+          </div>
+          <button type="button" class="pc-upd-x" id="pcUpdClose" title="Cerrar">✕</button>
+        </div>
+        <div class="pc-upd-badge">${_esc(modeBadge)}</div>
+        ${notesHtml}
+        <div class="pc-upd-progress hidden" id="pcUpdProgBox">
+          <div class="pc-upd-bar"><div class="pc-upd-bar-fill" id="pcUpdBarFill" style="width:0%"></div></div>
+          <div class="pc-upd-status" id="pcUpdStatusTxt">Preparando actualización...</div>
+        </div>
+        <div class="pc-upd-err hidden" id="pcUpdErr"></div>
+        <div class="pc-upd-actions">
+          ${info.canAutoUpdate
+            ? `<button type="button" class="pc-upd-btn-primary" id="pcUpdStartBtn">Actualizar ahora</button>`
+            : `<a class="pc-upd-btn-primary" href="${_esc(safePortalUrl)}" target="_blank" rel="noopener noreferrer">Abrir portal de descargas</a>`}
+          <a class="pc-upd-link" href="${_esc(safePortalUrl)}" target="_blank" rel="noopener noreferrer">Descarga manual</a>
+          <button type="button" class="pc-upd-btn-ghost" id="pcUpdLaterBtn">Más tarde</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    let pollTimer = null;
+    let pollInFlight = false;
+    let consecutiveErrs = 0;
+    let lastState = "";
+    let busy = false;
+    const closeModal = () => {
+      if (busy) return;
+      if (pollTimer) clearInterval(pollTimer);
+      modal.remove();
+    };
+    modal.addEventListener("click", (ev) => { if (ev.target === modal) closeModal(); });
+    modal.querySelector("#pcUpdClose")?.addEventListener("click", closeModal);
+    modal.querySelector("#pcUpdLaterBtn")?.addEventListener("click", closeModal);
+
+    const startBtn = modal.querySelector("#pcUpdStartBtn");
+    const progBox = modal.querySelector("#pcUpdProgBox");
+    const barFill = modal.querySelector("#pcUpdBarFill");
+    const statusTxt = modal.querySelector("#pcUpdStatusTxt");
+    const errBox = modal.querySelector("#pcUpdErr");
+    const laterBtn = modal.querySelector("#pcUpdLaterBtn");
+    const closeBtn = modal.querySelector("#pcUpdClose");
+
+    const setError = (msg) => {
+      busy = false;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (errBox) { errBox.textContent = msg; errBox.classList.remove("hidden"); }
+      if (startBtn) { startBtn.disabled = false; startBtn.textContent = "Reintentar"; }
+      if (laterBtn) laterBtn.disabled = false;
+      if (closeBtn) closeBtn.disabled = false;
+    };
+
+    const pollStatus = async () => {
+      if (pollInFlight) return;
+      pollInFlight = true;
+      try {
+        const r = await fetch("/api/app/update-status");
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const st = await r.json();
+        consecutiveErrs = 0;
+        if (!st) return;
+        lastState = st.state || "";
+        const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
+        if (barFill) barFill.style.width = `${pct}%`;
+        const dl = _fmtBytes(st.downloadedBytes);
+        const tot = _fmtBytes(st.totalBytes);
+        const bytesNote = dl && tot ? ` · ${dl} / ${tot}` : (dl ? ` · ${dl}` : "");
+        if (statusTxt) statusTxt.textContent = `${st.message || "Actualizando..."}${st.state === "downloading" ? ` (${pct}%${bytesNote})` : ""}`;
+
+        if (st.state === "ready_reload") {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (barFill) barFill.style.width = "100%";
+          setTimeout(() => { window.location.reload(); }, 900);
+        } else if (st.state === "restarting") {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (barFill) barFill.style.width = "100%";
+          if (startBtn) startBtn.textContent = "Reiniciando...";
+        } else if (st.state === "error") {
+          setError(st.error || st.message || "No se pudo completar la actualización.");
+        }
+      } catch (err) {
+        consecutiveErrs++;
+        if (lastState === "restarting") {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        } else if (consecutiveErrs >= 12) {
+          setError(err?.message || "Se perdió la conexión con el servidor local de actualización.");
+        }
+      } finally {
+        pollInFlight = false;
+      }
+    };
+
+    startBtn?.addEventListener("click", async () => {
+      busy = true;
+      consecutiveErrs = 0;
+      errBox?.classList.add("hidden");
+      progBox?.classList.remove("hidden");
+      startBtn.disabled = true;
+      startBtn.textContent = "Actualizando...";
+      if (laterBtn) laterBtn.disabled = true;
+      if (closeBtn) closeBtn.disabled = true;
+      try {
+        const r = await fetch("/api/app/update-install", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: info.channel || "stable" }),
+        });
+        const resp = await r.json().catch(() => ({}));
+        if (!r.ok || !resp || resp.ok === false || resp.error) {
+          setError(resp?.error || `Error al iniciar actualización (HTTP ${r.status}).`);
+          return;
+        }
+        pollTimer = setInterval(pollStatus, 350);
+        void pollStatus();
+      } catch (e) {
+        setError(e?.message || "Error de conexión local.");
+      }
+    });
+  }
+
+  window.openPcUpdateModal = openPcUpdateModal;
+  window.checkPcUpdatesNow = async function (channel = "stable") {
+    try {
+      const r = await fetch(`/api/app/update-check?force=1&channel=${encodeURIComponent(channel)}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const res = await r.json();
+      if (res && res.offline) {
+        window.toast?.("Sin conexión para consultar actualizaciones.", "err");
+        return res;
+      }
+      if (res && res.updateAvailable) {
+        openPcUpdateModal(res);
+      } else {
+        window.toast?.(`Live Studio v${res?.currentVersion || "2.0.0"} (b${res?.currentBuild || ""}) ya está al día.`, "ok");
+      }
+      return res;
+    } catch (e) {
+      window.toast?.(e?.message || "No se pudo consultar actualizaciones.", "err");
+      return null;
+    }
+  };
+
   function mountPcUpdateNotice() {
     setTimeout(async () => {
       try {
@@ -1693,15 +2290,16 @@
         if (!res || !res.updateAvailable) return;
         const bar = document.querySelector(".top-actions, .hdr-actions, header .row-gap");
         if (!bar || document.getElementById("pcUpdatePill")) return;
-        const a = document.createElement("a");
-        a.id = "pcUpdatePill";
-        a.className = "pc-update-pill";
-        a.href = res.portalUrl || "https://copperchain-labs.github.io/";
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.title = `Disponible v${res.remoteVersion} (build ${res.remoteBuild}) · Tu versión: v${res.currentVersion} (build ${res.currentBuild})`;
-        a.textContent = `↑ Nueva v${res.remoteVersion} (b${res.remoteBuild})`;
-        bar.insertBefore(a, bar.firstChild);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "pcUpdatePill";
+        btn.className = "pc-update-pill";
+        btn.title = `Disponible v${res.remoteVersion} (build ${res.remoteBuild}) · Tu versión: v${res.currentVersion} (build ${res.currentBuild})`;
+        btn.textContent = res.mode === "hotpatch"
+          ? `↑ Actualizar rápido v${res.remoteVersion}`
+          : `↑ Actualizar v${res.remoteVersion}`;
+        btn.addEventListener("click", () => openPcUpdateModal(res));
+        bar.insertBefore(btn, bar.firstChild);
       } catch (_) {}
     }, 2200);
   }

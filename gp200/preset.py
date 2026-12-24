@@ -364,11 +364,20 @@ class PresetDocument:
     def patch_algorithm_local(self, module: int, code: int, param_defs: list[dict] | None = None):
         _, off, _ = self._find(20, 72, lambda r: self.data[r[1] + 4] == module)
         struct.pack_into("<I", self.data, off + 8, int(code) & 0xFFFFFFFF)
-        # Preserve MX42 metadata words:
-        # - module 10 slots 13 & 14 (Dual Chain config & blend)
-        # - module 0 slot 13 (RoutingWord 0: Branch Pan A/B)
-        # - module 1 slot 13 (RoutingWord 1: CHAIN + FX Loop routing)
-        protected_slots = {13, 14} if module == 10 else ({13} if module in (0, 1) else set())
+        # Preserve MX42 metadata words per Goaltoday Public Protocol 1.2.6:
+        # - owner 10 slots 13 & 14 are ALWAYS reserved for CHAIN & BLEND (never overwrite even if CHAIN is off)
+        # - owner 1 slot 13 when CHAIN+FX marker (0x5846/0x5847) is present
+        # - owner 0 slot 13 when Branch Pan marker (0x504E0000) is present (or Dual Chain active with nonzero word)
+        protected_slots: set[int] = set()
+        if module == 10:
+            protected_slots = {13, 14}
+        elif module == 1:
+            if chain_fx_mode_tag(struct.unpack_from("<I", self.data, off + 64)[0]) != 0:
+                protected_slots = {13}
+        elif module == 0:
+            w0 = struct.unpack_from("<I", self.data, off + 64)[0]
+            if (w0 & 0xFFFF0000) == 0x504E0000 or (self.fx_loop_mode >= 0x80 and w0 != 0):
+                protected_slots = {13}
         for i in range(15):
             if i not in protected_slots:
                 struct.pack_into("<f", self.data, off + 12 + i * 4, 0.0)
@@ -564,7 +573,11 @@ class PresetDocument:
             ef["isNone"] = ident["isNone"]
             ef["algorithmName"] = alg["name"] if alg else f"0x{ef['code']:08X}"
             ef["resourceName"] = alg.get("resourceName", "") if alg else ""
-            ef["paramDefs"] = alg["parameters"] if alg else []
+            pdefs = alg["parameters"] if alg else []
+            # Goaltoday 1.2.6: Parametric EQ on physical owner 10 exposes 13 controls (words 13-14 are CHAIN/BLEND)
+            if m == 10 and ident["family"] == 6 and ident["ordinal"] == 6 and pdefs:
+                pdefs = [pd for pd in pdefs if int(pd.get("slot", 0)) < 13]
+            ef["paramDefs"] = pdefs
             if artwork_resolver is not None:
                 ef["artworkUrl"] = artwork_resolver(
                     ef["familyName"], ef["resourceName"], ef["algorithmName"], ef["isNone"]

@@ -182,6 +182,7 @@ class Gp200UsbMidi(private val context: Context) {
 
     private var usbCabMap: IntArray? = null
     private val usbUserIrs = Array(20) { i -> Triple(i, 1, "") }
+    private val usbUserIrChecksums = LongArray(20)
     private val usbNamSlots = Array(32) { i -> Pair(false, "") }
     private var mxeNonceSeq = 1001
     private var gpSnapSeq = 1
@@ -203,6 +204,7 @@ class Gp200UsbMidi(private val context: Context) {
         val n = (info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "") + " " +
             (info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "") + " " +
             (info.properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER) ?: "")
+        if (n.contains("Update", true) || n.contains("Boot", true)) return false
         return n.contains("GP-200", true) || n.contains("GP200", true) || n.contains("VALETON", true)
     }
 
@@ -217,7 +219,8 @@ class Gp200UsbMidi(private val context: Context) {
             1 to "CoherentActive", 2 to "UniversalSlotSix", 4 to "SlotElevenParameter12",
             8 to "Chain", 16 to "SceneSnapshot", 32 to "SceneRestore", 64 to "SceneBase",
             128 to "NamNames", 256 to "PresetAdmission", 512 to "NamUpload", 1024 to "NamRecovery",
-            2048 to "CabMap", 4096 to "BranchPan", 8192 to "DrumLive", 16384 to "DrumBank", 32768 to "DrumLength"
+            2048 to "CabMap", 4096 to "BranchPan", 8192 to "DrumLive", 16384 to "DrumBank", 32768 to "DrumLength",
+            131072 to "AutoCabMatch"
         )
         val out = mutableListOf<String>()
         for ((bit, nm) in defs) if ((mask and bit) != 0) out.add(nm)
@@ -245,7 +248,7 @@ class Gp200UsbMidi(private val context: Context) {
             else if (usbGpForgeVer >= 100) {
                 val p = usbGpForgeVer % 100
                 if (p > 0) "g0.${usbGpForgeVer / 100}.$p" else "g0.${usbGpForgeVer / 100}"
-            } else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v12"
+            } else if (usbGpForgeVer > 0) "v$usbGpForgeVer" else "v21"
         }
         usbCapabilities != 0 -> inferGoaltodayVersion(usbCapabilities)
         usbGpSnapInfo != null -> usbGpSnapInfo?.optString("version", "1.0.0") ?: "1.0.0"
@@ -254,7 +257,7 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun fwModeLabel(): String = when {
-        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 80 modelos)"
+        usbGpForgeActive -> "GP Forge (${fwModVersion()} · 93 modelos)"
         usbCapabilities != 0 -> {
             val gv = inferGoaltodayVersion(usbCapabilities)
             if (gv != "MX42") "Mod Goaltoday v$gv (MX42)" else "Mod Goaltoday (MX42)"
@@ -265,6 +268,7 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun findUsbMidiEndpoints(dev: UsbDevice): Triple<UsbInterface, UsbEndpoint, UsbEndpoint>? {
+        if (dev.vendorId == VALETON_VID && dev.productId == GP200_PID_BOOT) return null
         // 1. Standard USB Audio Class (1) + MIDI Streaming Subclass (3), preferring altSetting 0 (MIDI 1.0!)
         for (preferAlt0 in listOf(true, false)) {
             for (i in 0 until dev.interfaceCount) {
@@ -421,7 +425,11 @@ class Gp200UsbMidi(private val context: Context) {
             }
             val permIntent = Intent(ACTION_USB_PERM).setPackage(context.packageName)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                when {
+                    Build.VERSION.SDK_INT >= 34 -> PendingIntent.FLAG_IMMUTABLE
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> PendingIntent.FLAG_MUTABLE
+                    else -> 0
+                }
             val pi = PendingIntent.getBroadcast(context, dev.deviceId and 0x7FFF, permIntent, flags)
             mgr.requestPermission(dev, pi)
             val deadline = SystemClock.elapsedRealtime() + 20_000L
@@ -673,7 +681,7 @@ class Gp200UsbMidi(private val context: Context) {
         val mgr = usbManager
         if (mgr != null) {
             val preDevs = mgr.deviceList?.values?.filter {
-                it.vendorId == VALETON_VID || findUsbMidiEndpoints(it) != null
+                (it.vendorId == VALETON_VID && it.productId != GP200_PID_BOOT) || findUsbMidiEndpoints(it) != null
             } ?: emptyList()
             val preTarget = if (preferredId >= USB_ID_OFFSET) {
                 preDevs.firstOrNull { USB_ID_OFFSET + it.deviceId == preferredId }
@@ -908,7 +916,10 @@ class Gp200UsbMidi(private val context: Context) {
         usbDualChain = null
         usbSceneStatus = null
         usbCabMap = null
-        for (i in 0 until 20) usbUserIrs[i] = Triple(i, 1, "")
+        for (i in 0 until 20) {
+            usbUserIrs[i] = Triple(i, 1, "")
+            usbUserIrChecksums[i] = 0L
+        }
         for (i in 0 until 32) usbNamSlots[i] = Pair(false, "")
         synchronized(sysexLock) {
             inSysex = false
@@ -1090,8 +1101,8 @@ class Gp200UsbMidi(private val context: Context) {
                     val len = minOf(maxChunk, usbBuf.size - off)
                     val slice = if (off == 0 && len == usbBuf.size) usbBuf else usbBuf.copyOfRange(off, off + len)
                     val sent = conn.bulkTransfer(epOut, slice, len, 1200)
-                    if (sent < 0) throw IllegalStateException("Error enviando SysEx por USB OTG (cable desconectado).")
-                    off += len
+                    if (sent <= 0 || (sent % 4) != 0) throw IllegalStateException("Error enviando SysEx por USB OTG (transferencia incompleta: $sent/$len).")
+                    off += sent
                     if (off < usbBuf.size) {
                         try { Thread.sleep(1) } catch (_: Exception) {}
                     }
@@ -1221,7 +1232,12 @@ class Gp200UsbMidi(private val context: Context) {
         return buf to rev
     }
 
-    private fun commitMx42SceneSnapshotLocked(snap: ByteArray) {
+    private fun extractPresetNameFromRecords(recs: List<Pair<Int, ByteArray>>): String? {
+        val r2 = recs.firstOrNull { it.first == 2 && it.second.size >= 32 }?.second ?: return null
+        return asciiTrim(r2, 16, 16).ifEmpty { null }
+    }
+
+    private fun commitMx42SceneSnapshotLocked(snap: ByteArray, presetName: String? = null) {
         val (curSnap, liveRev) = readMx42SceneSnapshotLocked()
         val finalSnap = if (snap.size == 4144 && curSnap.size == 4144) {
             val out = curSnap.copyOf()
@@ -1265,7 +1281,7 @@ class Gp200UsbMidi(private val context: Context) {
         // Flush restored MX42 RAM scene bank permanently into Flash (TLV 0x2003)
         try {
             val targetSlot = if (curSnap.size >= 20) ByteBuffer.wrap(curSnap).order(ByteOrder.LITTLE_ENDIAN).getInt(16).coerceIn(0, 255) else activeSlot
-            val nm = activeName.trim().take(16).ifEmpty { "Preset" }
+            val nm = (presetName ?: activeName).trim().take(16).ifEmpty { "Preset" }
             val sv = ByteArray(20)
             ByteBuffer.wrap(sv).order(ByteOrder.LITTLE_ENDIAN).putShort(0, targetSlot.toShort())
             val nb = nm.toByteArray(Charsets.US_ASCII)
@@ -1320,7 +1336,7 @@ class Gp200UsbMidi(private val context: Context) {
                     scBb.putInt(16, dst)
                     if (patchedSc.size >= 66) scBb.putShort(64, dst.toShort())
                     scBb.putInt(36, sceneSnapshotCrc(patchedSc))
-                    commitMx42SceneSnapshotLocked(patchedSc)
+                    commitMx42SceneSnapshotLocked(patchedSc, extractPresetNameFromRecords(recs))
                     scenesMoved++
                 } catch (_: Exception) {}
             }
@@ -1417,7 +1433,7 @@ class Gp200UsbMidi(private val context: Context) {
                         val selS = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(s.toShort()).array()
                         writeRecords(listOf(0x1008 to selS))
                         Thread.sleep(90)
-                        commitMx42SceneSnapshotLocked(prevSc)
+                        commitMx42SceneSnapshotLocked(prevSc, extractPresetNameFromRecords(recs))
                     } catch (_: Exception) {}
                 }
             }
@@ -2052,10 +2068,12 @@ class Gp200UsbMidi(private val context: Context) {
                     (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
             }?.second ?: continue
             val stateVal = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(2).toInt() and 0xFFFF
+            val csum = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getInt(4).toLong() and 0xFFFFFFFFL
             val rawNm = rv.copyOfRange(8, 24)
             val z = rawNm.indexOf(0.toByte())
             val nm = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
             usbUserIrs[slot] = Triple(slot, stateVal, nm)
+            usbUserIrChecksums[slot] = csum
         }
     }
 
@@ -2218,6 +2236,7 @@ class Gp200UsbMidi(private val context: Context) {
                 put("name", if (used) nm else "User IR")
                 put("used", used)
                 put("state", stateVal)
+                put("checksum", usbUserIrChecksums[i])
             })
         }
         return JSONObject().put("slots", arr)
@@ -2515,6 +2534,53 @@ class Gp200UsbMidi(private val context: Context) {
         Triple(92, "0-100", "Drum Menu ON/OFF"), Triple(93, "0-127", "Drum Play/Stop"), Triple(94, "0-99", "Drum Pattern"), Triple(95, "0-100", "Drum Volume")
     )
 
+    private fun sfuExchangeLocked(op: Int = 0, slot: Int = 0, action: Int = 0, revision: Int = 0): JSONObject {
+        val nonce = ((Math.random() * 0x7FFFFFFE).toInt() + 1) and 0x7FFFFFFF
+        val req = ByteArray(32)
+        val bb = ByteBuffer.wrap(req).order(ByteOrder.LITTLE_ENDIAN)
+        bb.putShort(0, 0x5346.toShort())
+        bb.putShort(2, op.toShort())
+        bb.putInt(4, 0x31554653)
+        bb.putInt(8, nonce)
+        req[12] = 1
+        req[13] = slot.toByte()
+        req[14] = action.toByte()
+        bb.putInt(16, revision)
+
+        fun decodeSfu(rtype: Int, b: ByteArray): JSONObject? {
+            if (rtype != 0x1009 || b.size != 40) return null
+            val rb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+            val mk = rb.getShort(0).toInt() and 0xFFFF
+            val rop = rb.getShort(2).toInt() and 0xFFFF
+            val mg = rb.getInt(4)
+            val rnc = rb.getInt(8)
+            if (mk != 0x5346 || mg != 0x31554653 || rnc != nonce || rop != op) return null
+            val ver = b[12].toInt() and 0xFF
+            val st = b[13].toInt() and 0xFF
+            val cnt = b[14].toInt() and 0xFF
+            val maxAct = b[15].toInt() and 0xFF
+            if (ver != 1 || st > 3 || cnt != 16 || maxAct != 31) throw IllegalStateException("Cabecera SFU1 inválida.")
+            if (b[36].toInt() != 0 || b[37].toInt() != 0 || b[38].toInt() != 0) throw IllegalStateException("Bytes reservados SFU1 no nulos.")
+            var sum = 0x09 + 0x10 + 40
+            for (byte in b) sum += (byte.toInt() and 0xFF)
+            if ((sum and 0xFF) != 0) throw IllegalStateException("Checksum SFU1 inválido.")
+            val rev = rb.getInt(16)
+            if (st != 1 && crc32Bytes(b, 20, 16) != rev) throw IllegalStateException("CRC de tabla SFU1 no coincide.")
+            val acts = JSONArray()
+            for (i in 20 until 36) acts.put(b[i].toInt() and 0xFF)
+            return JSONObject().put("actions", acts).put("revision", rev).put("status", st)
+        }
+
+        val recs = exchangeRecords(0x11, listOf(0x1009 to req), 2000L) { list ->
+            list.any { (t, v) -> try { decodeSfu(t, v) != null } catch (_: Exception) { false } }
+        } ?: throw IllegalStateException("No se recibió respuesta SFU1 de la GP-200.")
+        for ((t, v) in recs) {
+            val res = decodeSfu(t, v)
+            if (res != null) return res
+        }
+        throw IllegalStateException("Respuesta SFU1 no encontrada.")
+    }
+
     private fun readSettingsLocked(): JSONObject {
         val recs = exchangeRecords(0x11, listOf(0x1006 to ByteArray(0)), 2200) { list ->
             list.any { it.first == 0x1007 && it.second.size == 72 } &&
@@ -2580,6 +2646,24 @@ class Gp200UsbMidi(private val context: Context) {
             put("playing", playRec != null && (playRec[0].toInt() and 0xFF) != 0)
         }
 
+        val tunerRec = recs.firstOrNull { it.first == 0x1010 && it.second.size == 4 }?.second
+        val tunerObj: Any = if (tunerRec != null) {
+            val tbb = ByteBuffer.wrap(tunerRec).order(ByteOrder.LITTLE_ENDIAN)
+            val refHz = tbb.getShort(0).toInt() and 0xFFFF
+            val tMode = tbb.getShort(2).toInt() and 0xFFFF
+            val modeLbl = when (tMode) {
+                0 -> "Mute"
+                1 -> "Bypass"
+                2 -> "Thru"
+                else -> "Modo $tMode"
+            }
+            JSONObject().put("refHz", refHz).put("mode", tMode).put("modeLabel", modeLbl)
+        } else JSONObject.NULL
+
+        val sceneFs: Any = if ((usbCapabilities and 16) != 0) {
+            try { sfuExchangeLocked(op = 0) } catch (_: Exception) { JSONObject.NULL }
+        } else JSONObject.NULL
+
         val ccArr = JSONArray()
         for ((c, r, m) in usbMidiCcTable) {
             ccArr.put(JSONObject().put("Controller", c).put("Range", r).put("Meaning", m))
@@ -2591,6 +2675,8 @@ class Gp200UsbMidi(private val context: Context) {
             put("eq", eqArr)
             put("eqMap", eqMap)
             put("footswitchTemplates", tplArr)
+            put("sceneFootswitches", sceneFs)
+            put("tunerConfig", tunerObj)
             val fsRawMode = globalsMap.optInt("24", 0).coerceIn(0, 2)
             val scenesActiveNow = ((usbCapabilities and 16) != 0 && (usbSceneStatus ?: 4) != 4) || usbGpSnapSceneMode
             put("activeFootswitchMode", if (scenesActiveNow) 3 else fsRawMode)
@@ -2854,6 +2940,57 @@ class Gp200UsbMidi(private val context: Context) {
 
     fun markPresetSelectQueued(): Int = latestPresetSelectSeq.incrementAndGet()
 
+    fun sendBootloaderTriggerFrames(): Boolean {
+        val pkt1 = byteArrayOf(
+            0xF0.toByte(), 0x21, 0x25, 0x7E, 0x47, 0x50, 0x2D, 0x32,
+            0x12, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0xF7.toByte()
+        )
+        val pkt2 = byteArrayOf(
+            0xF0.toByte(), 0x21, 0x25, 0x7E, 0x47, 0x50, 0x2D, 0x32,
+            0x12, 0x12, 0x00, 0x20, 0x00, 0xF7.toByte()
+        )
+        interactivePending.incrementAndGet()
+        return try {
+            ioLock.lock()
+            try {
+                if (!isConnected) return false
+                sendRawSysex(pkt1)
+                Thread.sleep(80)
+                sendRawSysex(pkt2)
+                Thread.sleep(140)
+                true
+            } catch (_: Exception) {
+                false
+            } finally {
+                ioLock.unlock()
+            }
+        } finally {
+            interactivePending.decrementAndGet()
+        }
+    }
+
+    fun readAllNamRecordsForFlash(onSlotProgress: ((Int, Int) -> Unit)? = null): List<Pair<Int, ByteArray>> {
+        interactivePending.incrementAndGet()
+        return try {
+            ioLock.lock()
+            try {
+                if (!isConnected || (usbCapabilities and 512) == 0) return emptyList()
+                val out = mutableListOf<Pair<Int, ByteArray>>()
+                for (s in 0 until 32) {
+                    onSlotProgress?.invoke(s, 32)
+                    val hit = try { readNamRecordRawLocked(s) } catch (_: Exception) { null }
+                    if (hit != null) out.add(s to hit.second)
+                }
+                out
+            } finally {
+                ioLock.unlock()
+            }
+        } finally {
+            interactivePending.decrementAndGet()
+        }
+    }
+
     fun handleApi(path: String, body: JSONObject, preSeq: Int = -1): JSONObject {
         // Fast-path MIDI CC (Tuner CC 58, Looper, Tap, CTRL): 3-byte channel message does not touch
         // SysEx state or queues, so never wait behind slow SysEx polls or metadata scans!
@@ -2979,6 +3116,9 @@ class Gp200UsbMidi(private val context: Context) {
                 "/api/effect/param" -> {
                     val mod = body.getInt("module").coerceIn(0, 10)
                     val slot = body.getInt("slot").coerceIn(0, 14)
+                    if (mod == 10 && slot in 13..14) {
+                        throw IllegalArgumentException("En el bloque físico VOL (10) los slots 13 y 14 están reservados para CHAIN/BLEND.")
+                    }
                     val value = body.getDouble("value").toFloat()
                     val code = if (body.has("code")) body.getLong("code").toInt() else activeCodes[mod]
                     val v = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
@@ -2991,6 +3131,7 @@ class Gp200UsbMidi(private val context: Context) {
                 "/api/effect/algorithm" -> {
                     val mod = body.getInt("module").coerceIn(0, 10)
                     val code = body.getLong("code").toInt()
+                    val famArg = body.optInt("family", -1)
                     // Enforce Goaltoday single-NAM limit: clear any NAM currently loaded on another block first
                     val isNamCode = (code and 0xFFFF0000.toInt()) == 0xEA0B0000.toInt() && (code and 0xFFFF) < 32
                     if (isNamCode) {
@@ -3006,8 +3147,14 @@ class Gp200UsbMidi(private val context: Context) {
                             }
                         }
                     }
+                    // Goaltoday 1.2.6 (bits 1 + 17): tag bytes 1..3 = AC FF FF on interactive AMP selection for native Auto CAB Match
+                    val isAmpSel = famArg == 3 || ((code and 0xFFFF0000.toInt()) == 0xE9030000.toInt()) || (mod == 3 && (code ushr 24) == 0x07)
+                    val useAutoCabTag = isAmpSel && ((usbCapabilities and 131074) == 131074)
                     val v = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-                        .put(mod.toByte()).put(0).putShort(0).putInt(code).array()
+                        .put(mod.toByte())
+                        .put(if (useAutoCabTag) 0xAC.toByte() else 0)
+                        .putShort(if (useAutoCabTag) 0xFFFF.toShort() else 0)
+                        .putInt(code).array()
                     writeRecords(listOf(0 to ByteArray(4), 0x16 to v))
                     Thread.sleep(120)
                     readFullStateLocked()
@@ -3042,6 +3189,7 @@ class Gp200UsbMidi(private val context: Context) {
                         val arr = body.getJSONArray("parameters")
                         val cnt = minOf(arr.length(), 15)
                         for (s in 0 until cnt) {
+                            if (mod == 10 && s in 13..14) continue
                             val fv = arr.optDouble(s, Double.NaN)
                             if (!fv.isNaN() && !fv.isInfinite()) {
                                 val pv = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
@@ -3364,9 +3512,11 @@ class Gp200UsbMidi(private val context: Context) {
                             sceneMailboxLocked(activeSlot, activeCodes[10], 2)
                             Thread.sleep(80)
                         } else if (usbGpSnapInfo != null) {
-                            sendMidiCcRaw(84, 127)
-                            usbGpSnapSceneMode = true
-                            Thread.sleep(80)
+                            if (!usbGpSnapSceneMode) {
+                                sendMidiCcRaw(84, 127)
+                                usbGpSnapSceneMode = true
+                                Thread.sleep(80)
+                            }
                         } else {
                             throw UnsupportedOperationException("Este firmware no soporta Modo Escenas.")
                         }
@@ -3375,7 +3525,7 @@ class Gp200UsbMidi(private val context: Context) {
                             try { sceneMailboxLocked(activeSlot, activeCodes[10], 1) } catch (_: Exception) {}
                             Thread.sleep(60)
                         } else if (usbGpSnapInfo != null && usbGpSnapSceneMode) {
-                            try { sendMidiCcRaw(84, 0) } catch (_: Exception) {}
+                            try { sendMidiCcRaw(84, 127) } catch (_: Exception) {}
                             usbGpSnapSceneMode = false
                             usbGpSnapActiveScene = null
                             Thread.sleep(60)
@@ -3392,6 +3542,24 @@ class Gp200UsbMidi(private val context: Context) {
                     val act = body.getInt("action").coerceIn(0, 26)
                     val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(tpl.toShort()).put(slot.toByte()).put(act.toByte()).array()
                     writeRecords(listOf(0x100F to v))
+                    Thread.sleep(60)
+                    readSettingsLocked()
+                }
+                "/api/scenes/footswitch" -> {
+                    if ((usbCapabilities and 16) == 0) {
+                        throw UnsupportedOperationException("Tu firmware actual no expone tabla SFU1 de footswitches de Escenas.")
+                    }
+                    val slot = body.getInt("slot").coerceIn(0, 15)
+                    val act = body.getInt("action").coerceIn(0, 31)
+                    val cur = sfuExchangeLocked(op = 0)
+                    if (cur.optInt("status", 1) != 0) {
+                        throw IllegalStateException("Tabla SFU1 no disponible en este modo (status=${cur.optInt("status")}).")
+                    }
+                    val rev = cur.getInt("revision")
+                    val wr = sfuExchangeLocked(op = 1, slot = slot, action = act, revision = rev)
+                    if (wr.optInt("status", 1) != 0) {
+                        throw IllegalStateException("La GP-200 rechazó editar el footswitch de Escenas (status=${wr.optInt("status")}).")
+                    }
                     Thread.sleep(60)
                     readSettingsLocked()
                 }
@@ -3533,17 +3701,36 @@ class Gp200UsbMidi(private val context: Context) {
         if ((usbCapabilities and 1536) != 1536) {
             throw UnsupportedOperationException("Tu firmware actual no expone subida NAM por USB-OTG (requiere Goaltoday MX42/MX43).")
         }
-        val cleanName = sanitizeAscii16(name, "NAM_${slot + 1}").replace('.', '_')
-        val weights = parseNamA2LiteWeights(rawJson)
-        val record = ByteArray(7552)
-        val bb = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
-        bb.putInt(0, 0x314D414E) // "NAM1"
-        bb.putInt(4, slot)
-        bb.putInt(8, crc32Bytes(weights))
-        bb.putInt(12, 0x41324C31) // "A2L1"
-        val nb = cleanName.toByteArray(Charsets.US_ASCII)
-        System.arraycopy(nb, 0, record, 16, minOf(16, nb.size))
-        System.arraycopy(weights, 0, record, 64, weights.size)
+        val record: ByteArray
+        val cleanName: String
+        if (rawJson.size == 7552 && rawJson[0] == 'N'.code.toByte() && rawJson[1] == 'A'.code.toByte() && rawJson[2] == 'M'.code.toByte() && rawJson[3] == '1'.code.toByte()) {
+            record = rawJson.copyOf()
+            val bb = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
+            bb.putInt(4, slot)
+            val reqName = name.trim()
+            if (reqName.isNotEmpty()) {
+                cleanName = sanitizeAscii16(reqName, "NAM_${slot + 1}").replace('.', '_')
+                java.util.Arrays.fill(record, 16, 48, 0.toByte())
+                val nb = cleanName.toByteArray(Charsets.US_ASCII)
+                System.arraycopy(nb, 0, record, 16, minOf(16, nb.size))
+            } else {
+                val rawNm = record.copyOfRange(16, 48)
+                val z = rawNm.indexOf(0.toByte())
+                cleanName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.US_ASCII).trim().ifEmpty { "NAM_${slot + 1}" }
+            }
+        } else {
+            cleanName = sanitizeAscii16(name, "NAM_${slot + 1}").replace('.', '_')
+            val weights = parseNamA2LiteWeights(rawJson)
+            record = ByteArray(7552)
+            val bb = ByteBuffer.wrap(record).order(ByteOrder.LITTLE_ENDIAN)
+            bb.putInt(0, 0x314D414E) // "NAM1"
+            bb.putInt(4, slot)
+            bb.putInt(8, crc32Bytes(weights))
+            bb.putInt(12, 0x41324C31) // "A2L1"
+            val nb = cleanName.toByteArray(Charsets.US_ASCII)
+            System.arraycopy(nb, 0, record, 16, minOf(16, nb.size))
+            System.arraycopy(weights, 0, record, 64, weights.size)
+        }
         val recCrc = crc32Bytes(record)
 
         // Ensure target NAM slot is not selected in active preset
@@ -3571,8 +3758,12 @@ class Gp200UsbMidi(private val context: Context) {
         while (off < record.size) {
             val end = minOf(record.size, off + step)
             val part = record.copyOfRange(off, end)
-            val ch = mxeRequest(5, 2, revision = infoRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 1500)
-                ?: throw IllegalStateException("Timeout subiendo bloque NAM en offset $off.")
+            var ch = mxeRequest(5, 2, revision = infoRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 2200)
+            if (ch == null) {
+                Thread.sleep(60)
+                ch = mxeRequest(5, 2, revision = infoRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 2500)
+            }
+            if (ch == null) throw IllegalStateException("Timeout subiendo bloque NAM en offset $off.")
             if (ch.status != 0 || ch.arg1 != token) {
                 throw IllegalStateException("Bloque NAM rechazado en offset $off (status=${ch.status}).")
             }
@@ -3585,6 +3776,12 @@ class Gp200UsbMidi(private val context: Context) {
         }
         Thread.sleep(150)
         refreshMxeCatalogLocked()
+        try {
+            val dir = java.io.File(context.filesDir, "library/nam-library").apply { mkdirs() }
+            val ext = if (rawJson.size == 7552 && rawJson[0] == 'N'.code.toByte()) ".bin" else ".nam"
+            val outFn = "${cleanName.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")}$ext"
+            java.io.File(dir, outFn).writeBytes(rawJson)
+        } catch (_: Exception) {}
         return JSONObject().apply {
             put("ok", true)
             put("slot", slot)
@@ -3599,16 +3796,29 @@ class Gp200UsbMidi(private val context: Context) {
         }
         val wbb = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
         val declared = wbb.getInt(4).toLong() and 0xFFFFFFFFL
-        val end = minOf(wav.size.toLong(), declared + 8L).toInt()
+        val end = if (declared >= 36L && declared + 8L <= wav.size.toLong()) (declared + 8L).toInt() else wav.size
         var pos = 12
         var fmt = 0; var channels = 0; var rate = 0; var align = 0; var bits = 0
         var dataStart = -1; var dataLen = 0
         while (pos + 8 <= end) {
             val cid = String(wav, pos, 4, Charsets.US_ASCII)
-            val csize = wbb.getInt(pos + 4)
+            val csizeLong = wbb.getInt(pos + 4).toLong() and 0xFFFFFFFFL
             val bStart = pos + 8
-            val bEnd = bStart + csize
-            if (csize < 0 || bEnd > wav.size) throw IllegalArgumentException("Chunk WAV truncado.")
+            var bEnd = when {
+                cid == "data" && csizeLong == 0L && bStart < end -> end
+                csizeLong > wav.size.toLong() -> wav.size
+                else -> bStart + csizeLong.toInt()
+            }
+            if (bEnd > wav.size) {
+                if (cid == "data" && dataStart < 0 && wav.size > bStart) {
+                    bEnd = wav.size
+                } else if (fmt != 0 && dataStart >= 0) {
+                    break
+                } else {
+                    throw IllegalArgumentException("Chunk WAV truncado.")
+                }
+            }
+            val csize = bEnd - bStart
             if (cid == "fmt " && csize >= 16) {
                 fmt = wbb.getShort(bStart).toInt() and 0xFFFF
                 channels = wbb.getShort(bStart + 2).toInt() and 0xFFFF
@@ -3624,10 +3834,15 @@ class Gp200UsbMidi(private val context: Context) {
             }
             pos = bEnd + (csize and 1)
         }
-        val isInt = fmt == 1 && (bits == 16 || bits == 24 || bits == 32)
-        val isFlt = fmt == 3 && bits == 32
-        if ((!isInt && !isFlt) || channels !in 1..2 || rate !in 8000..384000 || align != (bits / 8) * channels || dataStart < 0 || dataLen < align) {
-            throw IllegalArgumentException("Formato WAV no soportado ($channels ch, $rate Hz, $bits-bit). Usá PCM 16/24/32 o Float32.")
+        val isInt = fmt == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)
+        val isFlt = fmt == 3 && (bits == 32 || bits == 64)
+        if ((!isInt && !isFlt) || channels !in 1..2 || rate !in 8000..384000) {
+            throw IllegalArgumentException("Formato WAV no soportado ($channels ch, $rate Hz, $bits-bit). Usá PCM 8/16/24/32 o Float 32/64.")
+        }
+        if (align <= 0) align = (bits / 8) * channels
+        val bytesPerSample = if (channels > 0) align / channels else (bits / 8)
+        if (bytesPerSample !in intArrayOf(1, 2, 3, 4, 8) || dataStart < 0 || dataLen < align) {
+            throw IllegalArgumentException("Datos PCM del WAV ausentes o incompletos ($channels ch, $rate Hz, $bits-bit).")
         }
         val totalFrames = dataLen / align
         val neededSrc = minOf(totalFrames, kotlin.math.ceil(1024.0 * (rate.toDouble() / 44100.0)).toInt() + 16)
@@ -3636,11 +3851,12 @@ class Gp200UsbMidi(private val context: Context) {
             val off = dataStart + i * align
             samples[i] = when {
                 isFlt -> {
-                    val f = wbb.getFloat(off).toDouble()
+                    val f = if (bytesPerSample == 8) wbb.getDouble(off) else wbb.getFloat(off).toDouble()
                     if (f.isFinite()) f else 0.0
                 }
-                bits == 16 -> wbb.getShort(off).toDouble() / 32768.0
-                bits == 24 -> {
+                bytesPerSample == 1 -> ((wav[off].toInt() and 0xFF) - 128).toDouble() / 128.0
+                bytesPerSample == 2 -> wbb.getShort(off).toDouble() / 32768.0
+                bytesPerSample == 3 -> {
                     var iv = (wav[off].toInt() and 0xFF) or ((wav[off + 1].toInt() and 0xFF) shl 8) or ((wav[off + 2].toInt() and 0xFF) shl 16)
                     if ((iv and 0x800000) != 0) iv -= 0x1000000
                     iv.toDouble() / 8388608.0
@@ -3682,38 +3898,51 @@ class Gp200UsbMidi(private val context: Context) {
         }
         var sum = 0L
         for (i in 24 until 4120) sum += (payload[i].toInt() and 0xFF)
-        pbb.putInt(4, (sum and 0xFFFFFFFFL).toInt())
+        val expectedSum = sum and 0xFFFFFFFFL
+        pbb.putInt(4, expectedSum.toInt())
 
-        writeRecords(listOf(0x100A to payload))
-        val deadline = SystemClock.elapsedRealtime() + 3000L
         var confirmed = false
-        while (SystemClock.elapsedRealtime() < deadline) {
-            Thread.sleep(150)
-            val q = ByteArray(24)
-            ByteBuffer.wrap(q).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
-            q[2] = 1
-            val recs = exchangeRecords(0x11, listOf(0x1009 to q), 180) { list ->
-                list.any { (rt, rv) ->
-                    rt == 0x1009 && rv.size == 24 &&
-                        (ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+        for (attempt in 0 until 2) {
+            writeRecords(listOf(0x100A to payload))
+            val deadline = SystemClock.elapsedRealtime() + 3600L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(160)
+                val q = ByteArray(24)
+                ByteBuffer.wrap(q).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
+                q[2] = 1
+                val recs = exchangeRecords(0x11, listOf(0x1009 to q), 220) { list ->
+                    list.any { (rt, rv) ->
+                        rt == 0x1009 && rv.size == 24 &&
+                            (ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+                    }
+                }
+                val rv = recs?.firstOrNull { (rt, v) ->
+                    rt == 0x1009 && v.size == 24 &&
+                        (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+                }?.second
+                if (rv != null) {
+                    val rbb = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN)
+                    val stVal = rbb.getShort(2).toInt() and 0xFFFF
+                    val curSum = rbb.getInt(4).toLong() and 0xFFFFFFFFL
+                    val rawNm = rv.copyOfRange(8, 24)
+                    val z = rawNm.indexOf(0.toByte())
+                    val curName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
+                    usbUserIrs[slot] = Triple(slot, stVal, curName)
+                    usbUserIrChecksums[slot] = curSum
+                    if (stVal == 0 && (curSum == expectedSum || curName.trimEnd() == cleanName.trimEnd())) {
+                        confirmed = true
+                        break
+                    }
                 }
             }
-            val rv = recs?.firstOrNull { (rt, v) ->
-                rt == 0x1009 && v.size == 24 &&
-                    (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
-            }?.second
-            if (rv != null) {
-                val stVal = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(2).toInt() and 0xFFFF
-                val rawNm = rv.copyOfRange(8, 24)
-                val z = rawNm.indexOf(0.toByte())
-                val curName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
-                usbUserIrs[slot] = Triple(slot, stVal, curName)
-                if (stVal == 0 && curName.trimEnd() == cleanName.trimEnd()) {
-                    confirmed = true
-                    break
-                }
-            }
+            if (confirmed) break
+            Thread.sleep(200)
         }
+        try {
+            val dir = java.io.File(context.filesDir, "library/ir-library").apply { mkdirs() }
+            val outFn = "${cleanName.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")}.wav"
+            java.io.File(dir, outFn).writeBytes(wav)
+        } catch (_: Exception) {}
         return JSONObject().apply {
             put("ok", true)
             put("confirmed", confirmed)
@@ -3754,7 +3983,7 @@ class Gp200UsbMidi(private val context: Context) {
         if (obb.getInt(0) != 0x314D414E || obb.getInt(12) != 0x41324C31) {
             throw IllegalStateException("El slot NAM ${slot + 1} está vacío o no es A2 Lite.")
         }
-        for (i in 16 until 32) orig[i] = 0
+        for (i in 16 until 48) orig[i] = 0
         val nb = cleanName.toByteArray(Charsets.US_ASCII)
         System.arraycopy(nb, 0, orig, 16, minOf(16, nb.size))
         val recCrc = crc32Bytes(orig)
@@ -4053,7 +4282,7 @@ class Gp200UsbMidi(private val context: Context) {
                                     val selB = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(0).putShort(it.slot.toShort()).array()
                                     writeRecords(listOf(0x1008 to selB))
                                     Thread.sleep(70)
-                                    commitMx42SceneSnapshotLocked(scBytes)
+                                    commitMx42SceneSnapshotLocked(scBytes, extractPresetNameFromRecords(recs) ?: it.name)
                                     scRestored++
                                 }
                             } catch (_: Exception) {}
@@ -4465,13 +4694,32 @@ class Gp200UsbMidi(private val context: Context) {
                     } catch (_: Exception) {}
                 } else if (includeScenes && usbGpSnapInfo != null) {
                     try {
-                        val gsRaw = gpSnapRequest(0x11, arg = s, timeoutMs = 300)
-                        if (gsRaw != null && gsRaw.first == 0 && gsRaw.second.size >= 16) {
+                        val gsOut = ByteArrayOutputStream()
+                        var total = -1
+                        var offset = 0
+                        while (true) {
+                            val arg = (s and 0xFF) or ((offset and 0xFFFF) shl 16)
+                            val gsChunk = gpSnapRequest(0x11, arg = arg, timeoutMs = 300) ?: break
+                            if (gsChunk.first != 0 || gsChunk.second.size < 4) break
+                            val sz = ByteBuffer.wrap(gsChunk.second, 0, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
+                            if (sz == 0) break
+                            if (total < 0) total = sz
+                            if (gsChunk.second.size <= 4) break
+                            gsOut.write(gsChunk.second, 4, gsChunk.second.size - 4)
+                            offset = gsOut.size()
+                            if (offset >= total) break
+                        }
+                        val gsBytes = gsOut.toByteArray()
+                        val validGpsc = gsBytes.size >= 16 &&
+                            (total <= 0 || gsBytes.size >= total) &&
+                            gsBytes[0] == 'G'.code.toByte() && gsBytes[1] == 'P'.code.toByte() &&
+                            gsBytes[2] == 'S'.code.toByte() && gsBytes[3] == 'C'.code.toByte()
+                        if (validGpsc) {
                             val scObj = JSONObject().apply {
                                 put("format", "gp200-gpsnap-scene-v1")
                                 put("presetName", nm)
                                 put("slot", s)
-                                put("gpsnapRecordBase64", Base64.encodeToString(gsRaw.second, Base64.NO_WRAP))
+                                put("gpsnapRecordBase64", Base64.encodeToString(gsBytes, Base64.NO_WRAP))
                             }
                             java.io.File(sDir, "%03d.gpscene".format(s)).writeText(scObj.toString(2), Charsets.UTF_8)
                             scCount++
@@ -4765,6 +5013,11 @@ class Gp200UsbMidi(private val context: Context) {
                 break
             }
         }
+        try {
+            val dir = java.io.File(context.filesDir, "library/snaptone-library").apply { mkdirs() }
+            val outFn = "${clean.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")}.clo"
+            java.io.File(dir, outFn).writeBytes(blob)
+        } catch (_: Exception) {}
         return JSONObject().apply {
             put("ok", true)
             put("confirmed", confirmed)

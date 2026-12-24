@@ -22,8 +22,8 @@ android {
         applicationId = "com.gp200.modstudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 94
-        versionName = "2.0.0"
+        versionCode = 126
+        versionName = "2.1.0"
     }
 
     signingConfigs {
@@ -59,4 +59,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("com.google.android.gms:play-services-auth:21.1.1")
 }
