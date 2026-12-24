@@ -6489,10 +6489,12 @@
               </div>
               <span class="badge-sync pending" id="mPendingCountBadge" style="flex-shrink:0;">0 pendientes</span>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:nowrap;">
-              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1.1;height:38px;">＋ Nuevo</button>
-              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:1;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1;min-width:98px;height:38px;">＋ Nuevo</button>
+              <button class="btn btn-sm" id="mBtnImportPrst" style="flex:1;min-width:106px;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar .prst</button>
+              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:0.85;min-width:86px;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
               <button class="btn btn-sm m-icon-only" id="mBtnOffShareMulti" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+              <input type="file" id="mPrstImportInput" accept=".prst,application/octet-stream,*/*" multiple class="hidden" />
             </div>
             <div class="m-filter-pills" id="mSavedTypeFilter" role="tablist" aria-label="Filtrar por tipo de preset">
               <button type="button" class="m-fpill active" data-stype="all">Todos <span class="m-fpill-cnt" id="mCntAll">0</span></button>
@@ -12091,11 +12093,11 @@
       }
     }
 
-    function mDetectGp200SyncStatus(pr, knownSlot) {
+    function mDetectGp200SyncStatus(pr, knownSlot, fallbackName = "") {
       if (isOffline() || !M.dev) return { connected: false, status: "offline", slot: null };
       mSyncGp200HashCache();
       const sig = mCanonicalPresetSig(pr);
-      const pName = String(pr?.name || "").trim().toLowerCase();
+      const pName = String(pr?.name || fallbackName || "").trim().toLowerCase();
       if (sig) {
         for (const [sKey, info] of Object.entries(_mGp200HashBySlot)) {
           if (info.sig === sig) return { connected: true, status: "synced", slot: Number(sKey) };
@@ -12988,19 +12990,27 @@
     }
     window.getAndroidVaultSummary = getAndroidVaultSummary;
 
-    async function pushPresetToLiveHardware(pr) {
+    async function pushPresetToLiveHardware(pr, opts = {}) {
       if (!pr) throw new Error("Preset inválido");
+      const targetSlot = Number.isInteger(opts.slot) ? opts.slot : null;
+      const saveToFlash = !!opts.saveToFlash;
       if (M.transport === "demo" && M.dev?.preset) {
-        const curSlot = Number(M.dev.preset.index || 0);
+        const curSlot = targetSlot !== null ? targetSlot : Number(M.dev.preset.index || 0);
         M.dev.preset = JSON.parse(JSON.stringify(pr));
         M.dev.preset.index = curSlot;
         M.dev.preset.position = slotLabel(curSlot);
         if (M.dev.presetNames) M.dev.presetNames[String(curSlot)] = pr.name;
         mSyncGp200HashCache();
         renderAll();
-        return;
+        return { slot: curSlot, saved: saveToFlash };
       }
       if (M.transport === "usb") {
+        let activeSlot = Number(M.dev?.preset?.index ?? 0);
+        if (targetSlot !== null && targetSlot !== activeSlot) {
+          const selRes = await api("/api/preset/select", { method: "POST", body: { index: targetSlot }, timeout: 10000 });
+          if (selRes && selRes.preset) M.dev = selRes;
+          activeSlot = targetSlot;
+        }
         try {
           await api("/api/preset/general", {
             method: "POST",
@@ -13015,14 +13025,163 @@
           try { await api("/api/chain", { method: "POST", body: { chain: pr.chain } }); } catch (_) {}
         }
         await mApplyPresetSnap(pr, "");
+        if (saveToFlash) {
+          await api("/api/preset/save", {
+            method: "POST",
+            body: {
+              slot: activeSlot,
+              index: activeSlot,
+              name: sanitizeName(pr.name || "Preset"),
+            },
+            timeout: 12000,
+          });
+          if (HAS_ANDROID && window.GP200Android?.vaultSaveItem && typeof encodeMobilePrstBytes === "function") {
+            try {
+              const raw = encodeMobilePrstBytes(pr);
+              let bin = "";
+              for (let i = 0; i < raw.length; i++) bin += String.fromCharCode(raw[i]);
+              window.GP200Android.vaultSaveItem("presets", String(activeSlot), sanitizeName(pr.name || "Preset"), btoa(bin));
+            } catch (_) {}
+          }
+        }
         try { M.dev = await api("/api/state", { timeout: 6000 }); } catch (_) {}
         mSyncGp200HashCache();
         renderAll();
-        return;
+        return { slot: activeSlot, saved: saveToFlash };
+      }
+      // Connected via PC Wi-Fi
+      if (targetSlot !== null && targetSlot !== Number(M.dev?.preset?.index ?? -1)) {
+        try {
+          const selRes = await api("/api/preset/select", { method: "POST", body: { index: targetSlot }, timeout: 10000 });
+          if (selRes && selRes.preset) M.dev = selRes;
+        } catch (_) {}
       }
       await syncPresetsToPc([pr], true);
+      const finalSlot = targetSlot !== null ? targetSlot : Number(M.dev?.preset?.index ?? 0);
+      if (saveToFlash) {
+        try {
+          await api("/api/preset/save", {
+            method: "POST",
+            body: { slot: finalSlot, index: finalSlot, name: sanitizeName(pr.name || "Preset") },
+            timeout: 12000,
+          });
+        } catch (_) {}
+      }
+      try { M.dev = await api("/api/state", { timeout: 6000 }); } catch (_) {}
       mSyncGp200HashCache();
+      renderAll();
+      return { slot: finalSlot, saved: saveToFlash };
     }
+
+    function openMobilePresetUploadModal(pr, defaultSlot = null) {
+      if (isOffline() || !M.dev) {
+        return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi para subir presets.", true);
+      }
+      document.getElementById("mPresetUploadSheet")?.remove();
+      const bd = document.createElement("div");
+      bd.id = "mPresetUploadSheet";
+      bd.className = "select-sheet-backdrop";
+      bd.style.zIndex = "10030";
+      const curSlot = Number.isInteger(defaultSlot) ? defaultSlot : Number(M.dev?.preset?.index ?? 0);
+      const namesMap = M.dev?.presetNames || {};
+      const optsHtml = Array.from({ length: 256 }, (_, i) => {
+        const lbl = slotLabel(i);
+        const nm = namesMap[String(i)] || `Preset ${lbl}`;
+        return `<option value="${i}"${i === curSlot ? " selected" : ""}>${lbl} · ${esc(nm)}</option>`;
+      }).join("");
+      bd.innerHTML = `
+        <div class="select-sheet" style="gap:11px;">
+          <div class="row" style="justify-content:space-between;">
+            <span class="eyebrow">SUBIR PRESET A GP-200</span>
+            <button type="button" class="btn btn-sm" id="mClosePresetUpload">✕</button>
+          </div>
+          <div>
+            <strong style="font-size:15px;">${esc(pr.name || "Preset")}</strong>
+            <div class="hint" style="font-size:11.5px;margin-top:2px;">Elegí el slot destino en tu GP-200 o probalo en vivo sin sobrescribir nada.</div>
+          </div>
+          <label style="display:flex;flex-direction:column;gap:5px;">
+            <span class="eyebrow">SLOT DESTINO (01-A A 64-D)</span>
+            <select id="mPresetUploadSlot">${optsHtml}</select>
+          </label>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px;">
+            <button type="button" class="btn btn-primary" id="mBtnUploadSaveSlot" style="width:100%;">Guardar en el slot elegido</button>
+            <button type="button" class="btn" id="mBtnUploadAudition" style="width:100%;">Solo probar en vivo (sin sobrescribir)</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(bd);
+      const slotSel = bd.querySelector("#mPresetUploadSlot");
+      if (typeof syncSingleThemedSelect === "function") syncSingleThemedSelect(slotSel);
+      const close = () => bd.remove();
+      bd.querySelector("#mClosePresetUpload")?.addEventListener("click", close);
+      bd.addEventListener("click", (e) => { if (e.target === bd) close(); });
+
+      const runPush = async (saveToFlash) => {
+        const slot = Number(slotSel?.value ?? curSlot);
+        const b1 = bd.querySelector("#mBtnUploadSaveSlot");
+        const b2 = bd.querySelector("#mBtnUploadAudition");
+        if (b1) b1.disabled = true;
+        if (b2) b2.disabled = true;
+        toast(saveToFlash ? `Guardando "${pr.name}" en ${slotLabel(slot)}...` : `Cargando "${pr.name}" en vivo...`);
+        try {
+          const out = await pushPresetToLiveHardware(pr, { slot, saveToFlash });
+          close();
+          renderOfflineLibrary();
+          haptic();
+          toast(saveToFlash
+            ? `✓ "${pr.name}" guardado en GP-200 (${slotLabel(out.slot)})`
+            : `✓ "${pr.name}" cargado en vivo (sin sobrescribir)`);
+        } catch (err) {
+          if (b1) b1.disabled = false;
+          if (b2) b2.disabled = false;
+          toast(err.message || "Error subiendo preset a GP-200", true);
+        }
+      };
+      bd.querySelector("#mBtnUploadSaveSlot")?.addEventListener("click", () => void runPush(true));
+      bd.querySelector("#mBtnUploadAudition")?.addEventListener("click", () => void runPush(false));
+    }
+
+    $("mBtnImportPrst")?.addEventListener("click", () => {
+      const inp = $("mPrstImportInput");
+      if (inp) { inp.value = ""; inp.click(); }
+    });
+    $("mPrstImportInput")?.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      let imported = 0;
+      let lastPr = null;
+      for (const f of files) {
+        try {
+          const ab = await f.arrayBuffer();
+          const u8 = new Uint8Array(ab);
+          const pr = decodeMobilePrstBytes(u8, f.name || "Importado.prst");
+          pr.origin = "offline";
+          pr.synced = false;
+          pr.updatedAt = Date.now();
+          loadOfflineLib();
+          M.offlineLib.unshift(pr);
+          persistOfflineLib();
+          if (HAS_ANDROID && window.GP200Android?.saveImportedAsset) {
+            try {
+              let bin = "";
+              for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+              window.GP200Android.saveImportedAsset("prst", f.name || `${pr.name}.prst`, btoa(bin));
+            } catch (_) {}
+          }
+          imported++;
+          lastPr = pr;
+        } catch (err) {
+          toast(`Error en ${f.name}: ${err.message}`, true);
+        }
+      }
+      if (imported > 0) {
+        renderAll();
+        haptic();
+        toast(imported === 1
+          ? `✓ "${lastPr.name}" importado en Guardados`
+          : `✓ ${imported} presets .prst importados en Guardados`);
+      }
+    });
 
     function renderOfflineLibrary() {
       updateOfflineBadges();
@@ -13082,9 +13241,15 @@
         });
       });
 
+      const editedGpSlots = new Set(
+        (M.offlineLib || [])
+          .filter((pr) => pr && pr.origin === "gp200" && Number.isInteger(pr.sourceSlot))
+          .map((pr) => pr.sourceSlot)
+      );
       try {
         const v = typeof getAndroidVaultSummary === "function" ? getAndroidVaultSummary() : null;
         (v?.presets || []).forEach((vp) => {
+          if (editedGpSlots.has(vp.slot)) return;
           const tagKey = `slot:${vp.slot}`;
           unified.push({
             kind: "vault",
@@ -13171,7 +13336,7 @@
         const chipsHtml = activeFams.map((f) => `<span style="font-family:ui-monospace,monospace;font-size:9px;font-weight:800;padding:2px 6px;border-radius:999px;background:${FAM_COLORS[f] || "var(--s2)"};color:#fff;">${esc(f)}</span>`).join("");
         const tagsHtml = (item.tags || []).map((t) => `<span class="m-ptag-chip">${esc(t)}</span>`).join("");
         const isCur = item.kind === "offline" && isOffline() && M.offPreset?.id === pr?.id;
-        const gpSync = mDetectGp200SyncStatus(pr, item.slot);
+        const gpSync = mDetectGp200SyncStatus(pr, item.slot, item.name);
 
         let statusBadge = "";
         let showUploadBtn = false;
@@ -13249,12 +13414,7 @@
 
         card.querySelector('[data-act="push"]')?.addEventListener("click", async () => {
           if (item.kind === "offline") {
-            toast(`Subiendo "${item.name}" a la GP-200...`);
-            try {
-              await pushPresetToLiveHardware(pr);
-              renderOfflineLibrary();
-              toast(`✓ "${item.name}" cargado en GP-200`);
-            } catch (err) { toast(err.message || "Error subiendo preset", true); }
+            openMobilePresetUploadModal(pr, item.slot);
           } else if (item.kind === "cloud-pc") {
             toast(`Enviando "${item.name}" a la GP-200...`);
             try {
@@ -13264,7 +13424,6 @@
               toast(`✓ "${item.name}" cargado en GP-200`);
             } catch (err) { toast(err.message, true); }
           } else if (item.kind === "vault") {
-            toast(`Subiendo ${item.vp.position} · "${item.name}" a la GP-200...`);
             try {
               const b64 = window.GP200Android?.vaultReadBase64?.("presets", String(item.vp.slot));
               if (!b64) return toast("Preset no encontrado en la bóveda", true);
@@ -13274,10 +13433,8 @@
               const decoded = decodeMobilePrstBytes(bytes, item.vp.name);
               decoded.origin = "gp200";
               decoded.sourceSlot = item.vp.slot;
-              await pushPresetToLiveHardware(decoded);
-              renderOfflineLibrary();
-              toast(`✓ "${item.name}" cargado en GP-200`);
-            } catch (err) { toast(err.message || "Error subiendo preset de la bóveda", true); }
+              openMobilePresetUploadModal(decoded, item.vp.slot);
+            } catch (err) { toast(err.message || "Error leyendo preset de la bóveda", true); }
           }
         });
 
@@ -18351,6 +18508,7 @@
               if (isLast) totalN = Number(r.namCount || 0);
               setProg((doneP / TOTAL) * 100, `${doneP} / ${TOTAL} presets guardados`);
               renderMobileVaultCard();
+              renderOfflineLibrary();
             }
             if (!_mVaultCancel && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
               try {
@@ -18361,6 +18519,9 @@
                 window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
               } catch (_) {}
             }
+            renderMobileVaultCard();
+            renderMobileSlotVault();
+            renderOfflineLibrary();
             haptic();
             if (_mVaultCancel) {
               toast(`Sincronización detenida (${doneP}/${TOTAL} presets guardados)`);
@@ -18441,6 +18602,8 @@
               } catch (_) {}
             }
             renderMobileVaultCard();
+            renderMobileSlotVault();
+            renderOfflineLibrary();
             haptic();
             if (_mVaultCancel) {
               toast(`Sincronización detenida (${savedP} presets · ${savedN} NAMs · ${savedI} IRs)`);
