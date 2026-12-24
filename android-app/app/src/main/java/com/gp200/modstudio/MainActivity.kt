@@ -1651,6 +1651,19 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun deleteImportedAsset(kind: String, filename: String): String {
+            return try {
+                val folder = assetFolder(kind)
+                val safeName = File(filename).name
+                val f = File(File(filesDir, "library/$folder"), safeName)
+                val deleted = if (f.isFile) f.delete() else false
+                JSONObject().put("ok", deleted).put("filename", safeName).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "Error eliminando archivo").toString()
+            }
+        }
+
+        @JavascriptInterface
         fun haptic() {
             try {
                 val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -8934,6 +8934,16 @@ function wireEvents() {
       toast(err.message, "error");
     } finally { $("btnUploadIr").disabled = false; }
   });
+  $("btnSaveIrOffline")?.addEventListener("click", async () => {
+    const f = $("irFileInput")?.files?.[0];
+    if (!f) return toast("Elegí un archivo .wav primero", "error");
+    try {
+      const b64 = await fileToBase64(f);
+      const res = await api("/api/ir/library/save", { method: "POST", body: { filename: f.name, contentBase64: b64 } });
+      $("irStatusBox").textContent = `✓ '${res.filename}' guardado en tu biblioteca offline de IRs (ir-library).`;
+      toast(`✓ IR '${res.filename}' guardado offline`, "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
   $("btnRenameIr").addEventListener("click", async () => {
     const slot = Number($("irSlotSelect").value || 0);
     const name = $("irNameInput").value.trim();
@@ -9285,6 +9295,24 @@ function wireEvents() {
   });
 
   /* TONE3000 & Local NAM Library */
+  $("btnPcSaveNamOffline")?.addEventListener("click", () => $("pcSaveNamOfflineInput")?.click());
+  $("pcSaveNamOfflineInput")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    let saved = 0;
+    for (const f of files) {
+      try {
+        const b64 = await fileToBase64(f);
+        await api("/api/nam/library/save", { method: "POST", body: { filename: f.name, contentBase64: b64 } });
+        saved++;
+      } catch (err) { toast(`${f.name}: ${err.message}`, "error"); }
+    }
+    if (saved > 0) {
+      toast(`✓ ${saved} archivo(s) .nam guardado(s) en tu biblioteca offline`, "ok");
+      await loadNamLibrary();
+    }
+  });
   $("btnRefreshNamLib").addEventListener("click", loadNamLibrary);
   $("namLibOnlyCompat").addEventListener("change", loadNamLibrary);
 

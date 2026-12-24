@@ -3758,8 +3758,12 @@ class Gp200UsbMidi(private val context: Context) {
         while (off < record.size) {
             val end = minOf(record.size, off + step)
             val part = record.copyOfRange(off, end)
-            val ch = mxeRequest(5, 2, revision = infoRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 1500)
-                ?: throw IllegalStateException("Timeout subiendo bloque NAM en offset $off.")
+            var ch = mxeRequest(5, 2, revision = infoRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 2200)
+            if (ch == null) {
+                Thread.sleep(60)
+                ch = mxeRequest(5, 2, revision = infoRev, arg0 = off, arg1 = token, payload = part, timeoutMs = 2500)
+            }
+            if (ch == null) throw IllegalStateException("Timeout subiendo bloque NAM en offset $off.")
             if (ch.status != 0 || ch.arg1 != token) {
                 throw IllegalStateException("Bloque NAM rechazado en offset $off (status=${ch.status}).")
             }
@@ -3772,6 +3776,12 @@ class Gp200UsbMidi(private val context: Context) {
         }
         Thread.sleep(150)
         refreshMxeCatalogLocked()
+        try {
+            val dir = java.io.File(context.filesDir, "library/nam-library").apply { mkdirs() }
+            val ext = if (rawJson.size == 7552 && rawJson[0] == 'N'.code.toByte()) ".bin" else ".nam"
+            val outFn = "${cleanName.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")}$ext"
+            java.io.File(dir, outFn).writeBytes(rawJson)
+        } catch (_: Exception) {}
         return JSONObject().apply {
             put("ok", true)
             put("slot", slot)
@@ -3786,16 +3796,25 @@ class Gp200UsbMidi(private val context: Context) {
         }
         val wbb = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
         val declared = wbb.getInt(4).toLong() and 0xFFFFFFFFL
-        val end = minOf(wav.size.toLong(), declared + 8L).toInt()
+        val end = if (declared >= 36L && declared + 8L <= wav.size.toLong()) (declared + 8L).toInt() else wav.size
         var pos = 12
         var fmt = 0; var channels = 0; var rate = 0; var align = 0; var bits = 0
         var dataStart = -1; var dataLen = 0
         while (pos + 8 <= end) {
             val cid = String(wav, pos, 4, Charsets.US_ASCII)
-            val csize = wbb.getInt(pos + 4)
+            val csizeLong = wbb.getInt(pos + 4).toLong() and 0xFFFFFFFFL
             val bStart = pos + 8
-            val bEnd = bStart + csize
-            if (csize < 0 || bEnd > wav.size) throw IllegalArgumentException("Chunk WAV truncado.")
+            var bEnd = if (csizeLong > wav.size.toLong()) wav.size else (bStart + csizeLong.toInt())
+            if (bEnd > wav.size) {
+                if (cid == "data" && dataStart < 0 && wav.size > bStart) {
+                    bEnd = wav.size
+                } else if (fmt != 0 && dataStart >= 0) {
+                    break
+                } else {
+                    throw IllegalArgumentException("Chunk WAV truncado.")
+                }
+            }
+            val csize = bEnd - bStart
             if (cid == "fmt " && csize >= 16) {
                 fmt = wbb.getShort(bStart).toInt() and 0xFFFF
                 channels = wbb.getShort(bStart + 2).toInt() and 0xFFFF
@@ -3811,10 +3830,15 @@ class Gp200UsbMidi(private val context: Context) {
             }
             pos = bEnd + (csize and 1)
         }
-        val isInt = fmt == 1 && (bits == 16 || bits == 24 || bits == 32)
-        val isFlt = fmt == 3 && bits == 32
-        if ((!isInt && !isFlt) || channels !in 1..2 || rate !in 8000..384000 || align != (bits / 8) * channels || dataStart < 0 || dataLen < align) {
-            throw IllegalArgumentException("Formato WAV no soportado ($channels ch, $rate Hz, $bits-bit). Usá PCM 16/24/32 o Float32.")
+        val isInt = fmt == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)
+        val isFlt = fmt == 3 && (bits == 32 || bits == 64)
+        if ((!isInt && !isFlt) || channels !in 1..2 || rate !in 8000..384000) {
+            throw IllegalArgumentException("Formato WAV no soportado ($channels ch, $rate Hz, $bits-bit). Usá PCM 8/16/24/32 o Float 32/64.")
+        }
+        if (align <= 0) align = (bits / 8) * channels
+        val bytesPerSample = if (channels > 0) align / channels else (bits / 8)
+        if (bytesPerSample !in intArrayOf(1, 2, 3, 4, 8) || dataStart < 0 || dataLen < align) {
+            throw IllegalArgumentException("Datos PCM del WAV ausentes o incompletos ($channels ch, $rate Hz, $bits-bit).")
         }
         val totalFrames = dataLen / align
         val neededSrc = minOf(totalFrames, kotlin.math.ceil(1024.0 * (rate.toDouble() / 44100.0)).toInt() + 16)
@@ -3823,11 +3847,12 @@ class Gp200UsbMidi(private val context: Context) {
             val off = dataStart + i * align
             samples[i] = when {
                 isFlt -> {
-                    val f = wbb.getFloat(off).toDouble()
+                    val f = if (bytesPerSample == 8) wbb.getDouble(off) else wbb.getFloat(off).toDouble()
                     if (f.isFinite()) f else 0.0
                 }
-                bits == 16 -> wbb.getShort(off).toDouble() / 32768.0
-                bits == 24 -> {
+                bytesPerSample == 1 -> ((wav[off].toInt() and 0xFF) - 128).toDouble() / 128.0
+                bytesPerSample == 2 -> wbb.getShort(off).toDouble() / 32768.0
+                bytesPerSample == 3 -> {
                     var iv = (wav[off].toInt() and 0xFF) or ((wav[off + 1].toInt() and 0xFF) shl 8) or ((wav[off + 2].toInt() and 0xFF) shl 16)
                     if ((iv and 0x800000) != 0) iv -= 0x1000000
                     iv.toDouble() / 8388608.0
@@ -3869,38 +3894,51 @@ class Gp200UsbMidi(private val context: Context) {
         }
         var sum = 0L
         for (i in 24 until 4120) sum += (payload[i].toInt() and 0xFF)
-        pbb.putInt(4, (sum and 0xFFFFFFFFL).toInt())
+        val expectedSum = sum and 0xFFFFFFFFL
+        pbb.putInt(4, expectedSum.toInt())
 
-        writeRecords(listOf(0x100A to payload))
-        val deadline = SystemClock.elapsedRealtime() + 3000L
         var confirmed = false
-        while (SystemClock.elapsedRealtime() < deadline) {
-            Thread.sleep(150)
-            val q = ByteArray(24)
-            ByteBuffer.wrap(q).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
-            q[2] = 1
-            val recs = exchangeRecords(0x11, listOf(0x1009 to q), 180) { list ->
-                list.any { (rt, rv) ->
-                    rt == 0x1009 && rv.size == 24 &&
-                        (ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+        for (attempt in 0 until 2) {
+            writeRecords(listOf(0x100A to payload))
+            val deadline = SystemClock.elapsedRealtime() + 3600L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(160)
+                val q = ByteArray(24)
+                ByteBuffer.wrap(q).order(ByteOrder.LITTLE_ENDIAN).putShort(0, slot.toShort())
+                q[2] = 1
+                val recs = exchangeRecords(0x11, listOf(0x1009 to q), 220) { list ->
+                    list.any { (rt, rv) ->
+                        rt == 0x1009 && rv.size == 24 &&
+                            (ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+                    }
+                }
+                val rv = recs?.firstOrNull { (rt, v) ->
+                    rt == 0x1009 && v.size == 24 &&
+                        (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
+                }?.second
+                if (rv != null) {
+                    val rbb = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN)
+                    val stVal = rbb.getShort(2).toInt() and 0xFFFF
+                    val curSum = rbb.getInt(4).toLong() and 0xFFFFFFFFL
+                    val rawNm = rv.copyOfRange(8, 24)
+                    val z = rawNm.indexOf(0.toByte())
+                    val curName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
+                    usbUserIrs[slot] = Triple(slot, stVal, curName)
+                    usbUserIrChecksums[slot] = curSum
+                    if (stVal == 0 && (curSum == expectedSum || curName.trimEnd() == cleanName.trimEnd())) {
+                        confirmed = true
+                        break
+                    }
                 }
             }
-            val rv = recs?.firstOrNull { (rt, v) ->
-                rt == 0x1009 && v.size == 24 &&
-                    (ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).getShort(0).toInt() and 0xFFFF) == slot
-            }?.second
-            if (rv != null) {
-                val stVal = ByteBuffer.wrap(rv).order(ByteOrder.LITTLE_ENDIAN).getShort(2).toInt() and 0xFFFF
-                val rawNm = rv.copyOfRange(8, 24)
-                val z = rawNm.indexOf(0.toByte())
-                val curName = String(if (z >= 0) rawNm.copyOfRange(0, z) else rawNm, Charsets.ISO_8859_1).trim()
-                usbUserIrs[slot] = Triple(slot, stVal, curName)
-                if (stVal == 0 && curName.trimEnd() == cleanName.trimEnd()) {
-                    confirmed = true
-                    break
-                }
-            }
+            if (confirmed) break
+            Thread.sleep(200)
         }
+        try {
+            val dir = java.io.File(context.filesDir, "library/ir-library").apply { mkdirs() }
+            val outFn = "${cleanName.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")}.wav"
+            java.io.File(dir, outFn).writeBytes(wav)
+        } catch (_: Exception) {}
         return JSONObject().apply {
             put("ok", true)
             put("confirmed", confirmed)
@@ -4971,6 +5009,11 @@ class Gp200UsbMidi(private val context: Context) {
                 break
             }
         }
+        try {
+            val dir = java.io.File(context.filesDir, "library/snaptone-library").apply { mkdirs() }
+            val outFn = "${clean.replace(Regex("[^a-zA-Z0-9._\\- ]"), "_")}.clo"
+            java.io.File(dir, outFn).writeBytes(blob)
+        } catch (_: Exception) {}
         return JSONObject().apply {
             put("ok", true)
             put("confirmed", confirmed)

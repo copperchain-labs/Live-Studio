@@ -2435,6 +2435,13 @@
     "Respaldar GP-200": ["Back up GP-200", "Fazer backup da GP-200"],
     "⬆ Importar .zip": ["⬆ Import .zip", "⬆ Importar .zip"],
     "⋯ Más": ["⋯ More", "⋯ Mais"],
+    "＋ Offline": ["＋ Offline", "＋ Offline"],
+    "⬇ Offline": ["⬇ Offline", "⬇ Offline"],
+    "＋ Guardar .nam offline": ["＋ Save .nam offline", "＋ Salvar .nam offline"],
+    "＋ Guardar IR offline": ["＋ Save IR offline", "＋ Salvar IR offline"],
+    "BIBLIOTECA OFFLINE (.NAM / .CLO)": ["OFFLINE LIBRARY (.NAM / .CLO)", "BIBLIOTECA OFFLINE (.NAM / .CLO)"],
+    "BIBLIOTECA OFFLINE IR (.WAV)": ["OFFLINE IR LIBRARY (.WAV)", "BIBLIOTECA OFFLINE IR (.WAV)"],
+    "Cabinas IR (.wav)": ["Cab IRs (.wav)", "Gabinetes IR (.wav)"],
     "Todo tu rig (256 presets, escenas, NAMs, User IRs, SnapTones y globales) en un solo lugar.": [
       "Your entire rig (256 presets, scenes, NAMs, User IRs, SnapTones & globals) in one place.",
       "Todo o seu rig (256 presets, cenas, NAMs, User IRs, SnapTones e globais) em um só lugar.",

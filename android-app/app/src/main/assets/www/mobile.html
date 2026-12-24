@@ -5429,7 +5429,7 @@
               <button type="button" class="btn btn-primary btn-sm" id="mBtnNamUploadFile" style="flex:1.2;">⬆ Subir .nam</button>
               <button type="button" class="btn btn-sm" id="mBtnNamBackupAll" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg> Backup .zip</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamShareMulti" title="Compartir NAMs" aria-label="Compartir NAMs"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
-              <input type="file" id="mNamFileInput" accept=".nam,.json" class="hidden">
+              <input type="file" id="mNamFileInput" accept=".nam,.clo,.json,.bin" class="hidden">
             </div>
             <div class="row" style="justify-content:space-between;padding:6px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
               <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">
@@ -5443,10 +5443,12 @@
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
             <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
               <div style="min-width:0;flex:1;">
-                <span class="eyebrow" id="mNamLibTitle">BIBLIOTECA LOCAL (.NAM / .CLO)</span>
-                <div class="hint" id="mNamLibHint">Capturas descargadas o importadas listas para cargar en tu GP-200.</div>
+                <span class="eyebrow" id="mNamLibTitle">BIBLIOTECA OFFLINE (.NAM / .CLO)</span>
+                <div class="hint" id="mNamLibHint">Guardá capturas en tu teléfono sin enchufar la GP-200 y subilas cuando quieras.</div>
               </div>
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnNamSaveOffline">＋ Offline</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamLibRefresh" title="Actualizar biblioteca NAM" aria-label="Actualizar biblioteca NAM"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+              <input type="file" id="mNamOfflineInput" accept=".nam,.clo,.json,.bin" multiple class="hidden">
             </div>
             <div class="off-list" id="mNamLibList"></div>
           </div>
@@ -5479,10 +5481,12 @@
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
             <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
               <div style="min-width:0;flex:1;">
-                <span class="eyebrow">BIBLIOTECA IR (.WAV) EN TU PC</span>
-                <div class="hint" id="mIrLibHint">Impulsos guardados en tu carpeta ir-library.</div>
+                <span class="eyebrow" id="mIrLibTitle">BIBLIOTECA OFFLINE IR (.WAV)</span>
+                <div class="hint" id="mIrLibHint">Guardá tus cabinas .wav en el teléfono y subilas a la GP-200 cuando quieras.</div>
               </div>
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnIrSaveOffline">＋ Offline</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnIrLibRefresh" title="Actualizar biblioteca IR" aria-label="Actualizar biblioteca IR"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+              <input type="file" id="mIrOfflineInput" accept=".wav,.ir,audio/wav" multiple class="hidden">
             </div>
             <div class="off-list" id="mIrLibList"></div>
           </div>
@@ -5508,6 +5512,7 @@
                 <option value="amp">Amplis</option>
                 <option value="amp-cab">Amp + Cab</option>
                 <option value="pedal">Pedales</option>
+                <option value="ir">Cabinas IR (.wav)</option>
               </select>
               <select id="mT3kSlotSel" style="flex:1;" title="Slot NAM destino en GP-200"></select>
             </div>
@@ -10437,56 +10442,113 @@
       });
     }
 
+    async function saveOfflineAssetMobile(kind, filename, b64) {
+      const k = String(kind || "nam").toLowerCase();
+      if (HAS_ANDROID && typeof window.GP200Android?.saveImportedAsset === "function") {
+        const rawRes = window.GP200Android.saveImportedAsset(k, filename, b64);
+        const parsed = JSON.parse(rawRes || "{}");
+        if (!parsed.ok) throw new Error(parsed.error || "No se pudo guardar en el teléfono.");
+        return { where: "phone", filename: parsed.filename || filename, size: parsed.size || 0 };
+      }
+      if (isPcConnected()) {
+        const ep = k === "ir" ? "/api/ir/library/save" : "/api/nam/library/save";
+        const r = await api(ep, { method: "POST", body: { filename, contentBase64: b64 }, timeout: 25000 });
+        return { where: "pc", filename: r.filename || filename, size: r.size || 0 };
+      }
+      throw new Error("Guardado offline disponible en la app Android o conectado a tu PC.");
+    }
+
+    function isLikelyA2LiteOrBin(bytesOrText) {
+      if (typeof bytesOrText === "string") {
+        try {
+          const j = JSON.parse(bytesOrText);
+          if (j?.architecture === "SlimmableContainer") return true;
+          return Array.isArray(j?.weights) && j.weights.length === 1871;
+        } catch (_) {
+          return false;
+        }
+      }
+      if (bytesOrText && bytesOrText.length === 7552 && bytesOrText[0] === 78 && bytesOrText[1] === 65 && bytesOrText[2] === 77 && bytesOrText[3] === 49) return true;
+      return false;
+    }
+
     async function loadMobileNamLibrary() {
       const box = $("mNamLibList"), hint = $("mNamLibHint"), title = $("mNamLibTitle");
       if (!box) return;
       const items = [];
-      if (isPcConnected()) {
-        if (title) title.textContent = "BIBLIOTECA .NAM EN TU PC";
-        try {
-          const res = await api("/api/nam/library", { timeout: 6000 });
-          (res.files || []).forEach((f) => items.push({ ...f, source: "pc", kind: "nam" }));
-        } catch (e) {
-          box.innerHTML = `<div class="hint">No se pudo leer biblioteca NAM (${esc(e.message)}).</div>`;
-          return;
-        }
-      } else if (HAS_ANDROID && window.GP200Android?.listImportedAssets) {
-        if (title) title.textContent = "BIBLIOTECA EN ESTE TELÉFONO (.NAM / .CLO)";
+      const hasPhone = HAS_ANDROID && typeof window.GP200Android?.listImportedAssets === "function";
+      if (hasPhone) {
         try {
           const nams = JSON.parse(window.GP200Android.listImportedAssets("nam") || "[]");
-          nams.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", kind: "nam", detail: "NAM local" }));
+          nams.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", kind: "nam", detail: "Teléfono · NAM" }));
           const sts = JSON.parse(window.GP200Android.listImportedAssets("snaptone") || "[]");
-          sts.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", kind: "snaptone", detail: "SnapTone .clo" }));
+          sts.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", kind: "snaptone", detail: "Teléfono · SnapTone" }));
         } catch (_) {}
-      } else {
-        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Conectate a tu PC por Wi-Fi o abrí archivos <code>.nam</code> / <code>.clo</code> en Android para ver tu biblioteca local.</div>`;
+      }
+      if (isPcConnected()) {
+        try {
+          const res = await api("/api/nam/library", { timeout: 6000 });
+          (res.files || []).forEach((f) => items.push({ ...f, source: "pc", kind: "nam", detail: `PC · ${f.architecture || "NAM"}` }));
+        } catch (e) {
+          if (!items.length) {
+            box.innerHTML = `<div class="hint">No se pudo leer biblioteca NAM (${esc(e.message)}).</div>`;
+            return;
+          }
+        }
+      }
+      if (title) {
+        title.textContent = hasPhone
+          ? (isPcConnected() ? "BIBLIOTECA OFFLINE (TELÉFONO + PC)" : "BIBLIOTECA OFFLINE (.NAM / .CLO)")
+          : (isPcConnected() ? "BIBLIOTECA .NAM EN TU PC" : "BIBLIOTECA OFFLINE (.NAM / .CLO)");
+      }
+      if (!hasPhone && !isPcConnected()) {
+        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Abrí la app en Android o conectate a tu PC por Wi-Fi para guardar y ver tus capturas offline.</div>`;
         return;
       }
 
       if (hint) {
         hint.textContent = items.length
-          ? `${items.length} captura(s) listas para flashear en 1 toque.`
-          : "Sin capturas locales todavía. Importá un .nam/.clo desde WhatsApp/Archivos o bajá desde TONE3000.";
+          ? `${items.length} captura(s) guardadas offline listas para subir en 1 toque.`
+          : "Sin capturas guardadas todavía. Tocá ＋ Offline o bajá desde TONE3000 sin necesitar la GP-200.";
       }
       box.innerHTML = "";
       if (!items.length) {
-        box.innerHTML = `<div class="hint" style="padding:6px 2px;">Sin archivos locales todavía.</div>`;
+        box.innerHTML = `<div class="hint" style="padding:6px 2px;">Sin archivos offline todavía.</div>`;
         return;
       }
       items.forEach((f) => {
         const item = document.createElement("div");
         item.className = "off-item";
         const isSt = f.kind === "snaptone" || /\.(clo|snt|snaptone)$/i.test(f.filename || "");
+        const canDel = f.source === "phone" && HAS_ANDROID && typeof window.GP200Android?.deleteImportedAsset === "function";
         item.innerHTML = `
           <div class="off-item-top">
             <div style="min-width:0;flex:1;">
               <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
               <div class="off-item-meta">${esc(f.detail || f.architecture || (isSt ? "SnapTone" : "NAM"))} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
             </div>
-            <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} ${isSt ? "SnapTone" : "GP-200"}</button>
+            <div class="row" style="gap:5px;flex-wrap:nowrap;">
+              <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} ${isSt ? "SnapTone" : "GP-200"}</button>
+              ${canDel ? `<button type="button" class="btn btn-sm m-icon-only" data-act="del" title="Eliminar archivo offline" aria-label="Eliminar">${mIco("trash")}</button>` : ""}
+            </div>
           </div>
         `;
-        item.querySelector("button").addEventListener("click", async () => {
+        item.querySelector('[data-act="del"]')?.addEventListener("click", async () => {
+          const ok = await showMobileConfirm({
+            title: "Eliminar captura offline",
+            message: `¿Borrar "${f.filename}" de la biblioteca offline del teléfono?`,
+            confirmLabel: "Eliminar",
+            tone: "danger",
+          });
+          if (!ok) return;
+          try {
+            window.GP200Android.deleteImportedAsset(isSt ? "snaptone" : "nam", f.filename);
+            haptic();
+            toast(`Eliminado: ${f.filename}`);
+            await loadMobileNamLibrary();
+          } catch (e) { toast(e.message || "No se pudo eliminar", true); }
+        });
+        item.querySelector('[data-act="flash"]').addEventListener("click", async () => {
           if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para cargar esta captura.", true);
           const nm = sanitizeName(f.suggestedName || f.filename).slice(0, isSt ? 15 : 16);
           if (f.source === "pc") {
@@ -10504,7 +10566,7 @@
             } catch (e) { toast(e.message, true); }
             return;
           }
-          // Phone-local asset over USB-C OTG
+          // Phone-local asset over USB-C OTG or Wi-Fi
           const b64 = window.GP200Android.readImportedAssetBase64(isSt ? "snaptone" : "nam", f.filename);
           if (!b64) return toast("No se pudo leer el archivo local.", true);
           if (isSt) {
@@ -10524,6 +10586,31 @@
               document.querySelector('#mGearSubTabs [data-tsub="conv"]')?.click();
               return;
             }
+            const rawBytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+            const isBin = isLikelyA2LiteOrBin(rawBytes);
+            const rawTxt = isBin ? "" : new TextDecoder().decode(rawBytes);
+            const isNativeLite = isBin || isLikelyA2LiteOrBin(rawTxt);
+            let uploadB64 = b64;
+            if (!isNativeLite) {
+              if (!window.LiveStudioNamConverter) {
+                return toast("Este archivo es NAM A1/Standard (no A2 Lite). Convertilo en la pestaña Conversor.", true);
+              }
+              const okConv = await showMobileConfirm({
+                title: "Convertir a NAM A2 Lite",
+                message: `"${f.filename}" es un modelo NAM estándar (no A2 Lite 48kHz). ¿Querés destilarlo automáticamente en tu teléfono (~15 s) y subirlo a la GP-200?`,
+                confirmLabel: "Convertir y subir",
+                tone: "primary",
+              });
+              if (!okConv) return;
+              toast("Destilando a NAM A2 Lite en tu teléfono (~15–25 s)...");
+              try {
+                const conv = await window.LiveStudioNamConverter.convertToA2Lite({ namText: rawTxt, quality: "fast" });
+                uploadB64 = conv.namBase64;
+                try { await saveOfflineAssetMobile("nam", `${nm.replace(/\s+/g, "_")}_A2Lite.nam`, uploadB64); } catch (_) {}
+              } catch (ce) {
+                return toast(ce.message || "No se pudo convertir este archivo .nam", true);
+              }
+            }
             const freeSlot = (M.namSlots || []).find((s) => !s.used);
             const defSlot = freeSlot ? (freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
             const pick = prompt(`¿En qué slot NAM (1–32) querés cargar "${nm}"?`, String(defSlot + 1));
@@ -10531,7 +10618,7 @@
             const slotIdx = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
             toast(`Subiendo '${nm}' a NAM ${String(slotIdx + 1).padStart(2, "0")}...`);
             try {
-              await api("/api/nam/upload", { method: "POST", body: { slot: slotIdx, name: nm, contentBase64: b64 }, timeout: 45000 });
+              await api("/api/nam/upload", { method: "POST", body: { slot: slotIdx, name: nm, contentBase64: uploadB64 }, timeout: 45000 });
               haptic();
               toast(`✓ '${nm}' cargado en NAM ${String(slotIdx + 1).padStart(2, "0")}!`);
               await initT3kSlots(true);
@@ -10675,52 +10762,79 @@
     }
 
     async function loadMobileIrLibrary() {
-      const box = $("mIrLibList"), hint = $("mIrLibHint");
+      const box = $("mIrLibList"), hint = $("mIrLibHint"), title = $("mIrLibTitle");
       if (!box) return;
-      let files = [];
-      let source = "pc";
+      const items = [];
+      const hasPhone = HAS_ANDROID && typeof window.GP200Android?.listImportedAssets === "function";
+      if (hasPhone) {
+        try {
+          const rawList = JSON.parse(window.GP200Android.listImportedAssets("ir") || "[]");
+          rawList.forEach((f) => items.push({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size, source: "phone", detail: "Teléfono · IR .wav" }));
+        } catch (_) {}
+      }
       if (isPcConnected()) {
         try {
           const res = await api("/api/ir/library", { timeout: 6000 });
-          files = res.files || [];
+          (res.files || []).forEach((f) => items.push({ ...f, source: "pc", detail: "PC · IR .wav" }));
         } catch (e) {
-          box.innerHTML = `<div class="hint">No se pudo leer biblioteca IR (${esc(e.message)}).</div>`;
-          return;
+          if (!items.length) {
+            box.innerHTML = `<div class="hint">No se pudo leer biblioteca IR (${esc(e.message)}).</div>`;
+            return;
+          }
         }
-      } else if (HAS_ANDROID && window.GP200Android?.listImportedAssets) {
-        source = "phone";
-        try {
-          const rawList = JSON.parse(window.GP200Android.listImportedAssets("ir") || "[]");
-          files = rawList.map((f) => ({ filename: f.filename, suggestedName: f.filename.replace(/\.[^.]+$/, ""), size: f.size }));
-        } catch (_) {}
-      } else {
-        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Conectate a tu PC por Wi-Fi o importá impulsos <code>.wav</code> en Android para ver tu biblioteca local.</div>`;
+      }
+      if (title) {
+        title.textContent = hasPhone
+          ? (isPcConnected() ? "BIBLIOTECA OFFLINE IR (TELÉFONO + PC)" : "BIBLIOTECA OFFLINE IR (.WAV)")
+          : (isPcConnected() ? "BIBLIOTECA IR (.WAV) EN TU PC" : "BIBLIOTECA OFFLINE IR (.WAV)");
+      }
+      if (!hasPhone && !isPcConnected()) {
+        box.innerHTML = `<div class="hint" style="padding:4px 2px;">Abrí la app en Android o conectate a tu PC por Wi-Fi para guardar y ver tus cabinas IR offline.</div>`;
         return;
       }
 
       if (hint) {
-        hint.textContent = files.length
-          ? `${files.length} archivo(s) IR .wav en ${source === "phone" ? "este teléfono" : "tu PC"}.`
-          : "Sin archivos .wav locales todavía. Importá desde Archivos/WhatsApp o bajá desde TONE3000.";
+        hint.textContent = items.length
+          ? `${items.length} archivo(s) IR .wav guardados offline.`
+          : "Sin cabinas .wav guardadas todavía. Tocá ＋ Offline o bajá desde TONE3000 sin necesitar la GP-200.";
       }
       box.innerHTML = "";
-      if (!files.length) {
-        box.innerHTML = `<div class="hint" style="padding:6px 2px;">Carpeta ir-library vacía.</div>`;
+      if (!items.length) {
+        box.innerHTML = `<div class="hint" style="padding:6px 2px;">Sin cabinas IR offline todavía.</div>`;
         return;
       }
-      files.forEach((f) => {
+      items.forEach((f) => {
         const item = document.createElement("div");
         item.className = "off-item";
+        const canDel = f.source === "phone" && HAS_ANDROID && typeof window.GP200Android?.deleteImportedAsset === "function";
         item.innerHTML = `
           <div class="off-item-top">
             <div style="min-width:0;flex:1;">
               <div class="off-item-name">${esc(f.suggestedName || f.filename)}</div>
-              <div class="off-item-meta">IR .wav · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
+              <div class="off-item-meta">${esc(f.detail || "IR .wav")} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
             </div>
-            <button type="button" class="btn btn-amber btn-sm">${mIco("bolt")} GP-200</button>
+            <div class="row" style="gap:5px;flex-wrap:nowrap;">
+              <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} GP-200</button>
+              ${canDel ? `<button type="button" class="btn btn-sm m-icon-only" data-act="del" title="Eliminar IR offline" aria-label="Eliminar">${mIco("trash")}</button>` : ""}
+            </div>
           </div>
         `;
-        item.querySelector("button").addEventListener("click", async () => {
+        item.querySelector('[data-act="del"]')?.addEventListener("click", async () => {
+          const ok = await showMobileConfirm({
+            title: "Eliminar IR offline",
+            message: `¿Borrar "${f.filename}" de la biblioteca offline del teléfono?`,
+            confirmLabel: "Eliminar",
+            tone: "danger",
+          });
+          if (!ok) return;
+          try {
+            window.GP200Android.deleteImportedAsset("ir", f.filename);
+            haptic();
+            toast(`Eliminado: ${f.filename}`);
+            await loadMobileIrLibrary();
+          } catch (e) { toast(e.message || "No se pudo eliminar", true); }
+        });
+        item.querySelector('[data-act="flash"]').addEventListener("click", async () => {
           if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para cargar este IR.", true);
           const freeSlot = (M.irSlots || []).find((s) => !s.used);
           const defSlot = freeSlot ? Number(freeSlot.slot ?? 0) : 0;
@@ -10730,7 +10844,7 @@
           const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
           toast(`Subiendo IR '${nm}' a IR ${String(slotIdx + 1).padStart(2, "0")}...`);
           try {
-            if (source === "pc") {
+            if (f.source === "pc") {
               await api("/api/ir/library/upload-to-device", { method: "POST", body: { filename: f.filename, slot: slotIdx, name: nm }, timeout: 25000 });
             } else {
               const b64 = window.GP200Android.readImportedAssetBase64("ir", f.filename);
@@ -10829,9 +10943,12 @@
         if (directAndroid) {
           const qp = new URLSearchParams({ page: "1", page_size: "18" });
           if (q) qp.set("query", q);
-          if (gear) qp.set("gear", gear);
-          if (onlyLite === "1") { qp.set("architecture", "2"); qp.set("sizes", "lite"); }
-          if (mode === "popular") qp.set("sort", "downloads");
+          if (gear && gear !== "all") qp.set("gear", gear);
+          if (onlyLite === "1" && gear !== "ir") { qp.set("architecture", "2"); qp.set("sizes", "lite"); }
+          if (mode === "trending" || mode === "popular") qp.set("sort", "trending");
+          else if (mode === "latest") qp.set("sort", "newest");
+          else if (mode === "favorited") qp.set("sort", "favorites");
+          else if (mode === "downloaded") qp.set("sort", "downloads");
           const t3Url = `https://www.tone3000.com/api/v1/tones/search?${qp.toString()}`;
           const r = await callNative("http", { url: t3Url, method: "GET" }, 12000);
           res = r.data || {};
@@ -10931,7 +11048,7 @@
                 <div class="off-item-meta">${esc(badgeTxt)}</div>
               </div>
               <div class="row" style="gap:4px;">
-                ${isPcConnected() ? `<button type="button" class="btn btn-sm" data-act="dl">⬇ PC</button>` : ""}
+                <button type="button" class="btn btn-sm" data-act="dl">⬇ Offline</button>
                 <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} GP-200</button>
               </div>
             </div>
@@ -10939,8 +11056,20 @@
           const url = mod.modelUrl || mod.model_url || mod.download_url || mod.url;
           row.querySelector('[data-act="dl"]')?.addEventListener("click", async () => {
             try {
-              const r = await api("/api/tone3000/download", { method: "POST", body: { modelUrl: url, filename: fn, toneTitle: tone.title || "" }, timeout: 20000 });
-              toast(`Guardado en PC: ${r.filename}`);
+              if (isPcConnected()) {
+                const r = await api("/api/tone3000/download", { method: "POST", body: { modelUrl: url, filename: fn, toneTitle: tone.title || "" }, timeout: 25000 });
+                haptic();
+                toast(`✓ Guardado offline en PC: ${r.filename}`);
+                if (isIr) await loadMobileIrLibrary(); else await loadMobileNamLibrary();
+              } else {
+                if (!url) throw new Error("Este modelo requiere descarga desde la web de TONE3000.");
+                toast(`Descargando "${mod.name || fn}" para uso offline...`);
+                const b64 = await downloadUrlBase64Native(url);
+                const saved = await saveOfflineAssetMobile(isIr ? "ir" : "nam", fn, b64);
+                haptic();
+                toast(`✓ Guardado offline (${isIr ? "IR" : "NAM"}): ${saved.filename}`);
+                if (isIr) await loadMobileIrLibrary(); else await loadMobileNamLibrary();
+              }
             } catch (e) { toast(e.message, true); }
           });
           row.querySelector('[data-act="flash"]').addEventListener("click", () => {
@@ -14520,38 +14649,137 @@
     $("mBtnNamRefresh")?.addEventListener("click", () => initT3kSlots(true).then(() => toast("Slots NAM actualizados")));
     $("mNamShowEmpty")?.addEventListener("change", () => renderLoadedNamGrid());
     $("mBtnNamLibRefresh")?.addEventListener("click", () => loadMobileNamLibrary());
+    $("mBtnNamSaveOffline")?.addEventListener("click", () => $("mNamOfflineInput")?.click());
+    $("mNamOfflineInput")?.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+      let savedCount = 0;
+      for (const f of files) {
+        try {
+          const b64 = await fileToBase64Mobile(f);
+          const isSt = /\.(clo|snt|snaptone)$/i.test(f.name);
+          await saveOfflineAssetMobile(isSt ? "snaptone" : "nam", f.name, b64);
+          savedCount++;
+        } catch (err) {
+          toast(`${f.name}: ${err.message}`, true);
+        }
+      }
+      if (savedCount > 0) {
+        haptic();
+        toast(`✓ ${savedCount} captura(s) guardada(s) offline`);
+        await loadMobileNamLibrary();
+      }
+    });
     $("mBtnNamUploadFile")?.addEventListener("click", () => {
-      if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para subir un .nam.", true);
+      if (!isHardwareLive()) {
+        toast("GP-200 desconectada · El archivo se guardará en tu biblioteca offline.");
+        $("mNamOfflineInput")?.click();
+        return;
+      }
       $("mNamFileInput")?.click();
     });
     $("mNamFileInput")?.addEventListener("change", async (e) => {
       const f = e.target.files?.[0];
       e.target.value = "";
       if (!f) return;
-      const freeSlot = (M.namSlots || []).find((s) => !s.used);
-      const defSlot = freeSlot ? Number(freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
-      const pick = prompt(`¿En qué slot NAM (1–32) subir "${f.name}"?`, String(defSlot + 1));
-      if (pick === null) return;
-      const slot = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
-      const baseNm = f.name.replace(/\.(nam|json)$/i, "");
-      const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–16 ASCII):", baseNm.slice(0, 16)) || baseNm).slice(0, 16);
-      toast(`Subiendo '${nm}' a NAM ${String(slot + 1).padStart(2, "0")}...`);
       try {
         const b64 = await fileToBase64Mobile(f);
-        if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
-          try { window.GP200Android.vaultSaveItem("namlib", f.name, nm, b64); } catch (_) {}
+        const isSt = /\.(clo|snt|snaptone)$/i.test(f.name);
+        try { await saveOfflineAssetMobile(isSt ? "snaptone" : "nam", f.name, b64); } catch (_) {}
+        if (!isHardwareLive()) {
+          haptic();
+          toast(`✓ '${f.name}' guardado offline en tu biblioteca`);
+          await loadMobileNamLibrary();
+          return;
         }
-        await api("/api/nam/upload", { method: "POST", body: { slot, name: nm, contentBase64: b64, filename: f.name }, timeout: 40000 });
+        if (isSt) {
+          const baseNm = f.name.replace(/\.(clo|snt|snaptone)$/i, "");
+          const pick = prompt(`¿En qué slot SnapTone (1–5 AMP, 6–10 DST) subir "${f.name}"?`, "1");
+          if (pick === null) return;
+          const slot = Math.max(0, Math.min(9, (parseInt(pick, 10) || 1) - 1));
+          const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–15 ASCII):", baseNm.slice(0, 15)) || baseNm).slice(0, 15);
+          toast(`Subiendo SnapTone '${nm}' al slot ${slot + 1}...`);
+          await api("/api/snaptone/upload", { method: "POST", body: { slot, name: nm, blobBase64: b64 }, timeout: 45000 });
+          haptic();
+          toast(`✓ SnapTone '${nm}' cargado y guardado offline!`);
+          await loadMobileNamLibrary();
+          return;
+        }
+        const rawBytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const isBin = isLikelyA2LiteOrBin(rawBytes);
+        const rawTxt = isBin ? "" : new TextDecoder().decode(rawBytes);
+        const isNativeLite = isBin || isLikelyA2LiteOrBin(rawTxt);
+        let uploadB64 = b64;
+        const baseNm = f.name.replace(/\.(nam|json|bin)$/i, "");
+        if (!isNativeLite) {
+          if (!window.LiveStudioNamConverter) {
+            toast(`Guardado offline. Para subir este .nam estándar, convertilo en Conversor.`, true);
+            await loadMobileNamLibrary();
+            return;
+          }
+          const okConv = await showMobileConfirm({
+            title: "Convertir a NAM A2 Lite",
+            message: `"${f.name}" es un modelo NAM estándar (no A2 Lite 48kHz). Ya se guardó offline. ¿Querés destilarlo automáticamente ahora (~15 s) y subirlo a la GP-200?`,
+            confirmLabel: "Convertir y subir",
+            tone: "primary",
+          });
+          if (!okConv) { await loadMobileNamLibrary(); return; }
+          toast("Destilando a NAM A2 Lite en tu teléfono (~15–25 s)...");
+          const conv = await window.LiveStudioNamConverter.convertToA2Lite({ namText: rawTxt, quality: "fast" });
+          uploadB64 = conv.namBase64;
+          try { await saveOfflineAssetMobile("nam", `${sanitizeName(baseNm).replace(/\s+/g, "_")}_A2Lite.nam`, uploadB64); } catch (_) {}
+        }
+        const freeSlot = (M.namSlots || []).find((s) => !s.used);
+        const defSlot = freeSlot ? Number(freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
+        const pick = prompt(`¿En qué slot NAM (1–32) subir "${f.name}"?`, String(defSlot + 1));
+        if (pick === null) return;
+        const slot = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
+        const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–16 ASCII):", baseNm.slice(0, 16)) || baseNm).slice(0, 16);
+        toast(`Subiendo '${nm}' a NAM ${String(slot + 1).padStart(2, "0")}...`);
+        if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+          try { window.GP200Android.vaultSaveItem("namlib", f.name, nm, uploadB64); } catch (_) {}
+        }
+        await api("/api/nam/upload", { method: "POST", body: { slot, name: nm, contentBase64: uploadB64, filename: f.name }, timeout: 45000 });
         haptic();
-        toast(`✓ '${nm}' cargado en NAM ${String(slot + 1).padStart(2, "0")}!`);
+        toast(`✓ '${nm}' cargado en NAM ${String(slot + 1).padStart(2, "0")} y guardado offline!`);
         await initT3kSlots(true);
       } catch (err) { toast(err.message, true); }
     });
     $("mBtnIrRefresh")?.addEventListener("click", () => loadLoadedIrSlots(true).then(() => toast("Slots User IR actualizados")));
     $("mIrShowEmpty")?.addEventListener("change", () => renderLoadedIrGrid());
     $("mBtnIrLibRefresh")?.addEventListener("click", () => loadMobileIrLibrary());
+    $("mBtnIrSaveOffline")?.addEventListener("click", () => $("mIrOfflineInput")?.click());
+    $("mIrOfflineInput")?.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+      let savedCount = 0;
+      for (const f of files) {
+        try {
+          const head = new Uint8Array(await f.slice(0, 12).arrayBuffer());
+          const riff = String.fromCharCode(...head.slice(0, 4));
+          const wave = String.fromCharCode(...head.slice(8, 12));
+          if (riff !== "RIFF" || wave !== "WAVE") throw new Error("No es un archivo WAV válido.");
+          const b64 = await fileToBase64Mobile(f);
+          await saveOfflineAssetMobile("ir", f.name, b64);
+          savedCount++;
+        } catch (err) {
+          toast(`${f.name}: ${err.message}`, true);
+        }
+      }
+      if (savedCount > 0) {
+        haptic();
+        toast(`✓ ${savedCount} cabina(s) IR guardada(s) offline`);
+        await loadMobileIrLibrary();
+      }
+    });
     $("mBtnIrUploadFile")?.addEventListener("click", () => {
-      if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para subir un IR .wav.", true);
+      if (!isHardwareLive()) {
+        toast("GP-200 desconectada · El IR .wav se guardará en tu biblioteca offline.");
+        $("mIrOfflineInput")?.click();
+        return;
+      }
       M._pendingIrSlot = null;
       $("mIrFileInput")?.click();
     });
@@ -14559,24 +14787,34 @@
       const f = e.target.files?.[0];
       e.target.value = "";
       if (!f) return;
-      const freeSlot = (M.irSlots || []).find((s) => !s.used);
-      const defSlot = M._pendingIrSlot != null ? M._pendingIrSlot : (freeSlot ? Number(freeSlot.slot ?? 0) : 0);
-      M._pendingIrSlot = null;
-      const pick = prompt(`¿En qué slot User IR (1–20) subir "${f.name}"?`, String(defSlot + 1));
-      if (pick === null) return;
-      const slot = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
-      const baseNm = f.name.replace(/\.(wav|ir)$/i, "");
-      const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–16 ASCII):", baseNm.slice(0, 16)) || baseNm).slice(0, 16);
-      toast(`Subiendo '${nm}' a IR ${String(slot + 1).padStart(2, "0")}...`);
       try {
         const b64 = await fileToBase64Mobile(f);
+        try { await saveOfflineAssetMobile("ir", f.name, b64); } catch (_) {}
+        if (!isHardwareLive()) {
+          haptic();
+          toast(`✓ IR '${f.name}' guardado offline en tu biblioteca`);
+          await loadMobileIrLibrary();
+          return;
+        }
+        const freeSlot = (M.irSlots || []).find((s) => !s.used);
+        const defSlot = M._pendingIrSlot != null ? M._pendingIrSlot : (freeSlot ? Number(freeSlot.slot ?? 0) : 0);
+        M._pendingIrSlot = null;
+        const pick = prompt(`¿En qué slot User IR (1–20) subir "${f.name}"?`, String(defSlot + 1));
+        if (pick === null) return;
+        const slot = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
+        const baseNm = f.name.replace(/\.(wav|ir)$/i, "");
+        const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–16 ASCII):", baseNm.slice(0, 16)) || baseNm).slice(0, 16);
+        toast(`Subiendo '${nm}' a IR ${String(slot + 1).padStart(2, "0")}...`);
         if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
           try { window.GP200Android.vaultSaveItem("irs", f.name, nm, b64); } catch (_) {}
         }
-        await api("/api/ir/upload", { method: "POST", body: { slot, name: nm, contentBase64: b64, filename: f.name }, timeout: 30000 });
+        const res = await api("/api/ir/upload", { method: "POST", body: { slot, name: nm, contentBase64: b64, filename: f.name }, timeout: 35000 });
         haptic();
-        toast(`✓ '${nm}' cargado en IR ${String(slot + 1).padStart(2, "0")}!`);
+        toast(res?.confirmed === false
+          ? `IR '${nm}' enviado a IR ${String(slot + 1).padStart(2, "0")} (revisá en el pedal)`
+          : `✓ '${nm}' cargado en IR ${String(slot + 1).padStart(2, "0")} y guardado offline!`);
         await loadLoadedIrSlots(true);
+        await loadMobileIrLibrary();
       } catch (err) { toast(err.message, true); }
     });
     $("mBtnT3kSearch").addEventListener("click", () => browseT3k("search"));
@@ -16274,21 +16512,22 @@
               onProgress,
             });
             const sec = (r.elapsedMs / 1000).toFixed(1);
+            const fn = `${cleanName.replace(/\s+/g, "_")}.clo`;
+            try { await saveOfflineAssetMobile("snaptone", fn, r.blobBase64); await loadMobileNamLibrary(); } catch (_) {}
             if (uploadToPedal) {
               onProgress(98, "Subiendo SnapTone a la GP-200...");
               await api("/api/snaptone/upload", { method: "POST", body: { slot, name: cleanName, blobBase64: r.blobBase64 }, timeout: 45000 });
               haptic();
               const slotLbl = slot < 5 ? `AMP SnapTone ${slot + 1}` : `DST SnapTone ${slot - 4}`;
               onProgress(100, `Listo · ${slotLbl}`);
-              if (resEl) { resEl.textContent = `✓ '${cleanName}' convertido en ${sec} s y cargado en ${slotLbl}`; resEl.classList.remove("hidden"); }
+              if (resEl) { resEl.textContent = `✓ '${cleanName}' convertido en ${sec} s, guardado offline y cargado en ${slotLbl}`; resEl.classList.remove("hidden"); }
               toast(`✓ SnapTone cargado en ${slotLbl}`);
             } else {
-              const fn = `${cleanName.replace(/\s+/g, "_")}.clo`;
               shareOrDownloadBase64File(fn, "application/octet-stream", r.blobBase64);
               haptic();
               onProgress(100, `Listo · ${fn}`);
-              if (resEl) { resEl.textContent = `✓ ${fn} generado en ${sec} s (4.744 B GP-200 VTSI)`; resEl.classList.remove("hidden"); }
-              toast(`✓ ${fn} listo`);
+              if (resEl) { resEl.textContent = `✓ ${fn} generado en ${sec} s y guardado en tu Biblioteca Offline`; resEl.classList.remove("hidden"); }
+              toast(`✓ ${fn} guardado offline`);
             }
           } else {
             const slot = Number($("mConvLiteSlotSel")?.value || 0);
@@ -16300,21 +16539,22 @@
             });
             const sec = (r.elapsedMs / 1000).toFixed(1);
             const esrTxt = r.extractedDirect ? "100% Original" : `ESR ${r.valEsr.toFixed(3)} · ${r.qualityLabel}`;
+            const fn = `${cleanName.replace(/\s+/g, "_")}_A2Lite.nam`;
+            try { await saveOfflineAssetMobile("nam", fn, r.namBase64); await loadMobileNamLibrary(); } catch (_) {}
             if (uploadToPedal) {
               onProgress(98, `Subiendo a NAM ${String(slot + 1).padStart(2, "0")}...`);
-              await api("/api/nam/upload", { method: "POST", body: { slot, name: cleanName, contentBase64: r.namBase64, filename: `${cleanName}.nam` }, timeout: 45000 });
+              await api("/api/nam/upload", { method: "POST", body: { slot, name: cleanName, contentBase64: r.namBase64, filename: fn }, timeout: 45000 });
               haptic();
               onProgress(100, `Listo · NAM ${String(slot + 1).padStart(2, "0")}`);
-              if (resEl) { resEl.textContent = `✓ '${cleanName}' (${esrTxt} · ${sec} s) cargado en NAM ${String(slot + 1).padStart(2, "0")}`; resEl.classList.remove("hidden"); }
+              if (resEl) { resEl.textContent = `✓ '${cleanName}' (${esrTxt} · ${sec} s) guardado offline y cargado en NAM ${String(slot + 1).padStart(2, "0")}`; resEl.classList.remove("hidden"); }
               toast(`✓ NAM A2 Lite cargado en NAM ${String(slot + 1).padStart(2, "0")}`);
               initT3kSlots(true);
             } else {
-              const fn = `${cleanName.replace(/\s+/g, "_")}_A2Lite.nam`;
               shareOrDownloadBase64File(fn, "application/json", r.namBase64);
               haptic();
               onProgress(100, `Listo · ${fn}`);
-              if (resEl) { resEl.textContent = `✓ ${fn} generado en ${sec} s (${esrTxt})`; resEl.classList.remove("hidden"); }
-              toast(`✓ ${fn} listo`);
+              if (resEl) { resEl.textContent = `✓ ${fn} generado en ${sec} s (${esrTxt}) y guardado en tu Biblioteca Offline`; resEl.classList.remove("hidden"); }
+              toast(`✓ ${fn} guardado offline`);
             }
           }
         } catch (err) {
