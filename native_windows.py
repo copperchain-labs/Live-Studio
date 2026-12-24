@@ -375,6 +375,83 @@ def _wait_health(timeout: float = 10.0) -> bool:
     return False
 
 
+def _has_webview2_runtime() -> bool:
+    """Check official Windows Registry keys to verify Microsoft Edge WebView2 Runtime is installed."""
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+
+        guid = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        checks = [
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_CURRENT_USER, rf"Software\Microsoft\EdgeUpdate\Clients\{guid}"),
+        ]
+        for hive, subkey in checks:
+            try:
+                with winreg.OpenKey(hive, subkey) as k:
+                    pv, _ = winreg.QueryValueEx(k, "pv")
+                    pv_str = str(pv or "").strip()
+                    if pv_str and pv_str != "0.0.0.0":
+                        return True
+            except OSError:
+                continue
+    except Exception:
+        pass
+    # Fallback file check for standalone Evergreen WebView2 installation
+    for base in (
+        os.environ.get("ProgramFiles(x86)", ""),
+        os.environ.get("ProgramFiles", ""),
+        os.environ.get("LOCALAPPDATA", ""),
+    ):
+        if not base:
+            continue
+        cand_dir = os.path.join(base, "Microsoft", "EdgeWebView", "Application")
+        if os.path.isdir(cand_dir):
+            try:
+                for entry in os.listdir(cand_dir):
+                    if os.path.isfile(os.path.join(cand_dir, entry, "msedgewebview2.exe")):
+                        return True
+            except OSError:
+                pass
+    return False
+
+
+def _is_software_display_adapter() -> bool:
+    """Detect Microsoft Basic Display / VM software GPUs where Chromium/WebView2 GPU compositing renders black."""
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+
+        base_key = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        sw_markers = ("microsoft basic", "qemu", "bochs", "red hat", "qxl", "vmware", "virtualbox", "virtio")
+        hw_found = False
+        sw_found = False
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base_key) as root:
+            for i in range(16):
+                try:
+                    sub = winreg.EnumKey(root, i)
+                except OSError:
+                    break
+                if not sub.isdigit():
+                    continue
+                try:
+                    with winreg.OpenKey(root, sub) as dev:
+                        desc, _ = winreg.QueryValueEx(dev, "DriverDesc")
+                        low = str(desc or "").lower()
+                        if any(m in low for m in sw_markers):
+                            sw_found = True
+                        elif low:
+                            hw_found = True
+                except OSError:
+                    continue
+        return sw_found and not hw_found
+    except Exception:
+        return False
+
+
 def _find_chromium_app_browser() -> str | None:
     local = os.environ.get("LOCALAPPDATA", "")
     candidates = [
@@ -387,6 +464,9 @@ def _find_chromium_app_browser() -> str | None:
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         os.path.join(local, r"Google\Chrome\Application\chrome.exe") if local else None,
         r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+        os.path.join(local, r"BraveSoftware\Brave-Browser\Application\brave.exe") if local else None,
+        os.path.join(local, r"Vivaldi\Application\vivaldi.exe") if local else None,
     ]
     for path in candidates:
         if path and os.path.exists(path):
@@ -482,7 +562,7 @@ def _start_windows_tray(win_ref, state_dict: dict, quit_flag: dict):
         pystray.MenuItem("Salir de Live Studio", _quit_app),
     )
 
-    tray = pystray.Icon("LiveStudio", img, "Live Studio — Valeton GP-200", menu)
+    tray = pystray.Icon("LiveStudio", img, "Live Studio", menu)
     threading.Thread(target=tray.run, daemon=True).start()
     return tray, visible_state
 
@@ -491,10 +571,18 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
     """Launch true standalone Windows app window via Edge WebView2 (pywebview)."""
     if not wait_for_close:
         return False
+    if os.name == "nt" and not _has_webview2_runtime():
+        sys.stderr.write("[Live Studio Windows] WebView2 Runtime not installed; falling back to Chromium app mode.\n")
+        return False
     try:
         import webview
     except Exception:
         return False
+
+    if _is_software_display_adapter():
+        cur_args = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "").strip()
+        if "--disable-gpu" not in cur_args:
+            os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (cur_args + " --disable-gpu").strip()
 
     win_state = _load_window_state()
     w = max(1024, min(3840, int(win_state.get("width") or 1400)))
@@ -507,10 +595,11 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         y = None
 
     quit_flag = {"force": False}
+    load_state = {"loaded": False, "timed_out": False}
     tray_bundle = {"tray": None, "visible": None}
 
     win = webview.create_window(
-        "Live Studio — Valeton GP-200",
+        "Live Studio",
         URL,
         width=w,
         height=h,
@@ -539,6 +628,7 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
             pass
 
     def _on_loaded():
+        load_state["loaded"] = True
         has_tray = tray_bundle["tray"] is not None
         try:
             win.evaluate_js(
@@ -548,6 +638,17 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         except Exception:
             pass
         _apply_dwm_style_all()
+
+    def _watchdog():
+        time.sleep(7.0)
+        if not load_state["loaded"] and not quit_flag["force"]:
+            load_state["timed_out"] = True
+            quit_flag["force"] = True
+            sys.stderr.write("[Live Studio Windows] WebView2 failed to load within 7s; switching to browser fallback.\n")
+            try:
+                win.destroy()
+            except Exception:
+                pass
 
     def _on_closing():
         _capture_geometry(immediate=True)
@@ -591,6 +692,7 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         tray_bundle["tray"], tray_bundle["visible"] = res
 
     _start_titlebar_watcher(16.0)
+    threading.Thread(target=_watchdog, daemon=True).start()
     storage_dir = os.path.join(_app_data_dir(), "WebView2")
     os.makedirs(storage_dir, exist_ok=True)
     try:
@@ -609,7 +711,7 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
                 tray_bundle["tray"].stop()
             except Exception:
                 pass
-    return True
+    return not load_state["timed_out"]
 
 
 def _launch_ui(wait_for_close: bool) -> None:
@@ -617,13 +719,13 @@ def _launch_ui(wait_for_close: bool) -> None:
     if _launch_native_webview2(wait_for_close):
         return
 
-    # 2. Fallback: Chromium/Edge app mode only if WebView2 runtime is missing
+    # 2. Fallback: Chromium/Edge/Brave app mode if WebView2 runtime is missing or failed to load
     browser = _find_chromium_app_browser()
     if browser:
         profile_dir = os.path.join(_app_data_dir(), "WebProfile")
         os.makedirs(profile_dir, exist_ok=True)
         started_at = time.monotonic()
-        proc = subprocess.Popen([
+        cmd = [
             browser,
             f"--app={URL}",
             f"--user-data-dir={profile_dir}",
@@ -632,7 +734,10 @@ def _launch_ui(wait_for_close: bool) -> None:
             "--no-default-browser-check",
             "--proxy-bypass-list=127.0.0.1;localhost",
             "--disable-features=msEdgeStartupBoost",
-        ])
+        ]
+        if _is_software_display_adapter():
+            cmd.append("--disable-gpu")
+        proc = subprocess.Popen(cmd)
         _start_titlebar_watcher(16.0)
         if wait_for_close:
             _wait_while_ui_windows_open(proc, started_at)

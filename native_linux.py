@@ -31,7 +31,7 @@ for _ind_mod in ("AyatanaAppIndicator3", "AppIndicator3"):
     except Exception:
         _APP_INDICATOR = None
 
-APP_ID = "live-studio"
+APP_ID = "com.copperchain.LiveStudio"
 APP_TITLE = "Live Studio"
 PORT = int(os.environ.get("GP200_PORT", "18420"))
 BASE_URL = f"http://127.0.0.1:{PORT}/"
@@ -132,6 +132,8 @@ class Gp200Window(Gtk.ApplicationWindow):
         self._indicator = None
         self._tray_menu = None
 
+        Gtk.Window.set_default_icon_name("live-studio")
+        self.set_icon_name("live-studio")
         if os.path.isfile(ICON_PATH):
             try:
                 self.set_icon_from_file(ICON_PATH)
@@ -434,7 +436,7 @@ class Gp200Window(Gtk.ApplicationWindow):
 
 class Gp200App(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="com.gp200.modstudio", flags=Gio.ApplicationFlags.FLAGS_NONE)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
         self.win = None
 
     def do_activate(self):

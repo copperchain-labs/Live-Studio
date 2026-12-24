@@ -186,8 +186,8 @@ class Tone3000Manager:
         self.cfg["expires_at"] = int(time.time()) + int(tok.get("expires_in", 3600))
         self._save_cfg()
         if tone_id:
-            return True, f"¡Conectado y tono #{tone_id} seleccionado! Ya podés cerrar esta pestaña y volver a GP-200 Mod Studio."
-        return True, "¡Conectado a TONE3000! Ya podés cerrar esta pestaña y volver a GP-200 Mod Studio."
+            return True, f"¡Conectado y tono #{tone_id} seleccionado! Ya podés cerrar esta pestaña y volver a Live Studio."
+        return True, "¡Conectado a TONE3000! Ya podés cerrar esta pestaña y volver a Live Studio."
 
     def _ensure_token(self) -> str:
         tok = self.cfg.get("access_token", "")

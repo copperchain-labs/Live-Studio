@@ -832,11 +832,11 @@ btn.addEventListener("click", async () => {{
             if path == "/api/tone3000/callback":
                 ok, msg = T3K.handle_callback(qs)
                 safe_msg = html_mod.escape(str(msg))
-                html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>TONE3000 · GP-200 Mod Studio</title>
+                html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>TONE3000 · Live Studio</title>
                 <style>body{{background:#000;color:#f2f2f2;font-family:Space Grotesk,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}}
                 .box{{background:#0e0e0e;border:1px solid #2a2a2a;border-radius:24px;padding:28px 32px;max-width:460px;text-align:center;}}
                 h2{{margin:0 0 10px;}}p{{color:#8c8c8c;line-height:1.5;}}a{{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:999px;background:#f2f2f2;color:#000;text-decoration:none;font-weight:700;}}</style></head>
-                <body><div class="box"><h2>{'✓ Listo' if ok else 'Error TONE3000'}</h2><p>{safe_msg}</p><a href="http://127.0.0.1:{PORT}/">Volver a GP-200 Mod Studio</a></div>
+                <body><div class="box"><h2>{'✓ Listo' if ok else 'Error TONE3000'}</h2><p>{safe_msg}</p><a href="http://127.0.0.1:{PORT}/">Volver a Live Studio</a></div>
                 <script>try{{if(window.opener){{window.opener.postMessage({{type:'t3k-callback',ok:{'true' if ok else 'false'}}},'*');setTimeout(()=>window.close(),1200);}}}}catch(e){{}}</script></body></html>"""
                 return self._send_bytes(html.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/tone3000/browse":
@@ -1994,7 +1994,7 @@ def main():
     fw.ensure_dirs()
     BT_BRIDGE.start()
     server = QuietThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"GP-200 Mod Studio corriendo en http://{HOST}:{PORT} (local: http://127.0.0.1:{PORT})")
+    print(f"Live Studio corriendo en http://{HOST}:{PORT} (local: http://127.0.0.1:{PORT})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

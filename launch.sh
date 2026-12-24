@@ -58,7 +58,7 @@ fi
 # Fallback: clean app-mode Chromium/Chrome/Brave/Edge window
 for browser in google-chrome-stable google-chrome chromium chromium-browser brave brave-browser vivaldi microsoft-edge; do
   if command -v "$browser" >/dev/null 2>&1; then
-    exec "$browser" --app="${URL}" --class=live-studio
+    exec "$browser" --app="${URL}" --class=com.copperchain.LiveStudio --name=com.copperchain.LiveStudio
   fi
 done
 

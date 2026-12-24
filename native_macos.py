@@ -171,7 +171,7 @@ def _launch_ui(wait_for_close: bool) -> None:
                 y = None
 
             win = webview.create_window(
-                "Live Studio — Valeton GP-200",
+                "Live Studio",
                 URL,
                 width=w,
                 height=h,
