@@ -8761,6 +8761,8 @@
           window.GP200Android.usbRequest(reqId, args.path, args.body ? JSON.stringify(args.body) : "");
         } else if (kind === "gdrive") {
           window.GP200Android.gdriveRequest(reqId, args.action, args.body ? JSON.stringify(args.body) : "");
+        } else if (kind === "cloud" && window.GP200Android.cloudPresetsRequest) {
+          window.GP200Android.cloudPresetsRequest(reqId, args.action, args.body ? JSON.stringify(args.body) : "");
         } else if (args.auth && window.GP200Android.httpRequestAuth) {
           window.GP200Android.httpRequestAuth(reqId, args.url, args.method, args.auth, args.body ? JSON.stringify(args.body) : "");
         } else {
@@ -12587,11 +12589,54 @@
       return void executeMobileOrgOp("bank", $("mOrgBankAct")?.value || "swap", fb, tb);
     }
 
+    async function importCloudPresetStandalone(url, meta = {}) {
+      if (!HAS_ANDROID || !window.GP200Android?.cloudPresetsRequest) {
+        throw new Error("Conectá Live Studio a tu PC por Wi-Fi o abrí la app nativa de Android.");
+      }
+      const { status, data } = await callNative("cloud", {
+        action: "download",
+        body: { url, name: meta.name || "cloud_preset.prst" },
+      }, 30000);
+      if (status >= 400 || data?.error || !data?.base64) {
+        throw new Error(data?.error || "No se pudo descargar el preset.");
+      }
+      const bin = atob(data.base64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const pr = decodeMobilePrstBytes(u8, meta.title || data.filename || "Preset Nube");
+      pr.id = `cloud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      pr.name = sanitizeName(meta.title || pr.name || "Preset Nube");
+      pr.origin = "cloud";
+      pr.artist = meta.artist || "";
+      pr.sourceLabel = meta.sourceLabel || meta.source || "Nube";
+      pr.synced = false;
+      pr.updatedAt = Date.now();
+      loadOfflineLib();
+      M.offlineLib.unshift(pr);
+      persistOfflineLib();
+      if (window.GP200Android?.saveImportedAsset) {
+        try { window.GP200Android.saveImportedAsset("prst", data.filename || `${pr.name}.prst`, data.base64); } catch (_) {}
+      }
+      if (M.transport === "usb" && M.dev) {
+        await pushPresetToLiveHardware(pr, { saveToFlash: false });
+        renderAll();
+        toast(`✓ "${pr.name}" guardado en Guardados y cargado en vivo en tu GP-200`);
+      } else {
+        openOfflinePreset(pr);
+        renderAll();
+        toast(`✓ "${pr.name}" guardado en Guardados · Nube`);
+      }
+      switchPage("studio");
+      return pr;
+    }
+
     async function loadMobileCloud(pg = 1) {
       const out = $("mCloudResults"), st = $("mCloudStatus");
       if (!out || !st) return;
-      if (!isPcConnected()) {
-        st.textContent = "Conectá Live Studio a tu PC por Wi-Fi para explorar la Nube de Presets.";
+      const usePc = isPcConnected();
+      const useAndroidNative = !usePc && HAS_ANDROID && typeof window.GP200Android?.cloudPresetsRequest === "function";
+      if (!usePc && !useAndroidNative) {
+        st.textContent = "Conectá Live Studio a tu PC por Wi-Fi o usá la app de Android con internet para explorar la Nube.";
         out.innerHTML = "";
         return;
       }
@@ -12600,7 +12645,14 @@
       const src = $("mCloudSrc")?.value || "all";
       st.textContent = q ? `Buscando "${q}"...` : `Cargando página ${_mCloudPage}...`;
       try {
-        const res = await api(`/api/cloud/presets?source=${encodeURIComponent(src)}&page=${_mCloudPage}&q=${encodeURIComponent(q)}`, { timeout: 12000 });
+        let res;
+        if (usePc) {
+          res = await api(`/api/cloud/presets?source=${encodeURIComponent(src)}&page=${_mCloudPage}&q=${encodeURIComponent(q)}`, { timeout: 15000 });
+        } else {
+          const r = await callNative("cloud", { action: "list", body: { source: src, page: _mCloudPage, q } }, 25000);
+          if (r.status >= 400 || r.data?.error) throw new Error(r.data?.error || "Error consultando la nube");
+          res = r.data || {};
+        }
         _mCloudTotal = res.totalPages || 1;
         if ($("mCloudPageLbl")) $("mCloudPageLbl").textContent = `${_mCloudPage}/${_mCloudTotal}`;
         const list = res.presets || [];
@@ -12627,31 +12679,41 @@
             const b = ev.currentTarget;
             b.disabled = true; b.textContent = "Importando...";
             try {
-              const r = await api("/api/cloud/import", {
-                method: "POST",
-                body: {
-                  url: p.downloadUrl, name: `${p.name} - ${p.artist || "GP200"}.prst`,
-                  title: p.name, artist: p.artist || "", source: p.source || "",
-                  sourceLabel: p.sourceLabel || p.source || "", pageUrl: p.pageUrl || "", openNow: true,
-                },
-              });
-              if (r.state) {
-                M.dev = r.state;
-                if (r.state.preset && Array.isArray(r.state.preset.effects)) {
-                  const cp = JSON.parse(JSON.stringify(r.state.preset));
-                  cp.id = `cloud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-                  cp.name = p.name || cp.name || "Preset Nube";
-                  cp.origin = "cloud";
-                  cp.artist = p.artist || "";
-                  cp.sourceLabel = p.sourceLabel || p.source || "Nube";
-                  cp.synced = true;
-                  M.offlineLib.unshift(cp);
-                  persistOfflineLib();
+              if (isPcConnected()) {
+                const r = await api("/api/cloud/import", {
+                  method: "POST",
+                  body: {
+                    url: p.downloadUrl, name: `${p.name} - ${p.artist || "GP200"}.prst`,
+                    title: p.name, artist: p.artist || "", source: p.source || "",
+                    sourceLabel: p.sourceLabel || p.source || "", pageUrl: p.pageUrl || "", openNow: true,
+                  },
+                });
+                if (r.state) {
+                  M.dev = r.state;
+                  if (r.state.preset && Array.isArray(r.state.preset.effects)) {
+                    const cp = JSON.parse(JSON.stringify(r.state.preset));
+                    cp.id = `cloud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                    cp.name = p.name || cp.name || "Preset Nube";
+                    cp.origin = "cloud";
+                    cp.artist = p.artist || "";
+                    cp.sourceLabel = p.sourceLabel || p.source || "Nube";
+                    cp.synced = true;
+                    M.offlineLib.unshift(cp);
+                    persistOfflineLib();
+                  }
+                  renderAll();
                 }
-                renderAll();
+                toast(`✓ "${p.name}" guardado en Guardados · Nube`);
+                switchPage("studio");
+              } else {
+                await importCloudPresetStandalone(p.downloadUrl, {
+                  name: `${p.name}.prst`,
+                  title: p.name,
+                  artist: p.artist || "",
+                  source: p.source || "",
+                  sourceLabel: p.sourceLabel || p.source || "Nube",
+                });
               }
-              toast(`✓ "${p.name}" guardado en Guardados · Nube`);
-              switchPage("studio");
             } catch (err) { toast(err.message || "Error importando preset", true); }
             finally { b.disabled = false; b.textContent = "Importar y abrir"; }
           });
@@ -16800,10 +16862,14 @@
       if (!url) return;
       toast("Importando preset desde URL...");
       try {
-        const r = await api("/api/cloud/import", { method: "POST", body: { url, name: "url_preset.prst", source: "url", sourceLabel: "URL Directa", openNow: true } });
-        if (r.state) { M.dev = r.state; renderAll(); }
-        toast("✓ Guardado en Descargados y abierto");
-        switchPage("studio");
+        if (isPcConnected()) {
+          const r = await api("/api/cloud/import", { method: "POST", body: { url, name: "url_preset.prst", source: "url", sourceLabel: "URL Directa", openNow: true } });
+          if (r.state) { M.dev = r.state; renderAll(); }
+          toast("✓ Guardado en Descargados y abierto");
+          switchPage("studio");
+        } else {
+          await importCloudPresetStandalone(url, { name: "url_preset.prst", title: "Preset URL", source: "url", sourceLabel: "URL Directa" });
+        }
       } catch (err) { toast(err.message || "URL inválida", true); }
     });
     $("mCloudDlSearch")?.addEventListener("input", renderMobileCloudDl);

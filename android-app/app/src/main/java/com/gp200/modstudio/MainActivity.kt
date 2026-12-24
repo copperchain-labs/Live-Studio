@@ -3430,6 +3430,286 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun cloudPresetsRequest(reqId: Int, action: String, bodyJson: String) {
+            ioPool.execute {
+                try {
+                    val body = if (bodyJson.isNotBlank()) JSONObject(bodyJson) else JSONObject()
+                    val res = when (action) {
+                        "list" -> cloudPresetsListNative(
+                            source = body.optString("source", "all").trim().lowercase(Locale.ROOT),
+                            page = body.optInt("page", 1).coerceAtLeast(1),
+                            query = body.optString("q", "").trim()
+                        )
+                        "download" -> cloudPresetDownloadNative(
+                            urlStr = body.optString("url", "").trim(),
+                            suggestedName = body.optString("name", "cloud_preset.prst").trim()
+                        )
+                        else -> JSONObject().put("error", "Acción cloud desconocida: $action")
+                    }
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 200, ${JSONObject.quote(res.toString())});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error consultando presets online").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 500, ${JSONObject.quote(err)});")
+                }
+            }
+        }
+
+        private fun httpFetchBytesNative(urlStr: String, postForm: String? = null, timeoutMs: Int = 16000, maxBytes: Int = 8 * 1024 * 1024): ByteArray {
+            if (!urlStr.startsWith("https://", ignoreCase = true) && !urlStr.startsWith("http://", ignoreCase = true)) {
+                throw IllegalArgumentException("URL inválida")
+            }
+            var curUrl = urlStr
+            var redirects = 0
+            while (redirects < 5) {
+                val conn = (URL(curUrl).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    requestMethod = if (postForm != null && redirects == 0) "POST" else "GET"
+                    connectTimeout = 9000
+                    readTimeout = timeoutMs
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Live-Studio/2.1.0")
+                    if (postForm != null && redirects == 0) {
+                        setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                        doOutput = true
+                        outputStream.use { it.write(postForm.toByteArray(Charsets.UTF_8)) }
+                    }
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code in listOf(301, 302, 303, 307, 308)) {
+                        val loc = conn.getHeaderField("Location")?.trim().orEmpty()
+                        if (loc.isEmpty()) throw IllegalStateException("Redirección vacía")
+                        curUrl = URL(URL(curUrl), loc).toString()
+                        redirects++
+                        continue
+                    }
+                    if (code !in 200..299) throw IllegalStateException("HTTP $code")
+                    val bos = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(16384)
+                    conn.inputStream.use { ins ->
+                        while (true) {
+                            val n = ins.read(buf)
+                            if (n <= 0) break
+                            if (bos.size() + n > maxBytes) throw IllegalStateException("Archivo excede 8 MB")
+                            bos.write(buf, 0, n)
+                        }
+                    }
+                    return bos.toByteArray()
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            throw IllegalStateException("Demasiadas redirecciones")
+        }
+
+        private fun stripHtmlNative(s: String): String =
+            android.text.Html.fromHtml(s, android.text.Html.FROM_HTML_MODE_LEGACY).toString().replace(Regex("\\s+"), " ").trim()
+
+        private fun parseGuitarPatchesNative(htmlTxt: String, page: Int): JSONObject {
+            val arr = JSONArray()
+            val seen = HashSet<String>()
+            val cardRe = Regex("ID=(\\d+)['\"][^>]*>([\\s\\S]*?)</div>\\s*</div>", RegexOption.IGNORE_CASE)
+            val h1Re = Regex("<h1[^>]*>([\\s\\S]*?)</h1>", RegexOption.IGNORE_CASE)
+            val h2Re = Regex("<h2[^>]*>([\\s\\S]*?)</h2>", RegexOption.IGNORE_CASE)
+            val dtRe = Regex("<p[^>]*>(\\d{4}-\\d{2}-\\d{2})</p>", RegexOption.IGNORE_CASE)
+            val rtRe = Regex("Rating:\\s*(\\d)", RegexOption.IGNORE_CASE)
+            for (m in cardRe.findAll(htmlTxt)) {
+                val pid = m.groupValues[1]
+                val id = "gp-$pid"
+                if (!seen.add(id)) continue
+                val blk = m.groupValues[2]
+                val name = h1Re.find(blk)?.groupValues?.get(1)?.let { stripHtmlNative(it) }.orEmpty().ifEmpty { "Patch #$pid" }
+                val artist = h2Re.find(blk)?.groupValues?.get(1)?.let { stripHtmlNative(it) }.orEmpty().ifEmpty { "Comunidad GP-200" }
+                val date = dtRe.find(blk)?.groupValues?.get(1).orEmpty()
+                val rating = rtRe.find(blk)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                arr.put(JSONObject().apply {
+                    put("id", id)
+                    put("name", name)
+                    put("artist", artist)
+                    put("date", date)
+                    put("rating", rating)
+                    put("source", "guitarpatches")
+                    put("sourceLabel", "GuitarPatches")
+                    put("image", "")
+                    put("pageUrl", "https://guitarpatches.com/patches.php?mode=show&unit=GP200&ID=$pid")
+                    put("downloadUrl", "https://guitarpatches.com/download.php?unit=GP200&mode=download&ID=$pid")
+                })
+            }
+            var maxPg = page.coerceAtLeast(1)
+            for (pm in Regex("page=(\\d+)").findAll(htmlTxt)) {
+                val n = pm.groupValues[1].toIntOrNull() ?: 1
+                if (n > maxPg) maxPg = n
+            }
+            return JSONObject().put("presets", arr).put("page", page).put("totalPages", maxPg).put("source", "guitarpatches")
+        }
+
+        private fun fetchGuitarPatchesNative(page: Int, query: String): JSONObject {
+            return if (query.isNotEmpty()) {
+                val form = "sstring=" + java.net.URLEncoder.encode(query, "UTF-8")
+                val raw = String(httpFetchBytesNative("https://guitarpatches.com/search.php?unit=GP200", form), Charsets.UTF_8)
+                parseGuitarPatchesNative(raw, 1).put("totalPages", 1)
+            } else {
+                val raw = String(httpFetchBytesNative("https://guitarpatches.com/patches.php?unit=GP200&sort=date&page=$page"), Charsets.UTF_8)
+                parseGuitarPatchesNative(raw, page)
+            }
+        }
+
+        private fun fetchMythicFxNative(query: String): JSONObject {
+            val raw = String(httpFetchBytesNative("https://www.mythicfx.co.uk/mfx-patches"), Charsets.UTF_8)
+            val dlRe = Regex(
+                """href="(https://www\.mythicfx\.co\.uk/_downloads/[A-Za-z0-9]+)"[^>]*class="[^"]*jw-download-content__image[^"]*"[\s\S]*?<h4[^>]*class="jw-download-content__title"[^>]*>([\s\S]*?)</h4>([\s\S]{0,400})""",
+                RegexOption.IGNORE_CASE
+            )
+            val imgRe = Regex("""https://primary\.jwwb\.nl/public/[^\s"',?]+""", RegexOption.IGNORE_CASE)
+            val cntRe = Regex("""(\d+)\s+downloads""", RegexOption.IGNORE_CASE)
+            val matches = dlRe.findAll(raw).toList()
+            val groups = mutableListOf<MutableList<MatchResult>>()
+            for (m in matches) {
+                if (groups.isNotEmpty() && (m.range.first - groups.last().last().range.last) < 3000) {
+                    groups.last().add(m)
+                } else {
+                    groups.add(mutableListOf(m))
+                }
+            }
+            val arr = JSONArray()
+            val seenUrls = HashSet<String>()
+            var prevEnd = 0
+            val ql = query.lowercase(Locale.ROOT)
+            for (g in groups) {
+                val seg = raw.substring(prevEnd, g.first().range.first)
+                prevEnd = g.last().range.last + 1
+                val seenImgKeys = mutableListOf<String>()
+                val imgByKey = LinkedHashMap<String, String>()
+                for (im in imgRe.findAll(seg)) {
+                    val u = im.value
+                    val key = u.replace(Regex("-(?:high|standard)(\\.[a-z0-9]+)$", RegexOption.IGNORE_CASE), "$1")
+                    if (!imgByKey.containsKey(key)) {
+                        seenImgKeys.add(key)
+                        imgByKey[key] = u
+                    } else if (u.lowercase(Locale.ROOT).contains("-high.")) {
+                        imgByKey[key] = u
+                    }
+                }
+                val k = g.size
+                val chosenKeys = if (seenImgKeys.size >= k) seenImgKeys.takeLast(k) else seenImgKeys
+                g.forEachIndexed { idx, m ->
+                    val dlUrl = m.groupValues[1]
+                    if (!seenUrls.add(dlUrl)) return@forEachIndexed
+                    val baseImg = if (idx < chosenKeys.size) (imgByKey[chosenKeys[idx]] ?: "") else ""
+                    val imgUrl = if (baseImg.isNotEmpty()) "$baseImg?enable-io=true&width=480" else ""
+                    val title = stripHtmlNative(m.groupValues[2]).replace(Regex("\\s*Zip$", RegexOption.IGNORE_CASE), "").trim()
+                    val dls = cntRe.find(m.groupValues[3])?.groupValues?.get(1)?.let { "$it descargas" } ?: "Pack GP-200"
+                    val artist = "MythicFX · $dls"
+                    if (ql.isNotEmpty() && !title.lowercase(Locale.ROOT).contains(ql) && !artist.lowercase(Locale.ROOT).contains(ql)) {
+                        return@forEachIndexed
+                    }
+                    val slug = dlUrl.substringAfterLast('/').take(10)
+                    arr.put(JSONObject().apply {
+                        put("id", "mfx-$slug")
+                        put("name", title.ifEmpty { "MythicFX Pack" })
+                        put("artist", artist)
+                        put("date", "2026")
+                        put("rating", 5)
+                        put("source", "mythicfx")
+                        put("sourceLabel", "MythicFX")
+                        put("image", imgUrl)
+                        put("pageUrl", "https://www.mythicfx.co.uk/mfx-patches")
+                        put("downloadUrl", dlUrl)
+                    })
+                }
+            }
+            return JSONObject().put("presets", arr).put("page", 1).put("totalPages", 1).put("source", "mythicfx")
+        }
+
+        private fun fetchCopperChainCloudNative(query: String): JSONObject {
+            val arr = JSONArray()
+            try {
+                val raw = String(httpFetchBytesNative("https://copperchain-labs.github.io/presets/index.json", timeoutMs = 8000), Charsets.UTF_8)
+                val items = if (raw.trim().startsWith("[")) JSONArray(raw) else JSONObject(raw).optJSONArray("presets") ?: JSONArray()
+                val ql = query.lowercase(Locale.ROOT)
+                for (i in 0 until items.length()) {
+                    val x = items.optJSONObject(i) ?: continue
+                    val dlUrl = x.optString("downloadUrl", "").ifEmpty { x.optString("url", "") }
+                    if (dlUrl.isEmpty()) continue
+                    val nm = x.optString("name", "Preset ${i + 1}")
+                    val ar = x.optString("artist", "").ifEmpty { x.optString("author", "Live Studio") }
+                    if (ql.isNotEmpty() && !nm.lowercase(Locale.ROOT).contains(ql) && !ar.lowercase(Locale.ROOT).contains(ql)) continue
+                    arr.put(JSONObject().apply {
+                        put("id", "ls-${x.optString("id", i.toString())}")
+                        put("name", nm)
+                        put("artist", ar)
+                        put("date", x.optString("date", ""))
+                        put("rating", x.optInt("rating", 5))
+                        put("source", "livestage")
+                        put("sourceLabel", "CopperChain")
+                        put("image", x.optString("image", ""))
+                        put("pageUrl", x.optString("pageUrl", "https://copperchain-labs.github.io/"))
+                        put("downloadUrl", dlUrl)
+                    })
+                }
+            } catch (_: Exception) {}
+            return JSONObject().put("presets", arr).put("page", 1).put("totalPages", 1).put("source", "livestage")
+        }
+
+        private fun cloudPresetsListNative(source: String, page: Int, query: String): JSONObject {
+            return when (source) {
+                "guitarpatches" -> fetchGuitarPatchesNative(page, query)
+                "mythicfx" -> fetchMythicFxNative(query)
+                "livestage", "copperchain" -> fetchCopperChainCloudNative(query)
+                else -> {
+                    val cc = try { fetchCopperChainCloudNative(query).optJSONArray("presets") } catch (_: Exception) { null } ?: JSONArray()
+                    val mfx = if (query.isNotEmpty() || page == 1) {
+                        try { fetchMythicFxNative(query).optJSONArray("presets") } catch (_: Exception) { null } ?: JSONArray()
+                    } else JSONArray()
+                    val gpObj = try { fetchGuitarPatchesNative(page, query) } catch (_: Exception) { null }
+                    val gp = gpObj?.optJSONArray("presets") ?: JSONArray()
+                    val totalPages = (gpObj?.optInt("totalPages", 1) ?: 1).coerceAtLeast(1)
+                    val combined = JSONArray()
+                    for (i in 0 until cc.length()) combined.put(cc.get(i))
+                    var i = 0; var j = 0
+                    while (i < mfx.length() || j < gp.length()) {
+                        if (i < mfx.length()) combined.put(mfx.get(i++))
+                        if (j < gp.length()) combined.put(gp.get(j++))
+                    }
+                    JSONObject().put("presets", combined).put("page", page).put("totalPages", totalPages).put("source", "all")
+                }
+            }
+        }
+
+        private fun cloudPresetDownloadNative(urlStr: String, suggestedName: String): JSONObject {
+            val raw = httpFetchBytesNative(urlStr, timeoutMs = 25000, maxBytes = 8 * 1024 * 1024)
+            if (raw.size < 256) throw IllegalStateException("Archivo descargado demasiado pequeño.")
+            var prstBytes = raw
+            var fname = suggestedName.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifEmpty { "cloud_preset" }
+            if (raw.size >= 2 && raw[0] == 'P'.code.toByte() && raw[1] == 'K'.code.toByte()) {
+                var found: ByteArray? = null
+                java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(raw)).use { zis ->
+                    var e = zis.nextEntry
+                    while (e != null) {
+                        if (!e.isDirectory && e.name.lowercase(Locale.ROOT).endsWith(".prst") && !e.name.startsWith("__MACOSX")) {
+                            found = zis.readBytes()
+                            val inner = e.name.replace('\\', '/').substringAfterLast('/')
+                            fname = inner.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().ifEmpty { fname }
+                            break
+                        }
+                        zis.closeEntry()
+                        e = zis.nextEntry
+                    }
+                }
+                prstBytes = found ?: throw IllegalStateException("El archivo ZIP no contiene ningún preset .prst de GP-200.")
+            }
+            val head = String(prstBytes.copyOfRange(0, minOf(32, prstBytes.size)), Charsets.ISO_8859_1)
+            if (!head.contains("TSRP")) {
+                throw IllegalStateException("El archivo descargado no parece un preset .prst válido de Valeton GP-200.")
+            }
+            if (!fname.lowercase(Locale.ROOT).endsWith(".prst")) fname += ".prst"
+            return JSONObject().apply {
+                put("ok", true)
+                put("filename", fname)
+                put("base64", Base64.encodeToString(prstBytes, Base64.NO_WRAP))
+            }
+        }
+
+        @JavascriptInterface
         fun httpRequest(reqId: Int, urlStr: String, method: String, pin: String, bodyJson: String) {
             ioPool.execute {
                 var conn: HttpURLConnection? = null
