@@ -6,7 +6,9 @@
 
 <p align="center">
   <strong>App de escritorio nativa (Windows, macOS y Linux) + App Android nativa (Teléfono y Tablet) para la pedalera Valeton GP-200.</strong><br/>
-  Compatible con <strong>Firmware Original (Stock V1.8.2)</strong> y los mods comunitarios <strong>Goaltoday (MX42 / MX43 v0.8.2)</strong>, <strong>GP Forge (v21)</strong>, <strong>GP-Snap (Groove Gurus v1.0.0)</strong>, <strong>tntexplosivesltd</strong> y <strong>dkzT</strong>.
+  Compatible con <strong>Firmware Oficial Stock (V1.8.2)</strong> y los <strong>3 mods comunitarios principales</strong>:
+  <strong>Goaltoday (MX42/MX43 v0.8.2)</strong>, <strong>GP Forge (v21)</strong> y <strong>GP-Snap (Groove Gurus v1.0.0)</strong>
+  <em>(+ soporte para imágenes .bin personalizadas como tntexplosivesltd y dkzT)</em>.
 </p>
 
 <p align="center">
@@ -74,7 +76,7 @@
 ## Catálogo completo de funciones
 
 ### 1. Cuatro modos de conexión y trabajo
-- **PC por USB (app nativa):** ventana de escritorio nativa con actualizaciones integradas desde la app (sin tener que reinstalar manualmente en Windows, macOS ni Linux). Conectás la GP-200 por USB y arranca al instante, sin drivers extra.
+- **PC por USB (app de escritorio nativa):** ventana nativa sin bordes en Windows (WebView2 `>= 110` instalado/actualizado automáticamente por el Setup), macOS (WKWebView) y Linux (WebKitGTK), con actualizaciones integradas desde la app. Conectás la GP-200 por USB y arranca al instante, sin drivers extra.
 - **Android por cable USB-C OTG (sin PC):** control completo directamente desde tu teléfono o tablet — edición en vivo, Escenas, Dual Chain, Global EQ, Footswitches, Ritmos Drum Live, subida de NAMs/IRs/SnapTones, Backups en Drive y **Actualizador de Firmware nativo con entrada automática a Modo Update**.
 - **Android por Wi-Fi / Hotspot:** control inalámbrico conectado a Live Studio en tu PC (con soporte para PIN de seguridad de 4 dígitos y reconexión en segundo plano).
 - **Modo Offline + Modo Demo:** creá, editá, etiquetá y compartí presets (`.prst`), convertí `.nam` a `.clo`/A2 Lite y organizá tu biblioteca aunque no tengas la pedalera conectada. En *Personalización* también podés activar el **Modo Demo** para probar todas las pantallas sin hardware.
@@ -104,12 +106,12 @@
 - **TONE3000 integrado:** explorá capturas e IRs en tendencia sin necesidad de cuenta, buscá con tu API Token personal de TONE3000 o abrí búsqueda web directa, descargá e instalá automáticamente en el slot elegido.
 
 ### 5. Actualizador de Firmware 1-Clic (PC y Android USB-C OTG)
-- **Catálogo verificado con SHA-256 en 1 clic:** instalá directamente sin descargar nada aparte:
-  - **Goaltoday Custom Mod (`v0.8.2` · verde):** 32 NAMs A2 Lite, Dual Chain con Pan A/B, Escenas y Drum Live 1/16 conservando tus NAMs.
-  - **GP Forge (`v21` · morado):** +80 amps/pedales estilo Neural DSP con DSP real.
-  - **GP-Snap (`v1.0.0` · celeste):** 4 Escenas A–D con 4 CTRLs por escena, VU estéreo y bloques invitados.
-  - **Firmware Oficial Valeton (`V1.8.2` · rojo):** firmware original de fábrica.
-  - **Imagen `.bin` personalizada (blanco):** flasheá cualquier `.bin` local (`tntexplosivesltd`, `dkzT`, etc.) con validación previa de cabecera `FRMW` y checksum.
+- **Catálogo verificado con SHA-256 en 1 clic (Firmware Oficial + los 3 mods):** instalá directamente sin descargar nada aparte:
+  - **Goaltoday Custom Mod (`v0.8.2` · Jesús Serra):** 32 NAMs A2 Lite, Dual Chain con Pan A/B, Escenas A–D, PEQ de volumen de 13 controles, Auto CAB Match y Drum Live 1/16 conservando tus NAMs.
+  - **GP Forge (`v21` · Neural-style):** 93 amps, pedales y reverbs (Neural DSP + 12 Strymon BigSky + 32 NAMs) con medición de DSP real.
+  - **GP-Snap (`v1.0.0` · Groove Gurus):** 4 Escenas A–D con 4 CTRLs por escena, VU estéreo, bloques invitados y parche GSP1 verificado.
+  - **Firmware Oficial Valeton (`V1.8.2`):** firmware original de fábrica.
+  - **Imagen `.bin` personalizada:** flasheá cualquier `.bin` local (`tntexplosivesltd`, `dkzT`, etc.) con validación previa de cabecera `FRMW` y checksum.
 - **Modo Update automático:** al presionar *Actualizar GP-200* tanto en PC como en Android por cable USB-C OTG, Live Studio envía la señal a la pedalera para que entre en Modo Update automáticamente y muestra barra de progreso en tiempo real con protocolo optimizado de alta velocidad.
 
 ### 6. Backups Unificados y Sincronización Privada con Google Drive (Paridad 100% PC ↔ Android)
@@ -120,7 +122,7 @@
   - Los **32 slots NAM** (`.bin` y `.nam`), **20 slots User IR** (`.wav`) y **10 slots SnapTone** (`.clo`) con su mapa exacto de ranuras.
   - Tus **Ajustes Globales** (`globals.json`).
   - Tus **bibliotecas locales** de NAMs, IRs, **presets Guardados** (Offline + Nube + editados) y todas tus **Etiquetas**.
-- **Privacidad 100% garantizada:** Live Studio se conecta **directamente por HTTPS a tu propia cuenta de Google Drive** con el permiso restringido `drive.file` (solo accede a la carpeta de backups que la propia app crea en tu Drive; no puede leer ningún otro archivo tuyo). No existe ningún servidor central ni intermediario, los tokens se guardan únicamente en tu dispositivo (`chmod 600` en PC / almacenamiento privado `MODE_PRIVATE` en Android) y se revocan inmediatamente en Google al desconectar tu cuenta.
+- **Privacidad 100% garantizada y sesión persistente:** Live Studio se conecta **directamente por HTTPS a tu propia cuenta de Google Drive** mediante OAuth 2.0 Desktop con PKCE en PC y Google Play Services nativo en Android, usando únicamente el permiso restringido `drive.file` (solo accede a la carpeta de backups que la propia app crea en tu Drive; no puede leer ningún otro archivo tuyo). No existe ningún servidor central ni intermediario, los tokens se guardan localmente (`chmod 600` en PC / `MODE_PRIVATE` en Android) y se revocan inmediatamente en Google al desconectar tu cuenta.
 
 ### 7. Global EQ, Footswitches, Drum Live y Personalización
 - **Global EQ de 4 bandas**, **Footswitches (`FS1–FS8` Tap/Hold)**, **Pedal de Expresión**, **Looper**, **Afinador**, **Nivelador de Banco** (emparejá el volumen de los 4 slots `A–D` en vivo) y **Drum Live 1/16** con guardado directo en la GP-200.
@@ -128,16 +130,18 @@
 
 ---
 
-## Tabla de compatibilidad por firmware
+## Compatibilidad de firmwares (Oficial + los 3 mods)
 
-| Función | Stock (`V1.8.2`) | Goaltoday (`v0.8.2`) | GP Forge (`v21`) | GP-Snap (`v1.0.0`) | Otros mods (`tntexplosivesltd`, `dkzT`) |
+Live Studio detecta automáticamente qué firmware está corriendo en tu Valeton GP-200 y adapta controles, protocolos y catálogo al instante:
+
+| Función | Stock (`V1.8.2`) | Goaltoday (`v0.8.2`) | GP Forge (`v21`) | GP-Snap (`v1.0.0`) | Otros mods (`.bin` local) |
 |---|:---:|:---:|:---:|:---:|:---:|
-| Edición en vivo de 11 bloques (+360 modelos) + Sliders EQ | Sí | Sí | Sí (+80 modelos) | Sí | Sí |
+| Edición en vivo de 11 bloques (+360 modelos) + Sliders EQ | Sí | Sí | Sí (93 modelos extra) | Sí | Sí |
 | Carpeta unificada *Guardados*, detección GP-200 y Etiquetas | Sí | Sí | Sí | Sí | Sí |
 | Organizador Drag & Drop + Menú contextual (Presets/Bancos) | Sí | Sí | Sí | Sí | Sí |
 | Conversor offline `.nam` → **SnapTone (`.clo`)** + Cab IR | Sí | Sí | Sí | Sí | Sí |
-| Capturas **NAM A2 Lite** (32 slots), **Dual Chain** y **Drum Live** | — | Sí | Sí | — | — |
-| **Escenas (`A / B / C / D`)** y reordenamiento de Escenas | — | Sí | Sí | Sí | — |
+| Capturas **NAM A2 Lite** (32 slots), **Dual Chain** y **Drum Live** | — | Sí | Sí | — | Según mod |
+| **Escenas (`A / B / C / D`)** y reordenamiento de Escenas | — | Sí | Sí | Sí (4 CTRLs/escena) | Según mod |
 | Control Android (USB-C OTG, Tablet, Wi-Fi y Offline) | Sí | Sí | Sí | Sí | Sí |
 | Backups completos Local `.zip` y Google Drive privado | Sí | Sí | Sí | Sí | Sí |
 | Instalación 1-clic desde el Actualizador (PC y Android OTG) | 1 clic | 1 clic | 1 clic | 1 clic | Desde `.bin` local |
@@ -212,12 +216,12 @@ launch_windows.bat       # Windows
 ## Historial de cambios
 
 ### v2.1.0 *(estable · build 126)*
-- **Actualizador 1-clic con GP Forge v21, GP-Snap v1.0.0, Goaltoday v0.8.2 y Stock V1.8.2 (PC y Android USB-C OTG):** firmwares comunitarios verificados por SHA-256 listos para descargar e instalar sin buscar archivos aparte, entrada automática a Modo Update desde el botón *Actualizar GP-200*, barra de progreso unificada y transferencias optimizadas de alta velocidad.
-- **Carpeta Unificada "Guardados" + Sincronización inteligente + Etiquetas + Organizador contextual (PC y Android):** presets Offline, descargados de la Nube y de la GP-200 en una sola carpeta sin duplicados, detección exacta de cambios por hash de parámetros y orden de cadena (`✓ En GP-200` vs `● Cambios locales` + `Subir a GP-200`), sistema completo de Etiquetas y ventana emergente de Intercambiar/Copiar/Mover (con o sin Escenas) desde clic derecho / menú contextual.
-- **Backups unificados y Google Drive 100% privado con paridad total PC ↔ Android:** historial de respaldos en tu Google Drive (`drive.file`), indicador de espacio usado, etiquetas automáticas por mod en cada archivo de backup, y respaldo/restauración completa de los 256 presets, escenas, 32 slots NAM (`.bin`/`.nam`), 20 User IRs, 10 SnapTones, ajustes globales, bibliotecas offline del teléfono/PC, presets guardados y etiquetas.
-- **Android reinventado para Teléfono y Tablet:** diseño adaptativo de Tablet con barra lateral dedicada (`Side Rail`), arrastre ultra fluido de bloques en la cadena con auto-scroll proporcional en bordes y sin saltos al inicio, **sliders verticales en bloques de EQ**, TONE3000 reparado en Android (Trending público sin cuenta + API Token + búsqueda web), y traducciones completas al Inglés y Portugués.
-- **App de escritorio más nativa y auto-actualizable:** ventana nativa optimizada con actualizador integrado para Windows, macOS y Linux, UI de escritorio simplificada con *Respaldos* unificados dentro de *Librería*, popups estilizados y pantalla de *Personalización* renovada.
-- **Calidad probada en más de 3.700 escenarios automatizados:** corrección de parseo WAV streaming (`data size = 0`) en PC y Android, calibración de hashes v2 de cadena y validación completa en todos los ecosistemas.
+- **Compatibilidad total con los 3 mods + Stock (Actualizador 1-clic en PC y Android USB-C OTG):** soporte completo e instalación 1-clic verificada por SHA-256 para **Goaltoday v0.8.2**, **GP Forge v21**, **GP-Snap v1.0.0** y **Firmware Oficial Valeton V1.8.2** (además de `.bin` locales), con entrada automática a Modo Update y barra de progreso en vivo.
+- **Carpeta Unificada "Guardados" + Sincronización inteligente + Etiquetas + Organizador contextual (PC y Android):** presets Offline, Nube y GP-200 en una sola vista sin duplicados, detección exacta de cambios por hash de parámetros y cadena (`✓ En GP-200` vs `● Cambios locales`), subida directa por **USB-OTG** desde Android sin PC, sistema completo de Etiquetas y ventana de Intercambiar/Copiar/Mover (con o sin Escenas) desde clic derecho / menú contextual.
+- **Google Drive 100% privado con sesión persistente y paridad total PC ↔ Android:** login **OAuth 2.0 Desktop PKCE** en PC (con `refresh_token` permanente y marca **Live Studio**), historial de 5 copias con etiquetas de mod (`GT`, `GPF`, `GPS`, `STOCK`), barra de almacenamiento usado en Drive, y respaldo/restauración completa de los 256 presets, escenas, 32 slots NAM, 20 User IRs, 10 SnapTones, globales, bibliotecas locales y etiquetas.
+- **Ventana nativa sin bordes en PC (Windows, macOS y Linux):** cabecera integrada sin barra blanca de Windows, Editor ajustado al viewport sin recortes, instalador de Windows con detección e instalación/actualización automática de **Microsoft Edge WebView2 Runtime `>= 110`** (con soporte para equipos/VMs sin GPU 3D), y marca unificada **Live Studio** con ícono nativo en GNOME/Linux.
+- **Android pulido para Teléfono (`360px`+) y Tablet:** diseño adaptativo con barra lateral (`Side Rail`) en tablets, selector visual de Familia y Efectos en grilla (2 columnas en teléfono, 3 en tablet), arrastre fluido de bloques con auto-scroll en bordes, **sliders verticales en bloques EQ**, TONE3000 funcional en Android, traducciones completas al Español, Inglés y Portugués, y Cloud OTA directo desde CDN sin límites de tasa.
+- **Verificación visual y de hardware de punta a punta:** auditado en vivo con GP-200 real + pruebas visuales en 6 resoluciones (PC, teléfono y tablet, modo oscuro y claro), con `0` errores de consola/CORS y paridad total con los protocolos de Goaltoday (`0.8.2`).
 
 ### v2.0.0 *(estable)*
 - **Conversor nativo offline NAM → SnapTone (`.clo`) y NAM A2 Lite (PC y Android)** con opción de embeber Cab IR `.wav` y subida directa a los 10 slots SnapTone o 32 slots NAM A2 Lite.
@@ -241,11 +245,14 @@ launch_windows.bat       # Windows
 
 ---
 
-## Comunidad, soporte y licencia
+## Agradecimientos, comunidad y licencia
 
+> [!NOTE]
+> **Agradecimiento especial a Jesús Serra ([Goaltoday](https://github.com/Goaltoday)):** gracias por compartir abiertamente sus protocolos, documentación e ingeniería inversa de la Valeton GP-200 y de sus mods (`MX42 / MX43`). Su aporte generoso a la comunidad hizo posible la integración profunda de Escenas, Dual Chain, Drum Live, NAM A2 Lite, Global EQ, afinador y la compatibilidad precisa con firmwares personalizados dentro de Live Studio.
+
+- **Comunidad de firmwares y ecosistema GP-200:** agradecimiento también a los creadores y colaboradores de **GP Forge**, **GP-Snap (Groove Gurus)**, **tntexplosivesltd**, **dkzT**, **VLTN-Tone-Studio**, **Neural Amp Modeler (NAM)** y **TONE3000**, y a todos los músicos que prueban, reportan ideas y ayudan a mejorar la herramienta.
 - **Reportar errores o sugerir funciones:** [Abrir Issue en GitHub](https://github.com/copperchain-labs/Live-Studio/issues/new/choose) · [Ver Issues activos](https://github.com/copperchain-labs/Live-Studio/issues)
 - **Apoyar el proyecto (100% gratuito y Open Source):** [Gumroad (USD)](https://copperchain.gumroad.com/l/Live-Studio) · [Cafecito (ARS)](https://cafecito.app/copperchain)
-- **Créditos:** basado en la investigación abierta de la comunidad de **Valeton GP-200**, **Goaltoday (MX42/MX43)**, **GP Forge**, **GP-Snap (Groove Gurus)**, **tntexplosivesltd / dkzT**, **VLTN-Tone-Studio**, **Neural Amp Modeler (NAM)** y **TONE3000**.
 - **Licencia:** software libre bajo **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. *Proyecto independiente, no afiliado ni respaldado por Valeton / Hotone.*
 
 ---
