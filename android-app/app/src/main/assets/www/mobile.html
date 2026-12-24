@@ -5087,6 +5087,57 @@
       .chain-line-track { justify-content: center; }
       #mChainMinimap { display: none !important; }
     }
+
+    /* Unified Guardados (Offline + Cloud + GP-200), Preset Tags & Organizer Context Modal */
+    .m-filter-pills { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .m-filter-pills::-webkit-scrollbar { display: none; }
+    .m-fpill {
+      flex: 0 0 auto; min-height: 30px; padding: 4px 11px; border-radius: 999px;
+      border: 1px solid var(--s2); background: var(--bg); color: var(--txt);
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .m-fpill.active { background: var(--accent-copper, #d99044); border-color: var(--accent-copper, #d99044); color: #111; }
+    .m-fpill .m-fpill-cnt { font-family: ui-monospace, monospace; font-size: 10px; opacity: 0.78; }
+    .m-origin-badge {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      border: 1px solid var(--s2); white-space: nowrap;
+    }
+    .m-origin-badge.orig-offline { color: #f5b971; background: rgba(217, 144, 68, 0.14); border-color: rgba(217, 144, 68, 0.42); }
+    .m-origin-badge.orig-cloud   { color: #38bdf8; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.42); }
+    .m-origin-badge.orig-gp200   { color: #34d399; background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.42); }
+    body.light-mode .m-origin-badge.orig-offline { color: #9a4a0c; }
+    body.light-mode .m-origin-badge.orig-cloud   { color: #0369a1; }
+    body.light-mode .m-origin-badge.orig-gp200   { color: #047857; }
+    .m-ptag-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .m-ptag-chip {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+      font-size: 9.5px; font-weight: 700; background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.3); color: var(--txt);
+    }
+    .m-org-slot-ctx {
+      margin-left: auto; min-width: 30px; min-height: 30px; padding: 0; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: var(--grey);
+      font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .m-org-slot-ctx:active { background: var(--s2); color: var(--txt); }
+    .m-org-ctx-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .m-org-ctx-list {
+      max-height: 230px; overflow-y: auto; border: 1px solid var(--s2); border-radius: 10px;
+      background: var(--bg); padding: 4px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .m-org-ctx-opt {
+      text-align: left; padding: 7px 8px; border-radius: 7px; border: 1px solid transparent;
+      background: transparent; color: var(--txt); font-size: 11px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    }
+    .m-org-ctx-opt.active { background: rgba(217, 144, 68, 0.18); border-color: var(--accent-copper, #d99044); color: var(--txt); font-weight: 800; }
+    .m-tag-pick-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .m-tag-pick-btn {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid var(--s2);
+      background: var(--bg); color: var(--txt); font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .m-tag-pick-btn.active { background: var(--accent-copper, #d99044); border-color: var(--accent-copper, #d99044); color: #111; }
   </style>
 </head>
 <body data-theme="glyph-dark">
@@ -5970,26 +6021,42 @@
             <div class="mfw-src-grid" id="mFwSrcGrid">
               <button type="button" class="mfw-src-card active" data-mfwsrc="mod">
                 <div class="mfw-src-top">
-                  <span class="mfw-src-title">Goaltoday Custom Mod</span>
-                  <span class="mfw-src-tag">AUTO · v0.8.2</span>
+                  <span class="mfw-src-title" style="color:#34d399;">Goaltoday Custom Mod</span>
+                  <span class="mfw-src-tag" style="color:#34d399;border-color:rgba(52,211,153,0.45);background:rgba(16,185,129,0.14);">AUTO · v0.8.2</span>
                 </div>
                 <span class="mfw-src-desc">Descarga la última versión desde GitHub (32 NAMs, Parametric EQ, Dual Chain y Escenas) conservando tus NAMs.</span>
               </button>
 
+              <button type="button" class="mfw-src-card" data-mfwsrc="gpforge">
+                <div class="mfw-src-top">
+                  <span class="mfw-src-title" style="color:#c084fc;">GP Forge (Neural-style)</span>
+                  <span class="mfw-src-tag" style="color:#c084fc;border-color:rgba(192,132,252,0.45);background:rgba(168,85,247,0.14);">AUTO · v21</span>
+                </div>
+                <span class="mfw-src-desc">Descarga e instala en 1 clic GP Forge v21 (93 amplis/pedales/reverbs Neural DSP + 12 BigSky + 32 NAMs) verificado por SHA-256.</span>
+              </button>
+
+              <button type="button" class="mfw-src-card" data-mfwsrc="gpsnap">
+                <div class="mfw-src-top">
+                  <span class="mfw-src-title" style="color:#38bdf8;">GP-Snap (Groove Gurus)</span>
+                  <span class="mfw-src-tag" style="color:#38bdf8;border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.14);">AUTO · v1.0.0</span>
+                </div>
+                <span class="mfw-src-desc">Descarga e instala en 1 clic GP-Snap v1.0.0 (4 Escenas A–D con 4 CTRLs por escena, VU estéreo y bloques invitados) verificado por SHA-256.</span>
+              </button>
+
               <button type="button" class="mfw-src-card" data-mfwsrc="stock">
                 <div class="mfw-src-top">
-                  <span class="mfw-src-title">Firmware Oficial Valeton</span>
-                  <span class="mfw-src-tag">STOCK · V1.8.2</span>
+                  <span class="mfw-src-title" style="color:#f87171;">Firmware Oficial Valeton</span>
+                  <span class="mfw-src-tag" style="color:#f87171;border-color:rgba(248,113,113,0.45);background:rgba(239,68,68,0.14);">STOCK · V1.8.2</span>
                 </div>
                 <span class="mfw-src-desc">Descarga y verifica por SHA-256 el firmware original de fábrica V1.8.2 desde valeton.net.</span>
               </button>
 
               <button type="button" class="mfw-src-card" data-mfwsrc="local">
                 <div class="mfw-src-top">
-                  <span class="mfw-src-title">Archivo .bin Local (GP Forge / GP-Snap / Mod)</span>
+                  <span class="mfw-src-title" style="color:#f8fafc;">Archivo .bin Personalizado</span>
                   <span class="mfw-src-tag">.BIN LOCAL</span>
                 </div>
-                <span class="mfw-src-desc">Elegí GP200_GPForge_v21.bin, GP-Snap o cualquier imagen .bin de GP-200 guardada en tu teléfono.</span>
+                <span class="mfw-src-desc">Elegí cualquier imagen .bin de GP-200 guardada en tu teléfono (tntexplosivesltd, dkzT u otros mods).</span>
               </button>
             </div>
 
@@ -6046,33 +6113,32 @@
         </div>
       </section>
 
-<!-- TAB 4: UNIFIED LIBRERÍA (OFFLINE · NUBE · DESCARGADOS · BACKUPS) -->
+<!-- TAB 4: UNIFIED LIBRERÍA (GUARDADOS · BANCOS · NUBE · BACKUPS) -->
       <section class="page" id="pg-offline">
         <div class="conn-tabs" id="mOffSubTabs">
-          <button type="button" class="conn-tab active" data-osub="lib"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Offline</span></button>
+          <button type="button" class="conn-tab active" data-osub="lib"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Guardados</span></button>
           <button type="button" class="conn-tab" data-osub="org"><svg class="m-ico" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg><span>Bancos</span></button>
           <button type="button" class="conn-tab" data-osub="cloud"><svg class="m-ico" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span>Nube</span></button>
-          <button type="button" class="conn-tab" data-osub="cloud-dl"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span>Descargados</span></button>
           <button type="button" class="conn-tab" data-osub="backups"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg><span>Backups</span></button>
         </div>
 
-        <!-- SUB 1: MY OFFLINE PRESETS & PERSISTENT GP-200 VAULT (UNIFIED HARMONIC STUDIO LAYOUT) -->
+        <!-- SUB 1: UNIFIED GUARDADOS (OFFLINE · NUBE · GP-200) -->
         <div class="conn-pane active" id="osub-lib">
-          <!-- CARD 1: MI GP-200 GUARDADA EN ESTE TELÉFONO -->
-          <div class="card" id="mVaultCard" style="display:flex;flex-direction:column;gap:10px;border-color:var(--cc-border-strong);">
+          <!-- CARD 1: SYNC COMPACTO DE MI GP-200 -->
+          <div class="card" id="mVaultCard" style="display:flex;flex-direction:column;gap:9px;border-color:var(--cc-border-strong);">
             <div class="m-card-head">
               <div class="m-card-head-l">
                 <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="14" r="1.5"/><circle cx="12" cy="14" r="1.5"/><circle cx="16" cy="14" r="1.5"/><line x1="7" y1="8.5" x2="17" y2="8.5"/></svg></span>
                 <div style="min-width:0;">
-                  <strong class="m-card-title">Mi GP-200 Guardada</strong>
-                  <span class="m-card-sub" id="mVaultSub">Llevá tus presets, escenas, NAMs e IRs sin enchufar</span>
+                  <strong class="m-card-title">Sincronizar con mi GP-200</strong>
+                  <span class="m-card-sub" id="mVaultSub">Detecta qué presets ya están cargados y guarda tu bóveda local</span>
                 </div>
               </div>
               <span class="badge-sync synced" id="mVaultBadge" style="flex-shrink:0;">Vacía</span>
             </div>
             <div class="row" style="gap:7px;flex-wrap:nowrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1;height:40px;">↻ Sincronizar GP-200</button>
-              <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:40px;">✕ Cancelar</button>
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1;height:38px;">↻ Sincronizar GP-200</button>
+              <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:38px;">✕ Cancelar</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnVaultShare" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
             <div id="mVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
@@ -6085,28 +6151,35 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="search" id="mVaultSearch" placeholder="Buscar preset guardado de tu GP-200...">
             </div>
-            <div class="m-vault-list" id="mVaultList"></div>
+            <div class="m-vault-list hidden" id="mVaultList"></div>
           </div>
 
-          <!-- CARD 2: MIS PRESETS OFFLINE (UNIFIED ACTIONS + LIST IN ONE CLEAN CARD) -->
+          <!-- CARD 2: CARPETA UNIFICADA DE GUARDADOS (OFFLINE + NUBE + GP-200 + ETIQUETAS) -->
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
             <div class="m-card-head">
               <div class="m-card-head-l">
                 <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
                 <div style="min-width:0;">
-                  <strong class="m-card-title">Mis Presets Offline</strong>
+                  <strong class="m-card-title">Presets Guardados</strong>
                   <span class="m-card-sub"><span id="mOffTotalLabel">0 presets</span> · <span id="mCatalogInfo">Catálogo listo</span></span>
                 </div>
               </div>
               <span class="badge-sync pending" id="mPendingCountBadge" style="flex-shrink:0;">0 pendientes</span>
             </div>
             <div class="row" style="gap:6px;flex-wrap:nowrap;">
-              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1.1;height:40px;">＋ Nuevo</button>
-              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:1;height:40px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
-              <button class="btn btn-sm m-icon-only" id="mBtnOffShareMulti" title="Compartir presets offline" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1.1;height:38px;">＋ Nuevo</button>
+              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:1;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+              <button class="btn btn-sm m-icon-only" id="mBtnOffShareMulti" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             </div>
-            <button class="btn btn-ok btn-sm" id="mBtnSyncAllPc" style="width:100%;height:36px;">⬆ Sincronizar pendientes con tu PC (.prst)</button>
-            <input type="text" id="mOffSearchInput" class="hidden" placeholder="Buscar en mis presets offline...">
+            <div class="m-filter-pills" id="mSavedTypeFilter" role="tablist" aria-label="Filtrar por tipo de preset">
+              <button type="button" class="m-fpill active" data-stype="all">Todos <span class="m-fpill-cnt" id="mCntAll">0</span></button>
+              <button type="button" class="m-fpill" data-stype="offline">Offline <span class="m-fpill-cnt" id="mCntOff">0</span></button>
+              <button type="button" class="m-fpill" data-stype="cloud">Nube <span class="m-fpill-cnt" id="mCntCloud">0</span></button>
+              <button type="button" class="m-fpill" data-stype="gp200">GP-200 <span class="m-fpill-cnt" id="mCntGp">0</span></button>
+            </div>
+            <div class="m-filter-pills hidden" id="mSavedTagFilter" aria-label="Filtrar por etiqueta"></div>
+            <input type="search" id="mOffSearchInput" placeholder="Buscar por nombre, amp o etiqueta...">
+            <button class="btn btn-ok btn-sm" id="mBtnSyncAllPc" style="width:100%;height:34px;">⬆ Sincronizar pendientes con tu PC (.prst)</button>
             <div class="m-card-divider"></div>
             <div class="off-list" id="mOffLibList"></div>
           </div>
@@ -6133,6 +6206,10 @@
               <button type="button" class="m-org-mode-btn" data-morgmode="move">↕ Mover</button>
               <button type="button" class="m-org-mode-btn" data-morgmode="copy">⧉ Copiar</button>
             </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer;padding:2px 2px 0;">
+              <input type="checkbox" id="mOrgIncludeScenes" checked style="width:16px;height:16px;accent-color:var(--accent-copper,#d99044);">
+              <span>Incluir Escenas (A–D) al mover, copiar o intercambiar</span>
+            </label>
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:8px;">
@@ -6599,6 +6676,65 @@
       </div>
 
       <button type="button" class="btn btn-primary btn-sm hidden" id="mStyleTheoryColorsBtn" style="width:100%;"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg> Colores de Acordes, Escalas y Círculo</button>
+    </div>
+  </div>
+
+  <!-- PRESET TAGS EDITOR MODAL -->
+  <div class="overlay hidden" id="mTagEditorModal">
+    <div class="sheet" style="gap:11px;">
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <div>
+          <span class="eyebrow">ETIQUETAS DE PRESET</span>
+          <strong id="mTagEditorTitle" style="display:block;font-size:15px;">Preset</strong>
+        </div>
+        <button type="button" class="btn btn-sm" id="mTagEditorClose">✕</button>
+      </div>
+      <div class="m-tag-pick-grid" id="mTagPickGrid"></div>
+      <div class="row" style="gap:6px;">
+        <input type="text" id="mTagCustomInput" placeholder="Etiqueta personalizada (ej. Solo, Intro)..." style="flex:1;">
+        <button type="button" class="btn btn-sm" id="mTagCustomAdd">＋</button>
+      </div>
+      <button type="button" class="btn btn-primary" id="mTagEditorSave" style="width:100%;">Guardar Etiquetas</button>
+    </div>
+  </div>
+
+  <!-- ORGANIZER CONTEXT POPUP MODAL (SWAP / COPY / MOVE · PRESET OR BANK · SCENES · SIDE BY SIDE) -->
+  <div class="overlay hidden" id="mOrgCtxModal">
+    <div class="sheet" style="gap:10px;max-width:520px;">
+      <div class="row" style="justify-content:space-between;align-items:center;">
+        <div>
+          <span class="eyebrow">ORGANIZADOR DE PRESETS Y BANCOS</span>
+          <strong id="mOrgCtxTitle" style="display:block;font-size:15px;">01-A · Preset</strong>
+        </div>
+        <div class="row" style="gap:5px;">
+          <button type="button" class="btn btn-sm" id="mOrgCtxTagBtn" title="Etiquetas de este preset">🏷 Etiquetas</button>
+          <button type="button" class="btn btn-sm" id="mOrgCtxClose">✕</button>
+        </div>
+      </div>
+      <div class="row" id="mOrgCtxActRow" style="gap:6px;">
+        <button type="button" class="btn btn-sm btn-primary" data-oact="swap" style="flex:1;">⇄ Intercambiar</button>
+        <button type="button" class="btn btn-sm" data-oact="copy" style="flex:1;">⧉ Copiar a</button>
+        <button type="button" class="btn btn-sm" data-oact="move" style="flex:1;">↕ Mover a</button>
+      </div>
+      <div class="row" id="mOrgCtxScopeRow" style="gap:6px;">
+        <button type="button" class="btn btn-sm btn-primary" data-oscope="preset" style="flex:1;">Preset individual</button>
+        <button type="button" class="btn btn-sm" data-oscope="bank" style="flex:1;">Banco completo (4)</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer;">
+        <input type="checkbox" id="mOrgCtxIncScenes" checked style="width:16px;height:16px;accent-color:var(--accent-copper,#d99044);">
+        <span>Incluir Escenas (A–D)</span>
+      </label>
+      <div class="m-org-ctx-cols">
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+          <span class="eyebrow" style="font-size:9.5px;">ORIGEN</span>
+          <div class="m-org-ctx-list" id="mOrgCtxFromList"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0;">
+          <span class="eyebrow" style="font-size:9.5px;">DESTINO</span>
+          <div class="m-org-ctx-list" id="mOrgCtxToList"></div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" id="mOrgCtxApply" style="width:100%;">Aplicar operación</button>
     </div>
   </div>
 
@@ -11209,13 +11345,181 @@
 
     /* ==================== OFFLINE, CLOUD & BACKUPS LIBRARY (v1.9.0) ==================== */
     let _mCloudPage = 1, _mCloudTotal = 13, _mCloudDlCache = [];
+    let _mSavedTypeFilter = "all", _mSavedTagFilter = "";
+    const M_OFFICIAL_TAGS = ["Clean", "Crunch", "Overdrive", "Lead", "Metal", "Ambient", "Worship", "Funk", "Blues", "Acoustic", "Bass", "FX"];
+    const M_TAGS_KEY = "gp200_mobile_preset_tags_v1";
+    const _mGp200HashBySlot = {};
+
+    function loadMobileTagsMap() {
+      try { return JSON.parse(localStorage.getItem(M_TAGS_KEY) || "{}") || {}; } catch (_) { return {}; }
+    }
+    function saveMobileTagsMap(map) {
+      try { localStorage.setItem(M_TAGS_KEY, JSON.stringify(map || {})); } catch (_) {}
+    }
+    function getMobileTagsFor(key) {
+      const m = loadMobileTagsMap();
+      const arr = m[String(key)];
+      return Array.isArray(arr) ? arr.filter(Boolean) : [];
+    }
+    function setMobileTagsFor(key, tags) {
+      const m = loadMobileTagsMap();
+      const clean = Array.from(new Set((tags || []).map((t) => String(t).trim()).filter(Boolean))).slice(0, 8);
+      if (clean.length) m[String(key)] = clean;
+      else delete m[String(key)];
+      saveMobileTagsMap(m);
+    }
+
+    function mCanonicalPresetSig(pr) {
+      if (!pr || !Array.isArray(pr.effects)) return "";
+      const chain = Array.isArray(pr.chain) ? pr.chain.map((x) => Number(x) || 0) : [0,1,2,3,4,5,6,7,8,9,10];
+      const efs = pr.effects.map((e) => {
+        const ps = (e.params || []).map((p) => Math.round((Number(p?.value ?? p) || 0) * 100) / 100);
+        return `${e.enabled ? 1 : 0}:${Number(e.algorithmId || 0)}:${ps.join(",")}`;
+      });
+      return `${String(pr.name || "").trim().toLowerCase()}|${Math.round(Number(pr.volume ?? 50))}|${Math.round(Number(pr.tempo ?? 120))}|${chain.join(",")}|${efs.join(";")}`;
+    }
+
+    function mSyncGp200HashCache() {
+      if (isOffline() || !M.dev?.preset) return;
+      const idx = Number(M.dev.preset.index);
+      if (!Number.isInteger(idx) || idx < 0 || idx > 255) return;
+      const sig = mCanonicalPresetSig(M.dev.preset);
+      if (sig) {
+        _mGp200HashBySlot[idx] = { sig, name: String(M.dev.preset.name || "").trim().toLowerCase() };
+      }
+    }
+
+    function mDetectGp200SyncStatus(pr, knownSlot) {
+      if (isOffline() || !M.dev) return { connected: false, status: "offline", slot: null };
+      mSyncGp200HashCache();
+      const sig = mCanonicalPresetSig(pr);
+      const pName = String(pr?.name || "").trim().toLowerCase();
+      if (sig) {
+        for (const [sKey, info] of Object.entries(_mGp200HashBySlot)) {
+          if (info.sig === sig) return { connected: true, status: "synced", slot: Number(sKey) };
+        }
+      }
+      if (Number.isInteger(knownSlot) && knownSlot >= 0 && knownSlot <= 255) {
+        const cached = _mGp200HashBySlot[knownSlot];
+        if (cached && sig && cached.sig !== sig) return { connected: true, status: "modified", slot: knownSlot };
+        const devNm = String(M.dev?.presetNames?.[String(knownSlot)] || "").trim().toLowerCase();
+        if (devNm && pName && devNm === pName && !sig) return { connected: true, status: "synced", slot: knownSlot };
+      }
+      if (pName && M.dev?.presetNames) {
+        for (const [sKey, nm] of Object.entries(M.dev.presetNames)) {
+          if (String(nm || "").trim().toLowerCase() === pName) {
+            const sNum = Number(sKey);
+            const cached = _mGp200HashBySlot[sNum];
+            if (cached && sig && cached.sig !== sig) return { connected: true, status: "modified", slot: sNum };
+            if (!sig) return { connected: true, status: "synced", slot: sNum };
+          }
+        }
+      }
+      return { connected: true, status: "new", slot: Number.isInteger(knownSlot) ? knownSlot : null };
+    }
+
+    let _mTagEditTarget = null;
+    let _mTagEditDraft = [];
+    function openMobileTagEditor(key, title, onSaved) {
+      const modal = $("mTagEditorModal");
+      if (!modal) return;
+      _mTagEditTarget = { key, onSaved };
+      _mTagEditDraft = getMobileTagsFor(key).slice();
+      if ($("mTagEditorTitle")) $("mTagEditorTitle").textContent = title || "Preset";
+      if ($("mTagCustomInput")) $("mTagCustomInput").value = "";
+      renderMobileTagPickGrid();
+      modal.classList.remove("hidden");
+    }
+    function renderMobileTagPickGrid() {
+      const grid = $("mTagPickGrid");
+      if (!grid) return;
+      const pool = Array.from(new Set([...M_OFFICIAL_TAGS, ..._mTagEditDraft]));
+      grid.innerHTML = "";
+      pool.forEach((tag) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const active = _mTagEditDraft.includes(tag);
+        btn.className = "m-tag-pick-btn" + (active ? " active" : "");
+        btn.textContent = (active ? "✓ " : "") + tag;
+        btn.addEventListener("click", () => {
+          if (_mTagEditDraft.includes(tag)) _mTagEditDraft = _mTagEditDraft.filter((t) => t !== tag);
+          else if (_mTagEditDraft.length < 8) _mTagEditDraft.push(tag);
+          renderMobileTagPickGrid();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    const _mOrgCtx = { action: "swap", scope: "preset", from: 0, to: 1 };
+    function renderMobileOrgCtxLists() {
+      const fromEl = $("mOrgCtxFromList");
+      const toEl = $("mOrgCtxToList");
+      if (!fromEl || !toEl) return;
+      const names = M.dev?.presetNames || {};
+      const renderCol = (host, selected, onPick) => {
+        host.innerHTML = "";
+        const frag = document.createDocumentFragment();
+        if (_mOrgCtx.scope === "preset") {
+          for (let s = 0; s < 256; s++) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "m-org-ctx-opt" + (s === selected ? " active" : "");
+            const nm = names[String(s)] || `Preset ${slotLabel(s)}`;
+            b.textContent = `${slotLabel(s)} · ${nm}`;
+            b.addEventListener("click", () => onPick(s));
+            frag.appendChild(b);
+          }
+        } else {
+          for (let bk = 1; bk <= 64; bk++) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "m-org-ctx-opt" + (bk === selected ? " active" : "");
+            const s0 = (bk - 1) * 4;
+            const first = names[String(s0)] ? ` · ${names[String(s0)]}` : "";
+            b.textContent = `Banco ${String(bk).padStart(2, "0")} (${slotLabel(s0)}–${slotLabel(s0 + 3)})${first}`;
+            b.addEventListener("click", () => onPick(bk));
+            frag.appendChild(b);
+          }
+        }
+        host.appendChild(frag);
+        host.querySelector(".active")?.scrollIntoView({ block: "nearest" });
+      };
+      renderCol(fromEl, _mOrgCtx.from, (v) => { _mOrgCtx.from = v; renderMobileOrgCtxLists(); });
+      renderCol(toEl, _mOrgCtx.to, (v) => { _mOrgCtx.to = v; renderMobileOrgCtxLists(); });
+      document.querySelectorAll("#mOrgCtxActRow [data-oact]").forEach((b) => b.classList.toggle("btn-primary", b.dataset.oact === _mOrgCtx.action));
+      document.querySelectorAll("#mOrgCtxScopeRow [data-oscope]").forEach((b) => b.classList.toggle("btn-primary", b.dataset.oscope === _mOrgCtx.scope));
+    }
+    function openMobileOrgCtxModal(slotIdx) {
+      const modal = $("mOrgCtxModal");
+      if (!modal) return;
+      const s = Math.max(0, Math.min(255, Number(slotIdx) || 0));
+      const names = M.dev?.presetNames || {};
+      _mOrgCtx.scope = "preset";
+      _mOrgCtx.action = _mOrgMode || "swap";
+      _mOrgCtx.from = s;
+      _mOrgCtx.to = (s + 1) % 256;
+      if ($("mOrgCtxTitle")) $("mOrgCtxTitle").textContent = `${slotLabel(s)} · ${names[String(s)] || "Preset"}`;
+      if ($("mOrgCtxIncScenes")) $("mOrgCtxIncScenes").checked = $("mOrgIncludeScenes")?.checked ?? true;
+      renderMobileOrgCtxLists();
+      modal.classList.remove("hidden");
+    }
 
     function setOfflineSubTab(sub) {
+      if (sub === "cloud-dl") {
+        _mSavedTypeFilter = "cloud";
+        sub = "lib";
+      }
       document.querySelectorAll("#mOffSubTabs .conn-tab").forEach((b) => b.classList.toggle("active", b.dataset.osub === sub));
       document.querySelectorAll("#pg-offline .conn-pane").forEach((p) => p.classList.toggle("active", p.id === `osub-${sub}`));
+      if (sub === "lib") {
+        if (isPcConnected() && !_mCloudDlCache.length) {
+          void loadMobileCloudDl().then(() => renderOfflineLibrary());
+        } else {
+          renderOfflineLibrary();
+        }
+      }
       if (sub === "org") populateMobileOrganizerSelects();
       if (sub === "cloud" && !$("mCloudResults")?.children.length) void loadMobileCloud(1);
-      if (sub === "cloud-dl") void loadMobileCloudDl();
       if (sub === "backups") void loadMobileBackups();
     }
 
@@ -11388,9 +11692,40 @@
           nmEl.className = "m-org-nm";
           nmEl.textContent = nm;
 
+          const sTags = getMobileTagsFor(`slot:${s}`);
+          const tagWrap = document.createElement("span");
+          tagWrap.className = "m-ptag-row";
+          tagWrap.style.marginLeft = "4px";
+          if (sTags.length) {
+            sTags.slice(0, 2).forEach((t) => {
+              const sp = document.createElement("span");
+              sp.className = "m-ptag-chip";
+              sp.textContent = t;
+              tagWrap.appendChild(sp);
+            });
+          }
+
+          const ctxBtn = document.createElement("button");
+          ctxBtn.type = "button";
+          ctxBtn.className = "m-org-slot-ctx";
+          ctxBtn.title = "Organizar o etiquetar preset";
+          ctxBtn.setAttribute("aria-label", `Opciones de ${pos}`);
+          ctxBtn.textContent = "⋮";
+          ctxBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            haptic();
+            openMobileOrgCtxModal(s);
+          });
+          row.addEventListener("contextmenu", (ev) => {
+            ev.preventDefault();
+            openMobileOrgCtxModal(s);
+          });
+
           row.appendChild(grip);
           row.appendChild(posEl);
           row.appendChild(nmEl);
+          if (sTags.length) row.appendChild(tagWrap);
+          row.appendChild(ctxBtn);
           card.appendChild(row);
         }
         frag.appendChild(card);
@@ -11456,12 +11791,15 @@
       return backup;
     }
 
-    async function executeMobileOrgOp(kind, action, fromVal, toVal) {
+    async function executeMobileOrgOp(kind, action, fromVal, toVal, includeScenesOverride) {
       if (_mOrgBusy) return;
       if (M.transport === "offline") {
         toast("Conectá tu GP-200 por USB-C OTG, Wi-Fi o activá Modo Demo para organizar.", true);
         return;
       }
+      const incSc = typeof includeScenesOverride === "boolean"
+        ? includeScenesOverride
+        : ($("mOrgIncludeScenes")?.checked ?? true);
       const hint = $("mOrgHint");
       // 0ms optimistic reorder for instant fluidity!
       const optBackup = (kind === "slot" || kind === "preset" || kind === "bank")
@@ -11498,7 +11836,7 @@
           if (hint) hint.textContent = `Sincronizando ${slotLabel(fromVal)} → ${slotLabel(toVal)}...`;
           const res = await api("/api/presets/organize", {
             method: "POST",
-            body: { action, fromSlot: fromVal, toSlot: toVal, includeScenes: true },
+            body: { action, fromSlot: fromVal, toSlot: toVal, includeScenes: incSc },
             timeout: 30000,
           });
           if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
@@ -11513,7 +11851,7 @@
           if (hint) hint.textContent = `Sincronizando Banco ${bStr(fromVal)} → Banco ${bStr(toVal)}...`;
           const res = await api("/api/banks/organize", {
             method: "POST",
-            body: { action, fromBank: fromVal, toBank: toVal, includeScenes: true },
+            body: { action, fromBank: fromVal, toBank: toVal, includeScenes: incSc },
             timeout: 45000,
           });
           if (res.state) M.dev = res.state.usbDirect ? hydrateUsbState(res.state) : res.state;
@@ -11593,8 +11931,22 @@
                   sourceLabel: p.sourceLabel || p.source || "", pageUrl: p.pageUrl || "", openNow: true,
                 },
               });
-              if (r.state) { M.dev = r.state; renderAll(); }
-              toast(`✓ "${p.name}" guardado en Descargados`);
+              if (r.state) {
+                M.dev = r.state;
+                if (r.state.preset && Array.isArray(r.state.preset.effects)) {
+                  const cp = JSON.parse(JSON.stringify(r.state.preset));
+                  cp.id = `cloud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                  cp.name = p.name || cp.name || "Preset Nube";
+                  cp.origin = "cloud";
+                  cp.artist = p.artist || "";
+                  cp.sourceLabel = p.sourceLabel || p.source || "Nube";
+                  cp.synced = true;
+                  M.offlineLib.unshift(cp);
+                  persistOfflineLib();
+                }
+                renderAll();
+              }
+              toast(`✓ "${p.name}" guardado en Guardados · Nube`);
               switchPage("studio");
             } catch (err) { toast(err.message || "Error importando preset", true); }
             finally { b.disabled = false; b.textContent = "⬇ Importar y abrir"; }
@@ -11925,67 +12277,274 @@
 
     function renderOfflineLibrary() {
       updateOfflineBadges();
+      mSyncGp200HashCache();
       const catCount = M.cat?.families ? M.cat.families.reduce((acc, f) => acc + (f.algorithms?.length || 0), 0) : 0;
-      $("mCatalogInfo").textContent = catCount > 0 ? `${catCount} efectos listos sin conexión` : "Conectate una vez para cachear efectos";
+      $("mCatalogInfo").textContent = catCount > 0 ? `${catCount} efectos listos` : "Conectate una vez para cachear efectos";
 
       const searchEl = $("mOffSearchInput");
-      if (searchEl) searchEl.classList.toggle("hidden", M.offlineLib.length < 4);
       const ql = (searchEl?.value || "").trim().toLowerCase();
 
       const pendingCount = M.offlineLib.filter((x) => !x.synced).length;
       const syncBtn = $("mBtnSyncAllPc");
-      syncBtn.textContent = pendingCount > 0
-        ? `⬆ Pasar ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} a mi PC`
-        : "✓ Todo sincronizado · Re-enviar a PC";
-      syncBtn.className = "btn " + (pendingCount > 0 ? "btn-ok" : "btn-sm");
-
-      const list = $("mOffLibList");
-      list.innerHTML = "";
-      const visible = M.offlineLib.filter((pr) => !ql || (pr.name || "").toLowerCase().includes(ql));
-      if (!visible.length) {
-        list.innerHTML = `<div class="hint" style="text-align:center;padding:14px 6px;">${M.offlineLib.length ? "Sin coincidencias." : "Todavía no guardaste presets acá. Tocá <strong>＋ Nuevo</strong> o <strong>⧉ Clonar actual</strong> para empezar."}</div>`;
-        return;
+      if (syncBtn) {
+        syncBtn.textContent = pendingCount > 0
+          ? `⬆ Pasar ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} a mi PC`
+          : "✓ Todo sincronizado · Re-enviar a PC";
+        syncBtn.className = "btn " + (pendingCount > 0 ? "btn-ok" : "btn-sm");
       }
-      visible.forEach((pr) => {
+
+      // Build unified list: Offline + Cloud downloads + GP-200 Vault
+      const unified = [];
+      const seenNames = new Set();
+
+      (M.offlineLib || []).forEach((pr) => {
+        const orig = (pr.origin === "cloud" || pr.origin === "gp200") ? pr.origin : "offline";
+        const tagKey = `preset:${pr.id}`;
         const ampEf = (pr.effects || []).find((e) => (e.familyName === "AMP" || e.familyName === "NAM") && e.enabled)
           || (pr.effects || []).find((e) => e.familyName === "AMP" || e.familyName === "NAM");
-        const activeFams = (pr.effects || []).filter((e) => e.enabled).map((e) => e.familyName).slice(0, 6);
+        unified.push({
+          kind: "offline",
+          origin: orig,
+          id: pr.id,
+          tagKey,
+          name: pr.name || "Mi Preset",
+          subtitle: `${ampEf?.algorithmName || "Sin AMP"} · ${pr.tempo || 120} BPM · Vol ${pr.volume ?? 50}`,
+          tags: getMobileTagsFor(tagKey),
+          pr,
+          slot: Number.isInteger(pr.sourceSlot) ? pr.sourceSlot : null,
+        });
+        seenNames.add(`${orig}:${String(pr.name || "").trim().toLowerCase()}`);
+      });
+
+      (_mCloudDlCache || []).forEach((cp) => {
+        const nm = cp.title || cp.name || "Preset Nube";
+        if (seenNames.has(`cloud:${nm.trim().toLowerCase()}`)) return;
+        const tagKey = `cloud:${cp.filename || nm}`;
+        unified.push({
+          kind: "cloud-pc",
+          origin: "cloud",
+          id: cp.filename || nm,
+          tagKey,
+          name: nm,
+          subtitle: `${cp.artist || cp.sourceLabel || "Nube"} · ${cp.amp || "—"} · ${cp.tempo ?? 120} BPM`,
+          tags: getMobileTagsFor(tagKey),
+          cp,
+          slot: null,
+        });
+      });
+
+      try {
+        const v = typeof getAndroidVaultSummary === "function" ? getAndroidVaultSummary() : null;
+        (v?.presets || []).forEach((vp) => {
+          const tagKey = `slot:${vp.slot}`;
+          unified.push({
+            kind: "vault",
+            origin: "gp200",
+            id: `vault_${vp.slot}`,
+            tagKey,
+            name: vp.name || `Preset ${vp.position}`,
+            subtitle: `Slot ${vp.position}${vp.hasScene ? " · Con Escenas" : ""} · Guardado de GP-200`,
+            tags: getMobileTagsFor(tagKey),
+            vp,
+            slot: vp.slot,
+          });
+        });
+      } catch (_) {}
+
+      // Counts & filter chips
+      const cntOff = unified.filter((x) => x.origin === "offline").length;
+      const cntCloud = unified.filter((x) => x.origin === "cloud").length;
+      const cntGp = unified.filter((x) => x.origin === "gp200").length;
+      if ($("mCntAll")) $("mCntAll").textContent = String(unified.length);
+      if ($("mCntOff")) $("mCntOff").textContent = String(cntOff);
+      if ($("mCntCloud")) $("mCntCloud").textContent = String(cntCloud);
+      if ($("mCntGp")) $("mCntGp").textContent = String(cntGp);
+      if ($("mOffTotalLabel")) $("mOffTotalLabel").textContent = `${unified.length} preset${unified.length === 1 ? "" : "s"}`;
+
+      document.querySelectorAll("#mSavedTypeFilter .m-fpill").forEach((b) => {
+        b.classList.toggle("active", b.dataset.stype === _mSavedTypeFilter);
+      });
+
+      // Tag filter row (shown whenever any preset has tags)
+      const usedTags = Array.from(new Set(unified.flatMap((x) => x.tags || []))).sort();
+      const tagBar = $("mSavedTagFilter");
+      if (tagBar) {
+        if (!usedTags.length) {
+          tagBar.classList.add("hidden");
+          if (_mSavedTagFilter) _mSavedTagFilter = "";
+        } else {
+          tagBar.classList.remove("hidden");
+          if (_mSavedTagFilter && !usedTags.includes(_mSavedTagFilter)) _mSavedTagFilter = "";
+          tagBar.innerHTML = "";
+          const allB = document.createElement("button");
+          allB.type = "button";
+          allB.className = "m-fpill" + (!_mSavedTagFilter ? " active" : "");
+          allB.textContent = "🏷 Todas";
+          allB.addEventListener("click", () => { _mSavedTagFilter = ""; renderOfflineLibrary(); });
+          tagBar.appendChild(allB);
+          usedTags.forEach((tg) => {
+            const tb = document.createElement("button");
+            tb.type = "button";
+            tb.className = "m-fpill" + (_mSavedTagFilter === tg ? " active" : "");
+            tb.textContent = tg;
+            tb.addEventListener("click", () => {
+              _mSavedTagFilter = _mSavedTagFilter === tg ? "" : tg;
+              renderOfflineLibrary();
+            });
+            tagBar.appendChild(tb);
+          });
+        }
+      }
+
+      const list = $("mOffLibList");
+      if (!list) return;
+      list.innerHTML = "";
+      const visible = unified.filter((item) => {
+        if (_mSavedTypeFilter !== "all" && item.origin !== _mSavedTypeFilter) return false;
+        if (_mSavedTagFilter && !(item.tags || []).includes(_mSavedTagFilter)) return false;
+        if (ql) {
+          const hay = `${item.name} ${item.subtitle} ${(item.tags || []).join(" ")} ${item.origin}`.toLowerCase();
+          if (!hay.includes(ql)) return false;
+        }
+        return true;
+      });
+
+      if (!visible.length) {
+        list.innerHTML = `<div class="hint" style="text-align:center;padding:14px 6px;">${unified.length ? "Sin coincidencias para este filtro." : "Todavía no guardaste presets acá. Tocá <strong>＋ Nuevo</strong>, <strong>⧉ Clonar</strong> o descargá uno de la <strong>Nube</strong>."}</div>`;
+        return;
+      }
+
+      const origLabels = { offline: "Offline", cloud: "Nube", gp200: "GP-200" };
+      visible.slice(0, 120).forEach((item) => {
+        const pr = item.pr;
+        const activeFams = pr ? (pr.effects || []).filter((e) => e.enabled).map((e) => e.familyName).slice(0, 6) : [];
         const chipsHtml = activeFams.map((f) => `<span style="font-family:ui-monospace,monospace;font-size:9px;font-weight:800;padding:2px 6px;border-radius:999px;background:${FAM_COLORS[f] || "var(--s2)"};color:#fff;">${esc(f)}</span>`).join("");
-        const isCur = isOffline() && M.offPreset?.id === pr.id;
+        const tagsHtml = (item.tags || []).map((t) => `<span class="m-ptag-chip">${esc(t)}</span>`).join("");
+        const isCur = item.kind === "offline" && isOffline() && M.offPreset?.id === pr?.id;
+        const gpSync = mDetectGp200SyncStatus(pr, item.slot);
+
+        let statusBadge = "";
+        let showUploadBtn = false;
+        let uploadLabel = "⬆ Subir a GP-200";
+        if (gpSync.connected) {
+          if (gpSync.status === "synced") {
+            statusBadge = `<span class="badge-sync synced">✓ En GP-200${Number.isInteger(gpSync.slot) ? ` (${slotLabel(gpSync.slot)})` : ""}</span>`;
+            showUploadBtn = false;
+          } else if (gpSync.status === "modified") {
+            statusBadge = `<span class="badge-sync pending">✎ Cambios</span>`;
+            showUploadBtn = true;
+            uploadLabel = "⬆ Actualizar GP-200";
+          } else {
+            showUploadBtn = true;
+          }
+        } else if (item.kind === "offline") {
+          statusBadge = `<span class="badge-sync ${pr.synced ? "synced" : "pending"}">${pr.synced ? "✓ En PC" : "Local"}</span>`;
+        }
+
         const card = document.createElement("div");
         card.className = "off-item" + (isCur ? " active" : "");
         card.innerHTML = `
           <div class="off-item-top">
-            <div>
-              <div class="off-item-name">${esc(pr.name)}</div>
-              <div class="off-item-meta">${esc(ampEf?.algorithmName || "Sin AMP")} · ${pr.tempo || 120} BPM · Vol ${pr.volume ?? 50}</div>
+            <div style="min-width:0;flex:1;">
+              <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;">
+                <div class="off-item-name">${esc(item.name)}</div>
+                <span class="m-origin-badge orig-${item.origin}">${origLabels[item.origin] || "Offline"}</span>
+              </div>
+              <div class="off-item-meta">${esc(item.subtitle)}</div>
             </div>
-            <span class="badge-sync ${pr.synced ? "synced" : "pending"}">${pr.synced ? "✓ En PC" : "Solo celu"}</span>
+            ${statusBadge}
           </div>
+          ${tagsHtml ? `<div class="m-ptag-row">${tagsHtml}</div>` : ""}
           ${chipsHtml ? `<div class="row" style="gap:4px;">${chipsHtml}</div>` : ""}
-          <div class="row">
+          <div class="row" style="gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" data-act="edit" style="flex:1;">${mIco("edit")} Editar</button>
-            <button type="button" class="btn btn-amber btn-sm" data-act="push" style="flex:1;">▶ Probar GP-200</button>
-            ${pr.synced ? "" : `<button type="button" class="btn btn-ok btn-sm" data-act="sync">⬆ PC</button>`}
-            <button type="button" class="btn btn-sm btn-del-soft" data-act="del" title="Eliminar">${mIco("trash")}</button>
+            ${showUploadBtn ? `<button type="button" class="btn btn-amber btn-sm" data-act="push" style="flex:1;">${uploadLabel}</button>` : ""}
+            <button type="button" class="btn btn-sm" data-act="tag" title="Etiquetas">🏷</button>
+            ${item.kind !== "vault" ? `<button type="button" class="btn btn-sm btn-del-soft" data-act="del" title="Eliminar">${mIco("trash")}</button>` : ""}
           </div>
         `;
-        card.querySelector('[data-act="edit"]').addEventListener("click", () => { openOfflinePreset(pr); switchPage("studio"); });
-        card.querySelector('[data-act="sync"]')?.addEventListener("click", () => syncPresetsToPc([pr], false));
-        card.querySelector('[data-act="push"]').addEventListener("click", () => syncPresetsToPc([pr], true));
-        card.querySelector('[data-act="del"]').addEventListener("click", async () => {
+
+        card.querySelector('[data-act="tag"]')?.addEventListener("click", () => {
+          openMobileTagEditor(item.tagKey, item.name, () => {
+            renderOfflineLibrary();
+            renderMobileOrganizerBoard();
+          });
+        });
+
+        card.querySelector('[data-act="edit"]')?.addEventListener("click", async () => {
+          if (item.kind === "offline") {
+            openOfflinePreset(pr);
+            switchPage("studio");
+          } else if (item.kind === "cloud-pc") {
+            try {
+              M.dev = await api("/api/cloud/downloads/open", { method: "POST", body: { filename: item.cp.filename } });
+              renderAll(); switchPage("studio"); toast(`Editando: ${item.name}`);
+            } catch (err) { toast(err.message, true); }
+          } else if (item.kind === "vault") {
+            try {
+              const b64 = window.GP200Android?.vaultReadBase64?.("presets", String(item.vp.slot));
+              if (!b64) return toast("Preset no encontrado en la bóveda", true);
+              const bin = atob(b64);
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              const decoded = decodeMobilePrstBytes(bytes, item.vp.name);
+              decoded.origin = "gp200";
+              decoded.sourceSlot = item.vp.slot;
+              openOfflinePreset(decoded);
+              switchPage("studio");
+              toast(`Editando ${item.vp.position} · ${item.vp.name}`);
+            } catch (err) { toast(err.message || "Error abriendo preset", true); }
+          }
+        });
+
+        card.querySelector('[data-act="push"]')?.addEventListener("click", async () => {
+          if (item.kind === "offline") {
+            if (M.transport === "demo" && M.dev?.preset) {
+              const curSlot = Number(M.dev.preset.index || 0);
+              M.dev.preset = JSON.parse(JSON.stringify(pr));
+              M.dev.preset.index = curSlot;
+              M.dev.preset.position = slotLabel(curSlot);
+              if (M.dev.presetNames) M.dev.presetNames[String(curSlot)] = pr.name;
+              mSyncGp200HashCache();
+              renderAll();
+              toast(`✓ "${pr.name}" cargado en GP-200 (${slotLabel(curSlot)})`);
+            } else {
+              await syncPresetsToPc([pr], true);
+              mSyncGp200HashCache();
+              renderOfflineLibrary();
+            }
+          } else if (item.kind === "cloud-pc") {
+            toast(`Enviando "${item.name}" a la GP-200...`);
+            try {
+              M.dev = await api("/api/cloud/downloads/push", { method: "POST", body: { filename: item.cp.filename } });
+              mSyncGp200HashCache();
+              renderAll();
+              toast(`✓ "${item.name}" cargado en GP-200`);
+            } catch (err) { toast(err.message, true); }
+          }
+        });
+
+        card.querySelector('[data-act="del"]')?.addEventListener("click", async () => {
           const ok = await showMobileConfirm({
             title: "Eliminar preset guardado",
-            message: "Se borrará este preset de tu biblioteca del celular y no se puede deshacer.",
-            detail: `${pr.name} · ${ampEf?.algorithmName || "Sin AMP"} · ${pr.tempo || 120} BPM`,
+            message: "Se borrará este preset de tu biblioteca guardada y no se puede deshacer.",
+            detail: `${item.name} · ${item.subtitle}`,
             confirmLabel: "Eliminar",
           });
           if (!ok) return;
-          M.offlineLib = M.offlineLib.filter((x) => x.id !== pr.id);
-          persistOfflineLib();
-          if (M.offPreset?.id === pr.id) M.offPreset = M.offlineLib[0] || createBlankOfflinePreset("Mi Preset");
-          renderAll();
-          toast(`Preset "${pr.name}" eliminado`);
+          if (item.kind === "offline") {
+            M.offlineLib = M.offlineLib.filter((x) => x.id !== pr.id);
+            persistOfflineLib();
+            if (M.offPreset?.id === pr.id) M.offPreset = M.offlineLib[0] || createBlankOfflinePreset("Mi Preset");
+            renderAll();
+          } else if (item.kind === "cloud-pc") {
+            try {
+              const res = await api("/api/cloud/downloads/delete", { method: "POST", body: { filename: item.cp.filename } });
+              _mCloudDlCache = res.list || _mCloudDlCache.filter((x) => x.filename !== item.cp.filename);
+              renderOfflineLibrary();
+            } catch (err) { toast(err.message, true); return; }
+          }
+          toast(`Preset "${item.name}" eliminado`);
         });
         list.appendChild(card);
       });
@@ -13880,7 +14439,11 @@
       }
       const desc = _mFwSelectedSrc === "mod"
         ? "Goaltoday Custom Mod (última versión desde GitHub)"
-        : (_mFwSelectedSrc === "stock" ? "Firmware Oficial Valeton Stock V1.8.2" : "la imagen .bin local verificada");
+        : _mFwSelectedSrc === "gpforge"
+          ? "GP Forge v21 (Neural-style + 32 NAMs · SHA-256 verificado)"
+          : _mFwSelectedSrc === "gpsnap"
+            ? "GP-Snap v1.0.0 (Groove Gurus · Escenas A–D + CTRLs · SHA-256 verificado)"
+            : (_mFwSelectedSrc === "stock" ? "Firmware Oficial Valeton Stock V1.8.2" : "la imagen .bin local verificada");
       const ok = await showMobileConfirm({
         title: "Actualizar Firmware GP-200",
         message: `Vas a instalar ${desc} en tu Valeton GP-200 por USB-C OTG.\n\nLive Studio pasará tu pedalera a Modo Update automáticamente, grabará el firmware y la reiniciará. No desconectes el cable hasta llegar al 100%.`,
@@ -15235,6 +15798,65 @@
 
     /* Offline, Cloud & Backups Library Events */
     document.querySelectorAll("#mOffSubTabs .conn-tab").forEach((b) => b.addEventListener("click", () => setOfflineSubTab(b.dataset.osub)));
+    document.querySelectorAll("#mSavedTypeFilter .m-fpill").forEach((b) => {
+      b.addEventListener("click", () => {
+        _mSavedTypeFilter = b.dataset.stype || "all";
+        renderOfflineLibrary();
+      });
+    });
+    $("mTagEditorClose")?.addEventListener("click", () => $("mTagEditorModal")?.classList.add("hidden"));
+    $("mTagEditorModal")?.addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.classList.add("hidden"); });
+    $("mTagCustomAdd")?.addEventListener("click", () => {
+      const inp = $("mTagCustomInput");
+      const val = (inp?.value || "").trim().slice(0, 18);
+      if (!val) return;
+      if (!_mTagEditDraft.includes(val) && _mTagEditDraft.length < 8) _mTagEditDraft.push(val);
+      if (inp) inp.value = "";
+      renderMobileTagPickGrid();
+    });
+    $("mTagEditorSave")?.addEventListener("click", () => {
+      if (_mTagEditTarget) {
+        setMobileTagsFor(_mTagEditTarget.key, _mTagEditDraft);
+        _mTagEditTarget.onSaved?.();
+      }
+      $("mTagEditorModal")?.classList.add("hidden");
+      toast("✓ Etiquetas guardadas");
+    });
+    $("mOrgCtxClose")?.addEventListener("click", () => $("mOrgCtxModal")?.classList.add("hidden"));
+    $("mOrgCtxModal")?.addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.classList.add("hidden"); });
+    document.querySelectorAll("#mOrgCtxActRow [data-oact]").forEach((b) => {
+      b.addEventListener("click", () => { _mOrgCtx.action = b.dataset.oact; renderMobileOrgCtxLists(); });
+    });
+    document.querySelectorAll("#mOrgCtxScopeRow [data-oscope]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const nextScope = b.dataset.oscope;
+        if (nextScope === _mOrgCtx.scope) return;
+        _mOrgCtx.scope = nextScope;
+        if (nextScope === "bank") {
+          _mOrgCtx.from = Math.floor(_mOrgCtx.from / 4) + 1;
+          _mOrgCtx.to = (_mOrgCtx.from % 64) + 1;
+        } else {
+          _mOrgCtx.from = (_mOrgCtx.from - 1) * 4;
+          _mOrgCtx.to = (_mOrgCtx.from + 1) % 256;
+        }
+        renderMobileOrgCtxLists();
+      });
+    });
+    $("mOrgCtxTagBtn")?.addEventListener("click", () => {
+      const s = _mOrgCtx.scope === "preset" ? _mOrgCtx.from : (_mOrgCtx.from - 1) * 4;
+      const nm = M.dev?.presetNames?.[String(s)] || slotLabel(s);
+      $("mOrgCtxModal")?.classList.add("hidden");
+      openMobileTagEditor(`slot:${s}`, `${slotLabel(s)} · ${nm}`, () => {
+        renderMobileOrganizerBoard();
+        renderOfflineLibrary();
+      });
+    });
+    $("mOrgCtxApply")?.addEventListener("click", async () => {
+      if (_mOrgCtx.from === _mOrgCtx.to) { toast("Elegí un origen y destino distintos", true); return; }
+      const incSc = $("mOrgCtxIncScenes")?.checked ?? true;
+      $("mOrgCtxModal")?.classList.add("hidden");
+      await executeMobileOrgOp(_mOrgCtx.scope, _mOrgCtx.action, _mOrgCtx.from, _mOrgCtx.to, incSc);
+    });
     $("mBtnOrgPresetGo")?.addEventListener("click", () => void runMobileOrganize("preset"));
     $("mBtnOrgBankGo")?.addEventListener("click", () => void runMobileOrganize("bank"));
     $("mBtnOrgUndo")?.addEventListener("click", () => void runMobileOrganize("undo"));
@@ -15277,7 +15899,18 @@
       } catch (err) { toast(err.message, true); }
     });
     $("mOffSearchInput").addEventListener("input", debounce(() => renderOfflineLibrary(), 60));
-    $("mBtnNewOffline").addEventListener("click", () => { M.offPreset = createBlankOfflinePreset(`Preset ${M.offlineLib.length + 1}`); M.offDirty = true; switchTransportToOfflineClean(); renderAll(); switchPage("studio"); toast("Preset nuevo listo"); });
+    $("mBtnNewOffline").addEventListener("click", () => {
+      const fresh = createBlankOfflinePreset(`Preset ${M.offlineLib.length + 1}`);
+      fresh.origin = "offline";
+      M.offlineLib.unshift(fresh);
+      persistOfflineLib();
+      M.offPreset = fresh;
+      M.offDirty = false;
+      if (M.transport !== "demo") switchTransportToOfflineClean();
+      renderAll();
+      switchPage("studio");
+      toast("Preset nuevo guardado en Guardados");
+    });
     $("mBtnCloneCurrent").addEventListener("click", () => { const pr = clonePresetToOffline(activePreset(), " Off"); M.offPreset = pr; M.offlineLib.unshift(stripForStorage(pr)); persistOfflineLib(); M.offDirty = false; switchTransportToOfflineClean(); renderAll(); switchPage("studio"); toast(`Clonado: ${pr.name}`); });
     $("mBtnSyncAllPc").addEventListener("click", () => { const pend = M.offlineLib.filter((x) => !x.synced); syncPresetsToPc(pend.length ? pend : M.offlineLib, false); });
     $("mBtnFetchPcLib").addEventListener("click", async () => {

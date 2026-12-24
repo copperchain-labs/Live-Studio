@@ -7265,13 +7265,13 @@ function setFwFlashMode(mode) {
   document.querySelectorAll(".fw-source-card").forEach((c) => {
     c.classList.toggle("active", c.dataset.fwsrc === mode);
   });
-  const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
+  const gpfReady = true;
   $("fwAutoModOpts")?.classList.toggle("hidden", mode !== "mod");
   $("fwGpForgeOpts")?.classList.toggle("hidden", mode !== "gpforge");
   $("fwGpSnapOpts")?.classList.toggle("hidden", mode !== "gpsnap");
   $("fwStockOpts")?.classList.toggle("hidden", mode !== "stock");
-  $("fwDropzone")?.classList.toggle("hidden", mode !== "manual" && !(mode === "gpforge" && !gpfReady));
-  if (mode !== "manual" && mode !== "gpforge") $("fwInspectErr")?.classList.add("hidden");
+  $("fwDropzone")?.classList.toggle("hidden", mode !== "manual");
+  if (mode !== "manual") $("fwInspectErr")?.classList.add("hidden");
   renderFwGpForgeStatus();
   updateFwFlashButtonState();
 }
@@ -7280,17 +7280,17 @@ function renderFwGpForgeStatus() {
   const gpf = fwFlasher.catalog?.latestGpForge;
   const badge = $("fwOnlineGpForgeVer");
   const txt = $("fwGpForgeStatusText");
+  const ver = gpf?.version || "v21";
   if (badge) {
-    badge.textContent = gpf?.localReady ? "LISTO LOCAL" : "DISCORD · .BIN";
-    badge.classList.toggle("is-gpf-ready", !!gpf?.localReady);
+    badge.textContent = `GP FORGE · ${ver}`;
+    badge.classList.add("is-gpf-ready");
   }
   if (txt) {
-    if (gpf?.localReady) {
-      const mb = gpf.size ? ` (${(gpf.size / (1024 * 1024)).toFixed(2)} MB · FRMW verificado)` : "";
-      txt.innerHTML = `<strong>✓ Imagen lista:</strong> <code>${escHtml(gpf.filename)}</code>${mb} · Reemplaza 72 efectos de fábrica (hacé backup de presets primero).`;
-    } else {
-      txt.textContent = "GP Forge publica sus archivos .bin gratis en su Discord oficial. Descargalo y arrastralo acá una sola vez para tenerlo listo en 1 click.";
-    }
+    const fn = gpf?.filename || "GP200_GPForge_v21.bin";
+    const mb = gpf?.size ? ` (${(gpf.size / (1024 * 1024)).toFixed(2)} MB · SHA-256 verificado)` : " (SHA-256 verificado)";
+    txt.innerHTML = gpf?.localReady
+      ? `<strong>✓ Imagen lista en caché:</strong> <code>${escHtml(fn)}</code>${mb} · Instalación directa en 1 clic.`
+      : `<strong>✓ Descarga directa 1-clic:</strong> <code>${escHtml(fn)}</code>${mb} · Se descarga, verifica e instala automáticamente sin necesitar ningún .bin previo.`;
   }
   if ($("fwGpForgeDiscordLink") && gpf?.discordUrl) $("fwGpForgeDiscordLink").href = gpf.discordUrl;
   if ($("fwGpForgeSiteLink") && gpf?.siteUrl) $("fwGpForgeSiteLink").href = gpf.siteUrl;
@@ -7315,7 +7315,7 @@ async function loadFwOnlineCatalog() {
     }
     renderFwGpForgeStatus();
     if (fwFlasher.mode === "gpforge") {
-      $("fwDropzone")?.classList.toggle("hidden", !!cat.latestGpForge?.localReady);
+      $("fwDropzone")?.classList.add("hidden");
     }
     const stkEl = $("fwOnlineStockVer");
     if (stkEl) {
@@ -7339,13 +7339,7 @@ function updateFwFlashButtonState() {
   const usbNormal = !!st?.usb?.normalReady;
   const usbAny = usbBoot || usbNormal;
   const running = !!st?.running;
-  const gpfReady = !!fwFlasher.catalog?.latestGpForge?.localReady;
-  const readyForMode =
-    fwFlasher.mode === "manual"
-      ? !!fwFlasher.summary
-      : fwFlasher.mode === "gpforge"
-        ? gpfReady
-        : true;
+  const readyForMode = fwFlasher.mode === "manual" ? !!fwFlasher.summary : true;
   btn.disabled = running || !usbAny || !readyForMode;
   if (running) {
     btn.innerHTML = `${uiIco("loader", "ui-ico-spin")} Actualizando...`;
@@ -7353,9 +7347,8 @@ function updateFwFlashButtonState() {
     const v = fwFlasher.catalog?.latestMod?.name ? fwFlasher.catalog.latestMod.name.replace(/\.html$/i, "") : "Mod";
     btn.innerHTML = `${uiIco("bolt")} Actualizar a ${escHtml(v)}`;
   } else if (fwFlasher.mode === "gpforge") {
-    btn.innerHTML = gpfReady
-      ? `${uiIco("bolt")} Instalar GP Forge`
-      : `${uiIco("bolt")} Cargá GP200_GPForge.bin primero`;
+    const v = fwFlasher.catalog?.latestGpForge?.version || "v21";
+    btn.innerHTML = `${uiIco("bolt")} Instalar GP Forge ${escHtml(v)}`;
   } else if (fwFlasher.mode === "gpsnap") {
     const v = fwFlasher.catalog?.latestGpSnap?.version || "1.0.0";
     btn.innerHTML = `${uiIco("bolt")} Instalar GP-Snap v${escHtml(v)}`;

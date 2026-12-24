@@ -3804,7 +3804,11 @@ class Gp200UsbMidi(private val context: Context) {
             val cid = String(wav, pos, 4, Charsets.US_ASCII)
             val csizeLong = wbb.getInt(pos + 4).toLong() and 0xFFFFFFFFL
             val bStart = pos + 8
-            var bEnd = if (csizeLong > wav.size.toLong()) wav.size else (bStart + csizeLong.toInt())
+            var bEnd = when {
+                cid == "data" && csizeLong == 0L && bStart < end -> end
+                csizeLong > wav.size.toLong() -> wav.size
+                else -> bStart + csizeLong.toInt()
+            }
             if (bEnd > wav.size) {
                 if (cid == "data" && dataStart < 0 && wav.size > bStart) {
                     bEnd = wav.size

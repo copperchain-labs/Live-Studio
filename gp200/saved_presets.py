@@ -64,7 +64,7 @@ def sanitize_filename(name: str, fallback: str = "Preset") -> str:
 def compute_prst_param_hash(raw_bytes: bytes) -> str:
     """Deterministic SHA-256 hash of canonical sound parameters (ignoring slot number & timestamps)."""
     doc = PresetDocument(raw_bytes)
-    chain = list(doc.chain_order()) if hasattr(doc, "chain_order") else list(range(11))
+    chain = list(doc.chain) if hasattr(doc, "chain") else list(range(11))
     effects_sig = []
     for m in range(11):
         ef = doc.get_effect(m)

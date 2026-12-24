@@ -1477,9 +1477,9 @@ class NativeFirmwareFlasher:
                     "message": (
                         "Buscando última versión del Mod Goaltoday..."
                         if target == "mod"
-                        else "Descargando GP-Snap (Groove Gurus) + Valeton Stock V1.8.2..."
+                        else "Descargando GP-Snap (Groove Gurus) verificado..."
                         if target == "gpsnap"
-                        else "Verificando imagen local GP Forge (FRMW + SHA-256)..."
+                        else "Descargando GP Forge (Neural-style) verificado..."
                         if target == "gpforge"
                         else "Buscando última versión Stock oficial en valeton.net..."
                     ),
@@ -1522,19 +1522,14 @@ class NativeFirmwareFlasher:
                     progress_cb=on_msg,
                 )
             elif target == "gpsnap":
-                from . import gpsnap as gpsnap_mod
+                try:
+                    raw, fname, _ = fw_mod.fetch_hosted_firmware_bin("gpsnap", progress_cb=on_msg)
+                except Exception:
+                    from . import gpsnap as gpsnap_mod
 
-                raw, fname, _ = gpsnap_mod.build_latest_gpsnap_bin(progress_cb=on_msg)
+                    raw, fname, _ = gpsnap_mod.build_latest_gpsnap_bin(progress_cb=on_msg)
             elif target == "gpforge":
-                local_gpf = fw_mod.find_local_gpforge_bin()
-                if not local_gpf or not os.path.isfile(local_gpf["path"]):
-                    raise RuntimeError(
-                        "No se encontró un archivo GP200_GPForge.bin local. Descargalo desde el Discord oficial de GP Forge y cargalo en esta tarjeta."
-                    )
-                on_msg(f"Cargando imagen local verificada {local_gpf['name']}...")
-                with open(local_gpf["path"], "rb") as gf:
-                    raw = gf.read()
-                fname = local_gpf["name"]
+                raw, fname, _ = fw_mod.fetch_hosted_firmware_bin("gpforge", progress_cb=on_msg)
             else:
                 raw, fname, _ = fw_mod.fetch_latest_stock_bin(progress_cb=on_msg)
 

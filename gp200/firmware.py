@@ -333,6 +333,92 @@ def check_valeton_stock_updates() -> dict:
 
 GPFORGE_DISCORD_URL = "https://discord.gg/7J4j6fFyd"
 GPFORGE_SITE_URL = "https://fabulous-custard-156fb3.netlify.app"
+HOSTED_FW_CATALOG_URL = "https://copperchain-labs.github.io/downloads/firmware/catalog.json"
+
+_HOSTED_FW_FALLBACK = {
+    "gpforge": {
+        "version": "v21",
+        "label": "GP Forge Custom Mod v21 (Neural-style + 32 NAMs)",
+        "filename": "GP200_GPForge_v21.bin",
+        "url": "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v21.bin",
+        "size": 6519240,
+        "sha256": "b9793e36f41a59784354226d11313f5a6112ddf4420281196d126392639aad37",
+        "baseVersion": "V1.8.2",
+    },
+    "gpsnap": {
+        "version": "1.0.0",
+        "label": "GP-Snap v1.0.0 (Groove Gurus · Escenas A-D + 4 CTRLs)",
+        "filename": "gp-snap-1.0.0-V182.bin",
+        "url": "https://copperchain-labs.github.io/downloads/firmware/gp-snap-1.0.0-V182.bin",
+        "size": 6610560,
+        "sha256": "22e874d4c90a6bc4824dfbc21dcbedd69f9e1f40fd6e710b437b2ae8c118a35d",
+        "baseVersion": "V1.8.2",
+    },
+}
+
+
+def get_hosted_firmware_catalog() -> dict:
+    """Fetch hosted firmware catalog.json from CopperChain CDN with exact SHA-256 fallback."""
+    out = {k: dict(v) for k, v in _HOSTED_FW_FALLBACK.items()}
+    try:
+        req = urllib.request.Request(
+            HOSTED_FW_CATALOG_URL,
+            headers={"User-Agent": "LiveStudio-GP200/2.0", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict):
+            for key in ("gpforge", "gpsnap"):
+                if isinstance(data.get(key), dict) and data[key].get("url") and data[key].get("sha256"):
+                    out[key].update(data[key])
+    except Exception:
+        pass
+    return out
+
+
+def fetch_hosted_firmware_bin(key: str, progress_cb=None) -> tuple[bytes, str, dict]:
+    """Download (or reuse SHA-256 verified cached) hosted GP Forge / GP-Snap .bin directly."""
+    from .flasher import inspect_frmw_image
+
+    ensure_dirs()
+    cat = get_hosted_firmware_catalog()
+    entry = cat.get(key)
+    if not entry or not entry.get("url"):
+        raise RuntimeError(f"Firmware '{key}' no encontrado en el catálogo online.")
+
+    fname = os.path.basename(str(entry.get("filename") or f"{key}.bin"))
+    expected_sha = str(entry.get("sha256") or "").strip().lower()
+    cached_path = os.path.join(MOD_DIR, fname)
+
+    if os.path.isfile(cached_path):
+        try:
+            with open(cached_path, "rb") as f:
+                cached = f.read()
+            if not expected_sha or hashlib.sha256(cached).hexdigest().lower() == expected_sha:
+                if progress_cb:
+                    progress_cb(f"Usando {fname} verificado en caché local...")
+                inspect_frmw_image(cached, fname)
+                return cached, fname, entry
+        except Exception:
+            pass
+
+    if progress_cb:
+        progress_cb(f"Descargando {fname} ({entry.get('version', '')}) desde CopperChain CDN...")
+    req = urllib.request.Request(entry["url"], headers={"User-Agent": "LiveStudio-GP200/2.0"})
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        raw = resp.read()
+
+    actual_sha = hashlib.sha256(raw).hexdigest().lower()
+    if expected_sha and actual_sha != expected_sha:
+        raise ValueError(
+            f"SHA-256 de {fname} no coincide (esperado {expected_sha[:12]}…, recibido {actual_sha[:12]}…)."
+        )
+    inspect_frmw_image(raw, fname)
+    with open(cached_path, "wb") as f:
+        f.write(raw)
+    if progress_cb:
+        progress_cb(f"✓ {fname} descargado y verificado por SHA-256.")
+    return raw, fname, entry
 
 
 def find_local_gpforge_bin() -> dict | None:
@@ -393,19 +479,33 @@ def get_online_catalog() -> dict:
 
     latest_stock = stock_info.get("latestStock")
     cached_stock = [s for s in local.get("stock", []) if s.get("isVerifiedStock") or s["name"].lower().endswith(".bin")]
+    hosted = get_hosted_firmware_catalog()
+    h_gpsnap = hosted.get("gpsnap") or {}
+    h_gpforge = hosted.get("gpforge") or {}
+
     try:
         from . import gpsnap as gpsnap_mod
 
         latest_gpsnap = gpsnap_mod.fetch_gpsnap_catalog()
     except Exception:
         latest_gpsnap = None
+    if not isinstance(latest_gpsnap, dict):
+        latest_gpsnap = {}
+    latest_gpsnap.setdefault("version", h_gpsnap.get("version") or "1.0.0")
+    latest_gpsnap["onlineReady"] = True
+    latest_gpsnap["hostedUrl"] = h_gpsnap.get("url")
+    latest_gpsnap["filename"] = h_gpsnap.get("filename") or "gp-snap-1.0.0-V182.bin"
+    latest_gpsnap["sha256"] = h_gpsnap.get("sha256")
 
     local_gpforge = find_local_gpforge_bin()
     latest_gpforge = {
+        "onlineReady": True,
         "localReady": bool(local_gpforge),
-        "filename": local_gpforge["name"] if local_gpforge else None,
-        "size": local_gpforge["size"] if local_gpforge else 0,
-        "sha256": local_gpforge["sha256"] if local_gpforge else None,
+        "version": h_gpforge.get("version") or "v21",
+        "filename": (local_gpforge["name"] if local_gpforge else h_gpforge.get("filename")),
+        "url": h_gpforge.get("url"),
+        "size": (local_gpforge["size"] if local_gpforge else h_gpforge.get("size", 0)),
+        "sha256": (local_gpforge["sha256"] if local_gpforge else h_gpforge.get("sha256")),
         "discordUrl": GPFORGE_DISCORD_URL,
         "siteUrl": GPFORGE_SITE_URL,
     }

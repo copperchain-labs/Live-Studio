@@ -105,7 +105,7 @@ def parse_wav_for_gp200(raw_wav: bytes, slot: int, name: str) -> dict:
         cid = raw_wav[pos : pos + 4]
         csize = struct.unpack_from("<I", raw_wav, pos + 4)[0]
         body_start = pos + 8
-        body_end = body_start + csize
+        body_end = end if (cid == b"data" and csize == 0 and body_start < end) else (body_start + csize)
         if body_end > len(raw_wav):
             if cid == b"data" and data_slice is None and len(raw_wav) > body_start:
                 body_end = len(raw_wav)

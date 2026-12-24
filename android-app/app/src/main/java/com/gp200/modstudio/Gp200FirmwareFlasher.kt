@@ -101,6 +101,13 @@ class Gp200FirmwareFlasher(
         private const val STOCK_182_SHA256 = "c368618773097b07c556c951eb10792f9d57be929323366648eb6e083d0d23af"
         private const val GOALTODAY_API_URL = "https://api.github.com/repos/Goaltoday/GP-200-FIRMWARE-MODS/contents"
         private const val VALETON_WPFD_URL = "https://www.valeton.net/wp-admin/admin-ajax.php?juwpfisadmin=false&action=wpfd&task=files.display&view=files&id=131"
+        private const val HOSTED_FW_CATALOG_URL = "https://copperchain-labs.github.io/downloads/firmware/catalog.json"
+        private const val GPFORGE_FALLBACK_URL = "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v21.bin"
+        private const val GPFORGE_FALLBACK_FILE = "GP200_GPForge_v21.bin"
+        private const val GPFORGE_FALLBACK_SHA256 = "b9793e36f41a59784354226d11313f5a6112ddf4420281196d126392639aad37"
+        private const val GPSNAP_FALLBACK_URL = "https://copperchain-labs.github.io/downloads/firmware/gp-snap-1.0.0-V182.bin"
+        private const val GPSNAP_FALLBACK_FILE = "gp-snap-1.0.0-V182.bin"
+        private const val GPSNAP_FALLBACK_SHA256 = "22e874d4c90a6bc4824dfbc21dcbedd69f9e1f40fd6e710b437b2ae8c118a35d"
     }
 
     data class FrmwSection(val slot: Int, val relOff: Int, val fileOff: Int, val length: Int)
@@ -1325,6 +1332,66 @@ class Gp200FirmwareFlasher(
         return img
     }
 
+    private fun fetchHostedFirmwareImage(key: String, onMsg: (String) -> Unit): FrmwImage {
+        val k = key.trim().lowercase()
+        val cacheDir = File(context.cacheDir, "fw_cache").apply { mkdirs() }
+        var dlUrl = if (k == "gpforge") GPFORGE_FALLBACK_URL else GPSNAP_FALLBACK_URL
+        var fileName = if (k == "gpforge") GPFORGE_FALLBACK_FILE else GPSNAP_FALLBACK_FILE
+        var expectedSha = if (k == "gpforge") GPFORGE_FALLBACK_SHA256 else GPSNAP_FALLBACK_SHA256
+        var version = if (k == "gpforge") "v21" else "v1.0.0"
+        var label = if (k == "gpforge") "GP Forge (Neural-style)" else "GP-Snap (Groove Gurus)"
+
+        onMsg("Consultando catálogo oficial de $label...")
+        try {
+            val catRaw = String(httpGetBytes(HOSTED_FW_CATALOG_URL, 15_000), Charsets.UTF_8)
+            val cat = JSONObject(catRaw)
+            val entry = cat.optJSONObject(k) ?: cat.optJSONObject("firmwares")?.optJSONObject(k)
+            if (entry != null) {
+                entry.optString("url", "").trim().takeIf { it.startsWith("http") }?.let { dlUrl = it }
+                entry.optString("filename", "").trim().takeIf { it.endsWith(".bin", true) }?.let { fileName = it }
+                entry.optString("sha256", "").trim().lowercase().takeIf { it.length == 64 }?.let { expectedSha = it }
+                entry.optString("version", "").trim().takeIf { it.isNotEmpty() }?.let { version = it }
+                entry.optString("label", "").trim().takeIf { it.isNotEmpty() }?.let { label = it }
+            }
+        } catch (_: Exception) {
+            // Si el manifiesto online no responde, usamos los valores verificados embebidos
+        }
+
+        val cachedBin = File(cacheDir, fileName)
+        if (cachedBin.isFile && cachedBin.length() > 1_000_000L) {
+            onMsg("Verificando $fileName en caché local...")
+            val cachedBytes = cachedBin.readBytes()
+            val actualSha = sha256Hex(cachedBytes)
+            if (expectedSha.isEmpty() || actualSha == expectedSha) {
+                return inspectFrmwImage(cachedBytes, fileName)
+            }
+        }
+
+        onMsg("Descargando $label $version (~6.3 MB)...")
+        val binBytes = httpGetBytes(dlUrl, 120_000) { got, total ->
+            val denom = if (total > 0L) total else 6_600_000L
+            val frac = (got.toDouble() / denom.toDouble()).coerceIn(0.0, 1.0)
+            val pct = kotlin.math.round((2.0 + frac * 17.0) * 10.0) / 10.0
+            val mbGot = "%.1f".format(got / 1_048_576.0)
+            val mbTot = if (total > 0L) " / %.1f MB".format(total / 1_048_576.0) else " MB"
+            updateState {
+                put("phase", "downloading")
+                put("percent", pct)
+                put("message", "Descargando $label $version · $mbGot$mbTot")
+            }
+        }
+        val actualSha = sha256Hex(binBytes)
+        if (expectedSha.isNotEmpty() && actualSha != expectedSha) {
+            throw IllegalStateException(
+                "Error de integridad SHA-256 al descargar $fileName (recibido ${actualSha.take(12)} != esperado ${expectedSha.take(12)}). Reintentá con mejor conexión."
+            )
+        }
+        updateState { put("phase", "preflight"); put("percent", 19.5); put("message", "Validando cabecera FRMW de $fileName...") }
+        val img = inspectFrmwImage(binBytes, fileName)
+        try { cachedBin.writeBytes(binBytes) } catch (_: Exception) {}
+        return img
+    }
+
     // ---- Public Start Entrypoints ----
 
     private fun enforcePreflightChecks() {
@@ -1365,10 +1432,16 @@ class Gp200FirmwareFlasher(
 
     fun startAutoUpdate(target: String, preserveNams: Boolean): JSONObject {
         val t = target.trim().lowercase()
-        if (t != "mod" && t != "stock") {
-            throw IllegalArgumentException("Destino inválido ('$t'). Usá 'mod', 'stock' o cargá un archivo .bin local.")
+        if (t !in setOf("mod", "gpforge", "gpsnap", "stock")) {
+            throw IllegalArgumentException("Destino inválido ('$t'). Usá 'mod', 'gpforge', 'gpsnap', 'stock' o cargá un archivo .bin local.")
         }
         enforcePreflightChecks()
+        val initMsg = when (t) {
+            "mod" -> "Buscando última versión de Goaltoday Mod..."
+            "gpforge" -> "Preparando descarga directa de GP Forge (Neural-style)..."
+            "gpsnap" -> "Preparando descarga directa de GP-Snap (Groove Gurus)..."
+            else -> "Buscando Stock oficial Valeton..."
+        }
         synchronized(stateLock) {
             if (active) throw IllegalStateException("Ya hay una actualización de firmware en curso.")
             active = true
@@ -1378,7 +1451,7 @@ class Gp200FirmwareFlasher(
                 put("running", true)
                 put("phase", "downloading")
                 put("percent", 2.0)
-                put("message", if (t == "mod") "Buscando última versión de Goaltoday Mod..." else "Buscando Stock oficial Valeton...")
+                put("message", initMsg)
             }
         }
         Thread({
@@ -1388,10 +1461,11 @@ class Gp200FirmwareFlasher(
                     if (cancelRequested.get()) throw IllegalStateException("Actualización cancelada por el usuario.")
                     updateState { put("phase", "downloading"); put("message", m) }
                 }
-                val (img, preserved) = if (t == "mod") {
-                    fetchLatestGoaltodayImage(preserveNams, onMsg)
-                } else {
-                    fetchLatestStockImage(onMsg) to 0
+                val (img, preserved) = when (t) {
+                    "mod" -> fetchLatestGoaltodayImage(preserveNams, onMsg)
+                    "gpforge" -> fetchHostedFirmwareImage("gpforge", onMsg) to 0
+                    "gpsnap" -> fetchHostedFirmwareImage("gpsnap", onMsg) to 0
+                    else -> fetchLatestStockImage(onMsg) to 0
                 }
                 if (cancelRequested.get()) throw IllegalStateException("Actualización cancelada antes de escribir en la GP-200.")
                 updateState {
