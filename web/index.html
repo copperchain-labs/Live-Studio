@@ -190,8 +190,8 @@
 
         <div class="scenes-right">
           <button type="button" class="btn btn-primary btn-sm hidden" id="btnOpenGpSnapStudio" title="Editar nombres de escenas, 4 CTRLs por escena y Tap Tempo de GP-Snap">GP-Snap · Escenas y CTRL</button>
-          <a class="btn btn-ghost btn-sm" id="btnExportScene" href="/api/scenes/export" download title="Exportar las 4 escenas (.gpscene)">⬇ .gpscene</a>
-          <button class="btn btn-ghost btn-sm" id="btnImportScene" title="Restaurar .gpscene">⬆ .gpscene</button>
+          <a class="btn btn-ghost btn-sm" id="btnExportScene" href="/api/scenes/export" download title="Exportar las 4 escenas (.gpscene)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> .gpscene</a>
+          <button class="btn btn-ghost btn-sm" id="btnImportScene" title="Restaurar .gpscene"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> .gpscene</button>
           <input type="file" id="sceneImportFile" accept=".gpscene,.json" class="hidden">
         </div>
         <div class="gs-live-ctrls hidden" id="gsLiveCtrlsBar" aria-label="CTRLs de la escena GP-Snap"></div>
@@ -946,7 +946,7 @@
               <div class="subtitle">Los 32 slots internos de la pedalera: subí archivos <code>.nam</code>, renombrá directo en el pedal o respaldá todos en <code>.zip</code>.</div>
             </div>
             <div class="row-gap" style="flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnQuickLoadCapture">⬆ Subir .nam</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnQuickLoadCapture"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Subir .nam</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnNamShareMulti" title="Seleccionar varias capturas NAM o SnapTone para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir</button>
               <button type="button" class="btn btn-accent btn-sm" id="btnBackupAllNams"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg> Respaldar todos (.zip)</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshNam">↻ Leer 32 slots</button>
@@ -965,7 +965,7 @@
             </label>
             <div class="row-gap" style="align-self:flex-end;">
               <button type="button" class="btn btn-primary btn-sm" id="btnRenameNamSlot"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> Renombrar</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnExportNamSlot">⬇ Exportar .bin</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnExportNamSlot"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exportar .bin</button>
             </div>
           </div>
 
@@ -1009,7 +1009,7 @@
                 <div class="subtitle">Tocá un slot para seleccionarlo y cargar, renombrar o limpiar su impulso.</div>
               </div>
               <div class="row-gap">
-                <button type="button" class="btn btn-accent btn-sm" id="btnQuickLoadIr">⬆ Carga rápida .wav</button>
+                <button type="button" class="btn btn-accent btn-sm" id="btnQuickLoadIr"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Carga rápida .wav</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnIrShareMulti" title="Seleccionar varios User IRs (.wav) para compartir"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartir IRs</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshIr">↻ Leer</button>
                 <input type="file" id="quickIrInput" accept=".wav,.ir" class="hidden">
@@ -1187,7 +1187,7 @@
             <div class="row-gap" style="flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btnLibNewOffline">＋ Nuevo</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnLibCloneOffline" title="Clonar sonido actual">⧉ Clonar</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnLibImportPrst" title="Importar archivo .prst o .json">⬆ Importar</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnLibImportPrst" title="Importar archivo .prst o .json"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar</button>
               <button type="button" class="btn btn-amber btn-sm" id="btnPcVaultSync" title="Leer los 256 presets de tu GP-200 y guardarlos en esta carpeta">↻ Sincronizar GP-200</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcVaultCancel">✕ Cancelar</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnOfflineShareMulti" title="Compartir presets guardados">Compartir</button>
@@ -1237,9 +1237,9 @@
           <!-- SINGLE SIMPLE ACTION BAR + DISCREET "MÁS" MENU -->
           <div class="bk-action-bar">
             <button type="button" class="btn btn-primary btn-sm" id="btnFullBackupScenes" title="Respalda los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Respaldar GP-200</button>
-            <button type="button" class="btn btn-amber btn-sm" id="btnPcRigExport" title="Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip">⬇ Rig Completo (.zip)</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreToggle" title="Restaurar en la GP-200 los elementos guardados en tu Bóveda">⚡ Restaurar Rig</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos">⬆ Importar .zip</button>
+            <button type="button" class="btn btn-amber btn-sm" id="btnPcRigExport" title="Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Rig Completo (.zip)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreToggle" title="Restaurar en la GP-200 los elementos guardados en tu Bóveda"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg> Restaurar Rig</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar .zip</button>
             <input type="file" id="hubImportBackupZipInput" accept=".zip,application/zip" class="hidden">
             <input type="file" id="pcRigImportInput" accept=".zip,application/zip" class="hidden">
 
@@ -1263,7 +1263,7 @@
               <div class="row-gap">
                 <span class="lib-backup-pct" id="libBackupPct">0%</span>
                 <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLibBackupCancel">Cancelar</button>
-                <button type="button" class="btn btn-accent btn-sm hidden" id="btnLibBackupDownload">⬇ Guardar .zip...</button>
+                <button type="button" class="btn btn-accent btn-sm hidden" id="btnLibBackupDownload"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Guardar .zip...</button>
               </div>
             </div>
             <div class="fw-progress-track" style="height:8px;">
@@ -1303,7 +1303,7 @@
               <div class="hint" id="pcRigRestoreText" style="font-size:12px;font-weight:700;">Preparando restauración del Rig...</div>
             </div>
             <div class="row-gap" style="gap:8px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnPcRigRestoreStart">⚡ Iniciar Restauración</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPcRigRestoreStart"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Iniciar Restauración</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcRigRestoreCancel">✕ Cancelar</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreClose">Cerrar</button>
             </div>
@@ -2356,7 +2356,7 @@
           </div>
         </div>
         <div class="row-gap">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnOrgModalTagShortcut" title="Editar etiquetas del preset origen">🏷 Etiquetas</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnOrgModalTagShortcut" title="Editar etiquetas del preset origen"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> Etiquetas</button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnCloseOrgModal" aria-label="Cerrar">✕</button>
         </div>
       </div>
@@ -2467,7 +2467,7 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btnSavedPushLiveOnly" title="Escuchar sin sobrescribir ningún slot">▶ Solo probar en vivo</button>
         <div class="row-gap">
           <button type="button" class="btn btn-ghost btn-sm" id="btnCancelPushSlotModal">Cancelar</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnConfirmPushSlotModal">⬆ Guardar en GP-200</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnConfirmPushSlotModal"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Guardar en GP-200</button>
         </div>
       </div>
     </div>

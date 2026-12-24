@@ -48,7 +48,13 @@ window.showConfirmModal = function showConfirmModal({
   okBtn.textContent = confirmLabel;
   cancelBtn.textContent = cancelLabel;
   okBtn.classList.toggle("danger", !!danger);
-  icoEl?.classList.toggle("danger", !!danger);
+  okBtn.classList.toggle("btn-primary", !danger);
+  if (icoEl) {
+    icoEl.classList.toggle("danger", !!danger);
+    icoEl.innerHTML = danger
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>`;
+  }
 
   modal.classList.remove("hidden");
   return new Promise((resolve) => {
@@ -891,7 +897,7 @@ function renderAll() {
     $("offlineFileLabel").textContent = d.offlineFilename
       ? `Editando: ${d.offlineFilename}`
       : `Nuevo preset offline · "${d.preset.name}" (sin guardar)`;
-    $("btnOffPushLive").textContent = d.connected ? "⬆ Enviar a GP-200" : "⬆ Conectar y Enviar";
+    $("btnOffPushLive").textContent = d.connected ? "Enviar a GP-200" : "Conectar y Enviar";
     $("btnOffExit").classList.toggle("hidden", !d.connected);
   }
   $("btnPrevPreset").disabled = isOff;
@@ -4677,7 +4683,7 @@ async function applyDrumGrid() {
   }
 }
 
-function applyDrumLength() {
+async function applyDrumLength() {
   const dg = state.drumGrid;
   if (!dg?.data?.lengthEditable) return;
   const beats = Number($("drumMeterBeats")?.value || 4);
@@ -4687,7 +4693,12 @@ function applyDrumLength() {
   const newDur = barTicks * bars;
   const pat = dg.data.pattern;
   const dropped = pat.hits.filter((h) => h.tick >= newDur).length;
-  if (dropped > 0 && !confirm(`Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final. ¿Continuar?`)) return;
+  if (dropped > 0 && !(await window.showConfirmModal({
+    title: "Acortar patrón de batería",
+    message: `Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final.`,
+    confirmLabel: "Continuar",
+    danger: true,
+  }))) return;
   pat.hits = pat.hits.filter((h) => h.tick < newDur);
   pat.duration = newDur;
   pat.meter = { beats, unit };
@@ -4700,7 +4711,12 @@ function applyDrumLength() {
 async function saveDrumBank() {
   const dg = state.drumGrid;
   if (!dg?.data?.bankEditable) return;
-  if (!confirm("Esto graba el patrón actual en la memoria Flash de la GP-200 (detené batería y looper antes). No apagues la pedalera hasta que termine. ¿Grabar?")) return;
+  if (!(await window.showConfirmModal({
+    title: "Grabar patrón en Flash",
+    message: "Esto graba el patrón actual en la memoria Flash de la GP-200 (detené batería y looper antes). No apagues la pedalera hasta que termine.",
+    confirmLabel: "Grabar patrón",
+    danger: false,
+  }))) return;
   const btn = $("btnDrumBankSave");
   if (btn) btn.disabled = true;
   setDrumGridStatus("Grabando Flash…");
@@ -4875,7 +4891,7 @@ async function loadNamLibrary() {
         </div>
         <div class="nam-lib-actions">
           <input type="text" class="nam-lib-name-input" maxlength="16" value="${escHtml(f.suggestedName)}" title="Nombre en pantalla GP-200 (máx. 16)">
-          <button class="btn ${f.compatible ? "btn-primary" : "btn-ghost"} btn-sm btn-lib-up" ${f.compatible ? "" : "disabled"}>⬆ Subir al slot elegido</button>
+          <button class="btn ${f.compatible ? "btn-primary" : "btn-ghost"} btn-sm btn-lib-up" ${f.compatible ? "" : "disabled"}>Subir al slot elegido</button>
         </div>
       `;
       const nameIn = row.querySelector(".nam-lib-name-input");
@@ -5057,7 +5073,7 @@ async function openT3kModels(toneId) {
           <strong>${escHtml(m.name)}</strong>
           <span class="compat-badge ${badgeCls}">${escHtml(badgeTxt)}</span>
         </div>
-        <button class="btn btn-primary btn-sm btn-dl-model">⬇ Instalar en GP-200</button>
+        <button class="btn btn-primary btn-sm btn-dl-model">Instalar en GP-200</button>
       `;
       const btn = row.querySelector(".btn-dl-model");
       btn.addEventListener("click", async () => {
@@ -5101,7 +5117,7 @@ async function openT3kModels(toneId) {
               toast(err.message, "error");
             } finally {
               btn.disabled = false;
-              btn.textContent = "⬇ Instalar en GP-200";
+              btn.textContent = "Instalar en GP-200";
             }
           },
         });
@@ -5165,7 +5181,7 @@ function openSmartUploadDestinationModal({ title, isIr, isA2Lite, gear, onSelect
         <label style="font-size:12px;color:var(--grey);">Slot destino:
           <select id="smartDestSlot" style="margin-left:6px;"></select>
         </label>
-        <button type="button" class="btn btn-primary" id="btnConfirmSmartDest">⬇ Cargar en pedalera</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmSmartDest">Cargar en pedalera</button>
       </div>
     </div>
   `;
@@ -5373,7 +5389,7 @@ function renderOfflineLibraryCards(query = "") {
         <button class="btn btn-primary btn-sm btn-off-open" style="flex:1;">${uiIco("edit")} Editar</button>
         <button class="btn btn-ghost btn-sm btn-off-live" title="${hwOnline ? "Probar ahora mismo en la GP-200 sin sobrescribir ningún slot" : "Conectá la GP-200 por USB para probarlo en vivo"}">▶ Probar</button>
         <button class="btn btn-ghost btn-sm btn-off-toggle-flash" title="Elegir un slot de la GP-200 y grabarlo">${uiIco("save")} Grabar ▾</button>
-        <button class="btn btn-ghost btn-sm btn-off-export" title="Exportar archivo .prst eligiendo carpeta">⬇</button>
+        <button class="btn btn-ghost btn-sm btn-off-export" title="Exportar archivo .prst eligiendo carpeta">${uiIco("download")}</button>
         <button class="btn btn-ghost btn-sm btn-del-soft btn-off-del" title="Eliminar preset de la biblioteca">${uiIco("trash")}</button>
       </div>
       <div class="offline-flash-bar hidden">
@@ -5417,7 +5433,12 @@ function renderOfflineLibraryCards(query = "") {
 
     card.querySelector(".btn-off-flash").addEventListener("click", async () => {
       const slot = Number(slotSel.value);
-      if (!confirm(`¿Grabar '${p.name}' en el slot ${slotLabel(slot)} de tu GP-200? (Se hace backup automático del slot previo)`)) return;
+      if (!(await window.showConfirmModal({
+        title: "Guardar preset en GP-200",
+        message: `Se grabará «${p.name}» en el slot ${slotLabel(slot)} de tu GP-200. Se guarda un backup automático del slot previo.`,
+        confirmLabel: "Grabar en slot",
+        danger: false,
+      }))) return;
       toast(`Grabando '${p.name}' en ${slotLabel(slot)}...`);
       try {
         state.device = await api("/api/offline/push", { method: "POST", body: { filename: p.filename, saveSlot: slot } });
@@ -6889,7 +6910,7 @@ function renderLibraryItems(presets, start) {
         + (libOrg.justMovedSlots.has(s) ? " org-just-moved" : "");
       item.draggable = true;
       const tagChips = sTags.slice(0, 2).map((t) => (window.renderTagChipHtml ? window.renderTagChipHtml(t) : `<span class="tag-chip">${escHtml(t)}</span>`)).join("");
-      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span><span class="lib-item-tags">${tagChips}</span><button type="button" class="lib-item-tag-btn${sTags.length ? " has-tags" : ""}" title="Etiquetas de ${pr.position}">🏷</button>`;
+      item.innerHTML = `<span class="lib-drag-grip">⋮⋮</span><span class="lib-pos">${pr.position}</span><span class="lib-name">${escHtml(pr.name)}</span><span class="lib-item-tags">${tagChips}</span><button type="button" class="lib-item-tag-btn${sTags.length ? " has-tags" : ""}" title="Etiquetas de ${pr.position}"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></button>`;
       item.querySelector(".lib-item-tag-btn")?.addEventListener("click", (ev) => {
         ev.stopPropagation();
         window.openPresetTagModal?.({ slot: s, label: `${pr.position} · ${pr.name}`, tags: sTags });
@@ -7529,7 +7550,7 @@ async function checkFwUpdates() {
       const top = document.createElement("div");
       top.className = "fw-item";
       top.style.marginBottom = "10px";
-      top.innerHTML = `<div><strong>Último patcher: ${escHtml(res.latestPatcher.name)}</strong><div class="hint">${(res.latestPatcher.size / 1024 / 1024).toFixed(2)} MB · ${res.latestPatcher.downloaded ? "Ya descargado" : "Disponible"}</div></div><button class="btn btn-accent btn-sm" id="btnDlLatest">⬇ Descargar offline</button>`;
+      top.innerHTML = `<div><strong>Último patcher: ${escHtml(res.latestPatcher.name)}</strong><div class="hint">${(res.latestPatcher.size / 1024 / 1024).toFixed(2)} MB · ${res.latestPatcher.downloaded ? "Ya descargado" : "Disponible"}</div></div><button class="btn btn-accent btn-sm" id="btnDlLatest">Descargar offline</button>`;
       box.appendChild(top);
       top.querySelector("#btnDlLatest").addEventListener("click", async () => {
         toast(`Descargando ${res.latestPatcher.name}...`);
@@ -8831,7 +8852,12 @@ function wireEvents() {
       });
 
       card.querySelector(".gs-btn-del")?.addEventListener("click", async () => {
-        if (!confirm(`¿Borrar la Escena ${sc.letter} de este preset en GP-Snap?`)) return;
+        if (!(await window.showConfirmModal({
+          title: "Borrar escena GP-Snap",
+          message: `¿Borrar la Escena ${sc.letter} de este preset en GP-Snap?`,
+          confirmLabel: "Borrar escena",
+          danger: true,
+        }))) return;
         try {
           const fresh = await api("/api/gpsnap/scene", {
             method: "POST",
@@ -9075,7 +9101,12 @@ function wireEvents() {
   $("sceneImportFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (!confirm(`¿Restaurar las 4 escenas de '${f.name}' sobre el preset activo de la GP-200?`)) {
+    if (!(await window.showConfirmModal({
+      title: "Restaurar escenas",
+      message: `¿Restaurar las 4 escenas de «${f.name}» sobre el preset activo de la GP-200?`,
+      confirmLabel: "Restaurar escenas",
+      danger: false,
+    }))) {
       e.target.value = "";
       return;
     }
@@ -9158,7 +9189,12 @@ function wireEvents() {
   });
   $("btnClearIr").addEventListener("click", async () => {
     const slot = Number($("irSlotSelect").value || 0);
-    if (!confirm(`¿Vaciar el slot User IR ${String(slot + 1).padStart(2, "0")} en tu GP-200?`)) return;
+    if (!(await window.showConfirmModal({
+      title: "Vaciar slot User IR",
+      message: `¿Vaciar el slot User IR ${String(slot + 1).padStart(2, "0")} en tu GP-200?`,
+      confirmLabel: "Vaciar slot",
+      danger: true,
+    }))) return;
     try {
       const res = await api("/api/ir/clear", { method: "POST", body: { slot } });
       state.userIrs = res.irs || [];
@@ -9306,7 +9342,12 @@ function wireEvents() {
   $("btnResetFsTemplate").addEventListener("click", async () => {
     const mode = state.settings?.activeFootswitchMode ?? 0;
     if (mode > 2) return;
-    if (!confirm("¿Restablecer esta plantilla de Footswitches a fábrica? (Se guarda backup previo automático)")) return;
+    if (!(await window.showConfirmModal({
+      title: "Restablecer Footswitches",
+      message: "¿Restablecer esta plantilla de Footswitches a fábrica? Se guarda un backup previo automático.",
+      confirmLabel: "Restablecer",
+      danger: true,
+    }))) return;
     try {
       state.settings = await api("/api/settings/footswitch-reset", { method: "POST", body: { template: mode } });
       renderGlobalSettings();
@@ -9321,7 +9362,12 @@ function wireEvents() {
     } catch (err) { toast(err.message, "error"); }
   });
   $("btnResetGlobalEq")?.addEventListener("click", async () => {
-    if (!confirm("¿Restablecer todas las bandas del Global EQ a plano (0 dB)? (Mantiene tu Master Volume)")) return;
+    if (!(await window.showConfirmModal({
+      title: "Restablecer Global EQ",
+      message: "¿Restablecer todas las bandas del Global EQ a plano (0 dB)? Mantiene tu Master Volume.",
+      confirmLabel: "Restablecer",
+      danger: false,
+    }))) return;
     try {
       state.settings = await api("/api/settings/eq-reset", { method: "POST", body: {} });
       renderGlobalSettings();
@@ -9421,7 +9467,12 @@ function wireEvents() {
     if (!slotObj.canLoad) return toast(`Slot ${slotObj.slotLabel} bloqueado: ${slotObj.reason}`, "error");
     if (!newName || newName.length > 16) return toast("Escribí un nombre ASCII de 1 a 16 caracteres", "error");
     if (newName === slotObj.name) return toast("El slot ya tiene ese nombre", "ok");
-    if (!confirm(`¿Renombrar ${slotObj.slotLabel} de «${slotObj.name}» a «${newName}»?\nSe hará un respaldo previo y verificación byte a byte.`)) return;
+    if (!(await window.showConfirmModal({
+      title: `Renombrar ${slotObj.slotLabel}`,
+      message: `Se renombrará de «${slotObj.name}» a «${newName}» con respaldo previo y verificación byte a byte.`,
+      confirmLabel: "Renombrar",
+      danger: false,
+    }))) return;
     const btn = $("btnRenameNamSlot");
     btn.disabled = true;
     $("namStatusBox").textContent = `Respaldando y renombrando ${slotObj.slotLabel} a «${newName}»... No desconectes la GP-200.`;
@@ -9715,7 +9766,12 @@ function wireEvents() {
     if (!state.device?.connected || state.device?.offlineMode) {
       return toast("Conectá la GP-200 en vivo para respaldar Presets + Escenas.", "error");
     }
-    if (!confirm("¿Respaldar los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)? Tarda ~25 segundos y al terminar vuelve automáticamente a tu preset actual.")) return;
+    if (!(await window.showConfirmModal({
+      title: "Respaldar Presets + Escenas",
+      message: "Se respaldarán los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip). Tarda ~25 segundos y al terminar vuelve automáticamente a tu preset actual.",
+      confirmLabel: "Iniciar respaldo",
+      danger: false,
+    }))) return;
     try {
       const st = await api("/api/backup/presets-scenes/start", {
         method: "POST",
@@ -9863,7 +9919,12 @@ function wireEvents() {
         `• Imagen: ${s.detectedLabel}\n` +
         `• Tiempo estimado: ~1 min 45 seg\n\n` +
         `No desconectes la fuente ni el cable USB hasta que reinicie.`;
-      if (!confirm(msg)) return;
+      if (!(await window.showConfirmModal({
+        title: "Confirmar instalación de firmware",
+        message: msg,
+        confirmLabel: "Instalar firmware",
+        danger: true,
+      }))) return;
       try {
         $("btnFwStartFlash").disabled = true;
         const st = await api("/api/firmware/flasher/start", { method: "POST", body: fwFlasher.source });
@@ -9900,7 +9961,12 @@ function wireEvents() {
             : "• Vuelve al firmware de fábrica oficial de valeton.net\n") +
       `• Tiempo estimado: ~2 minutos\n\n` +
       `No desconectes la fuente ni el cable USB hasta que reinicie.`;
-    if (!confirm(msg)) return;
+    if (!(await window.showConfirmModal({
+      title: "Confirmar actualización automática",
+      message: msg,
+      confirmLabel: "Actualizar GP-200",
+      danger: true,
+    }))) return;
     try {
       $("btnFwStartFlash").disabled = true;
       const st = await api("/api/firmware/flasher/auto-update", {
@@ -9916,7 +9982,12 @@ function wireEvents() {
     }
   });
   $("btnFwCancelFlash")?.addEventListener("click", async () => {
-    if (!confirm("¿Detener la actualización ahora?")) return;
+    if (!(await window.showConfirmModal({
+      title: "Detener actualización",
+      message: "¿Detener la actualización de firmware ahora?",
+      confirmLabel: "Detener",
+      danger: true,
+    }))) return;
     try {
       const st = await api("/api/firmware/flasher/cancel", { method: "POST", body: {}, allowErrorField: true });
       renderFwFlasherStatus(st);
@@ -10284,7 +10355,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button type="button" class="btn btn-ghost btn-sm sv-link" style="padding:4px 8px;font-size:11px;" title="Vincular archivo local a este slot">Vincular</button>
-          ${item.archived ? `<button type="button" class="btn btn-primary btn-sm sv-up" style="padding:4px 8px;font-size:11px;" title="Subir este archivo al slot de la GP-200">⬆</button><button type="button" class="btn btn-ghost btn-sm sv-del" style="padding:4px 7px;font-size:11px;" title="Quitar de la Bóveda">✕</button>` : ""}
+          ${item.archived ? `<button type="button" class="btn btn-primary btn-sm sv-up" style="padding:4px 8px;font-size:11px;" title="Subir este archivo al slot de la GP-200">Subir</button><button type="button" class="btn btn-ghost btn-sm sv-del" style="padding:4px 7px;font-size:11px;" title="Quitar de la Bóveda">✕</button>` : ""}
         </div>
       `;
       card.querySelector(".sv-link")?.addEventListener("click", () => {
@@ -10394,7 +10465,12 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       presets: !!$("pcRigChkPresets")?.checked,
       scenes: !!$("pcRigChkPresets")?.checked,
     };
-    if (!confirm("¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.")) return;
+    if (!(await window.showConfirmModal({
+      title: "Restaurar Rig en la GP-200",
+      message: "¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.",
+      confirmLabel: "Iniciar restauración",
+      danger: true,
+    }))) return;
     const startBtn = $("btnPcRigRestoreStart");
     const cancelBtn = $("btnPcRigRestoreCancel");
     const wrap = $("pcRigRestoreProgWrap");
@@ -10701,7 +10777,12 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
             `;
             card.querySelector(".pgd-rest")?.addEventListener("click", () => void runPcGdrivePull(bk.id, true));
             card.querySelector(".pgd-del")?.addEventListener("click", async () => {
-              if (!confirm("¿Eliminar este backup de tu Google Drive?")) return;
+              if (!(await window.showConfirmModal({
+                title: "Eliminar backup de Google Drive",
+                message: "Se eliminará este archivo de respaldo de tu Google Drive y no se puede deshacer.",
+                confirmLabel: "Eliminar",
+                danger: true,
+              }))) return;
               try {
                 const out = await api("/api/gdrive/delete", { method: "POST", body: { fileId: bk.id } });
                 if (out?.status) renderPcGdriveStatus(out.status);

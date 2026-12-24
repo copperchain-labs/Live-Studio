@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Release-v2.1.0-10b981?style=for-the-badge" alt="Release v2.1.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk">
-    <img src="https://img.shields.io/badge/Android-build_125-f59e0b?style=for-the-badge" alt="Android build 125" />
+    <img src="https://img.shields.io/badge/Android-build_126-f59e0b?style=for-the-badge" alt="Android build 126" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -92,7 +92,7 @@
 - **Una sola carpeta para todo (`saved-presets`):** tus presets creados **Offline**, los descargados de la **Nube** y los sincronizados desde tu **GP-200** conviven en una sola vista con filtros rápidos por origen (`Todos · Offline · Nube · GP-200 · Pendientes`), buscador y filtro por etiquetas.
 - **Detección inteligente de sincronización por parámetros:** al conectar tu GP-200, Live Studio compara el hash canónico de parámetros y cadena de cada preset guardado contra la pedalera:
   - Si ya está idéntico en tu GP-200 → muestra **`✓ En GP-200`** (oculta el botón de subir para evitar duplicados).
-  - Si editaste cualquier parámetro o el orden de la cadena → muestra **`● Cambios locales`** + el botón **`⬆ Subir a GP-200`** para actualizar el slot elegido (o probarlo en vivo sin sobrescribir).
+  - Si editaste cualquier parámetro o el orden de la cadena → muestra **`● Cambios locales`** + el botón **`Subir a GP-200`** para actualizar el slot elegido (o probarlo en vivo sin sobrescribir).
 - **Etiquetas estilo editor oficial:** asigná etiquetas predefinidas (`Clean`, `Crunch`, `Lead`, `Metal`, `Worship`, `Ambient`, `Favorito`, etc.) o creá etiquetas personalizadas por preset y por slot.
 - **Organizador de Presets y Bancos con ventana contextual:** además de arrastrar y soltar, hacé **clic derecho** en PC (o tocá el menú contextual en Android) sobre cualquier preset en *Organizador* para abrir la ventana de **Intercambiar / Copiar a / Mover a** con selector lado a lado de preset o banco completo y casilla **Incluir Escenas**.
 
@@ -100,7 +100,7 @@
 - **Conversor WASM nativo offline (PC y Android):** convertí cualquier archivo `.nam` directamente en la app sin internet ni herramientas externas:
   - A **SnapTone (`.clo`)** para los 10 slots (`AMP 1–5` / `DST 1–5`) — compatible incluso con **Firmware Original Stock V1.8.2** y **GP-Snap**, con opción de embeber un **Cab IR `.wav`** dentro de la captura.
   - A **NAM A2 Lite** para los 32 slots dedicados de **Goaltoday** y **GP Forge** con calibración de ganancia 1:1.
-- **Biblioteca local offline de NAMs e IRs:** guardá tus `.nam`, `.clo` y `.wav` en tu PC o teléfono, probalos, fijá a qué slot de la GP-200 corresponden (`📌 Slot`) y subilos en 1 toque por USB o USB-C OTG.
+- **Biblioteca local offline de NAMs e IRs:** guardá tus `.nam`, `.clo` y `.wav` en tu PC o teléfono, probalos, fijá a qué slot de la GP-200 corresponden (**Fijar slot**) y subilos en 1 toque por USB o USB-C OTG.
 - **TONE3000 integrado:** explorá capturas e IRs en tendencia sin necesidad de cuenta, buscá con tu API Token personal de TONE3000 o abrí búsqueda web directa, descargá e instalá automáticamente en el slot elegido.
 
 ### 5. Actualizador de Firmware 1-Clic (PC y Android USB-C OTG)
@@ -164,14 +164,14 @@
 ### Cómo usar "Guardados", Etiquetas y el Organizador
 1. **Traer tus 256 presets de la GP-200:** en *Librería → Guardados*, tocá **Sincronizar GP-200**. Todos tus presets quedan disponibles offline en tu carpeta unificada (`~/Documentos/GP200/saved-presets` en PC).
 2. **Etiquetar y filtrar:** tocá **＋ Etiqueta** en cualquier preset para asignarle estilos o crear tus propios tags; luego usá las píldoras superiores (`Todos · Offline · Nube · GP-200 · Pendientes`) y la barra de etiquetas para encontrar al instante lo que buscás.
-3. **Editar y subir solo lo que cambió:** abrí un preset, modificalo y guardalo. Cuando conectes la GP-200, Live Studio marca automáticamente con **`● Cambios locales`** y habilita **`⬆ Subir a GP-200`** (donde podés probarlo en vivo sin sobrescribir o elegir el slot destino).
+3. **Editar y subir solo lo que cambió:** abrí un preset, modificalo y guardalo. Cuando conectes la GP-200, Live Studio marca automáticamente con **`● Cambios locales`** y habilita **`Subir a GP-200`** (donde podés probarlo en vivo sin sobrescribir o elegir el slot destino).
 4. **Reorganizar bancos y presets:** en *Organizador*, arrastrá cualquier preset, banco o escena — o hacé **clic derecho** (PC) / tocá el menú del preset (Android) para elegir **Intercambiar / Copiar a / Mover a**, seleccionar origen y destino lado a lado y decidir si movés **con o sin Escenas**.
 
 ### Cómo cargar NAMs, SnapTones e IRs (y usar TONE3000)
 1. Entrá a **NAM / Capturas** o **User IRs**.
 2. **Desde archivos locales:** tocá **Importar `.nam` / `.clo` / `.wav`**. Si elegís un `.nam` y estás en Firmware Stock/GP-Snap (o elegís modo SnapTone), el conversor integrado lo convierte automáticamente a `.clo` (podés sumar un Cab IR `.wav` opcional) y lo sube al slot que elijas.
-3. **Desde TONE3000:** navegá los tonos en tendencia directamente o pegá tu API Token personal en **🔑 Cuenta** para buscar dentro de la app, guardar el archivo en tu biblioteca offline o subirlo en 1 toque a un slot.
-4. **Fijar slots para backup:** al subir un NAM/IR/SnapTone desde Live Studio, queda vinculado automáticamente a su slot (`📌 Slot`). Si cargaste algo antes con la app oficial, podés vincular manualmente el archivo a su slot desde la biblioteca para que entre en tu próximo respaldo.
+3. **Desde TONE3000:** navegá los tonos en tendencia directamente o pegá tu API Token personal en **Cuenta** para buscar dentro de la app, guardar el archivo en tu biblioteca offline o subirlo en 1 toque a un slot.
+4. **Fijar slots para backup:** al subir un NAM/IR/SnapTone desde Live Studio, queda vinculado automáticamente a su slot (**Fijar slot**). Si cargaste algo antes con la app oficial, podés vincular manualmente el archivo a su slot desde la biblioteca para que entre en tu próximo respaldo.
 
 ### Cómo hacer Backups y sincronizar con Google Drive
 1. Andá a **Librería → Respaldos**.
@@ -211,9 +211,9 @@ launch_windows.bat       # Windows
 
 ## Historial de cambios
 
-### v2.1.0 *(estable · build 125)*
+### v2.1.0 *(estable · build 126)*
 - **Actualizador 1-clic con GP Forge v21, GP-Snap v1.0.0, Goaltoday v0.8.2 y Stock V1.8.2 (PC y Android USB-C OTG):** firmwares comunitarios verificados por SHA-256 listos para descargar e instalar sin buscar archivos aparte, entrada automática a Modo Update desde el botón *Actualizar GP-200*, barra de progreso unificada y transferencias optimizadas de alta velocidad.
-- **Carpeta Unificada "Guardados" + Sincronización inteligente + Etiquetas + Organizador contextual (PC y Android):** presets Offline, descargados de la Nube y de la GP-200 en una sola carpeta sin duplicados, detección exacta de cambios por hash de parámetros y orden de cadena (`✓ En GP-200` vs `● Cambios locales` + `⬆ Subir a GP-200`), sistema completo de Etiquetas y ventana emergente de Intercambiar/Copiar/Mover (con o sin Escenas) desde clic derecho / menú contextual.
+- **Carpeta Unificada "Guardados" + Sincronización inteligente + Etiquetas + Organizador contextual (PC y Android):** presets Offline, descargados de la Nube y de la GP-200 en una sola carpeta sin duplicados, detección exacta de cambios por hash de parámetros y orden de cadena (`✓ En GP-200` vs `● Cambios locales` + `Subir a GP-200`), sistema completo de Etiquetas y ventana emergente de Intercambiar/Copiar/Mover (con o sin Escenas) desde clic derecho / menú contextual.
 - **Backups unificados y Google Drive 100% privado con paridad total PC ↔ Android:** historial de respaldos en tu Google Drive (`drive.file`), indicador de espacio usado, etiquetas automáticas por mod en cada archivo de backup, y respaldo/restauración completa de los 256 presets, escenas, 32 slots NAM (`.bin`/`.nam`), 20 User IRs, 10 SnapTones, ajustes globales, bibliotecas offline del teléfono/PC, presets guardados y etiquetas.
 - **Android reinventado para Teléfono y Tablet:** diseño adaptativo de Tablet con barra lateral dedicada (`Side Rail`), arrastre ultra fluido de bloques en la cadena con auto-scroll proporcional en bordes y sin saltos al inicio, **sliders verticales en bloques de EQ**, TONE3000 reparado en Android (Trending público sin cuenta + API Token + búsqueda web), y traducciones completas al Inglés y Portugués.
 - **App de escritorio más nativa y auto-actualizable:** ventana nativa optimizada con actualizador integrado para Windows, macOS y Linux, UI de escritorio simplificada con *Respaldos* unificados dentro de *Librería*, popups estilizados y pantalla de *Personalización* renovada.
@@ -254,8 +254,8 @@ launch_windows.bat       # Windows
 
 | Canal | Versión actual | Windows 10/11 (`.exe`) | macOS *(Apple Silicon / Intel)* | Android (`.apk`) | Linux |
 |---|---|---|---|---|---|
-| **Estable (Recomendada)** | **v2.1.0** *(build 125)* | [Live-Studio-Windows-Setup.exe](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v2.1.0** *(build 125)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **Estable (Recomendada)** | **v2.1.0** *(build 126)* | [Live-Studio-Windows-Setup.exe](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
+| **DEV (En desarrollo)** | **v2.1.0** *(build 126)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v2.1.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)

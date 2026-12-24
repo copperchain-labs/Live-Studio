@@ -1099,10 +1099,10 @@
           } else if (p.syncState === "modified") {
             syncHtml = `
               <span class="saved-sync-pill is-modified">● Cambios locales${p.sourcePosition ? ` (${esc(p.sourcePosition)})` : ""}</span>
-              <button type="button" class="btn btn-amber btn-sm btn-sv-upload">⬆ Subir a GP-200</button>
+              <button type="button" class="btn btn-amber btn-sm btn-sv-upload">Subir a GP-200</button>
             `;
           } else {
-            syncHtml = `<button type="button" class="btn btn-primary btn-sm btn-sv-upload">⬆ Subir a GP-200</button>`;
+            syncHtml = `<button type="button" class="btn btn-primary btn-sm btn-sv-upload">Subir a GP-200</button>`;
           }
         }
 
@@ -1403,7 +1403,7 @@
               </div>
               <div class="lib-bk-actions">
                 <button type="button" class="btn btn-ghost btn-sm btn-bk-browse" title="Explorar e importar presets individuales">${ICO.folder} Explorar</button>
-                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets (${bk.presetCount}) en tu GP-200">⬆ Restaurar</button>
+                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets (${bk.presetCount}) en tu GP-200">Restaurar</button>
                 <button type="button" class="btn btn-primary btn-sm btn-bk-zip" title="Guardar archivo .zip en tu PC">${ICO.dl} .zip</button>
               </div>
             </div>
@@ -1488,7 +1488,13 @@
                 } catch (err) { window.toast?.(err.message, "error"); }
               });
               row.querySelector(".bk-p-restore").addEventListener("click", async () => {
-                if (!confirm(`¿Restaurar "${pr.name}" en su slot original ${pr.position} de la GP-200?`)) return;
+                const ok = await window.showConfirmModal({
+                  title: "Restaurar preset en GP-200",
+                  message: `¿Restaurar «${pr.name}» en su slot original ${pr.position} de la GP-200?`,
+                  confirmLabel: "Restaurar",
+                  danger: false,
+                });
+                if (!ok) return;
                 window.toast?.(`Restaurando ${pr.position} ${pr.name}...`);
                 try {
                   const r = await getAppApi()("/api/backups/import-preset", {
@@ -1718,9 +1724,13 @@
 
     const startFullBackupRestore = async (backupId, presetCount, scenesCount) => {
       const scNote = scenesCount > 0 ? ` (+ ${scenesCount} con Escenas)` : "";
-      if (!confirm(`¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`)) {
-        return;
-      }
+      const ok = await window.showConfirmModal({
+        title: "Restaurar todos los bancos",
+        message: `¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`,
+        confirmLabel: "Restaurar bancos",
+        danger: true,
+      });
+      if (!ok) return;
       try {
         const st = await getAppApi()("/api/backups/restore/start", {
           method: "POST",

@@ -5363,6 +5363,69 @@
       background: var(--bg); color: var(--txt); font-size: 11.5px; font-weight: 700; cursor: pointer;
     }
     .m-tag-pick-btn.active { background: var(--accent-copper, #d99044); border-color: var(--accent-copper, #d99044); color: #111; }
+
+    /* Unified Liquid Glass Polish for ALL Android Modals, Overlays & Bottom Sheets */
+    @keyframes mGlassFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes mSheetPop {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .overlay:not(.hidden),
+    .select-sheet-backdrop:not(.hidden) {
+      background: rgba(6, 9, 14, 0.72) !important;
+      backdrop-filter: blur(14px) saturate(135%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+      animation: mGlassFade 140ms ease-out both;
+    }
+    body.light-mode .overlay:not(.hidden),
+    body.light-mode .select-sheet-backdrop:not(.hidden) {
+      background: rgba(15, 23, 42, 0.34) !important;
+    }
+    .overlay:not(.hidden) > .sheet,
+    .select-sheet-backdrop:not(.hidden) > .select-sheet {
+      border-radius: 22px !important;
+      border: 1px solid rgba(255, 255, 255, 0.13) !important;
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.58),
+        0 1px 0 rgba(255, 255, 255, 0.14) inset !important;
+      animation: mSheetPop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    body.light-mode .overlay:not(.hidden) > .sheet,
+    body.light-mode .select-sheet-backdrop:not(.hidden) > .select-sheet {
+      border-color: rgba(15, 23, 42, 0.12) !important;
+      box-shadow:
+        0 20px 52px rgba(15, 23, 42, 0.18),
+        0 1px 0 rgba(255, 255, 255, 0.85) inset !important;
+    }
+    .m-confirm-sheet,
+    .m-prompt-sheet {
+      width: min(92vw, 390px) !important;
+      max-width: 390px !important;
+      padding: 20px 18px !important;
+      gap: 14px !important;
+    }
+    .m-confirm-ico.is-primary {
+      background: rgba(217, 144, 68, 0.16) !important;
+      color: var(--accent-copper, #d99044) !important;
+      border-color: rgba(217, 144, 68, 0.36) !important;
+    }
+    .m-prompt-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--s2);
+      background: var(--bg);
+      color: var(--txt);
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .m-prompt-input:focus {
+      border-color: var(--accent-copper, #d99044);
+      box-shadow: 0 0 0 3px rgba(217, 144, 68, 0.22);
+    }
   </style>
 </head>
 <body data-theme="glyph-dark">
@@ -5435,7 +5498,7 @@
             <input type="text" id="mOffNameInput" maxlength="16" placeholder="Nombre del preset..." style="flex:1;min-width:0;height:38px;font-weight:700;">
             <button type="button" class="p-save-mini" id="mOffQuickShare" title="Compartir preset offline"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             <button type="button" class="btn btn-primary btn-sm" id="mOffQuickSave" style="height:38px;padding:0 12px;flex-shrink:0;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar</button>
-            <button type="button" class="btn btn-ok btn-sm" id="mOffQuickSync" title="Enviar este preset a tu PC" style="height:38px;padding:0 10px;flex-shrink:0;">⬆ PC</button>
+            <button type="button" class="btn btn-ok btn-sm" id="mOffQuickSync" title="Enviar este preset a tu PC" style="height:38px;padding:0 10px;flex-shrink:0;">Enviar a PC</button>
           </div>
         </div>
 
@@ -5535,7 +5598,7 @@
               <div class="mdc-tpl-grid">
                 <button type="button" class="mdc-tpl-btn" id="mDcTplDualAmp" title="2 Amplis paralelos (3|6|9)"><span><svg class="m-ico" viewBox="0 0 24 24"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg> 2 Amplis</span><small>3·6·9</small></button>
                 <button type="button" class="mdc-tpl-btn" id="mDcTplWetDry" title="Wet / Dry (5|8|11)"><span>〜 Wet/Dry</span><small>5·8·11</small></button>
-                <button type="button" class="mdc-tpl-btn" id="mDcTplStereoFx" title="Efectos estéreo paralelos (6|8|10)"><span>✦ Stereo FX</span><small>6·8·10</small></button>
+                <button type="button" class="mdc-tpl-btn" id="mDcTplStereoFx" title="Efectos estéreo paralelos (6|8|10)"><span>Stereo FX</span><small>6·8·10</small></button>
                 <button type="button" class="mdc-tpl-btn" id="mDcTplFullSplit" title="Split total de punta a punta (0|5|11)"><span>⇄ Full Split</span><small>0·5·11</small></button>
               </div>
             </div>
@@ -5702,7 +5765,7 @@
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamRefresh" title="Releer slots NAM" aria-label="Releer slots NAM"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <div class="row" style="gap:6px;flex-wrap:nowrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnNamUploadFile" style="flex:1.2;">⬆ Subir .nam</button>
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnNamUploadFile" style="flex:1.2;">Subir .nam</button>
               <button type="button" class="btn btn-sm" id="mBtnNamBackupAll" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg> Backup .zip</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnNamShareMulti" title="Compartir NAMs" aria-label="Compartir NAMs"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
               <input type="file" id="mNamFileInput" accept=".nam,.clo,.json,.bin" class="hidden">
@@ -5741,7 +5804,7 @@
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnIrRefresh" title="Releer cabinas IR" aria-label="Releer cabinas IR"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
             </div>
             <div class="row" style="gap:6px;flex-wrap:nowrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnIrUploadFile" style="flex:1;">⬆ Subir IR (.wav)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="mBtnIrUploadFile" style="flex:1;">Subir IR (.wav)</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnIrShareMulti" title="Compartir IRs" aria-label="Compartir IRs"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
               <input type="file" id="mIrFileInput" accept=".wav,.ir,audio/wav" class="hidden">
             </div>
@@ -5776,7 +5839,7 @@
                 <span class="eyebrow">TONE3000 · CAPTURAS NAM A2 LITE &amp; IRs</span>
                 <div class="hint" id="mT3kStatus">Buscá amplis, pedales y cabinas compatibles con tu GP-200.</div>
               </div>
-              <button type="button" class="btn btn-sm" id="mBtnT3kAuthToggle" title="Conectar cuenta TONE3000">🔑 Cuenta</button>
+              <button type="button" class="btn btn-sm" id="mBtnT3kAuthToggle" title="Conectar cuenta TONE3000">Cuenta</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnT3kWeb" title="Abrir TONE3000 en navegador" aria-label="Abrir web TONE3000"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></button>
             </div>
             <div class="hidden" id="mT3kAuthBox" style="display:flex;flex-direction:column;gap:7px;padding:9px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
@@ -6420,7 +6483,7 @@
             </div>
             <div class="m-filter-pills hidden" id="mSavedTagFilter" aria-label="Filtrar por etiqueta"></div>
             <input type="search" id="mOffSearchInput" placeholder="Buscar por nombre, amp o etiqueta...">
-            <button class="btn btn-ok btn-sm" id="mBtnSyncAllPc" style="width:100%;height:34px;">⬆ Sincronizar pendientes con tu PC (.prst)</button>
+            <button class="btn btn-ok btn-sm" id="mBtnSyncAllPc" style="width:100%;height:34px;">Sincronizar pendientes con tu PC (.prst)</button>
             <div class="m-card-divider"></div>
             <div class="off-list" id="mOffLibList"></div>
           </div>
@@ -6624,7 +6687,7 @@
               <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Presets y Escenas</span><input type="checkbox" class="m-switch" id="mRigChkPresets" checked></label>
               <div id="mRigRestoreProg" class="hidden hint" style="font-size:11.5px;font-weight:700;">Preparando restauración del Rig...</div>
               <div class="row" style="gap:8px;">
-                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:42px;">⚡ Iniciar Restauración</button>
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:42px;">Iniciar Restauración</button>
                 <button type="button" class="btn btn-sm" id="mBtnRigRestoreClose" style="min-height:42px;">Cerrar</button>
               </div>
             </div>
@@ -6656,10 +6719,10 @@
             </summary>
             <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
               <div id="mRigVaultCard" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <button type="button" class="btn btn-sm" id="mBtnRigExport" style="min-height:42px;">⬇ Rig .zip</button>
-                <button type="button" class="btn btn-sm" id="mBtnRigImport" style="min-height:42px;">⬆ Importar Rig</button>
+                <button type="button" class="btn btn-sm" id="mBtnRigExport" style="min-height:42px;">Rig .zip</button>
+                <button type="button" class="btn btn-sm" id="mBtnRigImport" style="min-height:42px;">Importar Rig</button>
                 <input type="file" id="mRigImportInput" accept=".zip,application/zip" class="hidden">
-                <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="grid-column:1 / -1;min-height:42px;">⚡ Restaurar Rig</button>
+                <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="grid-column:1 / -1;min-height:42px;">Restaurar Rig</button>
               </div>
               <div id="mBackupScenesCard" style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--s2);">
                 <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
@@ -6673,10 +6736,10 @@
                   <button type="button" class="btn btn-primary btn-sm" id="mBtnBackupScenes"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Presets + Escenas</button>
                   <button type="button" class="btn btn-sm" id="mBtnBackupQuick">Solo Presets</button>
                   <button type="button" class="btn btn-amber btn-sm" id="mBtnBackupOtgBank" title="Respaldar el banco actual (4 presets .prst en .zip) por USB-C OTG"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Banco OTG</button>
-                  <button type="button" class="btn btn-sm" id="mBtnRestoreZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos en la GP-200">⬆ Restaurar .zip</button>
+                  <button type="button" class="btn btn-sm" id="mBtnRestoreZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos en la GP-200">Restaurar .zip</button>
                   <input type="file" id="mRestoreZipInput" accept=".zip,application/zip" class="hidden">
                   <button type="button" class="btn btn-sm hidden" id="mBtnBackupScenesCancel" style="grid-column:1/-1;">Cancelar</button>
-                  <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download style="grid-column:1/-1;">⬇ Descargar .zip</a>
+                  <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download style="grid-column:1/-1;">Descargar .zip</a>
                 </div>
                 <div class="hint hidden" id="mBackupScenesStatus" style="font-size:11.5px;"></div>
                 <div class="hidden" id="mBackupRestoreBox" style="padding:10px;border-radius:12px;background:rgba(217,155,67,0.10);border:1px solid rgba(217,155,67,0.35);">
@@ -6724,20 +6787,20 @@
           <div class="card" style="display:flex;flex-direction:column;gap:9px;">
             <span class="eyebrow">TRAER PRESETS DESDE TU PC</span>
             <div class="hint">Copiá presets offline de tu computadora al teléfono para editarlos fuera de casa.</div>
-            <button class="btn btn-primary btn-sm" id="mBtnFetchPcLib" style="width:100%;">⬇ Ver presets offline de tu PC</button>
+            <button class="btn btn-primary btn-sm" id="mBtnFetchPcLib" style="width:100%;">Ver presets offline de tu PC</button>
             <div class="off-list hidden" id="mPcLibList"></div>
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:9px;">
             <span class="eyebrow">RESPALDO E IMPORTACIÓN</span>
             <div class="row">
-              <button class="btn btn-sm" id="mBtnExportJson" style="flex:1;">⬇ Exportar .json</button>
-              <button class="btn btn-sm" id="mBtnImportJson" style="flex:1;">⬆ Importar .json</button>
+              <button class="btn btn-sm" id="mBtnExportJson" style="flex:1;">Exportar .json</button>
+              <button class="btn btn-sm" id="mBtnImportJson" style="flex:1;">Importar .json</button>
               <input type="file" id="mImportJsonFile" accept=".json" class="hidden">
             </div>
             <div class="row">
               <button class="btn btn-primary btn-sm hidden" id="mBtnDownloadApk" style="flex:1;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg> Bajar APK Android</button>
-              <button class="btn btn-sm hidden" id="mBtnDownloadStandalone" style="flex:1;">⬇ App Offline (.html)</button>
+              <button class="btn btn-sm hidden" id="mBtnDownloadStandalone" style="flex:1;">App Offline (.html)</button>
             </div>
           </div>
         </div>
@@ -6749,7 +6812,7 @@
           <span class="eyebrow">ACTUALIZACIONES · LIVE STUDIO</span>
           <div style="font-size:32px;font-weight:900;letter-spacing:-0.02em;" id="mUpdVerBig">v2.1.0</div>
           <div class="hint" id="mUpdChanPill" style="padding:4px 12px;border-radius:999px;border:1px solid var(--s3);background:var(--bg);">Canal: Estable (main)</div>
-          <button type="button" class="btn btn-primary" id="mUpdOtaGoBtn" style="width:100%;min-height:52px;font-size:15px;border-radius:16px;">⬇ Buscar e instalar actualización (APK)</button>
+          <button type="button" class="btn btn-primary" id="mUpdOtaGoBtn" style="width:100%;min-height:52px;font-size:15px;border-radius:16px;">Buscar e instalar actualización (APK)</button>
           <div class="hint" id="mUpdOtaStatus">Cada actualización incluye la app y la interfaz completas en una sola APK.</div>
         </div>
 
@@ -6859,7 +6922,7 @@
           </label>
           <div class="row" style="gap:6px;">
             <button type="button" class="btn btn-sm btn-ok" id="mBtnUsbSetDefault" style="flex:1;">★ Fijar permiso USB</button>
-            <button type="button" class="btn btn-sm" id="mBtnUsbAndroidSettings">⚙ Ajustes Android</button>
+            <button type="button" class="btn btn-sm" id="mBtnUsbAndroidSettings">Ajustes Android</button>
           </div>
           <div class="hint" id="mUsbDefaultHint" style="font-size:10.8px;line-height:1.35;">La primera vez que enchufes la GP-200, marcá <strong>Usar de forma predeterminada</strong> en el aviso de Android y después Live Studio se abrirá y conectará sola.</div>
         </div>
@@ -6948,7 +7011,7 @@
           <strong id="mOrgCtxTitle" style="display:block;font-size:15px;">01-A · Preset</strong>
         </div>
         <div class="row" style="gap:5px;">
-          <button type="button" class="btn btn-sm" id="mOrgCtxTagBtn" title="Etiquetas de este preset">🏷 Etiquetas</button>
+          <button type="button" class="btn btn-sm" id="mOrgCtxTagBtn" title="Etiquetas de este preset"><svg class="m-ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> Etiquetas</button>
           <button type="button" class="btn btn-sm" id="mOrgCtxClose">✕</button>
         </div>
       </div>
@@ -7120,6 +7183,26 @@
       <div class="row" style="gap:8px;margin-top:2px;">
         <button type="button" class="btn" id="mConfirmCancel" style="flex:1;min-height:44px;">Cancelar</button>
         <button type="button" class="btn btn-red" id="mConfirmOk" style="flex:1;min-height:44px;">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIQUID GLASS PROMPT INPUT MODAL (MOBILE) -->
+  <div class="overlay hidden" id="mPromptModal" style="z-index:10045;align-items:center;justify-content:center;">
+    <div class="sheet m-prompt-sheet">
+      <div class="m-confirm-head">
+        <div class="m-confirm-ico is-primary" aria-hidden="true">
+          <svg class="m-ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        </div>
+        <div style="min-width:0;flex:1;">
+          <strong id="mPromptTitle" style="display:block;font-size:16px;margin-bottom:4px;">Ingresar valor</strong>
+          <div class="hint" id="mPromptMsg" style="font-size:12.5px;line-height:1.45;"></div>
+        </div>
+      </div>
+      <input type="text" class="m-prompt-input" id="mPromptInput" autocomplete="off" spellcheck="false" />
+      <div class="row" style="gap:8px;margin-top:2px;">
+        <button type="button" class="btn" id="mPromptCancel" style="flex:1;min-height:44px;">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="mPromptOk" style="flex:1;min-height:44px;">Aceptar</button>
       </div>
     </div>
   </div>
@@ -8077,6 +8160,13 @@
       }
       const okBtn = $("mConfirmOk");
       const cancelBtn = $("mConfirmCancel");
+      const ico = modal.querySelector(".m-confirm-ico");
+      if (ico) {
+        ico.classList.toggle("is-primary", tone === "primary");
+        ico.innerHTML = tone === "primary"
+          ? `<svg class="m-ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>`
+          : `<svg class="m-ico" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+      }
       okBtn.textContent = confirmLabel;
       okBtn.classList.toggle("btn-red", tone !== "primary");
       okBtn.classList.toggle("btn-primary", tone === "primary");
@@ -8107,7 +8197,63 @@
       return showMobileConfirm({ title, message, confirmLabel, cancelLabel: "Cancelar", tone });
     }
 
+    let _mPromptCancelFn = null;
+    function mPrompt({
+      title = "Ingresar valor",
+      message = "",
+      defaultValue = "",
+      placeholder = "",
+      inputMode = "text",
+      maxLength = 64,
+      confirmLabel = "Aceptar",
+      cancelLabel = "Cancelar",
+    } = {}) {
+      const modal = $("mPromptModal");
+      const inp = $("mPromptInput");
+      if (!modal || !inp) return Promise.resolve(defaultValue);
+      $("mPromptTitle").textContent = title;
+      $("mPromptMsg").textContent = message;
+      $("mPromptMsg").classList.toggle("hidden", !message);
+      inp.value = String(defaultValue ?? "");
+      inp.placeholder = placeholder || "";
+      inp.setAttribute("inputmode", inputMode || "text");
+      inp.maxLength = maxLength || 64;
+      const okBtn = $("mPromptOk");
+      const cancelBtn = $("mPromptCancel");
+      okBtn.textContent = confirmLabel;
+      cancelBtn.textContent = cancelLabel;
+      modal.classList.remove("hidden");
+      setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 40);
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = (v) => {
+          if (done) return;
+          done = true;
+          _mPromptCancelFn = null;
+          modal.classList.add("hidden");
+          okBtn.removeEventListener("click", onOk);
+          cancelBtn.removeEventListener("click", onCancel);
+          modal.removeEventListener("click", onBg);
+          inp.removeEventListener("keydown", onKey);
+          resolve(v);
+        };
+        const onOk = () => { haptic(); finish(inp.value); };
+        const onCancel = () => finish(null);
+        const onBg = (e) => { if (e.target === modal) finish(null); };
+        const onKey = (e) => {
+          if (e.key === "Enter") { e.preventDefault(); onOk(); }
+          else if (e.key === "Escape") { e.preventDefault(); onCancel(); }
+        };
+        _mPromptCancelFn = () => finish(null);
+        okBtn.addEventListener("click", onOk);
+        cancelBtn.addEventListener("click", onCancel);
+        modal.addEventListener("click", onBg);
+        inp.addEventListener("keydown", onKey);
+      });
+    }
+
     window.__onAndroidBack = function () {
+      if (_mPromptCancelFn) { _mPromptCancelFn(); return true; }
       if (_mConfirmCancelFn) { _mConfirmCancelFn(); return true; }
       const selSheet = $("mSelectSheet");
       if (selSheet && !selSheet.classList.contains("hidden")) { selSheet.classList.add("hidden"); return true; }
@@ -9840,7 +9986,7 @@
             ${fx.enabled ? `<button type="button" class="mdc-pill fx" id="mDcBoardFx" title="Configurar FX Loop">FX ${fx.mode === "parallel" ? "PAR" : "SER"}</button>` : ""}
           </div>
           <div class="mdc-badge-group">
-            <button type="button" class="mdc-pill gear-pill" id="mDcBoardGear" title="Ajustes Dual Chain">⚙ Dual</button>
+            <button type="button" class="mdc-pill gear-pill" id="mDcBoardGear" title="Ajustes Dual Chain"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Dual</button>
             <button type="button" class="cable-jack" style="width:auto;padding:4px 8px;" id="mDcJackOut">OUT</button>
           </div>
         `;
@@ -10916,13 +11062,13 @@
           </div>
           <div class="m-gear-slot-acts">
             ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">${mIco("bolt")} Usar</button>` : ""}
-            ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
-            ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ Subir aquí</button>` : ""}
+            ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren" title="Renombrar">${mIco("edit")}</button>` : ""}
+            ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">Subir aquí</button>` : ""}
           </div>
         `;
         card.querySelector('[data-act="use"]')?.addEventListener("click", () => activateLoadedGearInPreset("nam", idx));
         card.querySelector('[data-act="ren"]')?.addEventListener("click", async () => {
-          const next = prompt(`Renombrar ${lbl} (1–16 ASCII):`, s.name || "");
+          const next = await mPrompt({ title: `Renombrar ${lbl}`, message: "Nombre en pantalla GP-200 (1–16 caracteres ASCII).", defaultValue: s.name || "", maxLength: 16, confirmLabel: "Renombrar" });
           if (!next || !next.trim()) return;
           try {
             await api("/api/nam/rename", { method: "POST", body: { slot: idx, name: next.trim().slice(0, 16) }, timeout: 30000 });
@@ -11025,17 +11171,24 @@
             </div>
             <div class="row" style="gap:5px;flex-wrap:nowrap;">
               <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} ${isSt ? "SnapTone" : "GP-200"}</button>
-              ${f.source === "phone" && HAS_ANDROID ? `<button type="button" class="btn btn-sm" data-act="pin" title="Asignar al slot para Backup">📌 Slot</button>` : ""}
+              ${f.source === "phone" && HAS_ANDROID ? `<button type="button" class="btn btn-sm" data-act="pin" title="Asignar al slot para Backup">Fijar slot</button>` : ""}
               ${canDel ? `<button type="button" class="btn btn-sm m-icon-only" data-act="del" title="Eliminar archivo offline" aria-label="Eliminar">${mIco("trash")}</button>` : ""}
             </div>
           </div>
         `;
-        item.querySelector('[data-act="pin"]')?.addEventListener("click", () => {
+        item.querySelector('[data-act="pin"]')?.addEventListener("click", async () => {
           const b64 = window.GP200Android?.readImportedAssetBase64?.(isSt ? "snaptone" : "nam", f.filename);
           if (!b64) return toast("No se pudo leer el archivo local.", true);
           const maxSlot = isSt ? 10 : 32;
           const defSlot = isSt ? 1 : (Number($("mT3kSlotSel")?.value || 0) + 1);
-          const pick = prompt(`¿En qué slot ${isSt ? "SnapTone (1–10)" : "NAM (1–32)"} querés guardar "${f.suggestedName || f.filename}" para tus Backups?`, String(defSlot));
+          const pick = await mPrompt({
+            title: isSt ? "Asignar a slot SnapTone" : "Asignar a slot NAM",
+            message: `Elegí el slot ${isSt ? "SnapTone (1–10)" : "NAM (1–32)"} para respaldar «${f.suggestedName || f.filename}».`,
+            defaultValue: String(defSlot),
+            inputMode: "numeric",
+            maxLength: 2,
+            confirmLabel: "Fijar slot",
+          });
           if (pick === null) return;
           const slotIdx = Math.max(0, Math.min(maxSlot - 1, (parseInt(pick, 10) || 1) - 1));
           const nm = sanitizeName(f.suggestedName || f.filename).slice(0, isSt ? 15 : 16);
@@ -11068,7 +11221,14 @@
           if (f.source === "pc") {
             const freeSlot = (M.namSlots || []).find((s) => !s.used);
             const defSlot = freeSlot ? (freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
-            const pick = prompt(`¿En qué slot NAM (1–32) querés cargar "${f.suggestedName || f.filename}"?`, String(defSlot + 1));
+            const pick = await mPrompt({
+              title: "Elegir slot NAM destino",
+              message: `¿En qué slot NAM (1–32) querés cargar «${f.suggestedName || f.filename}»?`,
+              defaultValue: String(defSlot + 1),
+              inputMode: "numeric",
+              maxLength: 2,
+              confirmLabel: "Cargar",
+            });
             if (pick === null) return;
             const slotIdx = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
             toast(`Subiendo '${nm}' a NAM ${String(slotIdx + 1).padStart(2, "0")}...`);
@@ -11084,7 +11244,14 @@
           const b64 = window.GP200Android.readImportedAssetBase64(isSt ? "snaptone" : "nam", f.filename);
           if (!b64) return toast("No se pudo leer el archivo local.", true);
           if (isSt) {
-            const pick = prompt(`¿En qué slot SnapTone (1–5 AMP, 6–10 DST) cargar "${nm}"?`, "1");
+            const pick = await mPrompt({
+              title: "Elegir slot SnapTone",
+              message: `¿En qué slot SnapTone (1–5 AMP, 6–10 DST) cargar «${nm}»?`,
+              defaultValue: "1",
+              inputMode: "numeric",
+              maxLength: 2,
+              confirmLabel: "Subir",
+            });
             if (pick === null) return;
             const slotIdx = Math.max(0, Math.min(9, (parseInt(pick, 10) || 1) - 1));
             toast(`Subiendo SnapTone '${nm}' al slot ${slotIdx + 1}...`);
@@ -11127,7 +11294,14 @@
             }
             const freeSlot = (M.namSlots || []).find((s) => !s.used);
             const defSlot = freeSlot ? (freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
-            const pick = prompt(`¿En qué slot NAM (1–32) querés cargar "${nm}"?`, String(defSlot + 1));
+            const pick = await mPrompt({
+              title: "Elegir slot NAM",
+              message: `¿En qué slot NAM (1–32) querés cargar «${nm}»?`,
+              defaultValue: String(defSlot + 1),
+              inputMode: "numeric",
+              maxLength: 2,
+              confirmLabel: "Subir",
+            });
             if (pick === null) return;
             const slotIdx = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
             toast(`Subiendo '${nm}' a NAM ${String(slotIdx + 1).padStart(2, "0")}...`);
@@ -11193,14 +11367,14 @@
           </div>
           <div class="m-gear-slot-acts">
             ${s.used ? `<button type="button" class="btn btn-primary btn-sm" data-act="use">${mIco("bolt")} Usar</button>` : ""}
-            ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren">✎</button>` : ""}
+            ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="ren" title="Renombrar">${mIco("edit")}</button>` : ""}
             ${isHardwareLive() && s.used ? `<button type="button" class="btn btn-sm" data-act="clr">✕</button>` : ""}
-            ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">⬆ .wav</button>` : ""}
+            ${isHardwareLive() && !s.used ? `<button type="button" class="btn btn-sm" data-act="up">Subir .wav</button>` : ""}
           </div>
         `;
         card.querySelector('[data-act="use"]')?.addEventListener("click", () => activateLoadedGearInPreset("ir", idx));
         card.querySelector('[data-act="ren"]')?.addEventListener("click", async () => {
-          const next = prompt(`Renombrar ${lbl} (1–16 ASCII):`, s.name || "");
+          const next = await mPrompt({ title: `Renombrar ${lbl}`, message: "Nombre en pantalla GP-200 (1–16 caracteres ASCII).", defaultValue: s.name || "", maxLength: 16, confirmLabel: "Renombrar" });
           if (!next || !next.trim()) return;
           try {
             await api("/api/ir/rename", { method: "POST", body: { slot: idx, name: next.trim().slice(0, 16) }, timeout: 15000 });
@@ -11209,7 +11383,7 @@
           } catch (e) { toast(e.message, true); }
         });
         card.querySelector('[data-act="clr"]')?.addEventListener("click", async () => {
-          if (!confirm(`¿Vaciar el slot ${lbl} (${s.name}) en la GP-200?`)) return;
+          if (!(await mConfirm("Vaciar slot User IR", `¿Vaciar el slot ${lbl} (${s.name}) en la GP-200?`, "Vaciar slot", "danger"))) return;
           try {
             await api("/api/ir/clear", { method: "POST", body: { slot: idx }, timeout: 15000 });
             toast(`✓ ${lbl} limpiado`);
@@ -11329,17 +11503,24 @@
             </div>
             <div class="row" style="gap:5px;flex-wrap:nowrap;">
               <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} GP-200</button>
-              ${f.source === "phone" && HAS_ANDROID ? `<button type="button" class="btn btn-sm" data-act="pin" title="Asignar a slot User IR para Backup">📌 Slot</button>` : ""}
+              ${f.source === "phone" && HAS_ANDROID ? `<button type="button" class="btn btn-sm" data-act="pin" title="Asignar a slot User IR para Backup">Fijar slot</button>` : ""}
               ${canDel ? `<button type="button" class="btn btn-sm m-icon-only" data-act="del" title="Eliminar IR offline" aria-label="Eliminar">${mIco("trash")}</button>` : ""}
             </div>
           </div>
         `;
-        item.querySelector('[data-act="pin"]')?.addEventListener("click", () => {
+        item.querySelector('[data-act="pin"]')?.addEventListener("click", async () => {
           const b64 = window.GP200Android?.readImportedAssetBase64?.("ir", f.filename);
           if (!b64) return toast("No se pudo leer el archivo IR local.", true);
           const freeSlot = (M.irSlots || []).find((s) => !s.used);
           const defSlot = freeSlot ? Number(freeSlot.slot ?? 0) + 1 : 1;
-          const pick = prompt(`¿En qué slot User IR (1–20) querés guardar "${f.suggestedName || f.filename}" para tus Backups?`, String(defSlot));
+          const pick = await mPrompt({
+            title: "Asignar a slot User IR",
+            message: `Elegí el slot User IR (1–20) para respaldar «${f.suggestedName || f.filename}».`,
+            defaultValue: String(defSlot),
+            inputMode: "numeric",
+            maxLength: 2,
+            confirmLabel: "Fijar slot",
+          });
           if (pick === null) return;
           const slotIdx = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
           const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
@@ -11368,7 +11549,14 @@
           if (!isHardwareLive()) return toast("Conectá tu GP-200 (USB-C OTG o Wi-Fi) para cargar este IR.", true);
           const freeSlot = (M.irSlots || []).find((s) => !s.used);
           const defSlot = freeSlot ? Number(freeSlot.slot ?? 0) : 0;
-          const pick = prompt(`¿En qué slot User IR (1–20) querés cargar "${f.suggestedName || f.filename}"?`, String(defSlot + 1));
+          const pick = await mPrompt({
+            title: "Elegir slot User IR",
+            message: `¿En qué slot User IR (1–20) querés cargar «${f.suggestedName || f.filename}»?`,
+            defaultValue: String(defSlot + 1),
+            inputMode: "numeric",
+            maxLength: 2,
+            confirmLabel: "Subir",
+          });
           if (pick === null) return;
           const slotIdx = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
           const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
@@ -11470,7 +11658,7 @@
         badge.className = "badge-sync " + (tok ? "synced" : "");
       }
       if (outBtn) outBtn.classList.toggle("hidden", !tok);
-      if (togBtn) togBtn.textContent = tok ? "🔑 ✓" : "🔑 Cuenta";
+      if (togBtn) togBtn.textContent = tok ? "Cuenta ✓" : "Cuenta";
     }
     $("mBtnT3kAuthToggle")?.addEventListener("click", () => {
       updateMobileT3kAuthUi();
@@ -11521,11 +11709,11 @@
             list.innerHTML = `
               <div class="card" style="display:flex;flex-direction:column;gap:9px;grid-column:1/-1;">
                 <div style="font-size:13px;font-weight:800;">TONE3000 pide cuenta para buscar desde la app</div>
-                <div class="hint" style="font-size:11.5px;line-height:1.4;">Podés buscar <strong>${esc(q || "tonos")}</strong> directo en TONE3000 Web (y después importar el archivo bajado), pegar tu token en <strong>🔑 Cuenta</strong> o ver <strong>Trending</strong> sin cuenta.</div>
+                <div class="hint" style="font-size:11.5px;line-height:1.4;">Podés buscar <strong>${esc(q || "tonos")}</strong> directo en TONE3000 Web (y después importar el archivo bajado), pegar tu token en <strong>Cuenta</strong> o ver <strong>Trending</strong> sin cuenta.</div>
                 <div class="row" style="gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" id="mT3kOpenWebQ" style="flex:1;">🌐 Buscar en TONE3000 Web</button>
-                  <button type="button" class="btn btn-sm" id="mT3kOpenAuthNow" style="flex:1;">🔑 Conectar Cuenta</button>
-                  <button type="button" class="btn btn-sm" id="mT3kTryTrending">🔥 Ver Trending</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="mT3kOpenWebQ" style="flex:1;">Buscar en TONE3000 Web</button>
+                  <button type="button" class="btn btn-sm" id="mT3kOpenAuthNow" style="flex:1;">Conectar Cuenta</button>
+                  <button type="button" class="btn btn-sm" id="mT3kTryTrending">Ver Trending</button>
                 </div>
               </div>
             `;
@@ -11552,7 +11740,7 @@
           const t3Url = `https://www.tone3000.com${ep}`;
           const r = await callNative("http", { url: t3Url, method: "GET", auth: tok ? `Bearer ${tok}` : "" }, 14000);
           if (r.status === 401) {
-            throw new Error("Token de TONE3000 vencido o inválido. Actualizalo en 🔑 Cuenta.");
+            throw new Error("Token de TONE3000 vencido o inválido. Actualizalo en Cuenta.");
           }
           res = r.data || {};
         } else {
@@ -11616,12 +11804,12 @@
           if (!tok) {
             box.classList.add("hidden");
             const url = tone.url || `https://www.tone3000.com/tones/${encodeURIComponent(tone.id)}`;
-            toast("Abriendo en TONE3000 Web (conectá 🔑 Cuenta para bajar directo acá)");
+            toast("Abriendo en TONE3000 Web (conectá Cuenta para bajar directo acá)");
             openExternal(url);
             return;
           }
           const r = await callNative("http", { url: `https://www.tone3000.com/api/v1/models?tone_id=${encodeURIComponent(tone.id)}`, method: "GET", auth: `Bearer ${tok}` }, 12000);
-          if (r.status === 401) throw new Error("Token de TONE3000 vencido. Actualizalo en 🔑 Cuenta.");
+          if (r.status === 401) throw new Error("Token de TONE3000 vencido. Actualizalo en Cuenta.");
           const rawList = r.data?.data || r.data?.models || (Array.isArray(r.data) ? r.data : []);
           models = rawList.map((m) => {
             const u = m.model_url || m.download_url || m.url || "";
@@ -11660,7 +11848,7 @@
                 <div class="off-item-meta">${esc(badgeTxt)}</div>
               </div>
               <div class="row" style="gap:4px;">
-                <button type="button" class="btn btn-sm" data-act="dl">⬇ Offline</button>
+                <button type="button" class="btn btn-sm" data-act="dl">Offline</button>
                 <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} GP-200</button>
               </div>
             </div>
@@ -11786,7 +11974,7 @@
           <div id="mSmartDestList" style="display:flex;flex-direction:column;gap:8px;"></div>
           <div class="row" style="justify-content:space-between;gap:8px;">
             <select id="mSmartDestSlot" style="flex:1;"></select>
-            <button type="button" class="btn btn-primary" id="mConfirmSmartDest">⬇ Cargar</button>
+            <button type="button" class="btn btn-primary" id="mConfirmSmartDest">Cargar</button>
           </div>
         </div>
       `;
@@ -12390,7 +12578,7 @@
               </div>
               <div class="m-cloud-sub">${esc(p.artist || "Comunidad GP-200")}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}</div>
               <div class="row" style="gap:6px;margin-top:4px;">
-                <button type="button" class="btn btn-primary btn-sm m-c-imp" style="flex:1;">⬇ Importar y abrir</button>
+                <button type="button" class="btn btn-primary btn-sm m-c-imp" style="flex:1;">Importar y abrir</button>
                 ${/^https?:\/\//i.test(String(p.pageUrl || "")) ? `<a class="btn btn-sm" href="${esc(p.pageUrl)}" target="_blank" rel="noopener noreferrer">↗</a>` : ""}
               </div>
             </div>
@@ -12425,7 +12613,7 @@
               toast(`✓ "${p.name}" guardado en Guardados · Nube`);
               switchPage("studio");
             } catch (err) { toast(err.message || "Error importando preset", true); }
-            finally { b.disabled = false; b.textContent = "⬇ Importar y abrir"; }
+            finally { b.disabled = false; b.textContent = "Importar y abrir"; }
           });
           out.appendChild(card);
         });
@@ -12454,7 +12642,7 @@
             <span class="m-folder-chip">${esc(p.sourceLabel || "Nube")}</span>
           </div>
           <div class="row" style="gap:6px;">
-            <button type="button" class="btn btn-primary btn-sm m-cdl-open" style="flex:1;">✎ Editar</button>
+            <button type="button" class="btn btn-primary btn-sm m-cdl-open" style="flex:1;">${mIco("edit")} Editar</button>
             <button type="button" class="btn btn-amber btn-sm m-cdl-push" style="flex:1;">▶ Enviar a GP-200</button>
             <button type="button" class="btn btn-sm btn-del-soft m-cdl-del" title="Eliminar preset">${mIco("trash")}</button>
           </div>
@@ -12570,8 +12758,8 @@
             </div>
             <div class="row" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-sm m-bk-view" style="flex:1;">${mIco("folder")} Ver presets</button>
-              <button type="button" class="btn btn-amber btn-sm m-bk-restore-all" title="Restaurar todos los bancos de este backup en la GP-200">⬆ Restaurar todos</button>
-              <a class="btn btn-primary btn-sm" href="${apiUrl(`/api/backups/download?id=${encodeURIComponent(bk.id)}`)}" download="${esc(bk.zipName || `${bk.id}.zip`)}">⬇ .zip</a>
+              <button type="button" class="btn btn-amber btn-sm m-bk-restore-all" title="Restaurar todos los bancos de este backup en la GP-200">Restaurar todos</button>
+              <a class="btn btn-primary btn-sm" href="${apiUrl(`/api/backups/download?id=${encodeURIComponent(bk.id)}`)}" download="${esc(bk.zipName || `${bk.id}.zip`)}">.zip</a>
             </div>
             <div class="m-bk-drawer hidden">
               <input type="search" class="m-bk-q" placeholder="Filtrar slot (01-A) o nombre..." style="margin-bottom:6px;">
@@ -12605,7 +12793,7 @@
                 } catch (err) { toast(err.message, true); }
               });
               row.querySelector(".m-bkp-rest").addEventListener("click", async () => {
-                if (!confirm(`¿Restaurar "${pr.name}" en ${pr.position}?`)) return;
+                if (!(await mConfirm("Restaurar preset", `¿Restaurar «${pr.name}» en ${pr.position}?`, "Restaurar", "primary"))) return;
                 toast(`Restaurando en ${pr.position}...`);
                 try {
                   const r = await api("/api/backups/import-preset", { method: "POST", body: { backupId: bk.id, prstFile: pr.prstFile, mode: "push", saveSlot: pr.slot, restoreScenes: true } });
@@ -12693,7 +12881,7 @@
     }
     async function startMobileFullRestore(backupId, presetCount, scenesCount) {
       const scNote = scenesCount > 0 ? ` (+ ${scenesCount} con Escenas)` : "";
-      if (!confirm(`¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`)) return;
+      if (!(await mConfirm("Restaurar todos los bancos", `¿Restaurar todos los bancos de este backup (${presetCount} presets${scNote}) en tu GP-200? Esto sobrescribirá esos slots en la pedalera.`, "Restaurar", "danger"))) return;
       try {
         const st = await api("/api/backups/restore/start", { method: "POST", body: { backupId, restoreScenes: true } });
         renderMobileRestoreStatus(st);
@@ -12720,7 +12908,7 @@
       const f = ev.target.files?.[0];
       ev.target.value = "";
       if (!f) return;
-      if (!confirm(`¿Importar y restaurar todos los bancos de "${f.name}" en tu GP-200? Esto sobrescribirá los slots incluidos en el backup.`)) return;
+      if (!(await mConfirm("Importar y restaurar .zip", `¿Importar y restaurar todos los bancos de «${f.name}» en tu GP-200? Esto sobrescribirá los slots incluidos en el backup.`, "Restaurar", "danger"))) return;
       try {
         toast(`Leyendo ${f.name}...`);
         const buf = await f.arrayBuffer();
@@ -12764,7 +12952,7 @@
       const syncBtn = $("mBtnSyncAllPc");
       if (syncBtn) {
         syncBtn.textContent = pendingCount > 0
-          ? `⬆ Pasar ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} a mi PC`
+          ? `Pasar ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} a mi PC`
           : "✓ Todo sincronizado · Re-enviar a PC";
         syncBtn.className = "btn " + (pendingCount > 0 ? "btn-ok" : "btn-sm");
       }
@@ -12855,7 +13043,7 @@
           const allB = document.createElement("button");
           allB.type = "button";
           allB.className = "m-fpill" + (!_mSavedTagFilter ? " active" : "");
-          allB.textContent = "🏷 Todas";
+          allB.textContent = "Todas";
           allB.addEventListener("click", () => { _mSavedTagFilter = ""; renderOfflineLibrary(); });
           tagBar.appendChild(allB);
           usedTags.forEach((tg) => {
@@ -12901,15 +13089,15 @@
 
         let statusBadge = "";
         let showUploadBtn = false;
-        let uploadLabel = "⬆ Subir a GP-200";
+        let uploadLabel = "Subir a GP-200";
         if (gpSync.connected) {
           if (gpSync.status === "synced") {
             statusBadge = `<span class="badge-sync synced">✓ En GP-200${Number.isInteger(gpSync.slot) ? ` (${slotLabel(gpSync.slot)})` : ""}</span>`;
             showUploadBtn = false;
           } else if (gpSync.status === "modified") {
-            statusBadge = `<span class="badge-sync pending">✎ Cambios</span>`;
+            statusBadge = `<span class="badge-sync pending">● Cambios</span>`;
             showUploadBtn = true;
-            uploadLabel = "⬆ Actualizar GP-200";
+            uploadLabel = "Actualizar GP-200";
           } else {
             showUploadBtn = true;
           }
@@ -12935,7 +13123,7 @@
           <div class="row" style="gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" data-act="edit" style="flex:1;">${mIco("edit")} Editar</button>
             ${showUploadBtn ? `<button type="button" class="btn btn-amber btn-sm" data-act="push" style="flex:1;">${uploadLabel}</button>` : ""}
-            <button type="button" class="btn btn-sm" data-act="tag" title="Etiquetas">🏷</button>
+            <button type="button" class="btn btn-sm" data-act="tag" title="Etiquetas"><svg class="m-ico" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></button>
             ${item.kind !== "vault" ? `<button type="button" class="btn btn-sm btn-del-soft" data-act="del" title="Eliminar">${mIco("trash")}</button>` : ""}
           </div>
         `;
@@ -14680,7 +14868,7 @@
         const lv = typeof bat.level === "number" && bat.level >= 0 ? `${bat.level}%` : "OK";
         const safe = bat.safe !== false;
         batPill.className = "mfw-pill " + (safe ? "ok" : "warn");
-        batPill.textContent = `Batería: ${lv}${bat.charging ? " ⚡" : (safe ? " ✓" : " (mín 25%)")}`;
+        batPill.textContent = `Batería: ${lv}${bat.charging ? " (cargando)" : (safe ? " ✓" : " (mín 25%)")}`;
       }
       if (usbMsg && !st.running) {
         usbMsg.textContent = usb.message || "Conectá tu GP-200 por cable USB-C OTG.";
@@ -15057,7 +15245,7 @@
       const newDur = barTicks * bars;
       const pat = M.drumLive.pattern;
       const dropped = (pat.hits || []).filter((h) => h.tick >= newDur).length;
-      if (dropped > 0 && !confirm(`Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final. ¿Continuar?`)) return;
+      if (dropped > 0 && !(await mConfirm("Acortar patrón", `Acortar a ${bars} compás(es) eliminará ${dropped} golpe(s) fuera del nuevo final.`, "Continuar", "danger"))) return;
       pat.hits = (pat.hits || []).filter((h) => h.tick < newDur);
       pat.duration = newDur;
       pat.meter = { beats, unit };
@@ -15184,7 +15372,7 @@
         return;
       }
       if (!isPcConnected()) return toast("Conectate a tu PC o por USB-C OTG primero", true);
-      if (!confirm("¿Respaldar los 256 presets + Escenas (.prst + .gpscene + .zip)? Tarda ~25 s.")) return;
+      if (!(await mConfirm("Respaldar Presets + Escenas", "Se respaldarán los 256 presets + Escenas (.prst + .gpscene + .zip). Tarda ~25 s.", "Respaldar", "primary"))) return;
       try {
         const st = await api("/api/backup/presets-scenes/start", { method: "POST", body: { start: 0, count: 256, includeScenes: true } });
         renderMobileBackupSt(st);
@@ -15734,10 +15922,12 @@
         }
         if (isSt) {
           const baseNm = f.name.replace(/\.(clo|snt|snaptone)$/i, "");
-          const pick = prompt(`¿En qué slot SnapTone (1–5 AMP, 6–10 DST) subir "${f.name}"?`, "1");
+          const pick = await mPrompt({ title: "Slot SnapTone destino", message: `¿En qué slot SnapTone (1–5 AMP, 6–10 DST) subir «${f.name}»?`, defaultValue: "1", inputMode: "numeric", maxLength: 2, confirmLabel: "Continuar" });
           if (pick === null) return;
           const slot = Math.max(0, Math.min(9, (parseInt(pick, 10) || 1) - 1));
-          const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–15 ASCII):", baseNm.slice(0, 15)) || baseNm).slice(0, 15);
+          const rawNm = await mPrompt({ title: "Nombre en pantalla GP-200", message: "1–15 caracteres ASCII.", defaultValue: baseNm.slice(0, 15), maxLength: 15, confirmLabel: "Subir" });
+          if (rawNm === null) return;
+          const nm = sanitizeName(rawNm || baseNm).slice(0, 15);
           toast(`Subiendo SnapTone '${nm}' al slot ${slot + 1}...`);
           await api("/api/snaptone/upload", { method: "POST", body: { slot, name: nm, blobBase64: b64 }, timeout: 45000 });
           haptic();
@@ -15771,10 +15961,12 @@
         }
         const freeSlot = (M.namSlots || []).find((s) => !s.used);
         const defSlot = freeSlot ? Number(freeSlot.index ?? 0) : Number($("mT3kSlotSel")?.value || 0);
-        const pick = prompt(`¿En qué slot NAM (1–32) subir "${f.name}"?`, String(defSlot + 1));
+        const pick = await mPrompt({ title: "Slot NAM destino", message: `¿En qué slot NAM (1–32) subir «${f.name}»?`, defaultValue: String(defSlot + 1), inputMode: "numeric", maxLength: 2, confirmLabel: "Continuar" });
         if (pick === null) return;
         const slot = Math.max(0, Math.min(31, (parseInt(pick, 10) || 1) - 1));
-        const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–16 ASCII):", baseNm.slice(0, 16)) || baseNm).slice(0, 16);
+        const rawNm = await mPrompt({ title: "Nombre en pantalla GP-200", message: "1–16 caracteres ASCII.", defaultValue: baseNm.slice(0, 16), maxLength: 16, confirmLabel: "Subir" });
+        if (rawNm === null) return;
+        const nm = sanitizeName(rawNm || baseNm).slice(0, 16);
         toast(`Subiendo '${nm}' a NAM ${String(slot + 1).padStart(2, "0")}...`);
         if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
           try { window.GP200Android.vaultSaveItem("namlib", f.name, nm, uploadB64); } catch (_) {}
@@ -15838,11 +16030,13 @@
         const freeSlot = (M.irSlots || []).find((s) => !s.used);
         const defSlot = M._pendingIrSlot != null ? M._pendingIrSlot : (freeSlot ? Number(freeSlot.slot ?? 0) : 0);
         M._pendingIrSlot = null;
-        const pick = prompt(`¿En qué slot User IR (1–20) subir "${f.name}"?`, String(defSlot + 1));
+        const pick = await mPrompt({ title: "Slot User IR destino", message: `¿En qué slot User IR (1–20) subir «${f.name}»?`, defaultValue: String(defSlot + 1), inputMode: "numeric", maxLength: 2, confirmLabel: "Continuar" });
         if (pick === null) return;
         const slot = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
         const baseNm = f.name.replace(/\.(wav|ir)$/i, "");
-        const nm = sanitizeName(prompt("Nombre en pantalla GP-200 (1–16 ASCII):", baseNm.slice(0, 16)) || baseNm).slice(0, 16);
+        const rawNm = await mPrompt({ title: "Nombre en pantalla GP-200", message: "1–16 caracteres ASCII.", defaultValue: baseNm.slice(0, 16), maxLength: 16, confirmLabel: "Subir" });
+        if (rawNm === null) return;
+        const nm = sanitizeName(rawNm || baseNm).slice(0, 16);
         toast(`Subiendo '${nm}' a IR ${String(slot + 1).padStart(2, "0")}...`);
         if (HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
           try { window.GP200Android.vaultSaveItem("irs", f.name, nm, b64); } catch (_) {}
@@ -15865,7 +16059,7 @@
       const slot = Number($("mT3kSlotSel").value || 0);
       const slotObj = (M.namSlots || []).find((s) => (s.index ?? s.slot) === slot);
       const curName = slotObj?.name || "";
-      const next = prompt(`Nuevo nombre para NAM ${String(slot + 1).padStart(2, "0")} (1–16 caracteres ASCII):`, curName);
+      const next = await mPrompt({ title: `Renombrar NAM ${String(slot + 1).padStart(2, "0")}`, message: "1–16 caracteres ASCII.", defaultValue: curName, maxLength: 16, confirmLabel: "Renombrar" });
       if (next === null) return;
       const clean = next.trim();
       if (!clean || clean.length > 16) return toast("Nombre inválido (1–16 ASCII).", true);
@@ -16366,7 +16560,7 @@
     $("mRefreshBackups")?.addEventListener("click", () => void loadMobileBackups());
     $("mBtnBackupQuick")?.addEventListener("click", async () => {
       if (!isPcConnected()) return toast("Conectá a tu PC por Wi-Fi primero", true);
-      if (!confirm("¿Respaldar los 256 presets en tu PC (.prst + .zip)?")) return;
+      if (!(await mConfirm("Respaldar 256 presets", "¿Respaldar los 256 presets en tu PC (.prst + .zip)?", "Respaldar", "primary"))) return;
       toast("Respaldando 256 presets...");
       try {
         const r = await api("/api/backup/presets", { method: "POST", body: { start: 0, count: 256 } });
@@ -16399,7 +16593,7 @@
         if (!items.length) { box.innerHTML = `<div class="hint">No hay .prst en tu carpeta offline de la PC.</div>`; return; }
         items.forEach((it) => {
           const row = document.createElement("div"); row.className = "off-item";
-          row.innerHTML = `<div class="off-item-top"><div><div class="off-item-name">${esc(it.name)}</div><div class="off-item-meta">${esc(it.amp || "—")} · ${it.tempo} BPM</div></div><button type="button" class="btn btn-primary btn-sm">⬇ Traer</button></div>`;
+          row.innerHTML = `<div class="off-item-top"><div><div class="off-item-name">${esc(it.name)}</div><div class="off-item-meta">${esc(it.amp || "—")} · ${it.tempo} BPM</div></div><button type="button" class="btn btn-primary btn-sm">Traer</button></div>`;
           row.querySelector("button").addEventListener("click", async () => {
             try {
               const full = await api(`/api/offline/read?filename=${encodeURIComponent(it.filename)}`, { forceTransport: isPcConnected() ? undefined : "wifi" });
@@ -18217,7 +18411,7 @@
             </div>
             <div style="display:flex;gap:4px;flex-shrink:0;">
               <button type="button" class="btn btn-sm msv-link" style="min-height:34px;padding:0 8px;font-size:11px;">Vincular</button>
-              ${item.archived ? `<button type="button" class="btn btn-primary btn-sm msv-up" style="min-height:34px;padding:0 8px;font-size:11px;">⬆</button><button type="button" class="btn btn-sm msv-del" style="min-height:34px;padding:0 7px;font-size:11px;">✕</button>` : ""}
+              ${item.archived ? `<button type="button" class="btn btn-primary btn-sm msv-up" style="min-height:34px;padding:0 8px;font-size:11px;">Subir</button><button type="button" class="btn btn-sm msv-del" style="min-height:34px;padding:0 7px;font-size:11px;">✕</button>` : ""}
             </div>
           `;
           row.querySelector(".msv-link")?.addEventListener("click", () => {
@@ -18384,7 +18578,7 @@
       $("mBtnRigRestoreClose")?.addEventListener("click", () => $("mRigRestorePanel")?.classList.add("hidden"));
       $("mBtnRigRestoreStart")?.addEventListener("click", async () => {
         if (!isHardwareLive()) return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
-        if (!confirm("¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.")) return;
+        if (!(await mConfirm("Restaurar Rig en GP-200", "¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.", "Restaurar", "danger"))) return;
         const prog = $("mRigRestoreProg");
         const startBtn = $("mBtnRigRestoreStart");
         if (startBtn) startBtn.disabled = true;
@@ -18634,7 +18828,7 @@
                 `;
                 row.querySelector(".mgd-rest")?.addEventListener("click", () => void runMobileGdrivePull(bk.id, true));
                 row.querySelector(".mgd-del")?.addEventListener("click", async () => {
-                  if (!confirm("¿Eliminar este backup de tu Google Drive?")) return;
+                  if (!(await mConfirm("Eliminar backup de Drive", "Se eliminará este archivo de respaldo de tu Google Drive y no se puede deshacer.", "Eliminar", "danger"))) return;
                   try {
                     const out = await mGdriveCall("delete", { fileId: bk.id }, 20000);
                     if (out?.status) renderMobileGdrive(out.status);

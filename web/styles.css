@@ -6842,3 +6842,102 @@ body.light-mode .org-col {
   box-shadow: 0 0 0 1.8px var(--fg);
   transform: translateY(-1px);
 }
+
+
+/* ==================== UNIFIED LIQUID GLASS POLISH — ALL PC POPUPS & MODALS ==================== */
+@keyframes lsModalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lsModalPopIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-backdrop:not(.hidden) {
+  background: rgba(6, 9, 14, 0.72) !important;
+  backdrop-filter: blur(14px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  animation: lsModalFadeIn 140ms ease-out both;
+}
+body.light-mode .modal-backdrop:not(.hidden),
+body[data-theme="glyph-light"] .modal-backdrop:not(.hidden),
+body[data-theme="boutique-cream"] .modal-backdrop:not(.hidden) {
+  background: rgba(15, 23, 42, 0.34) !important;
+}
+
+.modal-backdrop > .modal,
+.modal-backdrop > .modal-card,
+.modal-backdrop > .pc-modal-card {
+  border-radius: 22px !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+    0 1px 0 rgba(255, 255, 255, 0.14) inset !important;
+  animation: lsModalPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.light-mode .modal-backdrop > .modal,
+body.light-mode .modal-backdrop > .modal-card,
+body.light-mode .modal-backdrop > .pc-modal-card,
+body[data-theme="glyph-light"] .modal-backdrop > .modal,
+body[data-theme="glyph-light"] .modal-backdrop > .modal-card,
+body[data-theme="glyph-light"] .modal-backdrop > .pc-modal-card {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.85) inset !important;
+}
+
+.ls-confirm-card {
+  max-width: 440px !important;
+  padding: 22px 24px !important;
+}
+.ls-confirm-msg {
+  white-space: pre-line;
+  line-height: 1.5;
+}
+.ls-confirm-ico:not(.danger) {
+  background: rgba(217, 144, 68, 0.15) !important;
+  color: var(--accent, #d99044) !important;
+  border: 1px solid rgba(217, 144, 68, 0.35) !important;
+}
+.ls-confirm-ok:not(.danger) {
+  background: var(--accent, #d99044) !important;
+  border-color: var(--accent, #d99044) !important;
+  color: #111 !important;
+  font-weight: 700;
+}
+
+.modal-backdrop select,
+.modal-backdrop input[type="text"],
+.modal-backdrop input[type="number"],
+.modal-backdrop input[type="password"] {
+  border-radius: 12px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.modal-backdrop select:focus,
+.modal-backdrop input[type="text"]:focus,
+.modal-backdrop input[type="number"]:focus,
+.modal-backdrop input[type="password"]:focus {
+  outline: none;
+  border-color: var(--accent, #d99044) !important;
+  box-shadow: 0 0 0 3px rgba(217, 144, 68, 0.22) !important;
+}
+
+.lib-more-menu,
+.topbar-more-menu,
+.ctx-menu {
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48) !important;
+  animation: lsModalPopIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.light-mode .lib-more-menu,
+body.light-mode .topbar-more-menu,
+body.light-mode .ctx-menu {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.15) !important;
+}
