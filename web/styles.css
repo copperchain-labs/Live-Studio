@@ -6112,3 +6112,171 @@ body.light-mode .toast {
 .t3k-search-bar .t3k-search-input {
   flex: 1 1 240px;
 }
+
+/* ==================== PC UI DE-DUPLICATION & UNIFIED BACKUPS SCREEN ==================== */
+/* Hide duplicate topbar Appearance icon on desktop where the left rail already has "Ajustes" */
+@media (min-width: 960px) {
+  #btnAppearance {
+    display: none !important;
+  }
+}
+
+/* Sleeker preset header so Editor showcase sits higher */
+.preset-bar {
+  padding: 10px 14px !important;
+  gap: 8px 12px !important;
+}
+
+/* Embedded "Guardada Offline" tab inside Library right card */
+.pc-vault-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pc-vault-grid-tall {
+  max-height: calc(100vh - 300px) !important;
+}
+
+/* Dedicated full-width Respaldos screen */
+.bk-clean-wrap {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bk-clean-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 2px 4px;
+}
+.bk-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px !important;
+}
+.bk-primary-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bk-secondary-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+body.light-mode .bk-secondary-actions {
+  border-top-color: rgba(94, 72, 42, 0.14);
+}
+.bk-sec-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grey);
+  margin-right: 4px;
+}
+.bk-sub-btn {
+  padding: 5px 11px !important;
+  font-size: 10.5px !important;
+  opacity: 0.88;
+}
+.bk-sub-btn:hover {
+  opacity: 1;
+}
+.bk-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#tab-backups .lib-bk-card {
+  padding: 11px 14px !important;
+}
+#tab-backups .lib-bk-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+#tab-backups .lib-bk-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+#tab-backups .lib-bk-actions .btn {
+  padding: 5px 10px !important;
+  font-size: 11px !important;
+  white-space: nowrap;
+}
+.bk-restore-drawer {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(227, 168, 87, 0.32);
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+body.light-mode .bk-restore-drawer {
+  background: rgba(248, 243, 232, 0.8);
+  border-color: rgba(154, 83, 19, 0.25);
+}
+.bk-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .bk-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.bk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px !important;
+}
+.bk-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bk-gdrive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.bk-local-list {
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.bk-slot-details {
+  padding: 14px 18px !important;
+}
+.bk-slot-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  list-style: none;
+}

@@ -763,9 +763,9 @@
 
     tabs.innerHTML = `
       <button type="button" class="lib-ctab active" data-libmode="device">En tu GP-200 <span class="lib-ctab-sub">01-A · 64-D</span></button>
+      <button type="button" class="lib-ctab" data-libmode="vault">${ICO.shield} Guardada Offline <span class="lib-ctab-sub" id="tabVaultCount">0</span></button>
       <button type="button" class="lib-ctab" data-libmode="cloud">${ICO.cloud} Explorar Nube <span class="lib-ctab-sub">Comunidad</span></button>
       <button type="button" class="lib-ctab" data-libmode="cloud-local">${ICO.folder} Descargados Nube <span class="lib-ctab-sub" id="tabCloudLocalCount">0</span></button>
-      <button type="button" class="lib-ctab" data-libmode="backups">${ICO.shield} Respaldos <span class="lib-ctab-sub" id="tabBackupsCount">0</span></button>
     `;
     rightCard.insertBefore(tabs, head);
 
@@ -834,43 +834,8 @@
     `;
     rightCard.appendChild(cloudLocalWrap);
 
-    /* DEDICATED SECTION: BACKUPS AUTOMÁTICOS */
-    const backupsWrap = document.createElement("div");
-    backupsWrap.id = "libBackupsWrap";
-    backupsWrap.className = "lib-hub-wrap hidden";
-    backupsWrap.innerHTML = `
-      <div class="lib-hub-head">
-        <div>
-          <h3>Backups Automáticos <span class="badge" id="backupsHubBadge">0</span></h3>
-        </div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos">⬆ Importar backup (.zip)</button>
-          <input type="file" id="hubImportBackupZipInput" accept=".zip,application/zip" class="hidden">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnHubBackupPresets">${ICO.shield} Solo Presets (256)</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnHubBackupScenes">${ICO.shield} Backup Presets + Escenas</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBackupsHub" title="Actualizar backups">↻</button>
-        </div>
-      </div>
-      <div class="lib-bk-card hidden" id="bkRestoreProgressBox" style="padding:12px 14px;margin-bottom:10px;border-color:rgba(217,155,67,0.45);">
-        <div class="lib-bk-row" style="align-items:center;">
-          <div style="flex:1;min-width:0;">
-            <strong id="bkRestoreTitle" style="font-size:13px;">Restaurando bancos en la GP-200...</strong>
-            <div class="hint" id="bkRestoreSub" style="margin-top:3px;font-size:12px;">Preparando restauración...</div>
-            <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;margin-top:8px;">
-              <div id="bkRestoreBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c97a34,#e5a958);transition:width 0.2s ease;"></div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnBkRestoreCancel">✕ Cancelar</button>
-        </div>
-      </div>
-      <div class="lib-backups-list" id="backupsHubList"></div>
-    `;
-    rightCard.appendChild(backupsWrap);
-    // Move unified Google Drive + Rig Completo + Slot Vault dock cleanly into the Respaldos tab
-    const unifiedDock = document.getElementById("pcBackupsUnifiedDock");
-    if (unifiedDock) {
-      backupsWrap.insertBefore(unifiedDock, backupsWrap.firstChild);
-    }
+    /* Backups live in their own top-level #tab-backups screen now */
+    const vaultCard = document.getElementById("pcVaultCard");
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
     const fmtSize = (b) => !b ? "" : (b >= 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${Math.round(b / 1024)} KB`);
@@ -989,7 +954,11 @@
         const res = await getAppApi()("/api/backups/list");
         const bks = res.backups || [];
         if (document.getElementById("backupsHubBadge")) document.getElementById("backupsHubBadge").textContent = String(bks.length);
-        if (document.getElementById("tabBackupsCount")) document.getElementById("tabBackupsCount").textContent = String(bks.length);
+        const navBadge = document.getElementById("backupsNavBadge");
+        if (navBadge) {
+          navBadge.textContent = String(bks.length);
+          navBadge.classList.toggle("hidden", bks.length === 0);
+        }
         if (!listEl) return;
         if (!bks.length) {
           listEl.innerHTML = `
@@ -1038,9 +1007,9 @@
                 <div class="lib-bk-sub" title="${esc(bk.zipName || bk.id)}">${bk.presetCount} presets${sizeTxt}</div>
               </div>
               <div class="lib-bk-actions">
-                <button type="button" class="btn btn-ghost btn-sm btn-bk-browse">${ICO.folder} Ver / Importar presets</button>
-                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets de este backup en tu GP-200">⬆ Restaurar todos (${bk.presetCount})</button>
-                <button type="button" class="btn btn-primary btn-sm btn-bk-zip">${ICO.dl} Guardar .zip...</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-bk-browse" title="Explorar e importar presets individuales">${ICO.folder} Explorar</button>
+                <button type="button" class="btn btn-amber btn-sm btn-bk-restore-all" title="Restaurar todos los bancos y presets (${bk.presetCount}) en tu GP-200">⬆ Restaurar</button>
+                <button type="button" class="btn btn-primary btn-sm btn-bk-zip" title="Guardar archivo .zip en tu PC">${ICO.dl} .zip</button>
               </div>
             </div>
             <div class="lib-bk-drawer hidden">
@@ -1280,9 +1249,9 @@
     const setLibMode = (mode) => {
       tabs.querySelectorAll(".lib-ctab").forEach((x) => x.classList.toggle("active", x.dataset.libmode === mode));
       const isDev = mode === "device";
+      const isVault = mode === "vault";
       const isCloud = mode === "cloud";
       const isCloudLocal = mode === "cloud-local";
-      const isBackups = mode === "backups";
       head.classList.toggle("hidden", !isDev);
       grid.classList.toggle("hidden", !isDev);
       const orgPanel = document.getElementById("libOrganizerPanel");
@@ -1293,12 +1262,11 @@
       }
       const libStatus = document.getElementById("libStatusBox");
       if (libStatus && !isDev) libStatus.classList.add("hidden");
+      if (vaultCard) vaultCard.classList.toggle("hidden", !isVault);
       cloudWrap.classList.toggle("hidden", !isCloud);
       cloudLocalWrap.classList.toggle("hidden", !isCloudLocal);
-      backupsWrap.classList.toggle("hidden", !isBackups);
       if (isCloud && !document.getElementById("cloudPresetsGrid").children.length) void loadCloud(1);
       if (isCloudLocal) void loadCloudLocal();
-      if (isBackups) void loadBackupsHub();
     };
 
     tabs.querySelectorAll(".lib-ctab").forEach((btn) => {
@@ -1424,9 +1392,10 @@
       }
     });
 
-    document.getElementById("btnRefreshBackupsHub")?.addEventListener("click", () => void loadBackupsHub());
-    document.getElementById("btnHubBackupPresets")?.addEventListener("click", () => document.getElementById("btnFullBackup")?.click());
-    document.getElementById("btnHubBackupScenes")?.addEventListener("click", () => document.getElementById("btnFullBackupScenes")?.click());
+    document.getElementById("btnRefreshBackupsHub")?.addEventListener("click", () => {
+      void loadBackupsHub();
+      window.refreshPcBackupsCenter?.();
+    });
 
     // Initial counts load in background
     void loadCloudLocal();

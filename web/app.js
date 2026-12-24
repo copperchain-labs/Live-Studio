@@ -7361,6 +7361,7 @@ async function runFullBackup(statusEl) {
     const msg = `Backup completo: ${res.count} presets guardados en ${res.directory}${res.zipName ? ` (${res.zipName})` : ""}`;
     if (statusEl) statusEl.textContent = msg;
     toast(msg, "ok");
+    window.refreshLibraryHubs?.();
     if (res.zipName) {
       state.lastBackupZipName = res.zipName;
       state.lastBackupZipUrl = `/api/backups/download?id=${encodeURIComponent(res.zipName)}`;
@@ -7401,6 +7402,10 @@ function switchTab(name) {
     loadOfflineLibrary();
     window.refreshLibraryHubs?.();
     renderLibraryFromCacheOrLoad();
+  }
+  if (name === "backups") {
+    window.refreshLibraryHubs?.();
+    window.refreshPcBackupsCenter?.();
   }
   if (name === "firmware") {
     loadLocalFirmware();
@@ -9374,7 +9379,7 @@ function wireEvents() {
     );
   });
   $("btnLibOrgUndo")?.addEventListener("click", () => void executeOrganizerUndo());
-  $("btnFullBackup").addEventListener("click", () => runFullBackup($("libStatusBox")));
+  $("btnFullBackup")?.addEventListener("click", () => runFullBackup(null));
 
   /* Native Presets + Scenes Full Backup with live progress & ZIP */
   function renderLibBackupStatus(st) {
@@ -9551,7 +9556,7 @@ function wireEvents() {
     e.target.value = "";
     if (f) handleFwPickedFile(f);
   });
-  $("btnFwBackupQuick")?.addEventListener("click", () => runFullBackup(null));
+  $("btnFwBackupQuick")?.addEventListener("click", () => switchTab("backups"));
   $("btnFwRefreshUsb")?.addEventListener("click", () => {
     startFwFlasherPoll();
     toast("Escaneando puertos USB-MIDI...", "ok");
@@ -10151,6 +10156,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       const v = await api("/api/vault/status", { timeout: 6000 });
       _pcVaultCache = v;
       if ($("pcVaultCountBadge")) $("pcVaultCountBadge").textContent = `${v.presetCount || 0} presets · ${v.namCount || 0} NAM · ${v.irSlotCount || 0} IR`;
+      if ($("tabVaultCount")) $("tabVaultCount").textContent = String(v.presetCount || 0);
       if ($("pcVaultSub") && v.syncedAt) {
         const dt = v.syncedAt === "demo" ? "Modo Demo" : new Date(v.syncedAt).toLocaleString();
         $("pcVaultSub").textContent = `Última copia: ${dt} · ${v.scenesCount || 0} presets con escenas · Disponible aunque la GP-200 esté desenchufada.`;
@@ -10542,6 +10548,10 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       }
     }
   });
+  window.refreshPcBackupsCenter = () => {
+    void loadPcVaultStatus();
+    void loadPcGdriveStatus(false);
+  };
   setTimeout(() => void loadPcGdriveStatus(false), 1500);
   $("btnClosePcShare")?.addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
