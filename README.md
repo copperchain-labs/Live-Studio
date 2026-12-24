@@ -19,7 +19,7 @@
     <img src="https://img.shields.io/badge/Release-v2.1.0-10b981?style=for-the-badge" alt="Release v2.1.0" />
   </a>
   <a href="https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk">
-    <img src="https://img.shields.io/badge/Android-build_127-f59e0b?style=for-the-badge" alt="Android build 127" />
+    <img src="https://img.shields.io/badge/Android-build_128-f59e0b?style=for-the-badge" alt="Android build 128" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/Licencia-GPL--3.0-2563eb?style=for-the-badge" alt="Licencia GNU GPL v3.0" />
@@ -215,7 +215,7 @@ launch_windows.bat       # Windows
 
 ## Historial de cambios
 
-### v2.1.0 *(estable · build 127)*
+### v2.1.0 *(estable · build 128)*
 - **Compatibilidad total con los 3 mods + Stock (Actualizador 1-clic en PC y Android USB-C OTG):** soporte completo e instalación 1-clic verificada por SHA-256 para **Goaltoday v0.8.2**, **GP Forge v21**, **GP-Snap v1.0.0** y **Firmware Oficial Valeton V1.8.2** (además de `.bin` locales), con entrada automática a Modo Update y barra de progreso en vivo.
 - **Carpeta Unificada "Guardados" + Sincronización inteligente + Etiquetas + Organizador contextual (PC y Android):** presets Offline, Nube y GP-200 en una sola vista sin duplicados, detección exacta de cambios por hash de parámetros y cadena (`✓ En GP-200` vs `● Cambios locales`), subida directa por **USB-OTG** desde Android sin PC, sistema completo de Etiquetas y ventana de Intercambiar/Copiar/Mover (con o sin Escenas) desde clic derecho / menú contextual.
 - **Google Drive 100% privado con sesión persistente y paridad total PC ↔ Android:** login **OAuth 2.0 Desktop PKCE** en PC (con `refresh_token` permanente y marca **Live Studio**), historial de 5 copias con etiquetas de mod (`GT`, `GPF`, `GPS`, `STOCK`), barra de almacenamiento usado en Drive, y respaldo/restauración completa de los 256 presets, escenas, 32 slots NAM, 20 User IRs, 10 SnapTones, globales, bibliotecas locales y etiquetas.
@@ -261,8 +261,8 @@ launch_windows.bat       # Windows
 
 | Canal | Versión actual | Windows 10/11 (`.exe`) | macOS *(Apple Silicon / Intel)* | Android (`.apk`) | Linux |
 |---|---|---|---|---|---|
-| **Estable (Recomendada)** | **v2.1.0** *(build 127)* | [Live-Studio-Windows-Setup.exe](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
-| **DEV (En desarrollo)** | **v2.1.0** *(build 127)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
+| **Estable (Recomendada)** | **v2.1.0** *(build 128)* | [Live-Studio-Windows-Setup.exe](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-Windows-Setup.exe) | [Apple Silicon (M1+)](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-AppleSilicon.dmg) · [Intel](https://github.com/copperchain-labs/Live-Studio/releases/latest/download/Live-Studio-macOS-Intel.dmg) | [Live-Studio-Android.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android.apk) | `curl -fsSL https://copperchain-labs.github.io/downloads/install_linux.sh \| bash` |
+| **DEV (En desarrollo)** | **v2.1.0** *(build 128)* | [Live-Studio-Windows-Setup-dev.exe](https://copperchain-labs.github.io/downloads/Live-Studio-Windows-Setup-dev.exe) | — | [Live-Studio-Android-dev.apk](https://copperchain-labs.github.io/downloads/Live-Studio-Android-dev.apk) | `git clone -b dev https://github.com/copperchain-labs/Live-Studio.git` |
 
 - **Última Release en GitHub:** [Live Studio v2.1.0 (Releases)](https://github.com/copperchain-labs/Live-Studio/releases/latest)
 - **Portal oficial de descargas:** [copperchain-labs.github.io](https://copperchain-labs.github.io/)
