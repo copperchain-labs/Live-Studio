@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Live Studio</title>
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <style>
     /* ==================== LIVE STAGE UNIFIED COLOR & GLASS ENGINE (20 ACCENTS × DARK/LIGHT + ALWAYS-ON GLASS) ==================== */
     :root {
@@ -7297,8 +7297,8 @@
 
   <!-- Baked-in catalog & unified pedal SVG art -->
   <script src="catalog.js" onerror="void 0"></script>
-  <script src="pedal-art.js" onerror="void 0"></script>
-  <script src="gear-info.js" onerror="void 0"></script>
+  <script src="pedal-art.js?v=205" onerror="void 0"></script>
+  <script src="gear-info.js?v=203" onerror="void 0"></script>
   <script src="i18n.js" onerror="void 0"></script>
   <script src="nam-converter.js" onerror="void 0"></script>
 <script>
@@ -12939,6 +12939,53 @@
       }
     });
 
+    function getAndroidVaultSummary() {
+      if (HAS_ANDROID && typeof window.GP200Android?.vaultSummary === "function") {
+        try {
+          const v = JSON.parse(window.GP200Android.vaultSummary() || "{}");
+          if (v && v.ok) return v;
+        } catch (_) {}
+      }
+      return null;
+    }
+    window.getAndroidVaultSummary = getAndroidVaultSummary;
+
+    async function pushPresetToLiveHardware(pr) {
+      if (!pr) throw new Error("Preset inválido");
+      if (M.transport === "demo" && M.dev?.preset) {
+        const curSlot = Number(M.dev.preset.index || 0);
+        M.dev.preset = JSON.parse(JSON.stringify(pr));
+        M.dev.preset.index = curSlot;
+        M.dev.preset.position = slotLabel(curSlot);
+        if (M.dev.presetNames) M.dev.presetNames[String(curSlot)] = pr.name;
+        mSyncGp200HashCache();
+        renderAll();
+        return;
+      }
+      if (M.transport === "usb") {
+        try {
+          await api("/api/preset/general", {
+            method: "POST",
+            body: {
+              name: sanitizeName(pr.name || "Preset"),
+              volume: Number(pr.volume ?? 50),
+              tempo: Number(pr.tempo ?? 120),
+            },
+          });
+        } catch (_) {}
+        if (Array.isArray(pr.chain) && pr.chain.length === 11) {
+          try { await api("/api/chain", { method: "POST", body: { chain: pr.chain } }); } catch (_) {}
+        }
+        await mApplyPresetSnap(pr, "");
+        try { M.dev = await api("/api/state", { timeout: 6000 }); } catch (_) {}
+        mSyncGp200HashCache();
+        renderAll();
+        return;
+      }
+      await syncPresetsToPc([pr], true);
+      mSyncGp200HashCache();
+    }
+
     function renderOfflineLibrary() {
       updateOfflineBadges();
       mSyncGp200HashCache();
@@ -13079,7 +13126,8 @@
       }
 
       const origLabels = { offline: "Offline", cloud: "Nube", gp200: "GP-200" };
-      visible.slice(0, 120).forEach((item) => {
+      const frag = document.createDocumentFragment();
+      visible.slice(0, 320).forEach((item) => {
         const pr = item.pr;
         const activeFams = pr ? (pr.effects || []).filter((e) => e.enabled).map((e) => e.familyName).slice(0, 6) : [];
         const chipsHtml = activeFams.map((f) => `<span style="font-family:ui-monospace,monospace;font-size:9px;font-weight:800;padding:2px 6px;border-radius:999px;background:${FAM_COLORS[f] || "var(--s2)"};color:#fff;">${esc(f)}</span>`).join("");
@@ -13163,20 +13211,12 @@
 
         card.querySelector('[data-act="push"]')?.addEventListener("click", async () => {
           if (item.kind === "offline") {
-            if (M.transport === "demo" && M.dev?.preset) {
-              const curSlot = Number(M.dev.preset.index || 0);
-              M.dev.preset = JSON.parse(JSON.stringify(pr));
-              M.dev.preset.index = curSlot;
-              M.dev.preset.position = slotLabel(curSlot);
-              if (M.dev.presetNames) M.dev.presetNames[String(curSlot)] = pr.name;
-              mSyncGp200HashCache();
-              renderAll();
-              toast(`✓ "${pr.name}" cargado en GP-200 (${slotLabel(curSlot)})`);
-            } else {
-              await syncPresetsToPc([pr], true);
-              mSyncGp200HashCache();
+            toast(`Subiendo "${item.name}" a la GP-200...`);
+            try {
+              await pushPresetToLiveHardware(pr);
               renderOfflineLibrary();
-            }
+              toast(`✓ "${item.name}" cargado en GP-200`);
+            } catch (err) { toast(err.message || "Error subiendo preset", true); }
           } else if (item.kind === "cloud-pc") {
             toast(`Enviando "${item.name}" a la GP-200...`);
             try {
@@ -13185,6 +13225,21 @@
               renderAll();
               toast(`✓ "${item.name}" cargado en GP-200`);
             } catch (err) { toast(err.message, true); }
+          } else if (item.kind === "vault") {
+            toast(`Subiendo ${item.vp.position} · "${item.name}" a la GP-200...`);
+            try {
+              const b64 = window.GP200Android?.vaultReadBase64?.("presets", String(item.vp.slot));
+              if (!b64) return toast("Preset no encontrado en la bóveda", true);
+              const bin = atob(b64);
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              const decoded = decodeMobilePrstBytes(bytes, item.vp.name);
+              decoded.origin = "gp200";
+              decoded.sourceSlot = item.vp.slot;
+              await pushPresetToLiveHardware(decoded);
+              renderOfflineLibrary();
+              toast(`✓ "${item.name}" cargado en GP-200`);
+            } catch (err) { toast(err.message || "Error subiendo preset de la bóveda", true); }
           }
         });
 
@@ -13210,8 +13265,9 @@
           }
           toast(`Preset "${item.name}" eliminado`);
         });
-        list.appendChild(card);
+        frag.appendChild(card);
       });
+      list.appendChild(frag);
     }
 
     function renderStyleModal() {
@@ -16605,7 +16661,7 @@
         });
       } catch (err) { box.innerHTML = `<div class="hint">PC no disponible (${esc(err.message)}).</div>`; }
     });
-    $("mBtnDownloadApk").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/apk${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando GP200-Mod-Studio.apk..."); });
+    $("mBtnDownloadApk").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/apk${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando Live-Studio-Android.apk..."); });
     $("mBtnDownloadStandalone").addEventListener("click", () => { window.location.href = apiUrl(`/api/mobile/offline-app${M.pin ? `?pin=${encodeURIComponent(M.pin)}` : ""}`); toast("Descargando GP200-Studio-Offline.html..."); });
     $("mBtnExportJson").addEventListener("click", () => {
       if (!M.offlineLib.length) return toast("Biblioteca offline vacía", true);
@@ -17896,15 +17952,7 @@
       };
       const M_CHK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
-      function getAndroidVaultSummary() {
-        if (HAS_ANDROID && typeof window.GP200Android?.vaultSummary === "function") {
-          try {
-            const v = JSON.parse(window.GP200Android.vaultSummary() || "{}");
-            if (v && v.ok) return v;
-          } catch (_) {}
-        }
-        return null;
-      }
+      // getAndroidVaultSummary() is defined globally above renderOfflineLibrary() so both Guardados and Share Center access it.
 
       async function shareBundleRequest(body, progressMsg, useLocalVault = false) {
         if (msh.busy) return;
@@ -18502,26 +18550,43 @@
           window.GP200Android.vaultSaveItem("offline-presets", "offline-presets", "offline-presets.json", b64);
         } catch (_) {}
       }
-      function restorePhoneOfflineFromVault() {
-        if (!HAS_ANDROID || !window.GP200Android?.vaultReadBase64) return;
+      function restorePhoneOfflineFromVault(forceUpdate = false) {
+        if (!HAS_ANDROID || !window.GP200Android?.vaultReadBase64) return 0;
+        let syncedCount = 0;
         try {
           const b64 = window.GP200Android.vaultReadBase64("offline-presets", "offline-presets");
-          if (!b64) return;
-          const obj = JSON.parse(decodeURIComponent(escape(atob(b64))));
-          if (Array.isArray(obj.presets) && obj.presets.length) {
-            const byId = new Map((M.offlineLib || []).map((x) => [x.id, x]));
-            obj.presets.forEach((p) => { if (p && p.id && !byId.has(p.id)) byId.set(p.id, p); });
-            M.offlineLib = Array.from(byId.values());
-            persistOfflineLib();
+          if (b64) {
+            const obj = JSON.parse(decodeURIComponent(escape(atob(b64))));
+            if (Array.isArray(obj.presets) && obj.presets.length) {
+              const byId = new Map((M.offlineLib || []).map((x) => [x.id, x]));
+              const byPcFile = new Map((M.offlineLib || []).filter((x) => x.pcFilename).map((x) => [x.pcFilename, x.id]));
+              obj.presets.forEach((p) => {
+                if (!p || !p.id) return;
+                const matchId = byId.has(p.id) ? p.id : (p.pcFilename && byPcFile.has(p.pcFilename) ? byPcFile.get(p.pcFilename) : null);
+                if (!matchId) {
+                  byId.set(p.id, p);
+                  syncedCount++;
+                } else {
+                  const prev = byId.get(matchId);
+                  if (forceUpdate || (Number(p.updatedAt || 0) > Number(prev?.updatedAt || 0))) {
+                    byId.set(matchId, { ...prev, ...p, id: matchId });
+                    syncedCount++;
+                  }
+                }
+              });
+              M.offlineLib = Array.from(byId.values());
+              persistOfflineLib();
+            }
+            if (obj.tags && typeof obj.tags === "object" && typeof loadMobileTagsMap === "function") {
+              const merged = { ...loadMobileTagsMap(), ...obj.tags };
+              saveMobileTagsMap(merged);
+            }
           }
-          if (obj.tags && typeof obj.tags === "object" && typeof loadMobileTagsMap === "function") {
-            const merged = { ...loadMobileTagsMap(), ...obj.tags };
-            saveMobileTagsMap(merged);
-          }
-          renderOfflineLibrary();
-          void loadMobileNamLibrary();
-          void loadMobileIrLibrary();
         } catch (_) {}
+        try { renderOfflineLibrary(); } catch (_) {}
+        try { void loadMobileNamLibrary(); } catch (_) {}
+        try { void loadMobileIrLibrary(); } catch (_) {}
+        return syncedCount;
       }
       $("mBtnRigExport")?.addEventListener("click", async () => {
         try {
@@ -18713,11 +18778,12 @@
         try {
           const r = await mGdriveCall("pull", fileId ? { fileId } : {}, 180000);
           if (r?.status) renderMobileGdrive(r.status);
-          restorePhoneOfflineFromVault();
+          const offCnt = restorePhoneOfflineFromVault(true);
           renderMobileVaultCard();
           renderMobileSlotVault();
           const c = r?.imported || {};
-          toast(`✓ Rig traído de Drive: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`);
+          const totPresets = (c.presets || 0) + (offCnt || 0);
+          toast(`✓ Rig traído de Drive: ${totPresets} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`);
           if (openRestoreAfter) {
             $("mRigRestorePanel")?.classList.remove("hidden");
             $("mRigRestorePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -18934,7 +19000,7 @@
           toast("Desconectado de Google Drive");
         } catch (err) { toast(err.message, true); }
       });
-      setTimeout(() => { renderMobileVaultCard(); renderMobileSlotVault(); void loadMobileGdrive(true); }, 900);
+      setTimeout(() => { restorePhoneOfflineFromVault(false); renderMobileVaultCard(); renderMobileSlotVault(); void loadMobileGdrive(true); }, 900);
     })();
 
     $("mBtnGigView")?.addEventListener("click", openGigView);

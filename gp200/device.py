@@ -6017,10 +6017,31 @@ class Gp200Device:
             "phoneNamLib": 0, "phoneIrLib": 0, "globals": False,
         }
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            exported_slots: set[int] = set()
             for fn in sorted(os.listdir(p_dir)):
                 if fn.endswith(".prst"):
                     zf.write(os.path.join(p_dir, fn), f"presets/{fn}")
                     counts["presets"] += 1
+                    try:
+                        exported_slots.add(int(fn[:3]))
+                    except Exception:
+                        pass
+            # Fallback: if gp200-vault/presets is empty or partial, fill missing GP-200 slots from unified saved-presets/
+            if counts["presets"] < 256:
+                try:
+                    sp_data = SAVED_PRESETS.list_saved_presets(None)
+                    for item in sp_data.get("presets") or []:
+                        if item.get("origin") == "gp200" and isinstance(item.get("sourceSlot"), int):
+                            sl = item["sourceSlot"]
+                            if 0 <= sl <= 255 and sl not in exported_slots:
+                                _, raw = SAVED_PRESETS.read_saved_prst_bytes(item["filename"])
+                                zf.writestr(f"presets/{sl:03d}.prst", raw)
+                                exported_slots.add(sl)
+                                counts["presets"] += 1
+                                if str(sl) not in (meta.get("names") or {}):
+                                    meta.setdefault("names", {})[str(sl)] = item.get("name") or f"Preset {sl + 1:03d}"
+                except Exception:
+                    pass
             for fn in sorted(os.listdir(s_dir)):
                 if fn.endswith(".gpscene"):
                     zf.write(os.path.join(s_dir, fn), f"scenes/{fn}")
