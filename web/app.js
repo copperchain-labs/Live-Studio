@@ -10034,9 +10034,55 @@ function setPcUiScale(nextScale, showBadge = false) {
   const clamped = Math.max(75, Math.min(130, Math.round(Number(nextScale))));
   state.prefs.uiScale = clamped;
   applyPrefs(false);
-  if (showBadge) toast(`Zoom UI: ${clamped}%`);
+  if (showBadge && !window.__LIVE_STUDIO_NATIVE__) toast(`Zoom UI: ${clamped}%`);
 }
 window.setPcUiScale = setPcUiScale;
+
+/* Native Desktop Frameless Window Controls (Windows WebView2 pywebview.api) */
+let _nativeWinControlsWired = false;
+window.initNativeWindowControls = function initNativeWindowControls() {
+  if (_nativeWinControlsWired) return;
+  _nativeWinControlsWired = true;
+  const apiCall = (fn) => {
+    try {
+      const p = window.pywebview?.api?.[fn]?.();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      return p;
+    } catch (_) {}
+    return null;
+  };
+  const syncMaxIcon = (isMax) => {
+    const b = document.getElementById("btnWinMax");
+    if (!b) return;
+    b.title = isMax ? "Restaurar" : "Maximizar";
+    b.innerHTML = isMax
+      ? `<svg viewBox="0 0 12 12"><rect x="3.4" y="1.8" width="6.8" height="6.8" rx="0.9"/><rect x="1.8" y="3.4" width="6.8" height="6.8" rx="0.9" fill="var(--bg, #0b0e14)"/></svg>`
+      : `<svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg>`;
+  };
+  document.getElementById("btnWinMin")?.addEventListener("click", () => apiCall("minimize"));
+  document.getElementById("btnWinMax")?.addEventListener("click", async () => {
+    const res = await apiCall("toggle_maximize");
+    if (typeof res === "boolean") syncMaxIcon(res);
+  });
+  document.getElementById("btnWinClose")?.addEventListener("click", () => apiCall("close"));
+  document.querySelector("header.topbar")?.addEventListener("dblclick", async (ev) => {
+    if (!document.body.classList.contains("native-frameless")) return;
+    if (ev.target.closest("button, a, input, select, .top-actions, .tabs")) return;
+    const res = await apiCall("toggle_maximize");
+    if (typeof res === "boolean") syncMaxIcon(res);
+  });
+  // Suppress raw browser context menu on native desktop outside editable fields
+  document.addEventListener("contextmenu", (ev) => {
+    if (!window.__LIVE_STUDIO_NATIVE__) return;
+    if (ev.target.closest("input, textarea, [contenteditable='true'], .lib-item")) return;
+    ev.preventDefault();
+  });
+};
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => window.initNativeWindowControls());
+} else {
+  window.initNativeWindowControls();
+}
 
 const _uiScaleSlider = $("uiScaleSlider");
 if (_uiScaleSlider) {

@@ -30,6 +30,11 @@ _WIN_STATE_LOCK = threading.Lock()
 _WIN_STATE: dict | None = None
 _WIN_STATE_TIMER: threading.Timer | None = None
 _SW_RESTORE = 9
+_SW_MAXIMIZE = 3
+_SWP_NOSIZE = 0x0001
+_SWP_NOMOVE = 0x0002
+_SWP_NOZORDER = 0x0004
+_SWP_FRAMECHANGED = 0x0020
 
 
 def _hex_to_colorref(hex_color: str, fallback: int = 0x00140E0B) -> int:
@@ -66,6 +71,14 @@ def _get_win32_apis():
     user32.EnumWindows.restype = wintypes.BOOL
     user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.ShowWindow.restype = wintypes.BOOL
+    user32.IsZoomed.argtypes = [wintypes.HWND]
+    user32.IsZoomed.restype = wintypes.BOOL
+    user32.SetWindowPos.argtypes = [
+        wintypes.HWND, wintypes.HWND,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wintypes.UINT,
+    ]
+    user32.SetWindowPos.restype = wintypes.BOOL
     user32.SetForegroundWindow.argtypes = [wintypes.HWND]
     user32.SetForegroundWindow.restype = wintypes.BOOL
     user32.MessageBoxW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.UINT]
@@ -157,10 +170,12 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
                 ctypes.sizeof(dark_val),
             )
 
-        # Windows 11 22000+ custom caption, text, accent border & rounded corners
+        # Windows 11 22000+ custom caption, text, subtle hairline border & native rounded corners
+        is_dark = bool(style.get("dark", True))
         caption_cr = ctypes.c_uint(_hex_to_colorref(style.get("bg", "#0b0e14"), 0x00140E0B))
         text_cr = ctypes.c_uint(_hex_to_colorref(style.get("text", "#eef2ff"), 0x00FFF2EE))
-        border_cr = ctypes.c_uint(_hex_to_colorref(style.get("accent", "#c2410c"), 0x000C41C2))
+        border_hex = "#272d3a" if is_dark else "#cbd5e1"
+        border_cr = ctypes.c_uint(_hex_to_colorref(border_hex, 0x003A2D27))
         corner = ctypes.c_int(_DWMWCP_ROUND)
 
         for attr, val in (
@@ -178,6 +193,14 @@ def _apply_dwm_style_to_hwnd(hwnd: int, style: dict) -> bool:
                 )
             except Exception:
                 pass
+        try:
+            user32, _, _ = _get_win32_apis()
+            user32.SetWindowPos(
+                hwnd, 0, 0, 0, 0, 0,
+                _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOZORDER | _SWP_FRAMECHANGED,
+            )
+        except Exception:
+            pass
         return True
     except Exception:
         return False
@@ -597,18 +620,78 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
     quit_flag = {"force": False}
     load_state = {"loaded": False, "timed_out": False}
     tray_bundle = {"tray": None, "visible": None}
+    win_holder = {"win": None}
+
+    class _WinControlsApi:
+        def minimize(self):
+            w_obj = win_holder.get("win")
+            if w_obj is not None:
+                try:
+                    w_obj.minimize()
+                except Exception:
+                    pass
+            return True
+
+        def toggle_maximize(self):
+            w_obj = win_holder.get("win")
+            if os.name == "nt":
+                hwnds = _find_live_studio_hwnds()
+                if hwnds:
+                    try:
+                        user32, _, _ = _get_win32_apis()
+                        zoomed = bool(user32.IsZoomed(hwnds[0]))
+                        user32.ShowWindow(hwnds[0], _SW_RESTORE if zoomed else _SW_MAXIMIZE)
+                        return not zoomed
+                    except Exception:
+                        pass
+            if w_obj is not None:
+                try:
+                    w_obj.toggle_fullscreen()
+                except Exception:
+                    pass
+            return False
+
+        def is_maximized(self):
+            if os.name == "nt":
+                hwnds = _find_live_studio_hwnds()
+                if hwnds:
+                    try:
+                        user32, _, _ = _get_win32_apis()
+                        return bool(user32.IsZoomed(hwnds[0]))
+                    except Exception:
+                        pass
+            return False
+
+        def close(self):
+            w_obj = win_holder.get("win")
+            if w_obj is not None:
+                try:
+                    if not quit_flag["force"] and win_state.get("minimize_to_tray") and tray_bundle["tray"] is not None:
+                        w_obj.hide()
+                        if tray_bundle["visible"] is not None:
+                            tray_bundle["visible"]["shown"] = False
+                        return True
+                    w_obj.destroy()
+                except Exception:
+                    pass
+            return True
 
     win = webview.create_window(
         "Live Studio",
         URL,
+        js_api=_WinControlsApi(),
         width=w,
         height=h,
         x=x,
         y=y,
         min_size=(1024, 680),
+        resizable=True,
+        frameless=True,
+        easy_drag=False,
         background_color=str(win_state.get("bg") or "#0b0e14"),
         text_select=False,
     )
+    win_holder["win"] = win
 
     def _capture_geometry(immediate: bool = False):
         try:
@@ -632,8 +715,9 @@ def _launch_native_webview2(wait_for_close: bool) -> bool:
         has_tray = tray_bundle["tray"] is not None
         try:
             win.evaluate_js(
-                f"window.__LIVE_STUDIO_NATIVE__ = {{ platform: 'windows', shell: 'webview2', tray: {'true' if has_tray else 'false'} }};"
-                "document.body && document.body.classList.add('native-desktop');"
+                f"window.__LIVE_STUDIO_NATIVE__ = {{ platform: 'windows', shell: 'webview2', frameless: true, tray: {'true' if has_tray else 'false'} }};"
+                "document.body && document.body.classList.add('native-desktop', 'native-frameless');"
+                "window.initNativeWindowControls && window.initNativeWindowControls();"
             )
         except Exception:
             pass
