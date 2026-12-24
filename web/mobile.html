@@ -4192,11 +4192,28 @@
     .m-edit-sep { height: 1px; background: var(--s2); margin: 2px 4px; }
     /* Straight Horizontal Pedalboard Chain (clean 1-row signal flow IN -> 11 blocks -> OUT) */
     .chain-line-board {
+      position: relative;
       overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
       scrollbar-width: none; padding: 4px 0 4px;
       scroll-snap-type: x proximity;
       -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
       mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+    }
+    .chain-line-board.is-dragging {
+      scroll-snap-type: none !important;
+      scroll-behavior: auto !important;
+      touch-action: none !important;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .chain-line-board.is-dragging .mblock {
+      scroll-snap-align: none !important;
+    }
+    .chain-line-board.drag-edge-l {
+      box-shadow: inset calc(18px + var(--edge-p, 0.4) * 26px) 0 26px -14px rgba(217, 144, 68, calc(0.32 + var(--edge-p, 0.4) * 0.45));
+    }
+    .chain-line-board.drag-edge-r {
+      box-shadow: inset calc(-18px - var(--edge-p, 0.4) * 26px) 0 26px -14px rgba(217, 144, 68, calc(0.32 + var(--edge-p, 0.4) * 0.45));
     }
     .chain-line-board::-webkit-scrollbar { display: none; }
     .chain-line-track {
@@ -5054,12 +5071,15 @@
       .m-pro-grille { padding: 8px 12px !important; }
       .m-pro-footswitch { padding: 6px 14px !important; }
 
-      /* 2-column card layouts on secondary pages for Tablets */
+      /* 2-column & multi-column Studio Console layouts on Tablets (>= 768px) — preserves Left Side Rail */
+      /* Bigger, crisper pedal blocks in straight chain on Tablet */
+      .chain-line-slots { gap: 8px; }
+      .chain-line-slots .mblock { width: 82px; min-width: 82px; flex: 0 0 82px; padding: 6px 5px; }
+
       #gsub-io.active,
       #gsub-live.active,
       #gsub-sys.active,
       #gsub-drum.active,
-      #osub-lib.active,
       #tsub-amps.active,
       #tsub-cabs.active {
         display: grid !important;
@@ -5072,6 +5092,73 @@
       #mDrumLiveCard {
         grid-column: 1 / -1;
       }
+
+      /* Librería: Guardados full-width card with 2-col preset grid (3-col on wide tablets) */
+      #osub-lib.active {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 12px !important;
+      }
+      #mOffLibList {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        align-items: stretch;
+      }
+      #mOffLibList > .hint { grid-column: 1 / -1; }
+
+      /* Bancos Organizer: 2-column bank cards side-by-side for fast cross-bank drag & drop */
+      #mOrgBanksList {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        align-items: start;
+      }
+
+      /* Cloud Presets & NAM/IR lists: 2-column studio cards */
+      #mCloudResults,
+      #mNamLibList,
+      #mIrLibList,
+      #mT3kResults {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        align-items: stretch;
+      }
+      #mCloudResults > .card,
+      #mNamLibList > .hint,
+      #mIrLibList > .hint { grid-column: 1 / -1; }
+
+      /* Unified Backups: 2-column split (Google Drive Cloud left, Local + Slot Vault right) */
+      #osub-backups.active {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+        align-items: start;
+      }
+
+      /* Firmware 5 cards: 3-col on 720px+, single 5-card studio row on 960px+ (matches PC!) */
+      #mFwSrcGrid {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+      }
+
+      /* Centered floating dialogs instead of bottom sheets on Tablet */
+      .overlay {
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 20px !important;
+      }
+      .sheet {
+        max-width: 580px !important;
+        width: 100% !important;
+        border-radius: 20px !important;
+        max-height: 88vh !important;
+      }
+      #mOrgCtxModal .sheet { max-width: 660px !important; }
+      #mOrgCtxModal .m-org-ctx-list { max-height: 310px !important; }
+
       #pg-updates.active {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5079,13 +5166,23 @@
         align-items: start;
       }
       #pg-updates .card { margin-top: 0 !important; }
-      .sheet { max-width: 520px; }
     }
 
     @media (min-width: 960px) {
-      /* On wide tablets all 11 pedals fit across the straight line: center track & hide redundant minimap */
+      /* Wide Tablet / Desktop-like Studio Console (>= 960px) */
       .chain-line-track { justify-content: center; }
+      .chain-line-slots .mblock { width: 84px; min-width: 84px; flex: 0 0 84px; }
       #mChainMinimap { display: none !important; }
+      #mFwSrcGrid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+      .m-eq-stage { min-height: 230px; }
+    }
+
+    @media (min-width: 1080px) {
+      #mOffLibList,
+      #mOrgBanksList,
+      #mCloudResults {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      }
     }
 
     /* Unified Guardados (Offline + Cloud + GP-200), Preset Tags & Organizer Context Modal */
@@ -9320,8 +9417,20 @@
             });
           };
 
-          const preventTouchScroll = (ev) => { if (active) ev.preventDefault(); };
+          const preventTouchScroll = (ev) => {
+            if (!active) return;
+            ev.preventDefault();
+            if (ev.touches && ev.touches.length) {
+              const t = ev.touches[0];
+              lastDragCx = t.clientX;
+              lastDragCy = t.clientY;
+              updateGhost(lastDragCx, lastDragCy);
+              updateTarget(lastDragCx, lastDragCy);
+            }
+          };
           let dragAutoScrollRaf = 0;
+          let lastAutoTs = 0;
+          let scrollCarry = 0;
           let lastDragCx = startX;
           let lastDragCy = startY;
 
@@ -9332,23 +9441,61 @@
             });
           };
 
-          const runAutoScroll = () => {
-            dragAutoScrollRaf = 0;
-            if (!active || isDualActive) return;
+          const clearEdgeIndicators = () => {
             const sb = $("mChainSBoard");
             if (!sb) return;
-            const rect = sb.getBoundingClientRect();
-            const edge = 46;
-            let delta = 0;
-            if (lastDragCx < rect.left + edge) delta = -Math.max(4, Math.round((rect.left + edge - lastDragCx) * 0.35));
-            else if (lastDragCx > rect.right - edge) delta = Math.max(4, Math.round((lastDragCx - (rect.right - edge)) * 0.35));
-            if (delta !== 0) {
-              const before = sb.scrollLeft;
-              sb.scrollLeft += delta;
-              if (sb.scrollLeft !== before) {
-                refreshBlocksSnap();
-                updateTarget(lastDragCx, lastDragCy);
+            sb.classList.remove("drag-edge-l", "drag-edge-r");
+            sb.style.removeProperty("--edge-p");
+          };
+
+          const runAutoScroll = (ts) => {
+            dragAutoScrollRaf = 0;
+            if (!active || isDualActive) { clearEdgeIndicators(); return; }
+            const sb = $("mChainSBoard");
+            if (!sb) return;
+            const now = typeof ts === "number" ? ts : performance.now();
+            const dtSec = lastAutoTs ? Math.min(0.05, Math.max(0.004, (now - lastAutoTs) / 1000)) : 0.016;
+            lastAutoTs = now;
+
+            const maxScroll = Math.max(0, sb.scrollWidth - sb.clientWidth);
+            if (maxScroll > 1) {
+              const rect = sb.getBoundingClientRect();
+              const edge = Math.min(84, Math.max(60, rect.width * 0.22));
+              let dir = 0;
+              let pressure = 0;
+              if (lastDragCx < rect.left + edge && sb.scrollLeft > 0) {
+                dir = -1;
+                pressure = Math.min(1.65, (rect.left + edge - lastDragCx) / edge);
+              } else if (lastDragCx > rect.right - edge && sb.scrollLeft < maxScroll) {
+                dir = 1;
+                pressure = Math.min(1.65, (lastDragCx - (rect.right - edge)) / edge);
               }
+
+              if (dir !== 0 && pressure > 0.02) {
+                // Smooth quadratic acceleration proportional to edge pressure (gentle near inner zone, fast at screen border)
+                const speedPxPerSec = 90 + 760 * Math.pow(pressure, 1.85);
+                scrollCarry += dir * speedPxPerSec * dtSec;
+                const step = Math.trunc(scrollCarry);
+                if (step !== 0) {
+                  scrollCarry -= step;
+                  const before = sb.scrollLeft;
+                  sb.scrollLeft = Math.max(0, Math.min(maxScroll, before + step));
+                  if (sb.scrollLeft !== before) {
+                    refreshBlocksSnap();
+                    updateTarget(lastDragCx, lastDragCy);
+                    if (typeof updateChainMinimap === "function") updateChainMinimap();
+                  }
+                }
+                const visP = Math.min(1, pressure / 1.15).toFixed(2);
+                sb.style.setProperty("--edge-p", visP);
+                sb.classList.toggle("drag-edge-l", dir < 0);
+                sb.classList.toggle("drag-edge-r", dir > 0);
+              } else {
+                scrollCarry = 0;
+                clearEdgeIndicators();
+              }
+            } else {
+              clearEdgeIndicators();
             }
             dragAutoScrollRaf = requestAnimationFrame(runAutoScroll);
           };
@@ -9358,6 +9505,8 @@
             active = true;
             lastDragCx = cx;
             lastDragCy = cy;
+            lastAutoTs = 0;
+            scrollCarry = 0;
             haptic();
             if (isDualActive) {
               lanesSnap = Array.from(document.querySelectorAll("#mChainDualBoard .mdc-lane")).map((el) => ({
@@ -9370,6 +9519,8 @@
                 }),
               }));
             } else {
+              const sb = $("mChainSBoard");
+              sb?.classList.add("is-dragging");
               refreshBlocksSnap();
               if (!dragAutoScrollRaf) dragAutoScrollRaf = requestAnimationFrame(runAutoScroll);
             }
@@ -9384,6 +9535,8 @@
 
             document.body.appendChild(ghost);
             document.addEventListener("touchmove", preventTouchScroll, { passive: false });
+            document.addEventListener("touchend", onUp, { passive: true });
+            document.addEventListener("touchcancel", onCancel, { passive: true });
             updateGhost(cx, cy);
             updateTarget(cx, cy);
           };
@@ -9414,10 +9567,14 @@
           const cleanup = () => {
             clearTimeout(holdTimer);
             if (dragAutoScrollRaf) { cancelAnimationFrame(dragAutoScrollRaf); dragAutoScrollRaf = 0; }
+            clearEdgeIndicators();
+            $("mChainSBoard")?.classList.remove("is-dragging");
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onCancel);
             document.removeEventListener("touchmove", preventTouchScroll);
+            document.removeEventListener("touchend", onUp);
+            document.removeEventListener("touchcancel", onCancel);
             card.classList.remove("drag-origin");
             blocksSnap.forEach((b) => b.el.classList.remove("drag-target"));
             lanesSnap.forEach((ln) => ln.el.classList.remove("drop-hover"));
@@ -9447,7 +9604,10 @@
             }
           };
 
-          const onCancel = () => {
+          const onCancel = (ev) => {
+            // On Android WebView, starting a horizontal touch drag can fire a spurious pointercancel
+            // while the finger is still down; keep dragging via touchmove/touchend until real touchend/touchcancel.
+            if (active && ev && ev.type === "pointercancel" && isTouch) return;
             if (active) suppressTapUntil = Date.now() + 250;
             cleanup();
           };
