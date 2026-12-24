@@ -705,7 +705,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(GDRIVE.refresh_remote())
             if path == "/api/gdrive/login":
                 login_html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Google Drive · Live Studio GP-200</title>
+<title>Google Drive · Live Studio</title>
 <style>
   body{{background:#0a0b0e;color:#f3f4f6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:18px;box-sizing:border-box;}}
   .card{{background:#14161c;border:1px solid #2b2f3a;border-radius:20px;padding:28px 26px;max-width:440px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55);}}
@@ -792,7 +792,7 @@ btn.addEventListener("click", async () => {{
             if path == "/api/gdrive/callback":
                 ok, msg = GDRIVE.handle_callback(qs)
                 safe_msg = html_mod.escape(str(msg))
-                html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Google Drive · Live Studio GP-200</title>
+                html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Google Drive · Live Studio</title>
                 <style>body{{background:#000;color:#f2f2f2;font-family:Space Grotesk,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}}
                 .box{{background:#0e0e0e;border:1px solid #2a2a2a;border-radius:24px;padding:28px 32px;max-width:460px;text-align:center;}}
                 h2{{margin:0 0 10px;}}p{{color:#8c8c8c;line-height:1.5;}}a{{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:999px;background:#f2f2f2;color:#000;text-decoration:none;font-weight:700;}}</style></head>
@@ -1295,12 +1295,18 @@ btn.addEventListener("click", async () => {{
                 return self._send_json(GDRIVE.start_auth(port=PORT))
             if path == "/api/gdrive/open-login":
                 import webbrowser
-                url = f"http://localhost:{PORT}/api/gdrive/login"
+                if GDRIVE.has_desktop_oauth():
+                    auth_info = GDRIVE.start_auth(port=PORT)
+                    url = auth_info["authUrl"]
+                    mode = "desktop_oauth"
+                else:
+                    url = f"http://localhost:{PORT}/api/gdrive/login"
+                    mode = "firebase"
                 try:
                     webbrowser.open(url, new=2)
                 except Exception:
                     pass
-                return self._send_json({"ok": True, "loginUrl": url})
+                return self._send_json({"ok": True, "loginUrl": url, "mode": mode})
             if path == "/api/gdrive/session":
                 return self._send_json(GDRIVE.set_session_token(
                     access_token=str(body.get("accessToken") or ""),

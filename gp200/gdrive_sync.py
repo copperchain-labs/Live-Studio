@@ -27,6 +27,23 @@ from .paths import VAULT_DIR, atomic_replace
 DEFAULT_GDRIVE_CLIENT_ID = os.environ.get("GP200_GDRIVE_CLIENT_ID", "").strip()
 DEFAULT_GDRIVE_CLIENT_SECRET = os.environ.get("GP200_GDRIVE_CLIENT_SECRET", "").strip()
 
+
+def _load_bundled_desktop_creds() -> tuple[str, str]:
+    """Load build-time / local gitignored Desktop OAuth credentials (gp200/_oauth_desktop.json)."""
+    cand = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_oauth_desktop.json")
+    try:
+        if os.path.isfile(cand):
+            with open(cand, "r", encoding="utf-8") as f:
+                obj = json.load(f)
+            if isinstance(obj, dict):
+                return (
+                    str(obj.get("clientId") or "").strip(),
+                    str(obj.get("clientSecret") or "").strip(),
+                )
+    except Exception:
+        pass
+    return "", ""
+
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
@@ -167,9 +184,14 @@ class GoogleDriveSync:
 
     def _client_creds(self, data: dict | None = None) -> tuple[str, str]:
         d = data if data is not None else self._load()
-        cid = str(d.get("clientId") or DEFAULT_GDRIVE_CLIENT_ID).strip()
-        csec = str(d.get("clientSecret") or DEFAULT_GDRIVE_CLIENT_SECRET).strip()
+        b_cid, b_csec = _load_bundled_desktop_creds()
+        cid = str(d.get("clientId") or DEFAULT_GDRIVE_CLIENT_ID or b_cid).strip()
+        csec = str(d.get("clientSecret") or DEFAULT_GDRIVE_CLIENT_SECRET or b_csec).strip()
         return cid, csec
+
+    def has_desktop_oauth(self) -> bool:
+        cid, _ = self._client_creds()
+        return bool(cid)
 
     def redirect_uri(self, port: int | None = None) -> str:
         p = int(port or self.port or 18420)
@@ -216,14 +238,17 @@ class GoogleDriveSync:
     def status(self) -> dict:
         d = self._load()
         cid, _ = self._client_creds(d)
+        custom_cid = str(d.get("clientId") or "").strip()
         tok = d.get("token") or {}
         connected = bool(tok.get("refresh_token") or (tok.get("access_token") and float(tok.get("expires_at", 0)) > time.time()))
         user = d.get("user") or {}
         return {
             "ok": True,
             "configured": True,
-            "hasCustomClient": bool(cid),
-            "usingDefaultClient": not bool(cid),
+            "hasDesktopOAuth": bool(cid),
+            "persistentSession": bool(tok.get("refresh_token")),
+            "hasCustomClient": bool(custom_cid),
+            "usingDefaultClient": not bool(custom_cid),
             "clientIdHint": (cid[:14] + "…" + cid[-12:]) if len(cid) > 30 else cid,
             "redirectUri": self.redirect_uri(),
             "connected": connected,
@@ -365,6 +390,8 @@ class GoogleDriveSync:
             d = self._load()
             t = d.get("token") or {}
             t["access_token"] = access
+            if new_tok.get("refresh_token"):
+                t["refresh_token"] = new_tok["refresh_token"]
             t["expires_at"] = time.time() + max(60, int(new_tok.get("expires_in", 3600)) - 60)
             d["token"] = t
             self._save(d)

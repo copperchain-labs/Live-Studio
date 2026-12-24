@@ -22,7 +22,8 @@ android-app/local.properties
 refs/*
 !refs/data/
 
-# Private Android Release Signing
+# Private Android Release Signing & local Desktop OAuth credentials
 *.jks
 *.keystore
 signing.properties
+gp200/_oauth_desktop.json
