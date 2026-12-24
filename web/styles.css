@@ -6941,3 +6941,220 @@ body.light-mode .ctx-menu {
   border-color: rgba(15, 23, 42, 0.12) !important;
   box-shadow: 0 16px 36px rgba(15, 23, 42, 0.15) !important;
 }
+
+
+/* ==================== TRUE NATIVE DESKTOP STUDIO SHELL (WINDOWS FRAMELESS + LINUX/MACOS FIT VIEWPORT) ==================== */
+.win-caption-controls {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  height: 32px;
+}
+body.light-mode .win-caption-controls {
+  border-left-color: rgba(15, 23, 42, 0.12);
+}
+body.native-frameless .win-caption-controls {
+  display: inline-flex !important;
+}
+.win-cap-btn {
+  width: 38px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+  padding: 0;
+}
+.win-cap-btn svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.win-cap-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+.win-cap-btn.win-cap-close:hover {
+  background: #e81123;
+  color: #ffffff;
+}
+body.light-mode .win-cap-btn {
+  color: rgba(15, 23, 42, 0.75);
+}
+body.light-mode .win-cap-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+body.light-mode .win-cap-btn.win-cap-close:hover {
+  background: #e81123;
+  color: #ffffff;
+}
+
+/* Native Desktop App Viewport: zero webpage scrollbar, integrated 52px titlebar, fit-to-window Editor */
+body.native-desktop {
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.native-desktop .topbar button,
+body.native-desktop .topbar input,
+body.native-desktop .topbar select,
+body.native-desktop .topbar a,
+body.native-desktop .top-actions,
+body.native-desktop .win-caption-controls {
+  -webkit-app-region: no-drag;
+}
+body.native-desktop .topbar {
+  --lg-topbar-h: 46px;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 10px 0 14px !important;
+  position: relative;
+  z-index: 60;
+}
+body.native-desktop .brand-logo {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 9px !important;
+}
+body.native-desktop .brand h1 {
+  font-size: 16px !important;
+}
+body.native-desktop .brand .subtitle {
+  display: none !important;
+}
+body.native-desktop .top-actions {
+  gap: 6px !important;
+}
+body.native-desktop .top-actions > .btn {
+  min-height: 30px !important;
+  padding-inline: 10px !important;
+  font-size: 12px !important;
+}
+
+/* Ultra-clean native studio scrollbars (invisible track, hairline thumb only on hover) */
+body.native-desktop *::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+}
+body.native-desktop *::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+body.native-desktop *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 999px !important;
+  border: none !important;
+}
+body.native-desktop *::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+body.native-desktop.light-mode *::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18) !important;
+}
+
+@media (min-width: 960px) {
+  body.native-desktop {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body.native-desktop .topbar > .tabs {
+    top: 54px !important;
+    height: calc(100vh - 88px) !important;
+  }
+  body.native-desktop main.container {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 6px 10px 6px !important;
+  }
+  body.native-desktop #tab-editor.active {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 100% !important;
+    gap: 5px !important;
+  }
+  body.native-desktop #tab-editor .preset-bar {
+    padding: 6px 12px !important;
+    gap: 5px !important;
+    border-radius: 14px !important;
+  }
+  body.native-desktop #tab-editor .preset-bar .btn {
+    min-height: 28px !important;
+    padding-inline: 10px !important;
+    font-size: 11.5px !important;
+  }
+  body.native-desktop #tab-editor .preset-picker-btn {
+    min-height: 30px !important;
+    padding: 3px 11px !important;
+    font-size: 13px !important;
+  }
+  body.native-desktop #tab-editor .preset-fields input {
+    height: 28px !important;
+    padding: 2px 9px !important;
+  }
+  body.native-desktop #tab-editor .scenes-bar {
+    padding: 4px 12px !important;
+    border-radius: 13px !important;
+  }
+  body.native-desktop #tab-editor .scene-btn {
+    min-height: 28px !important;
+    padding: 3px 12px !important;
+    font-size: 11.5px !important;
+  }
+  body.native-desktop #tab-editor .chain-card {
+    padding: 6px 12px 6px !important;
+    border-radius: 15px !important;
+  }
+  body.native-desktop #tab-editor .chain-header {
+    margin-bottom: 3px !important;
+  }
+  body.native-desktop #tab-editor .chain-stage {
+    padding: 4px 8px 4px !important;
+  }
+  body.native-desktop #tab-editor #inspectorCard {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 7px 14px 8px !important;
+    border-radius: 15px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+  }
+  body.native-desktop #tab-editor .inspector-header {
+    margin-bottom: 5px !important;
+    padding-bottom: 5px !important;
+  }
+  body.native-desktop #tab-editor .hw-faceplate,
+  body.native-desktop #tab-editor .amp-chassis,
+  body.native-desktop #tab-editor .pedal-chassis {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  body.native-desktop #tab-editor .hw-faceplate-head {
+    margin-bottom: 6px !important;
+    padding: 5px 14px !important;
+  }
+  body.native-desktop .footer,
+  body.native-desktop footer {
+    flex: 0 0 auto !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 16px !important;
+    font-size: 11px !important;
+  }
+}

@@ -140,8 +140,15 @@ class Gp200Window(Gtk.ApplicationWindow):
             except Exception:
                 pass
 
-        # Instant dark surface before first paint (zero white flash)
+        # Instant dark surface & matching GTK window theme before first paint (zero white flash)
         bg_hex = str(self._win_state.get("bg") or "#0b0e14")
+        try:
+            gset = Gtk.Settings.get_default()
+            if gset is not None:
+                is_light_bg = bg_hex.lower() in ("#f4f5f7", "#ffffff", "#f1eadc", "#eef1f6", "#f8fafc")
+                gset.set_property("gtk-application-prefer-dark-theme", not is_light_bg)
+        except Exception:
+            pass
         css = Gtk.CssProvider()
         css.load_from_data(f"window {{ background-color: {bg_hex}; }}".encode("utf-8"))
         Gtk.StyleContext.add_provider_for_screen(
@@ -334,6 +341,13 @@ class Gp200Window(Gtk.ApplicationWindow):
                 if rgba.parse(bg):
                     self.webview.set_background_color(rgba)
                     self._win_state["bg"] = bg
+                    try:
+                        gset = Gtk.Settings.get_default()
+                        if gset is not None:
+                            luma = 0.299 * rgba.red + 0.587 * rgba.green + 0.114 * rgba.blue
+                            gset.set_property("gtk-application-prefer-dark-theme", luma < 0.55)
+                    except Exception:
+                        pass
                     self._schedule_save_state()
         except Exception:
             pass
