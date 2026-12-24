@@ -4194,8 +4194,8 @@
     .chain-line-board {
       position: relative;
       overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
       scrollbar-width: none; padding: 4px 0 4px;
-      scroll-snap-type: x proximity;
       -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
       mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
     }
@@ -4214,6 +4214,13 @@
     }
     .chain-line-board.drag-edge-r {
       box-shadow: inset calc(-18px - var(--edge-p, 0.4) * 26px) 0 26px -14px rgba(217, 144, 68, calc(0.32 + var(--edge-p, 0.4) * 0.45));
+    }
+    @keyframes mBlockSettle {
+      0% { transform: scale(1.09) translateY(-3px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    .chain-line-slots .mblock.just-dropped {
+      animation: mBlockSettle 200ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .chain-line-board::-webkit-scrollbar { display: none; }
     .chain-line-track {
@@ -4244,7 +4251,6 @@
       width: 78px; min-width: 78px; flex: 0 0 78px;
       padding: 5px 4px 5px; border-radius: 14px;
       border: 1px solid transparent;
-      scroll-snap-align: center;
     }
     .chain-line-slots .mblock.off { opacity: 0.56; }
     .chain-line-slots .mblock.selected {
@@ -5770,7 +5776,23 @@
                 <span class="eyebrow">TONE3000 · CAPTURAS NAM A2 LITE &amp; IRs</span>
                 <div class="hint" id="mT3kStatus">Buscá amplis, pedales y cabinas compatibles con tu GP-200.</div>
               </div>
+              <button type="button" class="btn btn-sm" id="mBtnT3kAuthToggle" title="Conectar cuenta TONE3000">🔑 Cuenta</button>
               <button type="button" class="btn btn-sm m-icon-only" id="mBtnT3kWeb" title="Abrir TONE3000 en navegador" aria-label="Abrir web TONE3000"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg></button>
+            </div>
+            <div class="hidden" id="mT3kAuthBox" style="display:flex;flex-direction:column;gap:7px;padding:9px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--s2);">
+              <div class="row" style="justify-content:space-between;align-items:center;">
+                <span class="eyebrow" style="font-size:10px;">CUENTA TONE3000 (API TOKEN)</span>
+                <span class="badge-sync" id="mT3kAuthBadge">Sin conectar</span>
+              </div>
+              <div class="hint" style="font-size:11px;line-height:1.35;">TONE3000 pide cuenta para buscar por API. Pegá tu API Key / Token de <strong>tone3000.com/settings</strong> (o usá <strong>Trending</strong> gratis sin cuenta).</div>
+              <div class="row" style="gap:6px;">
+                <input type="password" id="mT3kTokenInput" placeholder="Pegá tu API Key o Bearer Token..." style="flex:1;">
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnT3kSaveToken">Guardar</button>
+              </div>
+              <div class="row" style="gap:6px;">
+                <button type="button" class="btn btn-sm" id="mBtnT3kOpenSettings" style="flex:1;">↗ Abrir tone3000.com/settings</button>
+                <button type="button" class="btn btn-sm hidden" id="mBtnT3kLogout">Desconectar</button>
+              </div>
             </div>
             <div class="row">
               <input type="text" id="mT3kQuery" placeholder="Ej: JCM800, Matchless, 5150, Twin..." style="flex:1;">
@@ -8561,6 +8583,8 @@
           window.GP200Android.usbRequest(reqId, args.path, args.body ? JSON.stringify(args.body) : "");
         } else if (kind === "gdrive") {
           window.GP200Android.gdriveRequest(reqId, args.action, args.body ? JSON.stringify(args.body) : "");
+        } else if (args.auth && window.GP200Android.httpRequestAuth) {
+          window.GP200Android.httpRequestAuth(reqId, args.url, args.method, args.auth, args.body ? JSON.stringify(args.body) : "");
         } else {
           window.GP200Android.httpRequest(reqId, args.url, args.method, M.pin || "", args.body ? JSON.stringify(args.body) : "");
         }
@@ -8995,6 +9019,13 @@
           const nm = String(body.name || `SnapTone_${s + 1}`);
           const fn = `${nm}.clo`;
           window.GP200Android.vaultSaveItem("snaptone-slots", String(s), `${nm}|${fn}`, body.blobBase64);
+        } else if (path === "/api/nam/upload" && (body.contentBase64 != null || body.namJson != null)) {
+          const s = Number(body.slot ?? 0);
+          const nm = String(body.name || `NAM_${String(s + 1).padStart(2, "0")}`);
+          const b64 = body.contentBase64 != null
+            ? String(body.contentBase64)
+            : btoa(unescape(encodeURIComponent(typeof body.namJson === "string" ? body.namJson : JSON.stringify(body.namJson))));
+          window.GP200Android.vaultSaveItem("nams", String(s), nm, b64);
         }
       } catch (_) {}
     }
@@ -9430,7 +9461,8 @@
       $("mPresetVolV").textContent = p.volume ?? 50;
 
       const r1 = $("mChainR1");
-      if (r1) r1.innerHTML = "";
+      const sBoardPre = $("mChainSBoard");
+      const savedChainScrollLeft = sBoardPre ? sBoardPre.scrollLeft : 0;
       let suppressTapUntil = 0;
 
       const dcNow = !isOffline() ? M.dev?.dualChain : null;
@@ -9552,6 +9584,7 @@
           };
           let dragAutoScrollRaf = 0;
           let lastAutoTs = 0;
+          let smoothVel = 0;
           let scrollCarry = 0;
           let lastDragCx = startX;
           let lastDragCy = startY;
@@ -9572,7 +9605,7 @@
 
           const runAutoScroll = (ts) => {
             dragAutoScrollRaf = 0;
-            if (!active || isDualActive) { clearEdgeIndicators(); return; }
+            if (!active || isDualActive) { smoothVel = 0; clearEdgeIndicators(); return; }
             const sb = $("mChainSBoard");
             if (!sb) return;
             const now = typeof ts === "number" ? ts : performance.now();
@@ -9582,7 +9615,7 @@
             const maxScroll = Math.max(0, sb.scrollWidth - sb.clientWidth);
             if (maxScroll > 1) {
               const rect = sb.getBoundingClientRect();
-              const edge = Math.min(84, Math.max(60, rect.width * 0.22));
+              const edge = Math.min(86, Math.max(62, rect.width * 0.23));
               let dir = 0;
               let pressure = 0;
               if (lastDragCx < rect.left + edge && sb.scrollLeft > 0) {
@@ -9593,10 +9626,16 @@
                 pressure = Math.min(1.65, (lastDragCx - (rect.right - edge)) / edge);
               }
 
-              if (dir !== 0 && pressure > 0.02) {
-                // Smooth quadratic acceleration proportional to edge pressure (gentle near inner zone, fast at screen border)
-                const speedPxPerSec = 90 + 760 * Math.pow(pressure, 1.85);
-                scrollCarry += dir * speedPxPerSec * dtSec;
+              const targetVel = (dir !== 0 && pressure > 0.02)
+                ? dir * (85 + 780 * Math.pow(pressure, 1.85))
+                : 0;
+              // Silky exponential smoothing for organic ramp-up & gentle coast-to-stop
+              const lerpK = targetVel === 0 ? Math.min(1, dtSec * 18) : Math.min(1, dtSec * 12);
+              smoothVel += (targetVel - smoothVel) * lerpK;
+              if (Math.abs(smoothVel) < 4) smoothVel = 0;
+
+              if (smoothVel !== 0) {
+                scrollCarry += smoothVel * dtSec;
                 const step = Math.trunc(scrollCarry);
                 if (step !== 0) {
                   scrollCarry -= step;
@@ -9606,17 +9645,25 @@
                     refreshBlocksSnap();
                     updateTarget(lastDragCx, lastDragCy);
                     if (typeof updateChainMinimap === "function") updateChainMinimap();
+                  } else {
+                    smoothVel = 0;
+                    scrollCarry = 0;
                   }
                 }
+              } else {
+                scrollCarry = 0;
+              }
+
+              if (dir !== 0 && pressure > 0.02) {
                 const visP = Math.min(1, pressure / 1.15).toFixed(2);
                 sb.style.setProperty("--edge-p", visP);
                 sb.classList.toggle("drag-edge-l", dir < 0);
                 sb.classList.toggle("drag-edge-r", dir > 0);
               } else {
-                scrollCarry = 0;
                 clearEdgeIndicators();
               }
             } else {
+              smoothVel = 0;
               clearEdgeIndicators();
             }
             dragAutoScrollRaf = requestAnimationFrame(runAutoScroll);
@@ -9628,6 +9675,7 @@
             lastDragCx = cx;
             lastDragCy = cy;
             lastAutoTs = 0;
+            smoothVel = 0;
             scrollCarry = 0;
             haptic();
             if (isDualActive) {
@@ -9722,6 +9770,9 @@
               const [moved] = nextOrder.splice(chainPos, 1);
               nextOrder.splice(dropPos, 0, moved);
               M.selMod = modIdx;
+              // Preserve exact viewport scroll across optimistic render + async device/server refresh
+              window._chainDropKeepScrollUntil = Date.now() + 2200;
+              window._chainJustDroppedMod = modIdx;
               commitMobileChainOrder(nextOrder);
             }
           };
@@ -9923,15 +9974,22 @@
           mm.classList.remove("hidden");
           mm.innerHTML = "";
         }
-        // Straight horizontal line (L -> R): all 11 blocks in exact signal order IN -> 0..10 -> OUT
+        // Straight horizontal line (L -> R): atomic DocumentFragment swap so scrollLeft NEVER jumps to 0!
+        const frag = document.createDocumentFragment();
+        const mmFrag = mm ? document.createDocumentFragment() : null;
         let selEl = null;
+        const justDroppedMod = (window._chainDropKeepScrollUntil > Date.now()) ? window._chainJustDroppedMod : -1;
         chainArr.forEach((modIdx, i) => {
           const el = makeChainBlock(modIdx, i);
-          if (el && r1) {
-            r1.appendChild(el);
+          if (el) {
+            if (modIdx === justDroppedMod) {
+              el.classList.add("just-dropped");
+              window._chainJustDroppedMod = -1;
+            }
+            frag.appendChild(el);
             if (modIdx === M.selMod) selEl = el;
           }
-          if (mm) {
+          if (mmFrag) {
             const ef = p.effects[modIdx];
             if (ef) {
               const skinGlow = (window.PedalArt && typeof window.PedalArt.skinColor === "function")
@@ -9955,21 +10013,41 @@
                 } else {
                   M.selMod = modIdx;
                   M.armedKnobKey = null;
+                  window._chainDropKeepScrollUntil = 0;
                   renderChainAndHeader();
                   renderKnobDeck();
                 }
               });
-              mm.appendChild(pill);
+              mmFrag.appendChild(pill);
             }
           }
         });
+        if (r1) r1.replaceChildren(frag);
+        if (mm && mmFrag) mm.replaceChildren(mmFrag);
+        // Synchronously restore exact scrollLeft before browser paints (eliminates jump-to-start completely!)
+        if (sBoard && savedChainScrollLeft > 0) {
+          sBoard.scrollLeft = savedChainScrollLeft;
+        }
+        const keepCamera = Date.now() < (window._chainDropKeepScrollUntil || 0);
         const centerSig = `${M.selMod}:${chainArr.join(",")}`;
         if (selEl && sBoard && window._lastChainCenterSig !== centerSig) {
           window._lastChainCenterSig = centerSig;
           requestAnimationFrame(() => {
             try {
-              const left = Math.max(0, selEl.offsetLeft - (sBoard.clientWidth - selEl.offsetWidth) / 2);
-              sBoard.scrollTo({ left, behavior: "smooth" });
+              const sbR = sBoard.getBoundingClientRect();
+              const elR = selEl.getBoundingClientRect();
+              const pad = 16;
+              if (keepCamera) {
+                // Keep exact user viewport after drag-drop; only nudge gently if clipped outside screen
+                if (elR.left < sbR.left + pad) {
+                  sBoard.scrollTo({ left: Math.max(0, sBoard.scrollLeft - (sbR.left + pad - elR.left)), behavior: "smooth" });
+                } else if (elR.right > sbR.right - pad) {
+                  sBoard.scrollTo({ left: sBoard.scrollLeft + (elR.right - (sbR.right - pad)), behavior: "smooth" });
+                }
+              } else if (elR.left < sbR.left + 10 || elR.right > sbR.right - 10) {
+                const targetLeft = sBoard.scrollLeft + (elR.left - sbR.left) - (sbR.width - elR.width) / 2;
+                sBoard.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+              }
             } catch (_) {}
           });
         }
@@ -10947,10 +11025,28 @@
             </div>
             <div class="row" style="gap:5px;flex-wrap:nowrap;">
               <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} ${isSt ? "SnapTone" : "GP-200"}</button>
+              ${f.source === "phone" && HAS_ANDROID ? `<button type="button" class="btn btn-sm" data-act="pin" title="Asignar al slot para Backup">📌 Slot</button>` : ""}
               ${canDel ? `<button type="button" class="btn btn-sm m-icon-only" data-act="del" title="Eliminar archivo offline" aria-label="Eliminar">${mIco("trash")}</button>` : ""}
             </div>
           </div>
         `;
+        item.querySelector('[data-act="pin"]')?.addEventListener("click", () => {
+          const b64 = window.GP200Android?.readImportedAssetBase64?.(isSt ? "snaptone" : "nam", f.filename);
+          if (!b64) return toast("No se pudo leer el archivo local.", true);
+          const maxSlot = isSt ? 10 : 32;
+          const defSlot = isSt ? 1 : (Number($("mT3kSlotSel")?.value || 0) + 1);
+          const pick = prompt(`¿En qué slot ${isSt ? "SnapTone (1–10)" : "NAM (1–32)"} querés guardar "${f.suggestedName || f.filename}" para tus Backups?`, String(defSlot));
+          if (pick === null) return;
+          const slotIdx = Math.max(0, Math.min(maxSlot - 1, (parseInt(pick, 10) || 1) - 1));
+          const nm = sanitizeName(f.suggestedName || f.filename).slice(0, isSt ? 15 : 16);
+          const ok = isSt
+            ? window.GP200Android.vaultSaveItem("snaptone-slots", String(slotIdx), `${nm}|${f.filename}`, b64)
+            : window.GP200Android.vaultSaveItem("nams", String(slotIdx), nm, b64);
+          if (!ok) return toast("No se pudo asignar el archivo a ese slot.", true);
+          haptic();
+          toast(`✓ "${nm}" asignado a ${isSt ? `SnapTone ${slotIdx + 1}` : `NAM ${String(slotIdx + 1).padStart(2, "0")}`} (se incluirá en tus backups)`);
+          if (typeof renderMobileSlotVault === "function") renderMobileSlotVault();
+        });
         item.querySelector('[data-act="del"]')?.addEventListener("click", async () => {
           const ok = await showMobileConfirm({
             title: "Eliminar captura offline",
@@ -11233,10 +11329,26 @@
             </div>
             <div class="row" style="gap:5px;flex-wrap:nowrap;">
               <button type="button" class="btn btn-amber btn-sm" data-act="flash">${mIco("bolt")} GP-200</button>
+              ${f.source === "phone" && HAS_ANDROID ? `<button type="button" class="btn btn-sm" data-act="pin" title="Asignar a slot User IR para Backup">📌 Slot</button>` : ""}
               ${canDel ? `<button type="button" class="btn btn-sm m-icon-only" data-act="del" title="Eliminar IR offline" aria-label="Eliminar">${mIco("trash")}</button>` : ""}
             </div>
           </div>
         `;
+        item.querySelector('[data-act="pin"]')?.addEventListener("click", () => {
+          const b64 = window.GP200Android?.readImportedAssetBase64?.("ir", f.filename);
+          if (!b64) return toast("No se pudo leer el archivo IR local.", true);
+          const freeSlot = (M.irSlots || []).find((s) => !s.used);
+          const defSlot = freeSlot ? Number(freeSlot.slot ?? 0) + 1 : 1;
+          const pick = prompt(`¿En qué slot User IR (1–20) querés guardar "${f.suggestedName || f.filename}" para tus Backups?`, String(defSlot));
+          if (pick === null) return;
+          const slotIdx = Math.max(0, Math.min(19, (parseInt(pick, 10) || 1) - 1));
+          const nm = sanitizeName(f.suggestedName || f.filename).slice(0, 16);
+          const ok = window.GP200Android.vaultSaveItem("ir-slots", String(slotIdx), `${nm}|${f.filename}|0`, b64);
+          if (!ok) return toast("No se pudo asignar el IR a ese slot.", true);
+          haptic();
+          toast(`✓ "${nm}" asignado a IR ${String(slotIdx + 1).padStart(2, "0")} (se incluirá en tus backups)`);
+          if (typeof renderMobileSlotVault === "function") renderMobileSlotVault();
+        });
         item.querySelector('[data-act="del"]')?.addEventListener("click", async () => {
           const ok = await showMobileConfirm({
             title: "Eliminar IR offline",
@@ -11344,31 +11456,104 @@
       });
     }
 
+    const M_T3K_TOKEN_KEY = "gp200_t3k_token_v1";
+    function getMobileT3kToken() {
+      try { return (localStorage.getItem(M_T3K_TOKEN_KEY) || "").trim(); } catch (_) { return ""; }
+    }
+    function updateMobileT3kAuthUi() {
+      const tok = getMobileT3kToken();
+      const badge = $("mT3kAuthBadge");
+      const outBtn = $("mBtnT3kLogout");
+      const togBtn = $("mBtnT3kAuthToggle");
+      if (badge) {
+        badge.textContent = tok ? "✓ Conectada" : "Sin conectar";
+        badge.className = "badge-sync " + (tok ? "synced" : "");
+      }
+      if (outBtn) outBtn.classList.toggle("hidden", !tok);
+      if (togBtn) togBtn.textContent = tok ? "🔑 ✓" : "🔑 Cuenta";
+    }
+    $("mBtnT3kAuthToggle")?.addEventListener("click", () => {
+      updateMobileT3kAuthUi();
+      $("mT3kAuthBox")?.classList.toggle("hidden");
+    });
+    $("mBtnT3kOpenSettings")?.addEventListener("click", () => openExternal("https://www.tone3000.com/settings"));
+    $("mBtnT3kSaveToken")?.addEventListener("click", () => {
+      const raw = ($("mT3kTokenInput")?.value || "").trim().replace(/^Bearer\s+/i, "");
+      if (!raw) return toast("Pegá tu API Key / Token de TONE3000 primero", true);
+      try { localStorage.setItem(M_T3K_TOKEN_KEY, raw); } catch (_) {}
+      if ($("mT3kTokenInput")) $("mT3kTokenInput").value = "";
+      updateMobileT3kAuthUi();
+      $("mT3kAuthBox")?.classList.add("hidden");
+      toast("✓ Cuenta TONE3000 guardada · ya podés buscar");
+      void browseT3k($("mT3kQuery")?.value?.trim() ? "search" : "trending");
+    });
+    $("mBtnT3kLogout")?.addEventListener("click", () => {
+      try { localStorage.removeItem(M_T3K_TOKEN_KEY); } catch (_) {}
+      updateMobileT3kAuthUi();
+      toast("Sesión de TONE3000 cerrada");
+    });
+    updateMobileT3kAuthUi();
+
     async function browseT3k(mode) {
       const directAndroid = !isPcConnected() && HAS_ANDROID;
       if (!isPcConnected() && !directAndroid) {
-        $("mT3kStatus").textContent = "Conectá tu GP-200 (USB-C OTG o Wi-Fi) para buscar y cargar capturas directo, o tocá Web.";
+        $("mT3kStatus").textContent = "Conectá tu GP-200 (USB-C OTG o Wi-Fi) o abrí la app Android para explorar TONE3000.";
         return;
       }
       const q = $("mT3kQuery").value.trim();
       const gear = $("mT3kGear").value;
       const list = $("mT3kResults");
       $("mT3kModelsCard").classList.add("hidden");
-      list.innerHTML = `<div class="card hint">Buscando en TONE3000 (NAM A2 Lite)...</div>`;
+      list.innerHTML = `<div class="card hint">Buscando en TONE3000...</div>`;
       try {
         const onlyLite = $("mT3kOnlyLite")?.checked ? "1" : "0";
         let res = null;
         if (directAndroid) {
-          const qp = new URLSearchParams({ page: "1", page_size: "18" });
-          if (q) qp.set("query", q);
-          if (gear && gear !== "all") qp.set("gear", gear);
-          if (onlyLite === "1" && gear !== "ir") { qp.set("architecture", "2"); qp.set("sizes", "lite"); }
-          if (mode === "trending" || mode === "popular") qp.set("sort", "trending");
-          else if (mode === "latest") qp.set("sort", "newest");
-          else if (mode === "favorited") qp.set("sort", "favorites");
-          else if (mode === "downloaded") qp.set("sort", "downloads");
-          const t3Url = `https://www.tone3000.com/api/v1/tones/search?${qp.toString()}`;
-          const r = await callNative("http", { url: t3Url, method: "GET" }, 12000);
+          const tok = getMobileT3kToken();
+          const usePublicTrending = !tok && (mode === "trending" || mode === "popular") && !q;
+          if (!tok && !usePublicTrending) {
+            const webQ = new URLSearchParams();
+            if (q) webQ.set("query", q);
+            if (gear && gear !== "all") webQ.set("gears", gear);
+            if (onlyLite === "1" && gear !== "ir") { webQ.set("architecture", "2"); webQ.set("sizes", "lite"); }
+            const webUrl = `https://www.tone3000.com/search?${webQ.toString()}`;
+            $("mT3kStatus").textContent = "TONE3000 requiere cuenta para buscar por API (Trending es libre).";
+            list.innerHTML = `
+              <div class="card" style="display:flex;flex-direction:column;gap:9px;grid-column:1/-1;">
+                <div style="font-size:13px;font-weight:800;">TONE3000 pide cuenta para buscar desde la app</div>
+                <div class="hint" style="font-size:11.5px;line-height:1.4;">Podés buscar <strong>${esc(q || "tonos")}</strong> directo en TONE3000 Web (y después importar el archivo bajado), pegar tu token en <strong>🔑 Cuenta</strong> o ver <strong>Trending</strong> sin cuenta.</div>
+                <div class="row" style="gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="mT3kOpenWebQ" style="flex:1;">🌐 Buscar en TONE3000 Web</button>
+                  <button type="button" class="btn btn-sm" id="mT3kOpenAuthNow" style="flex:1;">🔑 Conectar Cuenta</button>
+                  <button type="button" class="btn btn-sm" id="mT3kTryTrending">🔥 Ver Trending</button>
+                </div>
+              </div>
+            `;
+            $("mT3kOpenWebQ")?.addEventListener("click", () => openExternal(webUrl));
+            $("mT3kOpenAuthNow")?.addEventListener("click", () => { $("mT3kAuthBox")?.classList.remove("hidden"); $("mT3kTokenInput")?.focus(); });
+            $("mT3kTryTrending")?.addEventListener("click", () => { if ($("mT3kQuery")) $("mT3kQuery").value = ""; void browseT3k("trending"); });
+            return;
+          }
+          const qp = new URLSearchParams();
+          if (gear === "ir") { qp.set("gear", "ir"); qp.set("gears", "ir"); }
+          else {
+            if (onlyLite === "1") { qp.set("format", "nam"); qp.set("architecture", "2"); qp.set("sizes", "lite"); }
+            if (gear && gear !== "all") { qp.set("gear", gear); qp.set("gears", gear); }
+          }
+          let ep = "/api/v1/tones/trending";
+          if (mode === "search" && q) {
+            qp.set("query", q); qp.set("page", "1"); qp.set("page_size", "24");
+            ep = `/api/v1/tones/search?${qp.toString()}`;
+          } else if (mode === "latest") ep = `/api/v1/tones/latest${qp.toString() ? "?" + qp.toString() : ""}`;
+          else if (mode === "favorited") ep = `/api/v1/tones/favorited${qp.toString() ? "?" + qp.toString() : ""}`;
+          else if (mode === "downloaded") ep = `/api/v1/tones/downloaded${qp.toString() ? "?" + qp.toString() : ""}`;
+          else ep = `/api/v1/tones/trending${qp.toString() ? "?" + qp.toString() : ""}`;
+
+          const t3Url = `https://www.tone3000.com${ep}`;
+          const r = await callNative("http", { url: t3Url, method: "GET", auth: tok ? `Bearer ${tok}` : "" }, 14000);
+          if (r.status === 401) {
+            throw new Error("Token de TONE3000 vencido o inválido. Actualizalo en 🔑 Cuenta.");
+          }
           res = r.data || {};
         } else {
           res = await api(`/api/tone3000/browse?mode=${encodeURIComponent(mode)}&query=${encodeURIComponent(q)}&gear=${encodeURIComponent(gear)}&only_lite=${onlyLite}`);
@@ -11379,7 +11564,7 @@
           list.innerHTML = `<div class="card hint">No aparecieron resultados para ese filtro.</div>`;
           return;
         }
-        $("mT3kStatus").textContent = `${items.length} tono(s) encontrados en TONE3000${directAndroid ? " · Modo Directo OTG" : ""}`;
+        $("mT3kStatus").textContent = `${items.length} tono(s) encontrados en TONE3000${directAndroid ? (getMobileT3kToken() ? " · Cuenta conectada" : " · Trending público") : ""}`;
         items.forEach((t) => {
           const card = document.createElement("div");
           card.className = "off-item";
@@ -11427,7 +11612,16 @@
         const directAndroid = !isPcConnected() && HAS_ANDROID;
         let models = [];
         if (directAndroid) {
-          const r = await callNative("http", { url: `https://www.tone3000.com/api/v1/models?tone_id=${encodeURIComponent(tone.id)}`, method: "GET" }, 12000);
+          const tok = getMobileT3kToken();
+          if (!tok) {
+            box.classList.add("hidden");
+            const url = tone.url || `https://www.tone3000.com/tones/${encodeURIComponent(tone.id)}`;
+            toast("Abriendo en TONE3000 Web (conectá 🔑 Cuenta para bajar directo acá)");
+            openExternal(url);
+            return;
+          }
+          const r = await callNative("http", { url: `https://www.tone3000.com/api/v1/models?tone_id=${encodeURIComponent(tone.id)}`, method: "GET", auth: `Bearer ${tok}` }, 12000);
+          if (r.status === 401) throw new Error("Token de TONE3000 vencido. Actualizalo en 🔑 Cuenta.");
           const rawList = r.data?.data || r.data?.models || (Array.isArray(r.data) ? r.data : []);
           models = rawList.map((m) => {
             const u = m.model_url || m.download_url || m.url || "";
@@ -18031,7 +18225,7 @@
             const inp = $("mSlotLinkInput");
             if (!inp) return;
             inp.value = "";
-            inp.accept = _mSlotVaultTab === "ir" ? ".wav,audio/wav" : (_mSlotVaultTab === "snaptone" ? ".clo,.snt,.snaptone" : ".bin");
+            inp.accept = _mSlotVaultTab === "ir" ? ".wav,audio/wav" : (_mSlotVaultTab === "snaptone" ? ".clo,.snt,.snaptone" : ".nam,.bin,.json");
             inp.click();
           });
           row.querySelector(".msv-up")?.addEventListener("click", async () => {
@@ -18101,9 +18295,44 @@
           renderMobileSlotVault();
         } catch (err) { toast(err.message, true); }
       });
+      function syncPhoneOfflineToVault() {
+        if (!HAS_ANDROID || !window.GP200Android?.vaultSaveItem) return;
+        try {
+          const payload = {
+            format: "live-studio-offline-presets-v1",
+            savedAt: Date.now(),
+            presets: Array.isArray(M.offlineLib) ? M.offlineLib : [],
+            tags: typeof loadMobileTagsMap === "function" ? loadMobileTagsMap() : {},
+          };
+          const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+          window.GP200Android.vaultSaveItem("offline-presets", "offline-presets", "offline-presets.json", b64);
+        } catch (_) {}
+      }
+      function restorePhoneOfflineFromVault() {
+        if (!HAS_ANDROID || !window.GP200Android?.vaultReadBase64) return;
+        try {
+          const b64 = window.GP200Android.vaultReadBase64("offline-presets", "offline-presets");
+          if (!b64) return;
+          const obj = JSON.parse(decodeURIComponent(escape(atob(b64))));
+          if (Array.isArray(obj.presets) && obj.presets.length) {
+            const byId = new Map((M.offlineLib || []).map((x) => [x.id, x]));
+            obj.presets.forEach((p) => { if (p && p.id && !byId.has(p.id)) byId.set(p.id, p); });
+            M.offlineLib = Array.from(byId.values());
+            persistOfflineLib();
+          }
+          if (obj.tags && typeof obj.tags === "object" && typeof loadMobileTagsMap === "function") {
+            const merged = { ...loadMobileTagsMap(), ...obj.tags };
+            saveMobileTagsMap(merged);
+          }
+          renderOfflineLibrary();
+          void loadMobileNamLibrary();
+          void loadMobileIrLibrary();
+        } catch (_) {}
+      }
       $("mBtnRigExport")?.addEventListener("click", async () => {
         try {
           if (HAS_ANDROID && typeof window.GP200Android?.vaultExportRigZip === "function") {
+            syncPhoneOfflineToVault();
             const fw = getMobileFwTagAndMode();
             if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
             const res = JSON.parse(window.GP200Android.vaultExportRigZip() || "{}");
@@ -18140,6 +18369,7 @@
             const res = JSON.parse(window.GP200Android.vaultImportRigZip(b64) || "{}");
             if (!res.ok) throw new Error(res.error || "Error importando Rig");
             const c = res.imported || {};
+            restorePhoneOfflineFromVault();
             toast(`✓ Rig importado: ${c.presets || 0} presets · ${c.irSlots || 0} IR · ${c.snaptoneSlots || 0} ST · ${c.nams || 0} NAM`);
             renderMobileVaultCard();
             renderMobileSlotVault();
@@ -18289,6 +18519,7 @@
         try {
           const r = await mGdriveCall("pull", fileId ? { fileId } : {}, 180000);
           if (r?.status) renderMobileGdrive(r.status);
+          restorePhoneOfflineFromVault();
           renderMobileVaultCard();
           renderMobileSlotVault();
           const c = r?.imported || {};
@@ -18477,6 +18708,7 @@
         if (b) b.disabled = true;
         setMobileGdriveProgress(true, 4, "Preparando backup completo...");
         try {
+          syncPhoneOfflineToVault();
           // If GP-200 is live and Vault has no presets yet, snapshot globals quickly before uploading
           const fw = getMobileFwTagAndMode();
           if (isHardwareLive() && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {

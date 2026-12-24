@@ -6141,7 +6141,10 @@ class Gp200Device:
         status = self.get_vault_status()
         meta = self._vault_load_meta()
         buf = io.BytesIO()
-        counts = {"presets": 0, "scenes": 0, "nams": 0, "irSlots": 0, "snaptoneSlots": 0, "globals": False}
+        counts = {
+            "presets": 0, "scenes": 0, "nams": 0, "irSlots": 0, "snaptoneSlots": 0,
+            "phoneNamLib": 0, "phoneIrLib": 0, "globals": False,
+        }
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for fn in sorted(os.listdir(p_dir)):
                 if fn.endswith(".prst"):
@@ -6152,7 +6155,7 @@ class Gp200Device:
                     zf.write(os.path.join(s_dir, fn), f"scenes/{fn}")
                     counts["scenes"] += 1
             for fn in sorted(os.listdir(n_dir)):
-                if fn.endswith(".bin"):
+                if fn.endswith((".bin", ".nam")):
                     zf.write(os.path.join(n_dir, fn), f"nams/{fn}")
                     counts["nams"] += 1
             for fn in sorted(os.listdir(ir_s_dir)):
@@ -6163,6 +6166,20 @@ class Gp200Device:
                 if fn.endswith(".clo"):
                     zf.write(os.path.join(st_s_dir, fn), f"snaptone-slots/{fn}")
                     counts["snaptoneSlots"] += 1
+            # Include PC offline NAM & IR libraries for 100% PC <-> Android Drive parity
+            from .paths import NAM_LIB_DIR, IR_LIB_DIR
+            if os.path.isdir(NAM_LIB_DIR):
+                for fn in sorted(os.listdir(NAM_LIB_DIR)):
+                    fp = os.path.join(NAM_LIB_DIR, fn)
+                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".nam", ".clo", ".bin")):
+                        zf.write(fp, f"library/nam-library/{fn}")
+                        counts["phoneNamLib"] += 1
+            if os.path.isdir(IR_LIB_DIR):
+                for fn in sorted(os.listdir(IR_LIB_DIR)):
+                    fp = os.path.join(IR_LIB_DIR, fn)
+                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".wav", ".ir")):
+                        zf.write(fp, f"library/ir-library/{fn}")
+                        counts["phoneIrLib"] += 1
             if os.path.isfile(gl_path):
                 zf.write(gl_path, "globals.json")
                 counts["globals"] = True
@@ -6227,16 +6244,38 @@ class Gp200Device:
                         sc_set.add(s)
                         meta["scenes"] = sorted(sc_set)
                         imported["scenes"] += 1
-                elif member.startswith("nams/") and base.endswith(".bin") and len(base) >= 6 and base[:2].isdigit():
+                elif member.startswith("nams/") and base.endswith((".bin", ".nam")) and len(base) >= 6 and base[:2].isdigit():
                     s = int(base[:2])
                     if 0 <= s < 32:
                         raw = zf.read(member)
-                        if len(raw) == NAM_RECORD_SIZE and raw[:4] == b"NAM1":
+                        nm = (manifest.get("nams") or {}).get(str(s)) or f"NAM {s + 1:02d}"
+                        if base.endswith(".bin") and len(raw) == NAM_RECORD_SIZE and raw[:4] == b"NAM1":
                             with open(os.path.join(n_dir, f"{s:02d}.bin"), "wb") as f:
                                 f.write(raw)
-                            nm = (manifest.get("nams") or {}).get(str(s)) or bytes(raw[16:48]).split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip() or f"NAM {s + 1:02d}"
+                            nm = (manifest.get("nams") or {}).get(str(s)) or bytes(raw[16:48]).split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip() or nm
                             meta.setdefault("nams", {})[str(s)] = nm
                             imported["nams"] += 1
+                        elif base.endswith(".nam") and raw:
+                            try:
+                                parsed_nam = self.catalog.parse_nam_a2_lite(raw)
+                                rec = self.catalog.build_nam_record(parsed_nam, nm)
+                                with open(os.path.join(n_dir, f"{s:02d}.bin"), "wb") as f:
+                                    f.write(rec)
+                            except Exception:
+                                with open(os.path.join(n_dir, f"{s:02d}.nam"), "wb") as f:
+                                    f.write(raw)
+                            meta.setdefault("nams", {})[str(s)] = nm
+                            imported["nams"] += 1
+                elif member.startswith("library/nam-library/") and base and not base.startswith("."):
+                    from .paths import NAM_LIB_DIR
+                    os.makedirs(NAM_LIB_DIR, exist_ok=True)
+                    with open(os.path.join(NAM_LIB_DIR, base), "wb") as f:
+                        f.write(zf.read(member))
+                elif member.startswith("library/ir-library/") and base and not base.startswith("."):
+                    from .paths import IR_LIB_DIR
+                    os.makedirs(IR_LIB_DIR, exist_ok=True)
+                    with open(os.path.join(IR_LIB_DIR, base), "wb") as f:
+                        f.write(zf.read(member))
                 elif member.startswith("ir-slots/") and base.endswith(".wav") and len(base) >= 6 and base[:2].isdigit():
                     s = int(base[:2])
                     if 0 <= s < 20:

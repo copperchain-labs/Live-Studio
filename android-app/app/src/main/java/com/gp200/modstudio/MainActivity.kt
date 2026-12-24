@@ -2591,9 +2591,21 @@ class MainActivity : Activity() {
                     }
                     "nams" -> {
                         val s = key.toIntOrNull()?.coerceIn(0, 31) ?: return false
-                        File(vaultDir("nams"), "%02d.bin".format(s)).writeBytes(raw)
+                        val isCompiledBin = raw.size == 7552 && raw[0] != '{'.code.toByte()
+                        val binF = File(vaultDir("nams"), "%02d.bin".format(s))
+                        val namF = File(vaultDir("nams"), "%02d.nam".format(s))
+                        if (isCompiledBin) {
+                            binF.writeBytes(raw)
+                            if (namF.isFile) namF.delete()
+                        } else {
+                            namF.writeBytes(raw)
+                            if (binF.isFile) binF.delete()
+                        }
                         val nams = meta.optJSONObject("nams") ?: JSONObject().also { meta.put("nams", it) }
                         nams.put(s.toString(), name.trim().ifEmpty { "NAM %02d".format(s + 1) })
+                    }
+                    "offline-presets" -> {
+                        File(vaultDir(), "offline-presets.json").writeBytes(raw)
                     }
                     "irs" -> {
                         val safe = key.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim().ifEmpty { "User_IR.wav" }
@@ -2678,6 +2690,7 @@ class MainActivity : Activity() {
                     "nams" -> {
                         val s = key.toIntOrNull()?.coerceIn(0, 31) ?: return false
                         File(vaultDir("nams"), "%02d.bin".format(s)).delete()
+                        File(vaultDir("nams"), "%02d.nam".format(s)).delete()
                         meta.optJSONObject("nams")?.remove(s.toString())
                     }
                     else -> return false
@@ -2719,13 +2732,15 @@ class MainActivity : Activity() {
                     }
                 }
                 val nArr = JSONArray()
+                val seenNamSlots = HashSet<Int>()
                 (nDir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
-                    if (f.isFile && f.name.endsWith(".bin") && f.name.length >= 6) {
+                    if (f.isFile && (f.name.endsWith(".bin") || f.name.endsWith(".nam")) && f.name.length >= 6) {
                         val s = f.name.substring(0, 2).toIntOrNull()
-                        if (s != null && s in 0..31) {
+                        if (s != null && s in 0..31 && seenNamSlots.add(s)) {
                             nArr.put(JSONObject().apply {
                                 put("slot", s)
                                 put("name", namNames.optString(s.toString(), "").ifEmpty { "NAM %02d".format(s + 1) })
+                                put("isRawNam", f.name.endsWith(".nam"))
                             })
                         }
                     }
@@ -2791,27 +2806,33 @@ class MainActivity : Activity() {
                 }
                 val namSlotsFull = JSONArray()
                 for (s in 0 until 32) {
-                    val f = File(nDir, "%02d.bin".format(s))
-                    val archived = f.isFile
+                    val fBin = File(nDir, "%02d.bin".format(s))
+                    val fNam = File(nDir, "%02d.nam".format(s))
+                    val archived = fBin.isFile || fNam.isFile
                     namSlotsFull.put(JSONObject().apply {
                         put("slot", s)
                         put("label", "NAM %02d".format(s + 1))
                         put("archived", archived)
+                        put("isRawNam", !fBin.isFile && fNam.isFile)
                         put("name", if (archived) namNames.optString(s.toString(), "NAM %02d".format(s + 1)) else "")
                     })
                 }
                 val hasGlobals = File(vaultDir(), "globals.json").isFile
+                val hasOfflinePresets = File(vaultDir(), "offline-presets.json").isFile
+                val phoneNamLibCnt = File(filesDir, "library/nam-library").listFiles()?.count { it.isFile } ?: 0
+                val phoneIrLibCnt = File(filesDir, "library/ir-library").listFiles()?.count { it.isFile } ?: 0
                 JSONObject().apply {
                     put("ok", true)
                     put("syncedAt", meta.optLong("syncedAt", 0L))
                     put("presetCount", pArr.length())
                     put("scenesCount", scCnt)
-                    put("namCount", nArr.length() + nlArr.length())
+                    put("namCount", nArr.length() + nlArr.length() + phoneNamLibCnt)
                     put("namSlotCount", nArr.length())
-                    put("irCount", iArr.length())
+                    put("irCount", iArr.length() + phoneIrLibCnt)
                     put("irSlotCount", irSlotCnt)
                     put("snaptoneSlotCount", stSlotCnt)
                     put("hasGlobals", hasGlobals)
+                    put("hasOfflinePresets", hasOfflinePresets)
                     put("globalsSavedAt", if (hasGlobals) meta.optLong("globalsSavedAt", 0L) else 0L)
                     put("presets", pArr)
                     put("nams", nArr)
@@ -2833,7 +2854,12 @@ class MainActivity : Activity() {
                 val f = when (category.trim().lowercase()) {
                     "presets" -> File(vaultDir("presets"), "%03d.prst".format(key.toInt()))
                     "scenes" -> File(vaultDir("scenes"), "%03d.gpscene".format(key.toInt()))
-                    "nams" -> File(vaultDir("nams"), "%02d.bin".format(key.toInt()))
+                    "nams" -> {
+                        val s = key.toInt()
+                        val fb = File(vaultDir("nams"), "%02d.bin".format(s))
+                        if (fb.isFile) fb else File(vaultDir("nams"), "%02d.nam".format(s))
+                    }
+                    "offline-presets" -> File(vaultDir(), "offline-presets.json")
                     "irs" -> {
                         val safe = File(key).name.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim()
                         if (safe.isEmpty() || safe == "." || safe == "..") return ""
@@ -2934,11 +2960,34 @@ class MainActivity : Activity() {
                         }
                         return c
                     }
+                    fun addDirAll(dir: File, prefix: String): Int {
+                        var c = 0
+                        (dir.listFiles()?.sortedBy { it.name } ?: emptyList()).forEach { f ->
+                            if (f.isFile && !f.name.startsWith(".")) {
+                                zos.putNextEntry(java.util.zip.ZipEntry("$prefix/${f.name}"))
+                                zos.write(f.readBytes())
+                                zos.closeEntry()
+                                c++
+                            }
+                        }
+                        return c
+                    }
                     pCnt = addDir(pDir, "presets", ".prst")
                     sCnt = addDir(sDir, "scenes", ".gpscene")
-                    nCnt = addDir(nDir, "nams", ".bin")
+                    nCnt = addDir(nDir, "nams", ".bin") + addDir(nDir, "nams", ".nam")
                     irCnt = addDir(irDir, "ir-slots", ".wav")
                     stCnt = addDir(stDir, "snaptone-slots", ".clo")
+                    val libNamCnt = addDirAll(File(filesDir, "library/nam-library"), "library/nam-library")
+                    val libIrCnt = addDirAll(File(filesDir, "library/ir-library"), "library/ir-library")
+                    val libStCnt = addDirAll(File(filesDir, "library/snaptone-library"), "library/snaptone-library")
+                    val offFile = File(vaultDir(), "offline-presets.json")
+                    var hasOff = false
+                    if (offFile.isFile) {
+                        zos.putNextEntry(java.util.zip.ZipEntry("offline-presets.json"))
+                        zos.write(offFile.readBytes())
+                        zos.closeEntry()
+                        hasOff = true
+                    }
                     if (glFile.isFile) {
                         zos.putNextEntry(java.util.zip.ZipEntry("globals.json"))
                         zos.write(glFile.readBytes())
@@ -2956,6 +3005,8 @@ class MainActivity : Activity() {
                         put("counts", JSONObject().apply {
                             put("presets", pCnt); put("scenes", sCnt); put("nams", nCnt)
                             put("irSlots", irCnt); put("snaptoneSlots", stCnt); put("globals", hasGl)
+                            put("phoneNamLib", libNamCnt); put("phoneIrLib", libIrCnt); put("phoneSnaptoneLib", libStCnt)
+                            put("offlinePresets", hasOff)
                         })
                         put("names", meta.optJSONObject("names") ?: JSONObject())
                         put("nams", meta.optJSONObject("nams") ?: JSONObject())
@@ -3033,13 +3084,30 @@ class MainActivity : Activity() {
                                 sCnt++
                             }
                         }
-                        entryName.startsWith("nams/") && base.endsWith(".bin") && base.length >= 6 -> {
+                        entryName.startsWith("nams/") && (base.endsWith(".bin") || base.endsWith(".nam")) && base.length >= 6 -> {
                             val s = base.substring(0, 2).toIntOrNull()
-                            if (s != null && s in 0..31 && bytes.size == 7552) {
-                                File(vaultDir("nams"), "%02d.bin".format(s)).writeBytes(bytes)
+                            if (s != null && s in 0..31 && bytes.isNotEmpty()) {
+                                val isBin = base.endsWith(".bin") && bytes.size == 7552
+                                val dest = File(vaultDir("nams"), if (isBin) "%02d.bin".format(s) else "%02d.nam".format(s))
+                                dest.writeBytes(bytes)
                                 nams.put(s.toString(), mNams?.optString(s.toString(), "")?.ifEmpty { "NAM %02d".format(s + 1) } ?: "NAM %02d".format(s + 1))
                                 nCnt++
                             }
+                        }
+                        entryName.startsWith("library/nam-library/") && base.isNotEmpty() -> {
+                            val d = File(filesDir, "library/nam-library").apply { mkdirs() }
+                            File(d, base).writeBytes(bytes)
+                        }
+                        entryName.startsWith("library/ir-library/") && base.isNotEmpty() -> {
+                            val d = File(filesDir, "library/ir-library").apply { mkdirs() }
+                            File(d, base).writeBytes(bytes)
+                        }
+                        entryName.startsWith("library/snaptone-library/") && base.isNotEmpty() -> {
+                            val d = File(filesDir, "library/snaptone-library").apply { mkdirs() }
+                            File(d, base).writeBytes(bytes)
+                        }
+                        entryName == "offline-presets.json" -> {
+                            File(vaultDir(), "offline-presets.json").writeBytes(bytes)
                         }
                         entryName.startsWith("ir-slots/") && base.endsWith(".wav") && base.length >= 6 -> {
                             val s = base.substring(0, 2).toIntOrNull()
@@ -3329,6 +3397,38 @@ class MainActivity : Activity() {
         }
 
         /* ---------- NATIVE HTTP PROXY (LAN WI-FI) ---------- */
+        @JavascriptInterface
+        fun httpRequestAuth(reqId: Int, urlStr: String, method: String, authHeader: String, bodyJson: String) {
+            ioPool.execute {
+                var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                        requestMethod = method
+                        connectTimeout = 8000
+                        readTimeout = 20000
+                        setRequestProperty("Accept", "application/json")
+                        setRequestProperty("User-Agent", "LiveStudio-Android/2.0")
+                        if (authHeader.isNotBlank()) setRequestProperty("Authorization", authHeader)
+                        if (method == "POST") {
+                            setRequestProperty("Content-Type", "application/json")
+                            doOutput = true
+                            val payload = if (bodyJson.isNotBlank()) bodyJson else "{}"
+                            outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        }
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, $code, ${JSONObject.quote(text)});")
+                } catch (e: Exception) {
+                    val err = JSONObject().put("error", e.message ?: "Error de red").toString()
+                    evalJs("window.__onNativeResponse && window.__onNativeResponse($reqId, 503, ${JSONObject.quote(err)});")
+                } finally {
+                    conn?.disconnect()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun httpRequest(reqId: Int, urlStr: String, method: String, pin: String, bodyJson: String) {
             ioPool.execute {

@@ -22,7 +22,7 @@ android {
         applicationId = "com.gp200.modstudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 123
+        versionCode = 124
         versionName = "2.0.0"
     }
 
