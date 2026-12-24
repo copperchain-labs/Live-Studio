@@ -4943,7 +4943,7 @@
 
       /* Left Icon-Only Side Rail (matches PC Live Studio sidebar!) */
       .app {
-        padding-left: 74px;
+        padding-left: 80px;
       }
       .bnav {
         position: fixed !important;
@@ -4951,8 +4951,8 @@
         left: 0 !important;
         bottom: 0 !important;
         right: auto !important;
-        width: 74px !important;
-        max-width: 74px !important;
+        width: 80px !important;
+        max-width: 80px !important;
         transform: none !important;
         border-radius: 0 !important;
         border: none !important;
@@ -4961,26 +4961,27 @@
         flex-direction: column !important;
         justify-content: flex-start !important;
         align-items: center !important;
-        padding: 14px 8px 18px !important;
+        padding: 16px 8px 18px !important;
         gap: 10px !important;
         z-index: 55 !important;
       }
       .bnav button,
       .bnav button.active {
         flex: 0 0 auto !important;
-        width: 54px !important;
-        min-width: 54px !important;
-        height: 54px !important;
+        width: 60px !important;
+        min-width: 60px !important;
+        height: 58px !important;
         padding: 0 !important;
         border-radius: 16px !important;
         flex-direction: column !important;
-        gap: 3px !important;
+        gap: 4px !important;
       }
-      .bnav button .m-ico { width: 22px !important; height: 22px !important; }
+      .bnav button .m-ico { width: 23px !important; height: 23px !important; }
       .bnav button > span:not(.nav-badge),
       .bnav button.active > span:not(.nav-badge) {
         display: block !important;
-        font-size: 9.5px !important;
+        font-size: 10.5px !important;
+        font-weight: 700 !important;
         line-height: 1 !important;
         letter-spacing: 0.01em;
       }
@@ -4997,16 +4998,30 @@
         padding: 12px 20px 24px !important;
       }
 
-      /* On Tablet, show icon + full label on ALL sub-tabs because there's plenty of width */
+      /* On Tablet, comfortable touch sub-tabs with crisp icon + full label on ALL tabs (active & inactive!) */
+      #mGlobalSubTabs .conn-tab,
+      #mOffSubTabs .conn-tab,
+      #mGearSubTabs .conn-tab,
       #mGlobalSubTabs .conn-tab:not(.active),
       #mOffSubTabs .conn-tab:not(.active),
       #mGearSubTabs .conn-tab:not(.active) {
-        font-size: 12px !important;
-        gap: 6px !important;
+        min-height: 42px !important;
+        font-size: 13px !important;
+        gap: 7px !important;
         padding: 0 12px !important;
       }
-      #mOffSubTabs .conn-tab:not(.active) > span:last-child {
+      #mGlobalSubTabs .conn-tab .m-ico,
+      #mOffSubTabs .conn-tab .m-ico,
+      #mGearSubTabs .conn-tab .m-ico {
+        width: 16px !important;
+        height: 16px !important;
+      }
+      #mGlobalSubTabs .conn-tab:not(.active) > span,
+      #mOffSubTabs .conn-tab:not(.active) > span,
+      #mOffSubTabs .conn-tab:not(.active) > span:last-child,
+      #mGearSubTabs .conn-tab:not(.active) > span {
         display: inline !important;
+        font-size: 13px !important;
       }
       #mGlobalSubTabs .conn-tab.active,
       #mOffSubTabs .conn-tab.active,
@@ -5014,24 +5029,26 @@
         flex: 1 1 0 !important;
       }
 
-      /* Compact 2-row Preset + Mode + Scenes console header (only when visible!) */
+      /* Preset + Mode + Scenes header: full-width preset row on Portrait Tablet (768..899px) so name never truncates */
       #mLivePresetCard:not(.hidden) {
         display: grid !important;
-        grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.85fr) !important;
-        gap: 8px 12px !important;
+        grid-template-columns: 1fr !important;
+        gap: 8px !important;
         align-items: center;
         padding: 10px 14px !important;
       }
-      #mLivePresetCard .preset-row { margin: 0 !important; }
-      #mLivePresetCard .scene-mode-bar { margin: 0 !important; }
+      #mLivePresetCard .preset-row { margin: 0 !important; gap: 7px !important; }
+      #mLivePresetCard .scene-mode-bar { margin: 0 !important; width: 100% !important; }
+      #mLivePresetCard .scene-mode-bar button { padding: 0 12px !important; font-size: 11.5px !important; white-space: nowrap; }
       #mLivePresetCard .scenes-row { grid-column: 1 / -1; }
+      #mLivePresetCard .scenes-row .sc-btn { min-height: 40px !important; font-size: 13px !important; }
 
       /* Single-row Deck Controls + Tools toolbar on Tablet */
       #mKnobDeck {
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding: 12px 16px 14px !important;
+        padding: 10px 14px 12px !important;
       }
       #mKnobDeck .deck-head {
         display: flex !important;
@@ -5043,6 +5060,12 @@
         margin-top: 0 !important;
         padding-top: 0 !important;
         border-top: none !important;
+      }
+      #mKnobDeck .m-studio-tools .btn,
+      #mKnobDeck .m-studio-tools button {
+        min-height: 36px !important;
+        font-size: 12px !important;
+        padding: 0 12px !important;
       }
       /* 6 knobs in 1 horizontal studio row on Tablet; full-width bay for EQ Faders */
       #mKnobsGrid:not(.is-eq-bay) {
@@ -5072,9 +5095,46 @@
       .m-pro-footswitch { padding: 6px 14px !important; }
 
       /* 2-column & multi-column Studio Console layouts on Tablets (>= 768px) — preserves Left Side Rail */
-      /* Bigger, crisper pedal blocks in straight chain on Tablet */
-      .chain-line-slots { gap: 8px; }
-      .chain-line-slots .mblock { width: 82px; min-width: 82px; flex: 0 0 82px; padding: 6px 5px; }
+      .chain-line-slots { gap: 7px; }
+      .chain-line-slots .mblock { width: 80px; min-width: 80px; flex: 0 0 80px; padding: 5px 4px; }
+
+      /* Compact horizontal Vault Sync bar on Tablet (no giant 800px stretched button!) */
+      #mVaultCard {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        align-items: center !important;
+        gap: 8px 14px !important;
+        padding: 11px 14px !important;
+      }
+      #mVaultCard > .row { justify-content: flex-end; }
+      #mVaultCard #mBtnVaultSync { flex: 0 0 auto !important; min-width: 190px; padding: 0 18px !important; height: 40px !important; font-size: 12.5px !important; }
+      #mVaultCard #mVaultProgWrap,
+      #mVaultCard #mVaultSearchWrap,
+      #mVaultCard #mVaultList { grid-column: 1 / -1; }
+
+      /* Compact, desktop-pro action bar inside Presets Guardados */
+      #osub-lib > .card:nth-child(2) > .row {
+        justify-content: flex-start !important;
+        gap: 8px !important;
+      }
+      #mBtnNewOffline,
+      #mBtnCloneCurrent {
+        flex: 0 0 auto !important;
+        min-width: 145px;
+        padding: 0 18px !important;
+        height: 40px !important;
+        font-size: 13px !important;
+      }
+      #mBtnSyncAllPc {
+        width: auto !important;
+        align-self: flex-start;
+        padding: 0 18px !important;
+        height: 38px !important;
+        font-size: 12.5px !important;
+      }
+      #mOffSearchInput { max-width: 420px; height: 40px !important; font-size: 13px !important; }
+      .m-fpill { min-height: 34px !important; padding: 5px 13px !important; font-size: 12px !important; }
+      #mOffLibList .off-item .btn { min-height: 38px !important; font-size: 12.5px !important; }
 
       #gsub-io.active,
       #gsub-live.active,
@@ -5102,7 +5162,7 @@
       #mOffLibList {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 10px !important;
+        gap: 12px !important;
         align-items: stretch;
       }
       #mOffLibList > .hint { grid-column: 1 / -1; }
@@ -5122,7 +5182,7 @@
       #mT3kResults {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 10px !important;
+        gap: 12px !important;
         align-items: stretch;
       }
       #mCloudResults > .card,
@@ -5137,11 +5197,46 @@
         align-items: start;
       }
 
-      /* Firmware 5 cards: 3-col on 720px+, single 5-card studio row on 960px+ (matches PC!) */
+      /* Firmware 5 cards: vertical card header (badge above title so badges NEVER overflow!) */
       #mFwSrcGrid {
         display: grid !important;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
         gap: 10px !important;
+      }
+      #mFwSrcGrid .mfw-src-card {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+        padding: 13px 13px !important;
+        min-height: 150px;
+      }
+      #mFwSrcGrid .mfw-src-top {
+        display: flex !important;
+        flex-direction: column-reverse !important;
+        align-items: flex-start !important;
+        gap: 6px !important;
+      }
+      #mFwSrcGrid .mfw-src-tag {
+        align-self: flex-start !important;
+        font-size: 10px !important;
+        padding: 3px 9px !important;
+      }
+      #mFwSrcGrid .mfw-src-title {
+        font-size: 13.5px !important;
+        line-height: 1.25 !important;
+      }
+      #mFwSrcGrid .mfw-src-desc {
+        font-size: 11.5px !important;
+        line-height: 1.4 !important;
+      }
+      #mBtnFwStart {
+        max-width: 380px !important;
+        min-height: 46px !important;
+        font-size: 14px !important;
+        margin: 2px auto 0 !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
       }
 
       /* Centered floating dialogs instead of bottom sheets on Tablet */
@@ -5169,15 +5264,42 @@
     }
 
     @media (min-width: 960px) {
-      /* Wide Tablet / Desktop-like Studio Console (>= 960px) */
-      .chain-line-track { justify-content: center; }
-      .chain-line-slots .mblock { width: 84px; min-width: 84px; flex: 0 0 84px; }
+      /* 10" Landscape Tablet (1024x768): 2-col compact preset header + ALL 11 pedals IN..OUT + 5 Firmware cards in 1 row! */
+      #mLivePresetCard:not(.hidden) {
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        gap: 6px 12px !important;
+      }
+      #mLivePresetCard .scene-mode-bar { width: auto !important; }
+      .chain-line-track { justify-content: center; padding: 3px 8px !important; gap: 5px !important; }
+      .chain-line-slots { gap: 4px !important; }
+      .chain-line-slots .mblock { width: 70px !important; min-width: 70px !important; flex: 0 0 70px !important; padding: 4px 3px !important; }
+      .chain-line-slots .mblock .mblock-name { font-size: 9.5px !important; }
       #mChainMinimap { display: none !important; }
       #mFwSrcGrid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
-      .m-eq-stage { min-height: 230px; }
+      .m-eq-stage { min-height: 220px; }
     }
 
-    @media (min-width: 1080px) {
+    @media (min-width: 960px) and (max-height: 840px) {
+      /* Landscape Tablet vertical polish so full Chain + Amp Chassis + Knobs fit without scroll! */
+      .topbar { padding: 6px 14px !important; min-height: 46px !important; }
+      .main { padding: 8px 16px 16px !important; gap: 7px !important; }
+      #mLivePresetCard:not(.hidden) { padding: 7px 12px !important; gap: 5px 10px !important; }
+      #mLivePresetCard .scenes-row .sc-btn { min-height: 34px !important; }
+      .m-ir-warn-bar, #mMissingIrBanner { padding: 6px 12px !important; }
+      .chain-card { padding: 6px 8px !important; }
+      #mKnobDeck { padding: 8px 12px 10px !important; gap: 6px !important; }
+      .m-pro-chassis { padding: 8px 12px 10px !important; gap: 6px !important; }
+      .m-pro-grille { padding: 5px 10px !important; }
+      .m-pro-stage { padding: 10px 12px 8px !important; }
+    }
+
+    @media (min-width: 1180px) {
+      /* Large Tablet 11"-13" (1280x800+): generous pedals + 5 Firmware cards in 1 crisp row + 3-col grids */
+      .chain-line-track { gap: 8px !important; padding: 4px 12px !important; }
+      .chain-line-slots { gap: 6px !important; }
+      .chain-line-slots .mblock { width: 82px !important; min-width: 82px !important; flex: 0 0 82px !important; padding: 5px 4px !important; }
+      .chain-line-slots .mblock .mblock-name { font-size: 10px !important; }
+      #mFwSrcGrid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
       #mOffLibList,
       #mOrgBanksList,
       #mCloudResults {
