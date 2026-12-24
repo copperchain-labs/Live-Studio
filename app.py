@@ -1351,14 +1351,16 @@ btn.addEventListener("click", async () => {{
                     return self._send_json({"ok": True, "filename": fname, "mime": mime, "count": len(picked), "base64": base64.b64encode(raw).decode("ascii")})
 
                 if kind == "offline_presets":
-                    from gp200.paths import OFFLINE_PRESETS_DIR
+                    from gp200.paths import OFFLINE_PRESETS_DIR, SAVED_PRESETS_DIR
 
                     files = [str(f) for f in (body.get("files") or []) if f]
                     if not files:
-                        raise ValueError("Seleccioná al menos un preset offline para compartir.")
+                        raise ValueError("Seleccioná al menos un preset guardado para compartir.")
                     picked = []
                     for fn in files:
-                        fp = self._safe_join(OFFLINE_PRESETS_DIR, fn)
+                        fp = self._safe_join(SAVED_PRESETS_DIR, fn)
+                        if not (fp and os.path.isfile(fp)):
+                            fp = self._safe_join(OFFLINE_PRESETS_DIR, fn)
                         if fp and os.path.isfile(fp) and fn.lower().endswith((".prst", ".json")):
                             with open(fp, "rb") as f:
                                 picked.append((os.path.basename(fp), f.read()))
@@ -1448,12 +1450,8 @@ btn.addEventListener("click", async () => {{
                         low = base_n.lower()
                         if low.endswith(".prst") and prst_bytes is None:
                             prst_bytes = zf.read(info.filename)
-                            os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
-                            dest_p = self._safe_join(OFFLINE_PRESETS_DIR, base_n)
-                            if dest_p:
-                                with open(dest_p, "wb") as pf:
-                                    pf.write(prst_bytes)
-                                prst_saved = base_n
+                            rec = SAVED_PRESETS.record_saved_preset(base_n, prst_bytes, origin="offline")
+                            prst_saved = rec["filename"]
                         elif low.endswith(".gpscene") and scene_bytes is None:
                             scene_bytes = zf.read(info.filename)
                             os.makedirs(SCENES_DIR, exist_ok=True)
@@ -1467,7 +1465,7 @@ btn.addEventListener("click", async () => {{
                 out_res = {"ok": True, "presetFile": prst_saved, "sceneFile": scene_saved}
                 if prst_saved and bool(body.get("openNow", False)):
                     try:
-                        out_res["state"] = DEVICE.enter_offline(mode="open", filename=prst_saved)
+                        out_res["state"] = DEVICE.open_saved_preset(prst_saved)
                     except Exception:
                         pass
                 return self._send_json(out_res)

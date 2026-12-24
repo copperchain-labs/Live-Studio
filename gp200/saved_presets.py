@@ -19,6 +19,7 @@ from .preset import PresetDocument
 
 _LOCK = threading.RLock()
 _INDEX_FILE = os.path.join(SAVED_PRESETS_DIR, "saved-index.json")
+_HASH_VERSION = 2
 
 DEFAULT_TAGS = [
     "Clean",
@@ -98,14 +99,16 @@ def _extract_summary(raw_bytes: bytes, catalog=None) -> dict:
         fam = (code >> 24) & 0xFF
         if catalog is not None:
             try:
-                info = catalog.describe_code(code)
-                fn = info.get("familyName") or _FAM_NAMES.get(m, "")
+                ident = catalog.identity(m, code)
+                alg = catalog.find_algorithm(m, code)
+                fn = ident.get("familyName") or _FAM_NAMES.get(m, "")
                 if fn and fn not in active_fams:
                     active_fams.append(fn)
-                if m == 3 and not amp_name:
-                    amp_name = info.get("name") or ""
-                elif (code & 0xFFFF0000) == 0xEA0B0000 and not amp_name:
-                    amp_name = info.get("name") or f"NAM {(code & 0xFF) + 1:02d}"
+                alg_name = (alg.get("name") if isinstance(alg, dict) else "") or ""
+                if (m == 3 or fn == "AMP") and alg_name and not amp_name:
+                    amp_name = alg_name
+                elif (fn == "NAM" or (code & 0xFFFF0000) == 0xEA0B0000) and not amp_name:
+                    amp_name = alg_name or f"NAM {(code & 0xFF) + 1:02d}"
             except Exception:
                 fn = _FAM_NAMES.get(m, "")
                 if fn and fn not in active_fams:
@@ -135,10 +138,91 @@ def _load_index() -> dict:
                 data.setdefault("slotTags", {})
                 data.setdefault("slotHashes", {})
                 data.setdefault("customTags", [])
+                data.setdefault("migratedLegacy", [])
                 return data
         except Exception:
             pass
-    return {"migrated": False, "files": {}, "slotTags": {}, "slotHashes": {}, "customTags": []}
+    return {
+        "migrated": False,
+        "hashVersion": _HASH_VERSION,
+        "files": {},
+        "slotTags": {},
+        "slotHashes": {},
+        "customTags": [],
+        "migratedLegacy": [],
+    }
+
+
+def _read_cloud_sidecar(cloud_dir: str, prst_fn: str) -> dict:
+    """Read legacy MythicFX/Cloud sidecar metadata (.meta.json or .prst.meta.json)."""
+    candidates = []
+    if prst_fn.lower().endswith(".prst"):
+        candidates.append(os.path.join(cloud_dir, prst_fn[:-5] + ".meta.json"))
+    candidates.append(os.path.join(cloud_dir, prst_fn + ".meta.json"))
+    for sc_path in candidates:
+        if os.path.isfile(sc_path):
+            try:
+                with open(sc_path, "r", encoding="utf-8") as mf:
+                    sm = json.load(mf)
+                if isinstance(sm, dict):
+                    out = {}
+                    for k in ("artist", "sourceLabel", "title", "source", "description", "pageUrl"):
+                        v = sm.get(k)
+                        if v:
+                            out[k] = str(v)
+                    if not out.get("sourceLabel") and sm.get("source"):
+                        out["sourceLabel"] = str(sm.get("source"))
+                    return out
+            except Exception:
+                pass
+    return {}
+
+
+def _recalibrate_hashes_v2(idx: dict) -> bool:
+    """Upgrade v1 index hashes (before doc.chain fix) to v2 without false 'modified' flags."""
+    if idx.get("hashVersion") == _HASH_VERSION:
+        return False
+    files_map = idx["files"]
+    vault_pdir = os.path.join(VAULT_DIR, "presets")
+    vault_hashes: dict[int, str] = {}
+    if os.path.isdir(vault_pdir):
+        for fn in os.listdir(vault_pdir):
+            m = re.match(r"^(\d{3})\.prst$", fn)
+            if not m:
+                continue
+            slot = int(m.group(1))
+            try:
+                with open(os.path.join(vault_pdir, fn), "rb") as rf:
+                    vault_hashes[slot] = compute_prst_param_hash(rf.read())
+            except Exception:
+                pass
+    for slot, vh in vault_hashes.items():
+        idx["slotHashes"][str(slot)] = vh
+
+    for fn, rec in list(files_map.items()):
+        fp = os.path.join(SAVED_PRESETS_DIR, fn)
+        if not os.path.isfile(fp):
+            continue
+        try:
+            with open(fp, "rb") as rf:
+                real_h = compute_prst_param_hash(rf.read())
+        except Exception:
+            continue
+        old_p = rec.get("paramHash")
+        old_s = rec.get("syncedParamHash")
+        rec["paramHash"] = real_h
+        slot = rec.get("sourceSlot")
+        if slot is not None and int(slot) in vault_hashes:
+            vh = vault_hashes[int(slot)]
+            if real_h == vh:
+                rec["syncedParamHash"] = vh
+            elif old_s and old_s == old_p:
+                rec["syncedParamHash"] = real_h
+        elif old_s and old_s == old_p:
+            rec["syncedParamHash"] = real_h
+
+    idx["hashVersion"] = _HASH_VERSION
+    return True
 
 
 def _save_index(idx: dict) -> None:
@@ -150,12 +234,29 @@ def _save_index(idx: dict) -> None:
 
 
 def ensure_migrated() -> None:
-    """Non-destructively copy any legacy offline/cloud/vault .prst files into unified SAVED_PRESETS_DIR."""
+    """One-time safe migration of legacy offline/cloud/vault .prst files into unified SAVED_PRESETS_DIR."""
     with _LOCK:
         os.makedirs(SAVED_PRESETS_DIR, exist_ok=True)
         idx = _load_index()
-        changed = False
+        changed = _recalibrate_hashes_v2(idx)
         files_map = idx["files"]
+        migrated_legacy = set(idx.get("migratedLegacy") or [])
+
+        # Backfill missing cloud metadata on already-migrated entries
+        if os.path.isdir(CLOUD_PRESETS_DIR):
+            for fn in sorted(os.listdir(CLOUD_PRESETS_DIR)):
+                if not fn.lower().endswith(".prst"):
+                    continue
+                meta_extra = _read_cloud_sidecar(CLOUD_PRESETS_DIR, fn)
+                if not meta_extra:
+                    continue
+                for cand in (fn, f"cloud_{fn}"):
+                    rec = files_map.get(cand)
+                    if rec and rec.get("origin") == "cloud":
+                        for k, v in meta_extra.items():
+                            if v and not rec.get(k):
+                                rec[k] = v
+                                changed = True
 
         def _ingest(src_path: str, target_name: str, origin: str, extra: dict | None = None):
             nonlocal changed
@@ -176,74 +277,106 @@ def ensure_migrated() -> None:
                 rec.setdefault("updatedAt", datetime.datetime.now().isoformat(timespec="seconds"))
                 if extra:
                     for k, v in extra.items():
-                        if v is not None and k not in rec:
+                        if v is not None and not rec.get(k):
                             rec[k] = v
                 files_map[target_name] = rec
                 changed = True
             except Exception:
                 pass
 
-        # 1. Offline presets
+        # 1. Offline presets (only ingest files not yet migrated)
         if os.path.isdir(OFFLINE_PRESETS_DIR):
             for fn in sorted(os.listdir(OFFLINE_PRESETS_DIR)):
-                if fn.lower().endswith(".prst"):
+                if not fn.lower().endswith(".prst"):
+                    continue
+                leg_key = f"offline:{fn}"
+                if leg_key in migrated_legacy:
+                    continue
+                if fn not in files_map:
                     _ingest(os.path.join(OFFLINE_PRESETS_DIR, fn), fn, "offline")
+                migrated_legacy.add(leg_key)
+                changed = True
 
-        # 2. Cloud downloads
+        # 2. Cloud downloads (never duplicate an already-present cloud preset!)
         if os.path.isdir(CLOUD_PRESETS_DIR):
             for fn in sorted(os.listdir(CLOUD_PRESETS_DIR)):
                 if not fn.lower().endswith(".prst"):
                     continue
-                meta_extra = {}
-                sc_path = os.path.join(CLOUD_PRESETS_DIR, fn + ".meta.json")
-                if os.path.isfile(sc_path):
-                    try:
-                        with open(sc_path, "r", encoding="utf-8") as mf:
-                            sm = json.load(mf)
-                        meta_extra["artist"] = sm.get("artist") or ""
-                        meta_extra["sourceLabel"] = sm.get("sourceLabel") or sm.get("source") or "Nube"
-                        meta_extra["title"] = sm.get("title") or ""
-                    except Exception:
-                        pass
-                target = fn if fn not in files_map else f"cloud_{fn}"
-                _ingest(os.path.join(CLOUD_PRESETS_DIR, fn), target, "cloud", meta_extra)
-
-        # 3. Vault GP-200 synced presets
-        vault_pdir = os.path.join(VAULT_DIR, "presets")
-        vault_meta_file = os.path.join(VAULT_DIR, "vault-meta.json")
-        v_names = {}
-        if os.path.isfile(vault_meta_file):
-            try:
-                with open(vault_meta_file, "r", encoding="utf-8") as vf:
-                    v_names = (json.load(vf).get("names") or {})
-            except Exception:
-                pass
-        if os.path.isdir(vault_pdir):
-            for fn in sorted(os.listdir(vault_pdir)):
-                m = re.match(r"^(\d{3})\.prst$", fn)
-                if not m:
+                leg_key = f"cloud:{fn}"
+                if leg_key in migrated_legacy:
                     continue
-                slot = int(m.group(1))
-                pos = slot_pos(slot)
-                nm = str(v_names.get(str(slot)) or "").strip()
-                safe_nm = "".join(c if c.isalnum() or c in " _-" else "_" for c in nm).strip() or f"Slot_{slot+1:03d}"
-                target = f"GP200_{pos}_{safe_nm[:28]}.prst"
-                # Avoid re-importing if a gp200 record for this sourceSlot already exists
-                if any(r.get("origin") == "gp200" and r.get("sourceSlot") == slot for r in files_map.values()):
-                    continue
-                src_p = os.path.join(vault_pdir, fn)
+                src_p = os.path.join(CLOUD_PRESETS_DIR, fn)
+                meta_extra = _read_cloud_sidecar(CLOUD_PRESETS_DIR, fn)
                 try:
                     with open(src_p, "rb") as rf:
-                        raw = rf.read()
-                    h = compute_prst_param_hash(raw)
-                    _ingest(src_p, target, "gp200", {"sourceSlot": slot, "syncedParamHash": h})
-                    idx["slotHashes"][str(slot)] = h
+                        src_hash = compute_prst_param_hash(rf.read())
+                except Exception:
+                    continue
+                # Skip if already imported with exact filename or same cloud hash
+                existing_same = files_map.get(fn)
+                if existing_same and (existing_same.get("origin") == "cloud" or existing_same.get("paramHash") == src_hash):
+                    for k, v in meta_extra.items():
+                        if v and not existing_same.get(k):
+                            existing_same[k] = v
+                            changed = True
+                    migrated_legacy.add(leg_key)
+                    changed = True
+                    continue
+                if any(r.get("origin") == "cloud" and r.get("paramHash") == src_hash for r in files_map.values()):
+                    migrated_legacy.add(leg_key)
+                    changed = True
+                    continue
+                target = fn if fn not in files_map else f"cloud_{fn}"
+                if target not in files_map:
+                    _ingest(src_p, target, "cloud", meta_extra)
+                migrated_legacy.add(leg_key)
+                changed = True
+
+        # 3. Vault GP-200 synced presets (only on first migration or missing slots)
+        if not idx.get("migrated"):
+            vault_pdir = os.path.join(VAULT_DIR, "presets")
+            vault_meta_file = os.path.join(VAULT_DIR, "vault-meta.json")
+            v_names = {}
+            if os.path.isfile(vault_meta_file):
+                try:
+                    with open(vault_meta_file, "r", encoding="utf-8") as vf:
+                        v_names = (json.load(vf).get("names") or {})
                 except Exception:
                     pass
-
-        if not idx.get("migrated"):
+            if os.path.isdir(vault_pdir):
+                for fn in sorted(os.listdir(vault_pdir)):
+                    m = re.match(r"^(\d{3})\.prst$", fn)
+                    if not m:
+                        continue
+                    slot = int(m.group(1))
+                    pos = slot_pos(slot)
+                    nm = str(v_names.get(str(slot)) or "").strip()
+                    safe_nm = "".join(c if c.isalnum() or c in " _-" else "_" for c in nm).strip() or f"Slot_{slot+1:03d}"
+                    target = f"GP200_{pos}_{safe_nm[:28]}.prst"
+                    if any(r.get("origin") == "gp200" and r.get("sourceSlot") == slot for r in files_map.values()):
+                        continue
+                    src_p = os.path.join(vault_pdir, fn)
+                    try:
+                        with open(src_p, "rb") as rf:
+                            raw = rf.read()
+                        h = compute_prst_param_hash(raw)
+                        _ingest(src_p, target, "gp200", {"sourceSlot": slot, "syncedParamHash": h})
+                        idx["slotHashes"][str(slot)] = h
+                    except Exception:
+                        pass
             idx["migrated"] = True
             changed = True
+
+        # Clean up stale index entries whose .prst file no longer exists on disk
+        for fn in list(files_map.keys()):
+            if not os.path.isfile(os.path.join(SAVED_PRESETS_DIR, fn)):
+                del files_map[fn]
+                changed = True
+
+        if sorted(migrated_legacy) != sorted(idx.get("migratedLegacy") or []):
+            idx["migratedLegacy"] = sorted(migrated_legacy)
+            changed = True
+
         if changed:
             _save_index(idx)
 
@@ -366,19 +499,33 @@ def delete_saved_preset(filename: str) -> bool:
         if os.path.isfile(fp):
             os.remove(fp)
             removed = True
-        # Also remove legacy offline/cloud copy if exact filename matches so it doesn't resurrect on next list
+        # Also remove legacy offline/cloud copy & sidecar metadata if present so it never resurrects
+        bare = clean[6:] if clean.startswith("cloud_") else clean
         for legacy_dir in (OFFLINE_PRESETS_DIR, CLOUD_PRESETS_DIR):
-            lp = os.path.join(legacy_dir, clean)
-            if os.path.isfile(lp):
-                try:
-                    os.remove(lp)
-                except Exception:
-                    pass
+            for cand in {clean, bare}:
+                lp = os.path.join(legacy_dir, cand)
+                if os.path.isfile(lp):
+                    try:
+                        os.remove(lp)
+                    except Exception:
+                        pass
+                if cand.lower().endswith(".prst"):
+                    for sc in (cand[:-5] + ".meta.json", cand + ".meta.json"):
+                        sp = os.path.join(legacy_dir, sc)
+                        if os.path.isfile(sp):
+                            try:
+                                os.remove(sp)
+                            except Exception:
+                                pass
         idx = _load_index()
+        ml = set(idx.get("migratedLegacy") or [])
+        ml.add(f"offline:{bare}")
+        ml.add(f"cloud:{bare}")
+        idx["migratedLegacy"] = sorted(ml)
         if clean in idx["files"]:
             del idx["files"][clean]
-            _save_index(idx)
             removed = True
+        _save_index(idx)
         return removed
 
 
@@ -584,3 +731,184 @@ def list_saved_presets(device=None) -> dict:
             "customTags": idx.get("customTags") or [],
             "slotTags": slot_tags,
         }
+
+
+def export_for_rig_zip(catalog=None) -> tuple[list[tuple[str, bytes]], dict]:
+    """Export unified offline/cloud/modified .prst files + tags index + Android-compatible offline-presets.json."""
+    with _LOCK:
+        ensure_migrated()
+        idx = _load_index()
+        files_map = idx.get("files") or {}
+        entries: list[tuple[str, bytes]] = []
+        android_presets: list[dict] = []
+        android_tags: dict[str, list[str]] = {}
+        exported_count = 0
+
+        for sk, tlist in (idx.get("slotTags") or {}).items():
+            if isinstance(tlist, list) and tlist:
+                android_tags[f"slot:{sk}"] = list(tlist)
+
+        for fn, rec in sorted(files_map.items()):
+            fp = os.path.join(SAVED_PRESETS_DIR, fn)
+            if not os.path.isfile(fp) or not fn.lower().endswith(".prst"):
+                continue
+            origin = rec.get("origin") or "offline"
+            # Include all offline & cloud presets, plus any gp200 presets with local edits
+            is_modified_gp = origin == "gp200" and rec.get("syncedParamHash") and rec.get("paramHash") != rec.get("syncedParamHash")
+            if origin not in ("offline", "cloud") and not is_modified_gp:
+                continue
+            try:
+                with open(fp, "rb") as rf:
+                    raw = rf.read()
+                entries.append((f"saved-presets/{fn}", raw))
+                exported_count += 1
+                doc = PresetDocument(raw)
+                pid = f"pc_{hashlib.sha256(fn.encode('utf-8')).hexdigest()[:12]}"
+                if rec.get("tags"):
+                    android_tags[f"preset:{pid}"] = list(rec["tags"])
+                if catalog is not None:
+                    d = doc.to_dict(catalog)
+                    android_presets.append({
+                        "id": pid,
+                        "pcFilename": fn,
+                        "origin": origin,
+                        "name": d.get("name") or doc.name,
+                        "volume": d.get("volume", 50),
+                        "tempo": d.get("tempo", 120),
+                        "chain": d.get("chain") or list(range(11)),
+                        "effects": d.get("effects") or [],
+                        "synced": True,
+                        "sourceSlot": rec.get("sourceSlot"),
+                        "artist": rec.get("artist") or "",
+                        "sourceLabel": rec.get("sourceLabel") or "",
+                        "title": rec.get("title") or "",
+                    })
+            except Exception:
+                continue
+
+        # Always include saved-index.json (tags, customTags, slotTags, cloud metadata)
+        entries.append((
+            "saved-presets/saved-index.json",
+            json.dumps(idx, ensure_ascii=False, indent=2).encode("utf-8"),
+        ))
+        offline_payload = {
+            "format": "live-studio-offline-presets-v1",
+            "savedAt": int(datetime.datetime.now(datetime.timezone.utc).timestamp() * 1000),
+            "presets": android_presets,
+            "tags": android_tags,
+        }
+        entries.append((
+            "offline-presets.json",
+            json.dumps(offline_payload, ensure_ascii=False).encode("utf-8"),
+        ))
+        return entries, {"savedPresets": exported_count, "slotTags": len(idx.get("slotTags") or {})}
+
+
+def import_from_rig_zip(zf, device=None) -> dict:
+    """Restore saved-presets/*.prst, saved-index.json (tags/meta), and Android offline-presets.json."""
+    with _LOCK:
+        ensure_migrated()
+        idx = _load_index()
+        names_in_zip = set(zf.namelist())
+        imported_files = 0
+        imported_tags = 0
+
+        # 1. Merge PC saved-index.json if present
+        remote_files_meta: dict = {}
+        if "saved-presets/saved-index.json" in names_in_zip:
+            try:
+                ridx = json.loads(zf.read("saved-presets/saved-index.json").decode("utf-8"))
+                if isinstance(ridx, dict):
+                    remote_files_meta = ridx.get("files") or {}
+                    for sk, tlist in (ridx.get("slotTags") or {}).items():
+                        if isinstance(tlist, list) and tlist:
+                            idx["slotTags"][str(sk)] = list(tlist)
+                            imported_tags += 1
+                    cur_custom = list(idx.get("customTags") or [])
+                    low = {x.lower() for x in cur_custom}
+                    for ct in (ridx.get("customTags") or []):
+                        if isinstance(ct, str) and ct.strip() and ct.strip().lower() not in low:
+                            cur_custom.append(ct.strip()[:24])
+                            low.add(ct.strip().lower())
+                    idx["customTags"] = cur_custom[:60]
+            except Exception:
+                pass
+
+        # 2. Restore saved-presets/*.prst files directly
+        restored_names: set[str] = set()
+        for member in zf.namelist():
+            if not member.startswith("saved-presets/") or member.endswith("/") or ".." in member:
+                continue
+            base = os.path.basename(member)
+            if not base.lower().endswith(".prst"):
+                continue
+            try:
+                raw = zf.read(member)
+                PresetDocument(raw)  # validate header + checksum
+                clean = sanitize_filename(base)
+                with open(os.path.join(SAVED_PRESETS_DIR, clean), "wb") as wf:
+                    wf.write(raw)
+                p_hash = compute_prst_param_hash(raw)
+                rmeta = remote_files_meta.get(base) or remote_files_meta.get(clean) or {}
+                rec = idx["files"].get(clean) or {}
+                rec["origin"] = rmeta.get("origin") or rec.get("origin") or "offline"
+                rec["paramHash"] = p_hash
+                if rmeta.get("syncedParamHash"):
+                    rec["syncedParamHash"] = rmeta["syncedParamHash"]
+                if rmeta.get("sourceSlot") is not None:
+                    rec["sourceSlot"] = int(rmeta["sourceSlot"])
+                if isinstance(rmeta.get("tags"), list) and rmeta["tags"]:
+                    rec["tags"] = list(rmeta["tags"])
+                else:
+                    rec.setdefault("tags", [])
+                for k in ("artist", "sourceLabel", "title", "source", "description", "pageUrl"):
+                    if rmeta.get(k):
+                        rec[k] = str(rmeta[k])
+                rec["updatedAt"] = datetime.datetime.now().isoformat(timespec="seconds")
+                idx["files"][clean] = rec
+                restored_names.add(clean.lower())
+                imported_files += 1
+            except Exception:
+                continue
+
+        _save_index(idx)
+
+        # 3. Also import Android offline-presets.json (if restoring a Drive backup created on Android!)
+        if "offline-presets.json" in names_in_zip:
+            try:
+                obj = json.loads(zf.read("offline-presets.json").decode("utf-8"))
+                if isinstance(obj, dict):
+                    tags_map = obj.get("tags") if isinstance(obj.get("tags"), dict) else {}
+                    idx = _load_index()
+                    for tk, tlist in tags_map.items():
+                        if isinstance(tk, str) and tk.startswith("slot:") and isinstance(tlist, list) and tlist:
+                            sk = tk.split(":", 1)[1]
+                            if sk.isdigit() and 0 <= int(sk) <= 255:
+                                idx["slotTags"][sk] = [str(x)[:24] for x in tlist if x]
+                                imported_tags += 1
+                    _save_index(idx)
+
+                    presets_arr = obj.get("presets") if isinstance(obj.get("presets"), list) else []
+                    if presets_arr and device is not None and hasattr(device, "save_mobile_offline_presets"):
+                        to_convert = []
+                        for item in presets_arr:
+                            if not isinstance(item, dict):
+                                continue
+                            pc_fn = str(item.get("pcFilename") or "").strip()
+                            if pc_fn and sanitize_filename(pc_fn).lower() in restored_names:
+                                continue
+                            to_convert.append(item)
+                        if to_convert:
+                            res_mob = device.save_mobile_offline_presets(to_convert)
+                            for sv in (res_mob.get("saved") or []):
+                                fn = sv.get("filename")
+                                pid = sv.get("id")
+                                if fn:
+                                    imported_files += 1
+                                    ptags = tags_map.get(f"preset:{pid}")
+                                    if isinstance(ptags, list) and ptags:
+                                        set_tags(ptags, filename=fn)
+            except Exception:
+                pass
+
+        return {"savedPresets": imported_files, "slotTags": imported_tags}

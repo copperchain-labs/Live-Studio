@@ -3911,47 +3911,18 @@ class Gp200Device:
                 "size": os.path.getsize(full),
             }
 
-    # --- OFFLINE PRESET STUDIO (Create/Edit .prst without GP-200 + Push/Import later) ---
+    # --- OFFLINE / CLOUD / UNIFIED SAVED PRESETS (Single folder: ~/Documentos/GP200/saved-presets) ---
     def list_offline_presets(self) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
-        items = []
-        for fn in sorted(os.listdir(OFFLINE_PRESETS_DIR)):
-            if not fn.lower().endswith(".prst"):
-                continue
-            full = os.path.join(OFFLINE_PRESETS_DIR, fn)
-            if os.path.isfile(full):
-                items.append(self._summarize_prst_file(full, fn))
-        items.sort(key=lambda x: x["mtime"], reverse=True)
-        return {"dir": OFFLINE_PRESETS_DIR, "presets": items}
+        data = SAVED_PRESETS.list_saved_presets(self)
+        items = [p for p in data["presets"] if p.get("origin") == "offline"]
+        items.sort(key=lambda x: x.get("mtime", 0), reverse=True)
+        return {"dir": data["dir"], "presets": items}
 
-    # --- DEDICATED CLOUD DOWNLOADS LIBRARY (~/Documentos/GP200/cloud-presets) ---
     def list_cloud_downloads(self) -> dict:
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
-        items = []
-        for fn in sorted(os.listdir(CLOUD_PRESETS_DIR)):
-            if not fn.lower().endswith(".prst"):
-                continue
-            full = os.path.join(CLOUD_PRESETS_DIR, fn)
-            if not os.path.isfile(full):
-                continue
-            entry = self._summarize_prst_file(full, fn)
-            meta_path = full[:-5] + ".meta.json"
-            if os.path.isfile(meta_path):
-                try:
-                    with open(meta_path, "r", encoding="utf-8") as mf:
-                        meta = json.load(mf)
-                    entry["source"] = str(meta.get("source") or "")
-                    entry["sourceLabel"] = str(meta.get("sourceLabel") or "")
-                    entry["artist"] = str(meta.get("artist") or "")
-                    entry["title"] = str(meta.get("title") or "")
-                    entry["description"] = str(meta.get("description") or "")
-                    entry["pageUrl"] = str(meta.get("pageUrl") or "")
-                    entry["importedAt"] = str(meta.get("importedAt") or "")
-                except Exception:
-                    pass
-            items.append(entry)
-        items.sort(key=lambda x: x["mtime"], reverse=True)
-        return {"dir": CLOUD_PRESETS_DIR, "presets": items}
+        data = SAVED_PRESETS.list_saved_presets(self)
+        items = [p for p in data["presets"] if p.get("origin") == "cloud"]
+        items.sort(key=lambda x: x.get("mtime", 0), reverse=True)
+        return {"dir": data["dir"], "presets": items}
 
     def import_cloud_prst(
         self,
@@ -3960,37 +3931,14 @@ class Gp200Device:
         meta: dict | None = None,
         open_now: bool = True,
     ) -> dict:
-        """Save a cloud-downloaded .prst into the dedicated CLOUD_PRESETS_DIR with sidecar metadata."""
+        """Save a cloud-downloaded .prst directly into the unified SAVED_PRESETS_DIR with metadata."""
         doc = PresetDocument(raw_bytes)  # validates TSRP/2-PG + checksum
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
-        clean = os.path.basename((filename or "").strip()) or f"{doc.name}.prst"
-        clean = "".join(c if c.isalnum() or c in "._- " else "_" for c in clean).strip()
-        if not clean.lower().endswith(".prst"):
-            clean += ".prst"
-        full = os.path.join(CLOUD_PRESETS_DIR, clean)
+        clean = SAVED_PRESETS.sanitize_filename(filename or doc.name, fallback="Cloud_Preset")
         raw_cloud = doc.to_bytes()
-        with open(full, "wb") as f:
-            f.write(raw_cloud)
-        try:
-            SAVED_PRESETS.record_saved_preset(clean, raw_cloud, origin="cloud", meta=meta)
-        except Exception:
-            pass
-        if isinstance(meta, dict):
-            sidecar = {
-                "source": str(meta.get("source") or ""),
-                "sourceLabel": str(meta.get("sourceLabel") or ""),
-                "artist": str(meta.get("artist") or ""),
-                "title": str(meta.get("title") or doc.name),
-                "description": str(meta.get("description") or ""),
-                "pageUrl": str(meta.get("pageUrl") or ""),
-                "downloadUrl": str(meta.get("downloadUrl") or ""),
-                "importedAt": datetime.datetime.now().isoformat(timespec="seconds"),
-            }
-            try:
-                with open(full[:-5] + ".meta.json", "w", encoding="utf-8") as mf:
-                    json.dump(sidecar, mf, indent=2, ensure_ascii=False)
-            except Exception:
-                pass
+        saved_meta = dict(meta) if isinstance(meta, dict) else {}
+        saved_meta.setdefault("title", doc.name)
+        rec = SAVED_PRESETS.record_saved_preset(clean, raw_cloud, origin="cloud", meta=saved_meta)
+        clean = rec["filename"]
         state_payload = None
         if open_now:
             self.offline_doc = doc
@@ -4001,87 +3949,46 @@ class Gp200Device:
         return {
             "ok": True,
             "filename": clean,
-            "dir": CLOUD_PRESETS_DIR,
+            "dir": SAVED_PRESETS.SAVED_PRESETS_DIR,
             "name": doc.name,
             "state": state_payload,
             "list": self.list_cloud_downloads()["presets"],
         }
 
     def open_cloud_preset(self, filename: str) -> dict:
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(CLOUD_PRESETS_DIR, clean)
-        if not clean or not os.path.isfile(full):
-            raise FileNotFoundError(f"Preset descargado de la nube no encontrado: {clean}")
-        with open(full, "rb") as f:
-            self.offline_doc = PresetDocument(f.read())
-        self.offline_chain = self.offline_doc.extract_dual_chain_local()
-        self.offline_filename = clean
-        self.offline_mode = True
-        return self._build_offline_payload()
+        return self.open_saved_preset(filename)
 
     def push_cloud_to_device(self, filename: str, save_slot: int | None = None) -> dict:
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(CLOUD_PRESETS_DIR, clean)
-        if not clean or not os.path.isfile(full):
-            raise FileNotFoundError(f"Preset de la nube no encontrado: {clean}")
-        with open(full, "rb") as f:
-            src = PresetDocument(f.read())
-        return self._push_doc_to_device(src, src.extract_dual_chain_local(), save_slot=save_slot)
+        return self.push_saved_preset(filename, save_slot=save_slot)
 
     def delete_cloud_preset(self, filename: str) -> dict:
-        os.makedirs(CLOUD_PRESETS_DIR, exist_ok=True)
         clean = os.path.basename((filename or "").replace("\\", "/").strip())
-        base_real = os.path.realpath(CLOUD_PRESETS_DIR)
-        full = os.path.realpath(os.path.join(base_real, clean)) if clean else ""
-        if (
-            not clean
-            or not clean.lower().endswith(".prst")
-            or not full
-            or os.path.commonpath([full, base_real]) != base_real
-            or not os.path.isfile(full)
-        ):
+        if not clean or not SAVED_PRESETS.delete_saved_preset(clean):
             raise FileNotFoundError(f"Preset descargado de la nube no encontrado: {clean}")
-        os.remove(full)
-        meta_path = full[:-5] + ".meta.json"
-        if os.path.isfile(meta_path) and os.path.commonpath([os.path.realpath(meta_path), base_real]) == base_real:
-            try:
-                os.remove(meta_path)
-            except OSError:
-                pass
         if self.offline_filename == clean:
             self.offline_filename = None
         return {"ok": True, "deleted": clean, "list": self.list_cloud_downloads()["presets"]}
 
     def delete_offline_preset(self, filename: str) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
         clean = os.path.basename((filename or "").replace("\\", "/").strip())
-        base_real = os.path.realpath(OFFLINE_PRESETS_DIR)
-        full = os.path.realpath(os.path.join(base_real, clean)) if clean else ""
-        if (
-            not clean
-            or not clean.lower().endswith(".prst")
-            or not full
-            or os.path.commonpath([full, base_real]) != base_real
-            or not os.path.isfile(full)
-        ):
+        if not clean or not SAVED_PRESETS.delete_saved_preset(clean):
             raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-        os.remove(full)
         if self.offline_filename == clean:
             self.offline_filename = None
         return {"ok": True, "deleted": clean, "list": self.list_offline_presets()["presets"]}
 
     def read_collection_prst_bytes(self, collection: str, filename: str) -> tuple[str, bytes]:
-        col = (collection or "offline").strip().lower()
-        if col == "saved":
+        try:
             return SAVED_PRESETS.read_saved_prst_bytes(filename)
-        base_dir = CLOUD_PRESETS_DIR if col == "cloud" else OFFLINE_PRESETS_DIR
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(base_dir, clean)
-        if not clean or not clean.lower().endswith(".prst") or not os.path.isfile(full):
-            return SAVED_PRESETS.read_saved_prst_bytes(filename)
-        with open(full, "rb") as f:
-            return clean, f.read()
+        except FileNotFoundError:
+            col = (collection or "offline").strip().lower()
+            base_dir = CLOUD_PRESETS_DIR if col == "cloud" else OFFLINE_PRESETS_DIR
+            clean = os.path.basename((filename or "").strip())
+            full = os.path.join(base_dir, clean)
+            if not clean or not clean.lower().endswith(".prst") or not os.path.isfile(full):
+                raise FileNotFoundError(f"Preset guardado no encontrado: {clean}")
+            with open(full, "rb") as f:
+                return clean, f.read()
 
     def open_saved_preset(self, filename: str) -> dict:
         clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
@@ -4103,16 +4010,8 @@ class Gp200Device:
         return res
 
     def enter_offline(self, mode: str = "new", filename: str | None = None, name: str | None = None) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
         if mode == "open" and filename:
-            clean = os.path.basename(filename)
-            full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-            if not os.path.isfile(full):
-                raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-            with open(full, "rb") as f:
-                self.offline_doc = PresetDocument(f.read())
-            self.offline_chain = self.offline_doc.extract_dual_chain_local()
-            self.offline_filename = clean
+            return self.open_saved_preset(filename)
         elif mode == "clone" and self.last_preset is not None:
             self.offline_doc = PresetDocument(self.last_preset.to_bytes())
             self.offline_chain = dict(self.last_chain) if self.last_chain else self.offline_doc.extract_dual_chain_local()
@@ -4131,7 +4030,6 @@ class Gp200Device:
         return self.connect()
 
     def save_offline(self, filename: str | None = None, name: str | None = None) -> dict:
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
         doc = self.offline_doc if (self.offline_mode and self.offline_doc is not None) else self.last_preset
         if doc is None:
             raise RuntimeError("No hay ningún preset abierto para guardar.")
@@ -4147,41 +4045,25 @@ class Gp200Device:
         else:
             safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in doc.name).strip() or "Offline_Preset"
             fname = f"{safe}.prst"
-        if not fname.lower().endswith(".prst"):
-            fname += ".prst"
-        full = os.path.join(OFFLINE_PRESETS_DIR, fname)
         raw_saved = doc.to_bytes()
-        with open(full, "wb") as f:
-            f.write(raw_saved)
-        try:
-            SAVED_PRESETS.record_saved_preset(fname, raw_saved, origin="offline")
-        except Exception:
-            pass
+        rec = SAVED_PRESETS.record_saved_preset(fname, raw_saved, origin="offline")
+        fname = rec["filename"]
         if self.offline_mode:
             self.offline_filename = fname
         return {
             "ok": True,
             "filename": fname,
-            "path": full,
+            "path": rec["path"],
             "name": doc.name,
             "list": self.list_offline_presets()["presets"],
         }
 
     def import_offline_prst(self, filename: str, raw_bytes: bytes, open_now: bool = True) -> dict:
         doc = PresetDocument(raw_bytes)  # validates TSRP/2-PG + checksum
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
-        clean = os.path.basename(filename.strip()) or f"{doc.name}.prst"
-        clean = "".join(c if c.isalnum() or c in "._- " else "_" for c in clean)
-        if not clean.lower().endswith(".prst"):
-            clean += ".prst"
-        full = os.path.join(OFFLINE_PRESETS_DIR, clean)
+        clean = SAVED_PRESETS.sanitize_filename(filename or doc.name, fallback="Offline_Preset")
         raw_imp = doc.to_bytes()
-        with open(full, "wb") as f:
-            f.write(raw_imp)
-        try:
-            SAVED_PRESETS.record_saved_preset(clean, raw_imp, origin="offline")
-        except Exception:
-            pass
+        rec = SAVED_PRESETS.record_saved_preset(clean, raw_imp, origin="offline")
+        clean = rec["filename"]
         state_payload = None
         if open_now:
             self.offline_doc = doc
@@ -4198,17 +4080,12 @@ class Gp200Device:
         }
 
     def read_offline_preset_dict(self, filename: str) -> dict:
-        clean = os.path.basename((filename or "").strip())
-        full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-        if not clean or not os.path.isfile(full):
-            raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-        with open(full, "rb") as f:
-            doc = PresetDocument(f.read())
+        clean, raw = SAVED_PRESETS.read_saved_prst_bytes(filename)
+        doc = PresetDocument(raw)
         return {"filename": clean, "preset": doc.to_dict(self.catalog)}
 
     def save_mobile_offline_presets(self, presets: list[dict]) -> dict:
-        """Convert one or more mobile offline JSON presets into genuine binary GP-200 .prst files."""
-        os.makedirs(OFFLINE_PRESETS_DIR, exist_ok=True)
+        """Convert one or more mobile offline JSON presets into genuine binary GP-200 .prst files in unified saved-presets."""
         saved: list[dict] = []
         for item in presets:
             if not isinstance(item, dict):
@@ -4245,18 +4122,23 @@ class Gp200Device:
                                 doc.patch_param_local(mod, pslot, float(pval))
 
             req_fn = str(item.get("pcFilename") or item.get("filename") or "").strip()
-            if req_fn:
-                fname = os.path.basename(req_fn)
-                fname = "".join(c if c.isalnum() or c in "._- " else "_" for c in fname).strip()
-            else:
-                safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in clean_name).strip() or "Mobile_Preset"
-                fname = f"{safe}.prst"
-            if not fname.lower().endswith(".prst"):
-                fname += ".prst"
-            full = os.path.join(OFFLINE_PRESETS_DIR, fname)
-            with open(full, "wb") as f:
-                f.write(doc.to_bytes())
-            saved.append({"id": item.get("id"), "filename": fname, "name": clean_name})
+            fname = SAVED_PRESETS.sanitize_filename(req_fn or clean_name, fallback="Mobile_Preset")
+            orig = str(item.get("origin") or "offline").strip().lower()
+            if orig not in ("offline", "cloud", "gp200"):
+                orig = "offline"
+            meta = {
+                "artist": item.get("artist") or "",
+                "sourceLabel": item.get("sourceLabel") or "",
+                "title": item.get("title") or "",
+            }
+            rec = SAVED_PRESETS.record_saved_preset(
+                fname,
+                doc.to_bytes(),
+                origin=orig,
+                source_slot=item.get("sourceSlot") if isinstance(item.get("sourceSlot"), int) else None,
+                meta=meta,
+            )
+            saved.append({"id": item.get("id"), "filename": rec["filename"], "name": clean_name})
 
         return {
             "ok": True,
@@ -4266,21 +4148,10 @@ class Gp200Device:
         }
 
     def push_offline_to_device(self, filename: str | None = None, save_slot: int | None = None) -> dict:
-        """Apply an offline .prst safely to the live GP-200 buffer using MX42/MX43 native live commands,
+        """Apply a saved/offline .prst safely to the live GP-200 buffer using MX42/MX43 native live commands,
         and optionally commit it to save_slot (with automatic pre-backup)."""
         if filename:
-            clean = os.path.basename(filename)
-            full = os.path.join(OFFLINE_PRESETS_DIR, clean)
-            if not os.path.isfile(full):
-                # Fallback to CLOUD_PRESETS_DIR if editing a cloud-downloaded preset
-                alt = os.path.join(CLOUD_PRESETS_DIR, clean)
-                if os.path.isfile(alt):
-                    full = alt
-                else:
-                    raise FileNotFoundError(f"Preset offline no encontrado: {clean}")
-            with open(full, "rb") as f:
-                src = PresetDocument(f.read())
-            src_chain = src.extract_dual_chain_local()
+            return self.push_saved_preset(filename, save_slot=save_slot)
         elif self.offline_doc is not None:
             src = PresetDocument(self.offline_doc.to_bytes())
             src_chain = dict(self.offline_chain)
@@ -6183,6 +6054,15 @@ class Gp200Device:
             if os.path.isfile(gl_path):
                 zf.write(gl_path, "globals.json")
                 counts["globals"] = True
+            # Include unified Saved Presets (Offline + Cloud + local edits + Tags) & Android offline-presets.json
+            try:
+                sp_entries, sp_counts = SAVED_PRESETS.export_for_rig_zip(catalog=self.catalog)
+                for arcname, raw_bytes in sp_entries:
+                    zf.writestr(arcname, raw_bytes)
+                counts["savedPresets"] = sp_counts.get("savedPresets", 0)
+                counts["slotTags"] = sp_counts.get("slotTags", 0)
+            except Exception:
+                pass
             fw_tag, fw_mode = self.current_firmware_tag()
             manifest = {
                 "format": "live-studio-rig-v1",
@@ -6234,6 +6114,10 @@ class Gp200Device:
                         except Exception:
                             nm = f"Preset {s + 1:03d}"
                         meta.setdefault("names", {})[str(s)] = nm
+                        try:
+                            SAVED_PRESETS.record_gp200_slot_hash(s, raw, sync_into_saved=True, name=nm)
+                        except Exception:
+                            pass
                         imported["presets"] += 1
                 elif member.startswith("scenes/") and base.endswith(".gpscene") and len(base) >= 11 and base[:3].isdigit():
                     s = int(base[:3])
@@ -6331,6 +6215,12 @@ class Gp200Device:
                     if g_obj.get("firmwareMode"):
                         meta["firmwareMode"] = str(g_obj.get("firmwareMode")).strip()
                     imported["globals"] = True
+            try:
+                sp_imp = SAVED_PRESETS.import_from_rig_zip(zf, device=self)
+                imported["savedPresets"] = sp_imp.get("savedPresets", 0)
+                imported["slotTags"] = sp_imp.get("slotTags", 0)
+            except Exception:
+                pass
         if manifest.get("firmwareTag"):
             meta["firmwareTag"] = str(manifest.get("firmwareTag")).strip().upper()
         if manifest.get("firmwareMode"):
