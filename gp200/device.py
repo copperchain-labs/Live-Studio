@@ -13,6 +13,7 @@ import zipfile
 from urllib.parse import quote
 
 from .catalog import FAMILIES, MODULES, NAM_RECORD_SIZE, Mx42Catalog
+from . import fxlab as fxlab_mod
 from . import ir as ir_mod
 from . import saved_presets as SAVED_PRESETS
 from .preset import (
@@ -24,14 +25,19 @@ from .preset import (
 )
 from .protocol import (
     CAP_FLAGS,
+    MBS2_MAGIC,
     MXE_SVC_DRUM,
+    MXE_SVC_SCENES_V2,
     RawMidiTransport,
     build_read_request,
     crc32_bytes,
+    encode_frames,
 )
 from .settings import (
     EQ_BY_SELECTOR,
     GLOBAL_BY_SELECTOR,
+    SFU2_ACTIONS,
+    SFU2_POSITIONS,
     parse_state_records,
 )
 
@@ -59,6 +65,12 @@ class Gp200Device:
         self.cap_list: list[str] = []
         self.mxe_info: dict | None = None
         self.gpforge_info: dict | None = None
+        self.mbs2_supported: bool = False
+        self.sfu2_supported: bool = False
+        self.fxlab_info: dict | None = None
+        self._fxlab_targets: list[dict] = fxlab_mod.load_fxlab_targets(data_dir)
+        self.ls_scene_names_info: dict | None = None
+        self._ls_scene_names_cache: dict[int, list[str | None]] = {}
         self._tuner_until: float = 0.0
         self.gpsnap_info: dict | None = None
         self.gpsnap_settings: dict | None = None
@@ -387,16 +399,21 @@ class Gp200Device:
         if wait > 0:
             time.sleep(wait)
 
+    def _gpf_ver(self) -> int:
+        if isinstance(self.gpforge_info, dict):
+            return int(self.gpforge_info.get("version") or 0)
+        return 0
+
     def _scene_mailbox(self, slot: int, vol_code: int, cmd: int, fast: bool = False) -> int:
-        if cmd != 0:
-            self._scene_cooldown(0.12 if (fast and cmd in (3, 4, 5, 6)) else 0.52)
+        if cmd not in (0, 19):
+            self._scene_cooldown(0.12 if (fast and cmd in (3, 4, 5, 6, 11, 12, 13, 14)) else 0.52)
         val = bytearray(12)
         val[0] = 10
         val[1] = 15
         struct.pack_into("<II", val, 4, vol_code & 0xFFFFFFFF, 0x53430000 | ((slot & 0xFF) << 8) | (cmd & 0xFF))
 
         def is_scene_reply(t: int, v: bytes) -> bool:
-            return (
+            if not (
                 t == 5
                 and len(v) == 12
                 and v[0] == 10
@@ -404,39 +421,142 @@ class Gp200Device:
                 and v[9] == (slot & 0xFF)
                 and v[11] == 0x53
                 and v[10] in (0x43, 0x52)
-                and v[8] <= 5
-            )
+            ):
+                return False
+            if cmd == 19:
+                return (v[8] >> 2) == 8
+            return v[8] <= 5 or (v[8] >> 2) == 2
 
         recs = self.midi.write_records(
             [(0, bytes(4)), (5, bytes(val))],
             match_fn=lambda rs: any(is_scene_reply(t, v) for t, v in rs),
             timeout=3.0,
         )
-        if cmd != 0:
+        if cmd not in (0, 19):
             self._last_scene_cmd_at = time.monotonic()
         matched = [v for t, v in recs if is_scene_reply(t, v)]
         return matched[-1][8]
 
-    def _scene_info_from_code(self, code: int) -> dict:
+    def _lsn1_max_scenes(self) -> int:
+        return int((self.ls_scene_names_info or {}).get("maxScenes", 0))
+
+    def _scene_info_from_code(self, code: int, has_eh: bool | None = None) -> dict:
+        gpf_v = self._gpf_ver()
+        lsn_max = self._lsn1_max_scenes()
+        max_sc = 8 if (self.mbs2_supported or gpf_v >= 2030 or lsn_max >= 8) else 4
+        if code == 5:
+            act = "BASE"
+        elif 0 <= code <= 3:
+            act = code
+        elif 8 <= code <= 11:
+            act = code - 4
+        else:
+            act = None
+        prev_eh = bool((self.last_scene_info or {}).get("hasEH"))
+        eff_eh = prev_eh if has_eh is None else bool(has_eh)
+        if lsn_max >= 8 or (isinstance(act, int) and act >= 4):
+            eff_eh = True
         info = {
             "supported": self.supports(16),
-            "baseSupported": self.supports(64),
+            "baseSupported": self.supports(64) or self.mbs2_supported,
+            "mbs2": self.mbs2_supported,
+            "maxScenes": max_sc,
+            "hasEH": eff_eh,
             "status": code,
             "enabled": code != 4,
-            "activeScene": "BASE" if code == 5 else (code if 0 <= code <= 3 else None),
+            "activeScene": act,
             "hasScenes": code != 4,
             "hasBase": code != 4,
             "revision": self.last_scene_rev,
         }
+        if self.ls_scene_names_info and self.last_preset is not None:
+            cached_names = self._ls_scene_names_cache.get(int(self.last_preset.index) & 0xFF)
+            if cached_names is not None:
+                info["customSceneNames"] = True
+                info["sceneNames"] = list(cached_names)
         self.last_scene_status = code
         self.last_scene_info = info
         return info
+
+    def _read_mbs2_header_locked(self) -> tuple[int, int, int, int] | None:
+        """Fast read of MBS2 header (slot, mode, presence, active) via 7/0 + single 7/1 chunk 0."""
+        try:
+            st, rev, size, token, _ = self.midi.mxe_request(MXE_SVC_SCENES_V2, 0, timeout=0.6)
+            if st != 0 or size != 6800 or token == 0:
+                return None
+            cst, crev, ca0, _, part = self.midi.mxe_request(
+                MXE_SVC_SCENES_V2, 1, revision=rev, arg0=0, arg1=token, timeout=0.8
+            )
+            if cst != 0 or crev != rev or ca0 != 0 or len(part) < 40:
+                return None
+            mg, ver, plen, _gen, sl, mode, pres, act, _hb = struct.unpack_from("<9I", part, 0)
+            if mg != MBS2_MAGIC or ver != 2 or plen != 6800:
+                return None
+            self.last_scene_rev = rev
+            return int(sl), int(mode), int(pres), int(act)
+        except Exception:
+            return None
+
+    def _read_mbs2_snapshot_locked(self) -> tuple[bytes, int]:
+        """Read full 6800-byte MBS2 snapshot via MXE1 service 7 (7/0 + 7/1 chunks) and verify CRC32."""
+        st, rev, size, token, _ = self.midi.mxe_request(MXE_SVC_SCENES_V2, 0, timeout=1.5)
+        if st != 0 or size != 6800 or token == 0:
+            raise IOError(f"No se pudo iniciar lectura MBS2 de 8 Escenas (status={st}, size={size}).")
+        buf = bytearray(size)
+        chunk = 1024 if self.max_chunk >= 1024 else self.max_chunk
+        for off in range(0, size, chunk):
+            cst, crev, ca0, _, part = self.midi.mxe_request(
+                MXE_SVC_SCENES_V2, 1, revision=rev, arg0=off, arg1=token, timeout=2.0
+            )
+            expected_n = min(chunk, size - off)
+            if cst != 0 or crev != rev or ca0 != off or len(part) != expected_n:
+                raise IOError(f"Error leyendo bloque MBS2 en offset {off} (status={cst}).")
+            buf[off : off + expected_n] = part
+        mg, ver, plen = struct.unpack_from("<3I", buf, 0)
+        if mg != MBS2_MAGIC or ver != 2 or plen != 6800:
+            raise IOError("Cabecera MBS2 (6800B) inválida.")
+        calc_crc = self._scene_snapshot_crc(bytes(buf))
+        if calc_crc != rev:
+            raise IOError(f"CRC del snapshot MBS2 no coincide (calc={calc_crc:#x} != rev={rev:#x}).")
+        self.last_scene_rev = rev
+        return bytes(buf), rev
+
+    def _write_mbs2_snapshot_locked(self, snap: bytes, dest_rev: int) -> None:
+        """Write full 6800-byte MBS2 snapshot to RAM via MXE1 service 7 (7/2 -> 7/3 -> 7/4)."""
+        if len(snap) != 6800:
+            raise ValueError(f"Snapshot MBS2 debe medir 6800 bytes (recibido {len(snap)}).")
+        st, _, _, token, _ = self.midi.mxe_request(MXE_SVC_SCENES_V2, 2, revision=dest_rev, arg0=6800, timeout=2.0)
+        if st != 0 or token == 0:
+            raise IOError(f"La GP-200 rechazó iniciar escritura MBS2 (status={st}).")
+        chunk = 1024 if self.max_chunk >= 1024 else self.max_chunk
+        try:
+            for off in range(0, 6800, chunk):
+                part = snap[off : off + chunk]
+                cst, _, _, _, _ = self.midi.mxe_request(
+                    MXE_SVC_SCENES_V2, 3, revision=dest_rev, arg0=off, arg1=token, payload=part, timeout=2.0
+                )
+                if cst != 0:
+                    raise IOError(f"Chunk MBS2 rechazado en offset {off} (status={cst}).")
+            mst, _, _, _, _ = self.midi.mxe_request(MXE_SVC_SCENES_V2, 4, revision=dest_rev, arg0=0, arg1=token, timeout=3.0)
+            if mst != 0:
+                if mst == 7:
+                    raise IOError("El banco de 8 Escenas excede el límite de 380 bytes en la GP-200.")
+                raise IOError(f"Commit MBS2 (7/4) rechazado por la GP-200 (status={mst}).")
+        except Exception:
+            try:
+                self.midi.mxe_request(MXE_SVC_SCENES_V2, 6, timeout=1.0)
+            except Exception:
+                pass
+            raise
 
     def _read_scene_state(self, doc: PresetDocument) -> dict:
         if not self.supports(16):
             info = {
                 "supported": False,
                 "baseSupported": False,
+                "mbs2": False,
+                "maxScenes": 4,
+                "hasEH": False,
                 "status": None,
                 "enabled": False,
                 "activeScene": None,
@@ -448,7 +568,115 @@ class Gp200Device:
             return info
         vol_code = doc.get_effect(10)["code"]
         code = self._scene_mailbox(doc.index, vol_code, 0)
-        return self._scene_info_from_code(code)
+        has_eh = False
+        if self.mbs2_supported and code != 4:
+            hdr = self._read_mbs2_header_locked()
+            if hdr is not None:
+                sl, mode, pres, act = hdr
+                if sl == doc.index:
+                    has_eh = pres == 255
+                    if mode != 3:
+                        code = 4
+                    elif act == 255:
+                        code = 5
+                    elif 0 <= act <= 3:
+                        code = act
+                    elif 4 <= act <= 7:
+                        code = act + 4
+        elif self._gpf_ver() >= 2030 and code != 4:
+            try:
+                q19 = self._scene_mailbox(doc.index, vol_code, 19)
+                has_eh = bool(q19 & 1)
+            except Exception:
+                has_eh = False
+        elif self._lsn1_max_scenes() >= 8 and code != 4:
+            has_eh = True
+            try:
+                st_l, _, _, _, p_l = self.midi.mxe_request(0x45, 0, payload=b"LSN1\x00\x00\x00\x00", timeout=0.35)
+                if st_l == 0 and len(p_l) >= 10 and p_l[:4] == b"LSN1" and p_l[4] == 0:
+                    cur_sc = int(p_l[8])
+                    if 4 <= cur_sc <= 7:
+                        code = cur_sc + 4
+            except Exception:
+                pass
+        info = self._scene_info_from_code(code, has_eh=has_eh)
+        if self.ls_scene_names_info:
+            names = self._read_lsn1_scene_names_locked(doc.index)
+            info["customSceneNames"] = True
+            info["sceneNames"] = names
+            self.last_scene_info = info
+        return info
+
+    def _read_lsn1_scene_names_locked(self, slot: int) -> list[str | None]:
+        s = int(slot) & 0xFF
+        try:
+            req_p = b"LSN1" + bytes([1, s, 0, 0])
+            st, _, _, _, p = self.midi.mxe_request(0x45, 1, payload=req_p, timeout=0.6)
+            if st == 0 and len(p) >= 8 + 128 and p[:4] == b"LSN1" and p[4] == 1:
+                names: list[str | None] = []
+                for sc in range(8):
+                    raw = p[8 + sc * 16 : 8 + (sc + 1) * 16].split(b"\x00", 1)[0]
+                    nm = raw.decode("ascii", errors="ignore").strip()
+                    names.append(nm if nm else None)
+                self._ls_scene_names_cache[s] = names
+                return list(names)
+        except Exception:
+            pass
+        return list(self._ls_scene_names_cache.get(s, [None] * 8))
+
+    def get_lsn1_scene_names(self, slot: int | None = None) -> dict:
+        with self.midi.lock:
+            if not self.connected or not self.ls_scene_names_info:
+                return {"supported": False, "slot": None, "names": [None] * 8}
+            target_slot = int(slot) if slot is not None else (int(self.last_preset.index) if self.last_preset else 0)
+            names = self._read_lsn1_scene_names_locked(target_slot)
+            return {
+                "supported": True,
+                "slot": target_slot,
+                "maxScenes": int(self.ls_scene_names_info.get("maxScenes", 4)),
+                "tag": self.ls_scene_names_info.get("tag", ""),
+                "names": names,
+            }
+
+    def set_lsn1_scene_name(self, scene: int, name: str, slot: int | None = None) -> dict:
+        with self.midi.lock:
+            if not self.connected or not self.ls_scene_names_info:
+                raise RuntimeError("El firmware conectado no soporta nombres de escena LSN1 (MXE1 0x45).")
+            sc = int(scene)
+            if not (0 <= sc < 8):
+                raise ValueError("Índice de escena inválido (0..7).")
+            target_slot = int(slot) if slot is not None else (int(self.last_preset.index) if self.last_preset else 0)
+            target_slot &= 0xFF
+            clean = "".join(ch for ch in str(name or "") if 0x20 <= ord(ch) <= 0x7E).strip()[:15]
+            raw16 = clean.encode("ascii") + b"\x00" * (16 - len(clean))
+            req_p = b"LSN1" + bytes([2, target_slot, sc, 0]) + raw16
+            st, _, _, _, p = self.midi.mxe_request(0x45, 2, payload=req_p, timeout=1.0)
+            if st != 0 or len(p) < 8 or p[:4] != b"LSN1" or p[7] != 0:
+                raise RuntimeError(f"Error guardando nombre de escena en GP-200 (st={st}).")
+            cur_list = list(self._ls_scene_names_cache.get(target_slot, [None] * 8))
+            cur_list[sc] = clean if clean else None
+            self._ls_scene_names_cache[target_slot] = cur_list
+            if self.last_preset and int(self.last_preset.index) == target_slot and isinstance(self.last_scene_info, dict):
+                self.last_scene_info["customSceneNames"] = True
+                self.last_scene_info["sceneNames"] = list(cur_list)
+            dev_payload = (
+                self._build_state_payload(
+                    self.last_preset,
+                    self.last_chain,
+                    self.last_scene_info,
+                    bump_revision=True,
+                )
+                if self.last_preset is not None
+                else None
+            )
+            return {
+                "ok": True,
+                "slot": target_slot,
+                "scene": sc,
+                "name": clean,
+                "sceneNames": cur_list,
+                "device": dev_payload,
+            }
 
     def _refresh_user_ir_names(self):
         """Read all 20 User IR slot names from GP-200 via TLV 0x1009 (IrService.Catalog)."""
@@ -510,6 +738,13 @@ class Gp200Device:
             self.cap_list = []
             self.mxe_info = None
             self.gpforge_info = None
+            self.mbs2_supported = False
+            self.sfu2_supported = False
+            self.fxlab_info = None
+            self.catalog.set_pre_32_mode(False)
+            self.catalog.set_fxlab_catalog(None)
+            self.ls_scene_names_info = None
+            self._ls_scene_names_cache = {}
             self.gpsnap_info = None
             self.gpsnap_settings = None
             self.gpsnap_guests = []
@@ -551,13 +786,28 @@ class Gp200Device:
             # 3b. GP Forge MXE1 service 0x47 ("GPF1") probe (2 attempts on timeout or BUSY)
             if self.capabilities:
                 gpf_detected = False
+                gpf_ver_det = 0
                 for attempt_timeout in (0.18, 0.28):
                     try:
                         st_gpf, _, _, _, p_gpf = self.midi.mxe_request(0x47, 0, timeout=attempt_timeout)
                         if st_gpf == 0 and len(p_gpf) >= 20 and struct.unpack_from("<I", p_gpf, 0)[0] == 0x31465047:
-                            gpf_ver = int(struct.unpack_from("<I", p_gpf, 4)[0])
+                            gpf_ver_det = int(struct.unpack_from("<I", p_gpf, 4)[0])
                             gpf_dsp = int(struct.unpack_from("<I", p_gpf, 16)[0])
-                            self.gpforge_info = {"version": gpf_ver, "dspPermille": gpf_dsp}
+                            info_gpf: dict = {
+                                "version": gpf_ver_det,
+                                "dspPermille": gpf_dsp,
+                                "nam3BandEq": gpf_ver_det >= 2022,
+                                "scenes8": gpf_ver_det >= 2030,
+                                "fsScenes8": gpf_ver_det >= 2031,
+                                "dualSlot": gpf_ver_det >= 2030,
+                                "splitCd": gpf_ver_det >= 2035,
+                                "ampPerScene": gpf_ver_det >= 2036,
+                                "noDrum": gpf_ver_det >= 2034,
+                            }
+                            if gpf_ver_det >= 2021 and len(p_gpf) >= 56:
+                                info_gpf["blockDsp"] = [int(struct.unpack_from("<H", p_gpf, 32 + 2 * m)[0]) for m in range(11)]
+                                info_gpf["skippedBlocks"] = int(struct.unpack_from("<H", p_gpf, 54)[0])
+                            self.gpforge_info = info_gpf
                             gpf_detected = True
                             break
                         elif st_gpf is not None and st_gpf != 4:
@@ -565,9 +815,65 @@ class Gp200Device:
                     except Exception:
                         pass
                     time.sleep(0.04)
-                self.catalog.load_gpforge_overlay(gpf_detected)
+                self.catalog.load_gpforge_overlay(gpf_detected, gpf_ver=gpf_ver_det)
+
+                # 3b-ls. Live Studio JS082 Scene Names MXE1 service 0x45 ("LSN1") probe
+                for attempt_timeout in (0.16, 0.24):
+                    try:
+                        st_lsn, _, _, _, p_lsn = self.midi.mxe_request(
+                            0x45, 0, payload=b"LSN1\x00\x00\x00\x00", timeout=attempt_timeout
+                        )
+                        if st_lsn == 0 and len(p_lsn) >= 14 and p_lsn[:4] == b"LSN1" and p_lsn[4] == 0:
+                            lsn_ver = int(p_lsn[5])
+                            lsn_max = int(p_lsn[6])
+                            lsn_tag = p_lsn[10:].split(b"\x00", 1)[0].decode("ascii", errors="replace").strip()
+                            self.ls_scene_names_info = {
+                                "version": lsn_ver,
+                                "maxScenes": lsn_max,
+                                "tag": lsn_tag or "LS-JS082",
+                            }
+                            break
+                        elif st_lsn is not None and st_lsn != 4:
+                            break
+                    except Exception:
+                        pass
+                    time.sleep(0.03)
+
+                # 3b-084. Goaltoday Custom 0.8.4 discovery: MBS2 (7/7), FX Lab (6/9 + 6/8), SFU2 & 32-model PRE (Drop Tune)
+                if not gpf_detected:
+                    if self.supports(16):
+                        try:
+                            st7, _, _, _, p7 = self.midi.mxe_request(MXE_SVC_SCENES_V2, 7, timeout=0.28)
+                            if st7 == 0 and len(p7) == 20:
+                                mg7, sz7, cap7, _var7, cnt7 = struct.unpack_from("<5I", p7, 0)
+                                if mg7 == MBS2_MAGIC and sz7 == 6800 and cap7 == 380 and cnt7 == 8:
+                                    self.mbs2_supported = True
+                        except Exception:
+                            pass
+                    try:
+                        fxl = fxlab_mod.probe_and_read_fxlab(self.midi, self._fxlab_targets, timeout=0.25)
+                        if fxl is not None:
+                            self.fxlab_info = fxl
+                            self.catalog.set_fxlab_catalog(fxl)
+                    except Exception:
+                        pass
+                    try:
+                        s2 = self.midi.sfu2_exchange(op=0)
+                        if isinstance(s2, dict) and s2.get("backend") == "sfu2":
+                            self.sfu2_supported = True
+                    except Exception:
+                        pass
+                    is_084 = self.mbs2_supported or bool(self.fxlab_info) or self.sfu2_supported
+                    if is_084:
+                        self.catalog.set_pre_32_mode(True)
+                        if isinstance(self.mxe_info, dict):
+                            self.mxe_info["modVersion"] = "0.8.4"
+                            self.mxe_info["mbs2"] = self.mbs2_supported
+                            self.mxe_info["sfu2"] = self.sfu2_supported
+                            self.mxe_info["fxLab"] = bool(self.fxlab_info)
+                            self.mxe_info["pre32DropTune"] = True
             else:
-                self.catalog.load_gpforge_overlay(False)
+                self.catalog.load_gpforge_overlay(False, gpf_ver=0)
 
             # 3c. GP-Snap (Groove Gurus 0x200C) probe — only if not MXE1 (2 attempts on timeout)
             if not self.capabilities:
@@ -789,6 +1095,8 @@ class Gp200Device:
 
     @staticmethod
     def _infer_goaltoday_version(flags: int) -> str:
+        if flags & 131072:
+            return "0.8.2+"
         if flags & 8192:
             return "0.8.1+"
         if flags & 4096:
@@ -817,6 +1125,8 @@ class Gp200Device:
                 return f"g0.{v // 100}.{v % 100}" if (v % 100) else f"g0.{v // 100}"
             return f"v{v}" if v else "v21"
         if self.capabilities:
+            if self.mbs2_supported or self.fxlab_info or self.sfu2_supported:
+                return "0.8.4"
             return self._infer_goaltoday_version(self.capabilities)
         if self.gpsnap_info:
             return str(self.gpsnap_info.get("version") or "1.0.0")
@@ -899,8 +1209,8 @@ class Gp200Device:
             vtxt = self._firmware_mod_version()
             return f"GP Forge ({vtxt} · MX42)"
         if self.capabilities:
-            gv = self._infer_goaltoday_version(self.capabilities)
-            return f"Mod Goaltoday v{gv} (MX42)" if gv != "MX42" else "Mod Goaltoday (MX42)"
+            gv = self._firmware_mod_version()
+            return f"Mod Goaltoday v{gv} (MX42)" if gv and gv != "MX42" else "Mod Goaltoday (MX42)"
         if self.gpsnap_info:
             ver = self.gpsnap_info.get("version") or "1.0.0"
             return f"GP-Snap v{ver} (Groove Gurus)"
@@ -965,6 +1275,20 @@ class Gp200Device:
             "firmwareMode": self._firmware_mode_label(),
             "activeModProfile": self.catalog.active_mod_profile,
             "gpforge": self.gpforge_info,
+            "mbs2Supported": self.mbs2_supported,
+            "sfu2Supported": self.sfu2_supported,
+            "fxlab": (
+                {
+                    "supported": True,
+                    "ready": bool(self.fxlab_info.get("ready")),
+                    "generation": int(self.fxlab_info.get("generation") or 0),
+                    "installedCount": len(self.fxlab_info.get("installed") or []),
+                }
+                if self.fxlab_info
+                else None
+            ),
+            "liveStudioMod": self.ls_scene_names_info,
+            "gpforgeExt": doc.extract_gpforge_extensions(self.catalog, self._gpf_ver()),
             "gpsnap": self.gpsnap_info,
             "gpsnapGuestFamilies": sorted({int(g["fromBlock"]) for g in self.gpsnap_guests}),
             "gpsnapGuestsByBlock": {
@@ -1154,9 +1478,18 @@ class Gp200Device:
             return {"ok": True, "module": module, "slot": param_slot, "value": float(value), "uiRevision": self.ui_revision}
         with self.midi.lock:
             doc = self.last_preset or self._read_active_doc()
-            code = doc.get_effect(module)["code"]
+            ef_cur = doc.get_effect(module)
+            code = ef_cur["code"]
+            recs_to_send = [(0, bytes(4))]
+            # GP Forge v22+: enable NAM 3-band EQ by stamping NAMEQM (18197.0) at param slot 14
+            if param_slot in (2, 3, 4) and self._gpf_ver() >= 2022:
+                ident_m = self.catalog.identity(module, code)
+                if ident_m.get("family") == 11 and ef_cur["parameters"][14] != 18197.0:
+                    recs_to_send.append((5, struct.pack("<BBHIf", module, 14, 0, code, 18197.0)))
+                    doc.patch_param_local(module, 14, 18197.0)
             val = struct.pack("<BBHIf", module, param_slot, 0, code, float(value))
-            self.midi.write_records([(0, bytes(4)), (5, val)])
+            recs_to_send.append((5, val))
+            self.midi.write_records(recs_to_send)
             doc.patch_param_local(module, param_slot, float(value))
             self.last_preset = doc
             self.ui_revision += 1
@@ -1226,6 +1559,12 @@ class Gp200Device:
                 sel_val = struct.pack("<BBHI", module, 0, 0, new_code)
             self.midi.write_records([(0, bytes(4)), (0x16, sel_val)])
             self._wait_idle()
+            # GP Forge v22+: initialize NAM 3-band EQ marker (NAMEQM = 18197.0) on param slot 14
+            if new_ident["family"] == 11 and not new_ident["isNone"] and self._gpf_ver() >= 2022:
+                eq_recs = [(0, bytes(4)), (5, struct.pack("<BBHIf", module, 14, 0, new_code, 18197.0))]
+                for eq_s in (2, 3, 4):
+                    eq_recs.append((5, struct.pack("<BBHIf", module, eq_s, 0, new_code, 0.0)))
+                self.midi.write_records(eq_recs)
             return self._get_fast_state()
 
     def set_chain_order(self, order: list[int]) -> dict:
@@ -2130,42 +2469,146 @@ class Gp200Device:
                 return self._build_state_payload(doc, self.last_chain, scene_info)
 
             elif action == "capture":
-                if scene_index not in (0, 1, 2, 3):
-                    raise ValueError("Escena debe ser 0..3 (A..D).")
+                lsn8 = self._lsn1_max_scenes() >= 8
+                max_sc = 8 if (self.mbs2_supported or self._gpf_ver() >= 2030 or lsn8) else 4
+                if scene_index is None or not (0 <= scene_index < max_sc):
+                    raise ValueError(f"Escena debe ser 0..{max_sc - 1} ({'A..H' if max_sc == 8 else 'A..D'}).")
                 ensure_scenes_enabled()
-                code = self._scene_mailbox(doc.index, vol_code, 7 + scene_index)
+                # Goaltoday 0.8.4 MBS2 8-scene capture (for E..H or whenever already in an 8-scene bank)
+                if self.mbs2_supported and (scene_index >= 4 or (self.last_scene_info or {}).get("hasEH")):
+                    try:
+                        snap, dest_rev = self._read_mbs2_snapshot_locked()
+                    except Exception:
+                        # Empty bank: seed a valid 4-scene bank first so BASE is established, then read MBS2
+                        self._scene_mailbox(doc.index, vol_code, 7)
+                        self._wait_idle()
+                        snap, dest_rev = self._read_mbs2_snapshot_locked()
+                    patched = bytearray(snap)
+                    pres = struct.unpack_from("<I", patched, 24)[0]
+                    base_slice = bytes(patched[5472:6136])
+                    live_slice = bytes(patched[6136:6800])
+                    if pres != 255:
+                        # Expanding 4-scene -> 8-scene bank: initialize unassigned E..H slots from BASE
+                        for extra_i in range(4, 8):
+                            off_e = 160 + extra_i * 664
+                            patched[off_e : off_e + 664] = base_slice
+                    dst_off = 160 + scene_index * 664
+                    patched[dst_off : dst_off + 664] = live_slice
+                    struct.pack_into("<I", patched, 24, 255 if (scene_index >= 4 or pres == 255) else 15)
+                    struct.pack_into("<I", patched, 28, int(scene_index))
+                    struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
+                    self._write_mbs2_snapshot_locked(bytes(patched), dest_rev)
+                    self._last_scene_cmd_at = time.monotonic()
+                    self._wait_idle()
+                    doc = self._read_active_doc()
+                    self.last_preset = doc
+                    want_st = scene_index if scene_index < 4 else (scene_index + 4)
+                    scene_info = self._scene_info_from_code(want_st, has_eh=(scene_index >= 4 or pres == 255))
+                    return self._build_state_payload(doc, self.last_chain, scene_info)
+                if lsn8 and scene_index >= 4:
+                    req_p = b"LSN1" + bytes([5, doc.index & 0xFF, scene_index, 0])
+                    st_l, _, _, _, p_l = self.midi.mxe_request(0x45, 5, payload=req_p, timeout=0.8)
+                    if st_l != 0 or len(p_l) < 8 or p_l[:4] != b"LSN1" or p_l[7] != 0:
+                        raise IOError(f"La GP-200 no confirmó la captura en Escena {'ABCDEFGH'[scene_index]} (lsn st={st_l}).")
+                    time.sleep(0.14)
+                    doc = self._read_active_doc()
+                    self.last_preset = doc
+                    scene_info = self._scene_info_from_code(scene_index + 4, has_eh=True)
+                    return self._build_state_payload(doc, self.last_chain, scene_info)
+                cap_cmd = (7 + scene_index) if scene_index < 4 else (11 + scene_index)
+                want_st = scene_index if scene_index < 4 else (scene_index + 4)
+                code = self._scene_mailbox(doc.index, vol_code, cap_cmd)
                 self._wait_idle()
-                if code != scene_index:
-                    raise IOError(f"La GP-200 no confirmó la captura en Escena {'ABCD'[scene_index]} (status={code}).")
+                if code != want_st:
+                    raise IOError(f"La GP-200 no confirmó la captura en Escena {'ABCDEFGH'[scene_index]} (status={code}).")
                 doc = self._read_active_doc()
                 self.last_preset = doc
-                scene_info = self._scene_info_from_code(code)
+                scene_info = self._scene_info_from_code(code, has_eh=(True if scene_index >= 4 else None))
                 return self._build_state_payload(doc, self.last_chain, scene_info)
 
             elif action == "recall":
-                if scene_index not in (0, 1, 2, 3):
-                    raise ValueError("Escena debe ser 0..3 (A..D).")
+                lsn8 = self._lsn1_max_scenes() >= 8
+                max_sc = 8 if (self.mbs2_supported or self._gpf_ver() >= 2030 or lsn8) else 4
+                if scene_index is None or not (0 <= scene_index < max_sc):
+                    raise ValueError(f"Escena debe ser 0..{max_sc - 1} ({'A..H' if max_sc == 8 else 'A..D'}).")
                 if not (fast and self.last_scene_info and self.last_scene_info.get("enabled")):
                     ensure_scenes_enabled()
-                code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index, fast=fast)
+                # Goaltoday 0.8.4 MBS2 recall via CC 80 (A..D = 1..4, BASE = 5, E..H = 6..9)
+                if self.mbs2_supported and scene_index >= 4:
+                    eh_just_created = False
+                    hdr = self._read_mbs2_header_locked()
+                    if hdr is None or hdr[2] != 255:
+                        # Auto-expand 4-scene bank to 8 scenes (initializing E..H from BASE) so recall never fails
+                        try:
+                            snap, dest_rev = self._read_mbs2_snapshot_locked()
+                        except Exception:
+                            self._scene_mailbox(doc.index, vol_code, 7)
+                            self._wait_idle()
+                            snap, dest_rev = self._read_mbs2_snapshot_locked()
+                        patched = bytearray(snap)
+                        base_slice = bytes(patched[5472:6136])
+                        for extra_i in range(4, 8):
+                            off_e = 160 + extra_i * 664
+                            patched[off_e : off_e + 664] = base_slice
+                        struct.pack_into("<I", patched, 24, 255)
+                        struct.pack_into("<I", patched, 28, int(scene_index))
+                        struct.pack_into("<I", patched, 36, self._scene_snapshot_crc(bytes(patched)))
+                        self._write_mbs2_snapshot_locked(bytes(patched), dest_rev)
+                        eh_just_created = True
+                    midi_ch = (self._usb_midi_in_ch - 1) if 1 <= self._usb_midi_in_ch <= 16 else 0
+                    cc_val = 6 + (scene_index - 4)  # E=6, F=7, G=8, H=9
+                    self.midi.send_cc(80, cc_val, channel=midi_ch)
+                    self._last_scene_cmd_at = time.monotonic()
+                    time.sleep(0.08 if fast else 0.12)
+                    doc = self._read_active_doc()
+                    self.last_preset = doc
+                    scene_info = self._scene_info_from_code(scene_index + 4, has_eh=True)
+                    if eh_just_created:
+                        scene_info["ehJustCreated"] = True
+                    return self._build_state_payload(doc, self.last_chain, scene_info)
+                if lsn8 and scene_index >= 4:
+                    req_p = b"LSN1" + bytes([4, doc.index & 0xFF, scene_index, 0])
+                    st_l, _, _, _, p_l = self.midi.mxe_request(0x45, 4, payload=req_p, timeout=0.8)
+                    if st_l != 0 or len(p_l) < 8 or p_l[:4] != b"LSN1" or p_l[7] != 0:
+                        raise IOError(f"La GP-200 no confirmó el cambio a Escena {'ABCDEFGH'[scene_index]} (lsn st={st_l}).")
+                    time.sleep(0.10)
+                    doc = self._read_active_doc()
+                    self.last_preset = doc
+                    scene_info = self._scene_info_from_code(scene_index + 4, has_eh=True)
+                    return self._build_state_payload(doc, self.last_chain, scene_info)
+                rec_cmd = (3 + scene_index) if scene_index < 4 else (7 + scene_index)
+                want_st = scene_index if scene_index < 4 else (scene_index + 4)
+                code = self._scene_mailbox(doc.index, vol_code, rec_cmd, fast=fast)
                 self._wait_idle()
                 if code == 4:
                     ensure_scenes_enabled()
-                    code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index, fast=fast)
+                    code = self._scene_mailbox(doc.index, vol_code, rec_cmd, fast=fast)
                     self._wait_idle()
-                if code != scene_index:
+                eh_just_created = False
+                if code != want_st and scene_index >= 4:
+                    # GP Forge v30+: E-H scenes do not exist in a preset until captured at least once (cmd 15..18).
+                    # Auto-initialize E-H from the current sound (leaves A-D untouched) and switch straight into the requested scene!
+                    cap_cmd = 11 + scene_index
+                    self._scene_cooldown(0.32)
+                    code = self._scene_mailbox(doc.index, vol_code, cap_cmd, fast=False)
+                    self._wait_idle()
+                    if code == want_st:
+                        eh_just_created = True
+                if code != want_st:
                     self._scene_cooldown(0.38)
-                    code = self._scene_mailbox(doc.index, vol_code, 3 + scene_index, fast=False)
+                    code = self._scene_mailbox(doc.index, vol_code, rec_cmd, fast=False)
                     self._wait_idle()
-                if code != scene_index:
-                    raise IOError(f"La GP-200 no confirmó el cambio a Escena {'ABCD'[scene_index]} (status={code}).")
+                if code != want_st:
+                    raise IOError(f"La GP-200 no confirmó el cambio a Escena {'ABCDEFGH'[scene_index]} (status={code}).")
                 doc = self._read_active_doc()
                 self.last_preset = doc
-                scene_info = self._scene_info_from_code(code)
+                scene_info = self._scene_info_from_code(code, has_eh=(True if scene_index >= 4 else None))
+                if eh_just_created:
+                    scene_info["ehJustCreated"] = True
                 return self._build_state_payload(doc, self.last_chain, scene_info)
 
             elif action == "base":
-                if not self.supports(64):
+                if not (self.supports(64) or self.mbs2_supported):
                     raise RuntimeError("Recall BASE no soportado por este firmware.")
                 if fast and self.last_scene_info and self.last_scene_info.get("enabled") and self.last_scene_info.get("activeScene") != "BASE":
                     cur_code = self.last_scene_status if self.last_scene_status is not None else 0
@@ -2176,6 +2619,16 @@ class Gp200Device:
                     doc = self._read_active_doc()
                     self.last_preset = doc
                     return self._build_state_payload(doc, self.last_chain, self._scene_info_from_code(5))
+                if self.mbs2_supported:
+                    # Goaltoday 0.8.4 (Protocol 1.4.0 Ch. 10): CC 80 value 5 recalls BASE directly (works for both 4- and 8-scene banks!)
+                    midi_ch = (self._usb_midi_in_ch - 1) if 1 <= self._usb_midi_in_ch <= 16 else 0
+                    self.midi.send_cc(80, 5, channel=midi_ch)
+                    self._last_scene_cmd_at = time.monotonic()
+                    time.sleep(0.08 if fast else 0.12)
+                    doc = self._read_active_doc()
+                    self.last_preset = doc
+                    scene_info = self._scene_info_from_code(5)
+                    return self._build_state_payload(doc, self.last_chain, scene_info)
 
                 # Retry MXE1 (2, 0) + (2, 5) with progressive backoff because MX42 returns status=4 (BUSY)
                 # for ~400-500ms right after a previous scene recall!
@@ -2223,12 +2676,58 @@ class Gp200Device:
 
     def get_scene_footswitches(self) -> dict:
         with self.midi.lock:
+            if self.sfu2_supported:
+                try:
+                    return self.midi.sfu2_exchange(op=0)
+                except Exception:
+                    pass
+            if self._gpf_ver() >= 2031:
+                res = self._read_gpf_scene_footswitches_locked()
+                if res is not None:
+                    return res
             return self.midi.sfu_exchange(op=0)
 
+    def _read_gpf_scene_footswitches_locked(self) -> dict | None:
+        """Read GP Forge v31+ Scenes footswitch table (16 slots) via TLV 0x100F template 3."""
+        frames = encode_frames(0x11, [(0x100F, bytes([3, 0, 0, 0]))])
+        recs = self.midi.exchange_frames(
+            frames,
+            match_fn=lambda rs: any(t == 0x100F and len(v) >= 20 and v[0] == 3 for t, v in rs),
+            timeout=2.0,
+        )
+        for t, v in recs:
+            if t == 0x100F and len(v) >= 20 and v[0] == 3:
+                return {"actions": list(v[4:20]), "revision": 0, "status": 0, "backend": "gpforge-100f"}
+        return None
+
     def set_scene_footswitch(self, slot: int, action: int) -> dict:
-        if not (0 <= slot <= 15 and 0 <= action <= 31):
-            raise ValueError("Slot (0..15) o acción (0..31) fuera de rango.")
+        if self.sfu2_supported:
+            if not (0 <= slot <= 21) or int(action) not in SFU2_ACTIONS:
+                raise ValueError(f"Slot SFU2 (0..21) o acción ({action}) fuera de rango.")
+            if int(action) == 31 and slot >= 16:
+                raise ValueError("La acción Capture en SFU2 solo se admite en FS1..FS8 (posiciones 0..15).")
+            with self.midi.lock:
+                cur = self.midi.sfu2_exchange(op=0)
+                if cur["status"] != 0:
+                    raise IOError("No se pudo leer tabla SFU2 antes de editar.")
+                ack = self.midi.sfu2_exchange(op=1, slot=slot, action=int(action), revision=cur["revision"])
+                if ack["status"] != 0:
+                    raise IOError(f"Asignación de footswitch SFU2 rechazada (status={ack['status']}).")
+                return self.midi.sfu2_exchange(op=0)
+        gpf_v = self._gpf_ver()
+        lsn8 = self._lsn1_max_scenes() >= 8
+        max_act = 35 if (gpf_v >= 2031 or lsn8) else 31
+        if not (0 <= slot <= 15 and ((0 <= action <= max_act) or (gpf_v >= 2031 and action == 255))):
+            raise ValueError(f"Slot (0..15) o acción (0..{max_act} / 255) fuera de rango.")
         with self.midi.lock:
+            if gpf_v >= 2031:
+                payload = struct.pack("<HBB", 3, slot & 0xFF, action & 0xFF)
+                self.midi.write_records([(0x100F, payload)])
+                time.sleep(0.06)
+                res = self._read_gpf_scene_footswitches_locked()
+                if res is not None:
+                    return res
+                return {"actions": [], "revision": 0, "status": 0, "backend": "gpforge-100f"}
             cur = self.midi.sfu_exchange(op=0)
             if cur["status"] != 0:
                 raise IOError("No se pudo leer tabla SFU1 antes de editar.")
@@ -2236,6 +2735,247 @@ class Gp200Device:
             if ack["status"] != 0:
                 raise IOError(f"Asignación de footswitch rechazada (status={ack['status']}).")
             return self.midi.sfu_exchange(op=0)
+
+    # --- GP Forge v30-v38 VOL 5-Slot Extension Writers (2nd Effect per Slot 0x48 + Split C/D 0x49) ---
+    def _write_vol_words_locked(self, doc: PresetDocument, new_words: list[int]) -> None:
+        old_words = doc.get_vol_words()
+        vol_code = doc.get_effect(10)["code"]
+        changed = [k for k in range(10) if int(old_words[k]) != int(new_words[k])]
+        if not changed:
+            return
+
+        def send_w(k: int, w: int) -> None:
+            val = struct.pack("<BBHII", 10, 1 + k, 0, vol_code & 0xFFFFFFFF, int(w) & 0xFFFFFFFF)
+            self.midi.write_records([(0, bytes(4)), (5, val)])
+
+        # Exact GP Forge dupManda order: clear old headers -> write values -> write new headers reversed
+        for k in changed:
+            if k % 2 == 0 and old_words[k]:
+                send_w(k, 0)
+        for k in changed:
+            if k % 2 == 1:
+                send_w(k, new_words[k])
+        for k in reversed(changed):
+            if k % 2 == 0 and new_words[k]:
+                send_w(k, new_words[k])
+        doc.set_vol_words(new_words)
+
+    @staticmethod
+    def _encode_dup_values(dup_spec: list, params: list[float] | None = None) -> list[int]:
+        w = [0, 0, 0]
+        q = 0
+        for item in dup_spec:
+            pi, lo, st, mx, dflt = int(item[0]), float(item[1]), float(item[2]), int(item[3]), float(item[4])
+            val = float(params[pi]) if (params is not None and 0 <= pi < len(params)) else dflt
+            steps = max(0, min(mx, int(round((val - lo) / st)))) if st else 0
+            bits = 1 if mx < 2 else int(mx).bit_length()
+            for b in range(bits):
+                if (steps >> b) & 1:
+                    w[q // 30] |= 1 << (q % 30)
+                q += 1
+        return w if q > 30 else w[:1]
+
+    def set_gpforge_dual_effect(
+        self,
+        module: int,
+        action: str = "set",
+        family: int | None = None,
+        ordinal: int | None = None,
+        enabled: bool | None = None,
+        linked: bool | None = None,
+        alternating: bool | None = None,
+        param_slot: int | None = None,
+        value: float | None = None,
+    ) -> dict:
+        if not (0 <= module <= 9):
+            raise ValueError("El 2° efecto solo está disponible en los slots 0..9 (no en VOL).")
+        gpf_v = self._gpf_ver()
+        if gpf_v < 2030:
+            raise RuntimeError("El 2° efecto en el mismo slot requiere GP Forge v30 o superior (v38).")
+        dup_tab = getattr(self.catalog, "gpforge_dup", None) or {}
+        with self.midi.lock:
+            doc = self.last_preset or self._read_active_doc()
+            words = list(doc.get_vol_words())
+            ext = doc.extract_gpforge_extensions(self.catalog, gpf_v)
+            cur_dual = (ext.get("dualEffects") or {}).get(str(module))
+
+            if action == "remove":
+                if cur_dual:
+                    j0 = int(cur_dual["volSlot"])
+                    sp0 = int(cur_dual["slotsUsed"])
+                    for idx_w in range(2 * j0, min(10, 2 * (j0 + sp0))):
+                        words[idx_w] = 0
+                    self._write_vol_words_locked(doc, words)
+                    self.last_preset = doc
+                return self._build_state_payload(doc, self.last_chain, self.last_scene_info)
+
+            if action == "set":
+                if family is None or ordinal is None:
+                    raise ValueError("Falta family y ordinal del 2° efecto.")
+                key = f"{int(family)}:{int(ordinal)}"
+                spec = dup_tab.get(key)
+                if not spec:
+                    raise ValueError("Ese efecto no está habilitado como 2° efecto en GP Forge (NAM, Delays, Reverbs y Cabs solo van como principal).")
+                # Clear existing 2nd effect for this module first
+                if cur_dual:
+                    j0 = int(cur_dual["volSlot"])
+                    sp0 = int(cur_dual["slotsUsed"])
+                    for idx_w in range(2 * j0, min(10, 2 * (j0 + sp0))):
+                        words[idx_w] = 0
+                enc_vals = self._encode_dup_values(spec, None)
+                need_slots = 2 if len(enc_vals) > 1 else 1
+                # Compact occupied slots to verify capacity (max 5 slots)
+                occupied_words: list[int] = []
+                used_slots = 0
+                q_s = 0
+                while q_s < 5:
+                    sp = doc._vol_slot_span(words, q_s, dup_tab, gpf_v)
+                    if sp:
+                        occupied_words.extend(words[2 * q_s : 2 * (q_s + sp)])
+                        used_slots += sp
+                        q_s += sp
+                    else:
+                        q_s += 1
+                if used_slots + need_slots > 5:
+                    raise ValueError("Sin espacio en el preset (máx. 5 ranuras entre 2° efectos y Split C/D). Quitá un 2° efecto o Split C/D.")
+                # Find contiguous free slot or compact
+                free_j = -1
+                for cand in range(0, 6 - need_slots):
+                    ok_slot = True
+                    q_c = 0
+                    while q_c < 5:
+                        sp = doc._vol_slot_span(words, q_c, dup_tab, gpf_v)
+                        if sp and cand < q_c + sp and cand + need_slots > q_c:
+                            ok_slot = False
+                            break
+                        q_c += sp or 1
+                    if ok_slot:
+                        free_j = cand
+                        break
+                if free_j < 0:
+                    words = occupied_words + [0] * (10 - len(occupied_words))
+                    free_j = len(occupied_words) // 2
+                # Auto-enable alternating (Amp per Scene) when adding a 2nd AMP to an AMP/NAM slot on v36+
+                main_id = self.catalog.identity(module, doc.get_effect(module)["code"])
+                auto_alt = bool(
+                    gpf_v >= 2036
+                    and int(family) == 3
+                    and main_id.get("known")
+                    and not main_id.get("isNone")
+                    and main_id.get("family") in (3, 11)
+                )
+                eff_alt = auto_alt if alternating is None else bool(alternating and gpf_v >= 2036)
+                eff_on = True if enabled is None else bool(enabled)
+                eff_jun = True if linked is None else bool(linked)
+                hdr = (
+                    0x48000000
+                    | ((module & 0x0F) << 20)
+                    | ((1 if eff_on else 0) << 19)
+                    | ((1 if eff_jun else 0) << 18)
+                    | ((int(family) & 0x0F) << 14)
+                    | ((int(ordinal) & 0x7F) << 7)
+                    | ((1 if eff_alt else 0) << 1)
+                    | (1 if need_slots == 2 else 0)
+                ) & 0xFFFFFFFF
+                words[2 * free_j] = hdr
+                for idx_v, vw in enumerate(enc_vals):
+                    words[2 * free_j + 1 + idx_v] = vw
+                self._write_vol_words_locked(doc, words)
+                self.last_preset = doc
+                return self._build_state_payload(doc, self.last_chain, self.last_scene_info)
+
+            # Update existing 2nd effect (bypass / linked / alternating / parameter)
+            if not cur_dual:
+                raise ValueError("No hay ningún 2° efecto activo en este slot.")
+            j0 = int(cur_dual["volSlot"])
+            f0 = int(cur_dual["family"])
+            o0 = int(cur_dual["ordinal"])
+            spec = dup_tab.get(f"{f0}:{o0}") or []
+            params = list(cur_dual["parameters"])
+            if param_slot is not None and value is not None and 0 <= int(param_slot) < 15:
+                params[int(param_slot)] = float(value)
+            eff_on = bool(cur_dual["enabled"]) if enabled is None else bool(enabled)
+            eff_jun = bool(cur_dual["linked"]) if linked is None else bool(linked)
+            eff_alt = bool(cur_dual["alternating"]) if alternating is None else bool(alternating and gpf_v >= 2036)
+            enc_vals = self._encode_dup_values(spec, params)
+            need_slots = 2 if len(enc_vals) > 1 else 1
+            hdr = (
+                0x48000000
+                | ((module & 0x0F) << 20)
+                | ((1 if eff_on else 0) << 19)
+                | ((1 if eff_jun else 0) << 18)
+                | ((f0 & 0x0F) << 14)
+                | ((o0 & 0x7F) << 7)
+                | ((1 if eff_alt else 0) << 1)
+                | (1 if need_slots == 2 else 0)
+            ) & 0xFFFFFFFF
+            words[2 * j0] = hdr
+            for idx_v, vw in enumerate(enc_vals):
+                words[2 * j0 + 1 + idx_v] = vw
+            self._write_vol_words_locked(doc, words)
+            self.last_preset = doc
+            return self._build_state_payload(doc, self.last_chain, self.last_scene_info)
+
+    def set_gpforge_split_cd(
+        self,
+        enabled: bool,
+        start: int | None = None,
+        split: int | None = None,
+        end: int | None = None,
+        blend: float = 50.0,
+        pan_c: int = 0,
+        pan_d: int = 0,
+        delay_ms: float = 0.0,
+        inverted: bool = False,
+    ) -> dict:
+        gpf_v = self._gpf_ver()
+        if gpf_v < 2035:
+            raise RuntimeError("El segundo Split (C/D) requiere GP Forge v35 o superior (v38).")
+        dup_tab = getattr(self.catalog, "gpforge_dup", None) or {}
+        with self.midi.lock:
+            doc = self.last_preset or self._read_active_doc()
+            chain_ab = self.last_chain or doc.extract_dual_chain_local()
+            if enabled and not chain_ab.get("enabled"):
+                raise ValueError("Activá primero el Split principal (A/B) para poder usar el segundo Split (C/D).")
+            ab_end = int(chain_ab.get("end", 7))
+            s = ab_end if start is None else max(ab_end, min(10, int(start)))
+            r = min(11, max(s + 1, 11 if end is None else int(end)))
+            b = max(s, min(r, (s + r) // 2 if split is None else int(split)))
+            if enabled and (s >= r or r > 11 or s < ab_end):
+                raise ValueError("No hay bloques libres después del Mix A/B para el Split C/D. Mové al menos un pedal después del Mix A/B.")
+
+            words = list(doc.get_vol_words())
+            slot_j = next((q for q in range(5) if ((words[2 * q] >> 24) & 0xFF) == 0x49), -1)
+            if slot_j < 0:
+                q = 0
+                while q < 5:
+                    sp = doc._vol_slot_span(words, q, dup_tab, gpf_v)
+                    if not sp:
+                        slot_j = q
+                        break
+                    q += sp
+            if slot_j < 0:
+                raise ValueError("Sin espacio en el preset para el Split C/D (máx. 5 ranuras compartidas con 2° efectos).")
+
+            bl = max(0, min(100, int(round(blend))))
+            pc5 = max(-16, min(15, int(round(pan_c / 5.0)))) & 31
+            pd5 = max(-16, min(15, int(round(pan_d / 5.0)))) & 31
+            ms2 = max(0, min(63, int(round(max(0.0, delay_ms) * 2.0))))
+            w0 = (
+                0x49000000
+                | ((s & 0x0F) << 20)
+                | ((b & 0x0F) << 16)
+                | ((r & 0x0F) << 12)
+                | ((1 if inverted else 0) << 11)
+                | ((1 if enabled else 0) << 10)
+                | bl
+            ) & 0xFFFFFFFF
+            w1 = ((ms2 << 10) | (pd5 << 5) | pc5) & 0xFFFFFFFF
+            words[2 * slot_j] = w0
+            words[2 * slot_j + 1] = w1
+            self._write_vol_words_locked(doc, words)
+            self.last_preset = doc
+            return self._build_state_payload(doc, self.last_chain, self.last_scene_info)
 
     # --- NAM A2 Lite 32 slots ---
     def list_nam_slots(self) -> list[dict]:
@@ -3619,7 +4359,12 @@ class Gp200Device:
             scene_status = None
             if self.supports(16):
                 try:
-                    scene_fs = self.midi.sfu_exchange(op=0)
+                    if self.sfu2_supported:
+                        scene_fs = self.midi.sfu2_exchange(op=0)
+                    elif self._gpf_ver() >= 2031:
+                        scene_fs = self._read_gpf_scene_footswitches_locked()
+                    if scene_fs is None:
+                        scene_fs = self.midi.sfu_exchange(op=0)
                 except Exception:
                     scene_fs = None
                 try:
@@ -3628,10 +4373,24 @@ class Gp200Device:
                 except Exception:
                     scene_status = None
             stock_tpl = parsed["globalsMap"].get(24, 0)
-            active_tpl = 3 if scene_status in (0, 1, 2, 3, 5) else stock_tpl
+            active_tpl = 3 if scene_status in (0, 1, 2, 3, 5, 8, 9, 10, 11) else stock_tpl
             parsed["activeFootswitchMode"] = active_tpl
             parsed["sceneFootswitches"] = scene_fs
             parsed["scenesSupported"] = self.supports(16) or bool(self.gpsnap_info)
+            if self.sfu2_supported:
+                parsed["sfu2Actions"] = {str(k): v for k, v in SFU2_ACTIONS.items()}
+                parsed["sfu2Positions"] = list(SFU2_POSITIONS)
+            if self.ls_scene_names_info:
+                std_acts = list(parsed.get("standardActions") or [])
+                sc_acts = list(parsed.get("sceneActions") or [])
+                ls_overrides = {6: "Modo Stomp", 18: "Modo Patch", 19: "Modo Escenas", 22: "Vista Escenas"}
+                for idx_a, lbl_a in ls_overrides.items():
+                    if idx_a < len(std_acts):
+                        std_acts[idx_a] = lbl_a
+                    if idx_a < len(sc_acts):
+                        sc_acts[idx_a] = lbl_a
+                parsed["standardActions"] = std_acts
+                parsed["sceneActions"] = sc_acts
             self._usb_midi_in_ch = int(parsed["globalsMap"].get(16, 0))
             parsed["system"] = {
                 "devPath": self.dev_path or "",
@@ -4741,9 +5500,14 @@ class Gp200Device:
 
     def _read_full_scene_snapshot_bytes(self) -> tuple[bytes, int]:
         if not self.supports(16):
-            raise RuntimeError("Este firmware no soporta snapshot completo de Escenas (Service 2).")
+            raise RuntimeError("Este firmware no soporta snapshot completo de Escenas (Service 2/7).")
         st, rev, size, token, _ = self.midi.mxe_request(2, 0)
+        # Goaltoday 0.8.4 (Ch. 10): Service 2 returns status=8 when preset has an 8-Scene MBS2 bank -> use Service 7!
+        if st == 8 and self.mbs2_supported:
+            return self._read_mbs2_snapshot_locked()
         if st != 0 or size != 4144 or token == 0:
+            if self.mbs2_supported:
+                return self._read_mbs2_snapshot_locked()
             raise IOError(f"No se pudo iniciar lectura de snapshot de Escenas (status={st}, size={size}).")
         buf = bytearray(size)
         for off in range(0, size, self.max_chunk):
@@ -4782,17 +5546,30 @@ class Gp200Device:
 
     @classmethod
     def _prepare_mx42_scene_restore_bytes(cls, cur_snap: bytes, bak_snap: bytes, target_slot: int) -> bytes:
-        """Build a firmware-accepted 4144-byte MBS1 restore snapshot from live cur_snap + backup scenes A-D.
+        """Build a firmware-accepted 4144-byte MBS1 or 6800-byte MBS2 restore snapshot from live cur_snap + backup scenes.
 
-        Goaltoday MX42 Service 2 Op 4 (Commit) rejects with status=5 if Generation, Mode, Active,
+        Goaltoday MX42 Service 2/7 Op 4 (Commit) rejects with status=5 if Generation, Mode, Active,
         Identity/Ownership, or LiveWords (e.g. physical EXP pedal M10.p0) deviate from the live DSP.
-        Starting from cur_snap and merging Scenes A..D (160..2816) + Presence guarantees status=0!
+        Starting from cur_snap and merging Scenes + Presence guarantees status=0!
         """
+        is_mbs2 = len(cur_snap) == 6800
         patched = bytearray(cur_snap)
         bak_pres = struct.unpack_from("<I", bak_snap, 24)[0]
         struct.pack_into("<I", patched, 16, int(target_slot))
         struct.pack_into("<H", patched, 64, int(target_slot) & 0xFFFF)
-        if bak_pres == 15:
+        if is_mbs2:
+            bak_cnt = 8 if (len(bak_snap) == 6800 and bak_pres == 255) else (4 if bak_pres in (15, 255) else 0)
+            base_slice = bytes(patched[5472:6136])
+            for sc_i in range(bak_cnt):
+                base = 160 + sc_i * 664
+                patched[base : base + 10 * 60] = bak_snap[base : base + 10 * 60]
+                patched[base + 10 * 60 + 4 : base + 664] = bak_snap[base + 10 * 60 + 4 : base + 664]
+            if bak_cnt == 4:
+                for sc_i in range(4, 8):
+                    base = 160 + sc_i * 664
+                    patched[base : base + 664] = base_slice
+            struct.pack_into("<I", patched, 24, 255 if bak_cnt == 8 else 15)
+        elif bak_pres in (15, 255):
             # Copy Scenes A..D (M0..M9 params + bypass mask; preserve M10 live vol/exp word if needed)
             for sc_i in range(4):
                 base = 160 + sc_i * 664
@@ -4834,34 +5611,139 @@ class Gp200Device:
         if not snap_b64:
             raise ValueError("Archivo .gpscene inválido (falta sceneSnapshotBase64).")
         snap = base64.b64decode(snap_b64)
-        if len(snap) != 4144:
-            raise ValueError(f"Tamaño de snapshot .gpscene inválido ({len(snap)} bytes, se esperaban 4144).")
+        if len(snap) not in (4144, 6800):
+            raise ValueError(f"Tamaño de snapshot .gpscene inválido ({len(snap)} bytes, se esperaban 4144 o 6800).")
+        if len(snap) == 6800 and not self.mbs2_supported:
+            raise RuntimeError("Este archivo .gpscene contiene 8 Escenas (MBS2 · 6800B) y requiere Goaltoday Mod v0.8.4+.")
         stored_rev = struct.unpack_from("<I", snap, 36)[0]
         if self._scene_snapshot_crc(snap) != stored_rev:
             raise ValueError("CRC interno del snapshot .gpscene corrupto.")
 
         with self.midi.lock:
-            cur_snap, live_rev = self._read_full_scene_snapshot_bytes()
+            if len(snap) == 6800:
+                cur_snap, live_rev = self._read_mbs2_snapshot_locked()
+            else:
+                cur_snap, live_rev = self._read_full_scene_snapshot_bytes()
             live_slot = struct.unpack_from("<I", cur_snap, 16)[0]
             final_snap = self._prepare_mx42_scene_restore_bytes(cur_snap, snap, live_slot)
 
-            # Begin restore (Service 2, Op 2)
-            st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
-            if st != 0 or token == 0:
-                raise IOError(
-                    f"La GP-200 rechazó iniciar la restauración de Escenas (status={st}). Asegurate de tener el mismo preset/bloques cargados."
-                )
-            for off in range(0, len(final_snap), self.max_chunk):
-                part = final_snap[off : off + self.max_chunk]
-                cst, _, _, _, _ = self.midi.mxe_request(2, 3, revision=live_rev, arg0=off, arg1=token, payload=part)
-                if cst != 0:
-                    raise IOError(f"Chunk de Escenas rechazado en offset {off} (status={cst}).")
-            mst, _, _, _, _ = self.midi.mxe_request(2, 4, revision=live_rev, arg0=0, arg1=token)
-            if mst != 0:
-                raise IOError(f"Commit de Escenas rechazado por la GP-200 (status={mst}).")
+            if len(final_snap) == 6800:
+                self._write_mbs2_snapshot_locked(final_snap, live_rev)
+            else:
+                # Begin restore (Service 2, Op 2)
+                st, _, _, token, _ = self.midi.mxe_request(2, 2, revision=live_rev, arg0=len(final_snap))
+                if st != 0 or token == 0:
+                    raise IOError(
+                        f"La GP-200 rechazó iniciar la restauración de Escenas (status={st}). Asegurate de tener el mismo preset/bloques cargados."
+                    )
+                for off in range(0, len(final_snap), self.max_chunk):
+                    part = final_snap[off : off + self.max_chunk]
+                    cst, _, _, _, _ = self.midi.mxe_request(2, 3, revision=live_rev, arg0=off, arg1=token, payload=part)
+                    if cst != 0:
+                        raise IOError(f"Chunk de Escenas rechazado en offset {off} (status={cst}).")
+                mst, _, _, _, _ = self.midi.mxe_request(2, 4, revision=live_rev, arg0=0, arg1=token)
+                if mst != 0:
+                    raise IOError(f"Commit de Escenas rechazado por la GP-200 (status={mst}).")
             self._wait_idle()
             self._persist_slot_to_flash_locked(live_slot)
             return self.get_full_state()
+
+    # ---------- GOALTODAY 0.8.4 FX LAB (MXE1 Service 6) ----------
+    def get_fxlab_status(self, refresh: bool = False) -> dict:
+        if not self.connected or self.offline_mode:
+            return {"supported": False, "ready": False, "installed": [], "targets": []}
+        with self.midi.lock:
+            if refresh or self.fxlab_info is None:
+                try:
+                    info = fxlab_mod.probe_and_read_fxlab(self.midi, self._fxlab_targets, timeout=0.4)
+                    self.fxlab_info = info
+                    self.catalog.set_fxlab_catalog(info)
+                except Exception:
+                    pass
+            info = self.fxlab_info
+            if not info or not info.get("supported"):
+                return {"supported": False, "ready": False, "installed": [], "targets": []}
+            active_slots: set[tuple[int, int]] = set()
+            if self.last_preset is not None:
+                for m in range(11):
+                    ef = self.last_preset.get_effect(m)
+                    ident = self.catalog.identity(m, ef["code"])
+                    if ident.get("known") and not ident.get("isNone"):
+                        active_slots.add((int(ident["family"]), int(ident["ordinal"])))
+            disabled = set(info.get("disabledKeys") or [])
+            by_slot = info.get("bySlot") or {}
+            targets_out = []
+            for t in self._fxlab_targets:
+                k, fam, ord_i, cap = t["key"], t["family"], t["ordinal"], t["capacity"]
+                if k in disabled:
+                    continue
+                stock_alg = self.catalog.algorithms.get((fam, ord_i))
+                stock_name = stock_alg["name"] if stock_alg else f"{FAMILIES[fam]} #{ord_i}"
+                inst = by_slot.get((fam, ord_i))
+                targets_out.append(
+                    {
+                        "key": k,
+                        "family": fam,
+                        "familyName": FAMILIES[fam],
+                        "ordinal": ord_i,
+                        "stockName": stock_name,
+                        "capacity": cap,
+                        "inUseActive": (fam, ord_i) in active_slots,
+                        "installed": (
+                            {"name": inst["name"], "idHex": inst["idHex"], "revisionHex": inst["revisionHex"]}
+                            if isinstance(inst, dict)
+                            else None
+                        ),
+                    }
+                )
+            return {
+                "supported": True,
+                "ready": bool(info.get("ready")),
+                "generation": int(info.get("generation") or 0),
+                "installed": list(info.get("installed") or []),
+                "targets": targets_out,
+            }
+
+    def inspect_fxlab_package(self, raw: bytes) -> dict:
+        pkg = fxlab_mod.inspect_fxlab_package(raw)
+        st = self.get_fxlab_status(refresh=False)
+        compatible = [
+            t for t in (st.get("targets") or [])
+            if t["capacity"] >= pkg["required"] and not t["inUseActive"]
+        ]
+        return {"ok": True, "package": pkg, "compatibleTargets": compatible, "fxlab": st}
+
+    def install_fxlab_package(self, raw: bytes, target_key: int) -> dict:
+        if not self.connected or self.offline_mode:
+            raise RuntimeError("Conectá la GP-200 por USB en modo normal para instalar un paquete FX Lab.")
+        if not self.fxlab_info or not self.fxlab_info.get("supported"):
+            raise RuntimeError("Este firmware no soporta FX Lab (requiere Goaltoday Custom Mod v0.8.4+).")
+        k = int(target_key)
+        target = next((t for t in self._fxlab_targets if t["key"] == k), None)
+        if target is None:
+            raise ValueError(f"Destino FX Lab inválido: {k}.")
+        with self.midi.lock:
+            doc = self._read_active_doc()
+            self.last_preset = doc
+            for m in range(11):
+                ef = doc.get_effect(m)
+                ident = self.catalog.identity(m, ef["code"])
+                if ident.get("known") and not ident.get("isNone"):
+                    if int(ident["family"]) == target["family"] and int(ident["ordinal"]) == target["ordinal"]:
+                        raise RuntimeError(
+                            f"El destino #{k} está actualmente usado en el preset activo (bloque {MODULES[m]}). "
+                            "Cambiá de preset o reemplazá ese bloque antes de instalar."
+                        )
+            res = fxlab_mod.install_fxlab_package(
+                self.midi, raw, k, self._fxlab_targets, max_chunk=self.max_chunk
+            )
+            # Refresh FX Lab catalog immediately and return updated state
+            info = fxlab_mod.probe_and_read_fxlab(self.midi, self._fxlab_targets, timeout=0.6)
+            self.fxlab_info = info
+            self.catalog.set_fxlab_catalog(info)
+            res["fxlab"] = self.get_fxlab_status(refresh=False)
+            res["state"] = self.get_full_state()
+            return res
 
     # ---------- PRESET, BANK & SCENE ORGANIZER ----------
     def _backup_organizer_packages(self, pkgs: list[dict], tag: str) -> str:
@@ -6058,12 +6940,13 @@ class Gp200Device:
                 if fn.endswith(".clo"):
                     zf.write(os.path.join(st_s_dir, fn), f"snaptone-slots/{fn}")
                     counts["snaptoneSlots"] += 1
-            # Include PC offline NAM & IR libraries for 100% PC <-> Android Drive parity
-            from .paths import NAM_LIB_DIR, IR_LIB_DIR
+            # Include PC offline NAM, IR & SnapTone libraries for 100% PC <-> Android Drive parity
+            from .paths import NAM_LIB_DIR, IR_LIB_DIR, SNAPTONE_LIB_DIR
+            counts["phoneSnaptoneLib"] = 0
             if os.path.isdir(NAM_LIB_DIR):
                 for fn in sorted(os.listdir(NAM_LIB_DIR)):
                     fp = os.path.join(NAM_LIB_DIR, fn)
-                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".nam", ".clo", ".bin")):
+                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".nam", ".clo", ".bin", ".json")):
                         zf.write(fp, f"library/nam-library/{fn}")
                         counts["phoneNamLib"] += 1
             if os.path.isdir(IR_LIB_DIR):
@@ -6072,6 +6955,12 @@ class Gp200Device:
                     if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".wav", ".ir")):
                         zf.write(fp, f"library/ir-library/{fn}")
                         counts["phoneIrLib"] += 1
+            if os.path.isdir(SNAPTONE_LIB_DIR):
+                for fn in sorted(os.listdir(SNAPTONE_LIB_DIR)):
+                    fp = os.path.join(SNAPTONE_LIB_DIR, fn)
+                    if os.path.isfile(fp) and not fn.startswith(".") and fn.lower().endswith((".clo", ".snt", ".snaptone")):
+                        zf.write(fp, f"library/snaptone-library/{fn}")
+                        counts["phoneSnaptoneLib"] += 1
             if os.path.isfile(gl_path):
                 zf.write(gl_path, "globals.json")
                 counts["globals"] = True
@@ -6181,6 +7070,11 @@ class Gp200Device:
                     os.makedirs(IR_LIB_DIR, exist_ok=True)
                     with open(os.path.join(IR_LIB_DIR, base), "wb") as f:
                         f.write(zf.read(member))
+                elif member.startswith("library/snaptone-library/") and base and not base.startswith("."):
+                    from .paths import SNAPTONE_LIB_DIR
+                    os.makedirs(SNAPTONE_LIB_DIR, exist_ok=True)
+                    with open(os.path.join(SNAPTONE_LIB_DIR, base), "wb") as f:
+                        f.write(zf.read(member))
                 elif member.startswith("ir-slots/") and base.endswith(".wav") and len(base) >= 6 and base[:2].isdigit():
                     s = int(base[:2])
                     if 0 <= s < 20:
@@ -6249,6 +7143,349 @@ class Gp200Device:
         meta["syncedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         self._vault_save_meta(meta)
         return {"ok": True, "imported": imported, "vault": self.get_vault_status()}
+
+    def has_local_rig_data(self) -> bool:
+        """Return True if local Vault, Saved Presets, or local NAM/IR/SnapTone libraries contain any user data."""
+        vs = self.get_vault_status()
+        if (
+            vs.get("presetCount", 0) > 0
+            or vs.get("scenesCount", 0) > 0
+            or vs.get("namCount", 0) > 0
+            or vs.get("irSlotCount", 0) > 0
+            or vs.get("snaptoneSlotCount", 0) > 0
+            or vs.get("hasGlobals")
+            or vs.get("namLibCount", 0) > 0
+            or vs.get("irCount", 0) > 0
+            or vs.get("snaptoneCount", 0) > 0
+        ):
+            return True
+        try:
+            sp = SAVED_PRESETS.list_saved_presets(None)
+            if len(sp.get("presets") or []) > 0:
+                return True
+        except Exception:
+            pass
+        return os.path.isfile(os.path.join(VAULT_DIR, "local_rig_backup.zip"))
+
+    def _auto_match_vault_ir_snaptone_slots(self, meta: dict) -> None:
+        """Auto-recognize hardware IR (01..20) & SnapTone (01..10) slots from local libraries by checksum or name."""
+        ir_s_dir, st_s_dir, _ = self._vault_slot_dirs()
+        hw_irs = meta.get("hwIrNames") or {}
+        if hw_irs and os.path.isdir(IR_LIB_DIR):
+            lib_irs: list[tuple[str, bytes, int, str]] = []
+            for fn in sorted(os.listdir(IR_LIB_DIR)):
+                if not fn.lower().endswith((".wav", ".ir")):
+                    continue
+                fp = os.path.join(IR_LIB_DIR, fn)
+                if not os.path.isfile(fp):
+                    continue
+                try:
+                    with open(fp, "rb") as f:
+                        raw = f.read()
+                    stem = os.path.splitext(fn)[0].strip().lower()
+                    csum = 0
+                    try:
+                        parsed = ir_mod.parse_wav_for_gp200(raw, 0, stem)
+                        csum = int(parsed.get("checksum", 0))
+                    except Exception:
+                        pass
+                    lib_irs.append((fn, raw, csum, stem))
+                except Exception:
+                    continue
+            for sk, hw in hw_irs.items():
+                if not isinstance(hw, dict) or not hw.get("used"):
+                    continue
+                try:
+                    s = int(sk)
+                except ValueError:
+                    continue
+                if not (0 <= s < 20):
+                    continue
+                dst = os.path.join(ir_s_dir, f"{s:02d}.wav")
+                if os.path.isfile(dst):
+                    continue
+                hw_csum = int(hw.get("checksum") or 0)
+                hw_nm = str(hw.get("name") or "").strip().lower()
+                match = None
+                if hw_csum:
+                    match = next((x for x in lib_irs if x[2] and x[2] == hw_csum), None)
+                if not match and hw_nm:
+                    match = next((x for x in lib_irs if x[3] == hw_nm or hw_nm in x[3] or x[3] in hw_nm), None)
+                if match:
+                    fn, raw, csum, _ = match
+                    with open(dst, "wb") as wf:
+                        wf.write(raw)
+                    meta.setdefault("irSlots", {})[str(s)] = {
+                        "slot": s,
+                        "name": hw.get("name") or os.path.splitext(fn)[0],
+                        "filename": fn,
+                        "checksum": csum or hw_csum,
+                        "size": len(raw),
+                        "source": "auto-match",
+                        "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    }
+
+        hw_sts = meta.get("hwSnaptoneNames") or {}
+        if hw_sts and os.path.isdir(SNAPTONE_LIB_DIR):
+            lib_sts: list[tuple[str, bytes, str]] = []
+            for fn in sorted(os.listdir(SNAPTONE_LIB_DIR)):
+                if not fn.lower().endswith((".clo", ".snt", ".snaptone")):
+                    continue
+                fp = os.path.join(SNAPTONE_LIB_DIR, fn)
+                if not os.path.isfile(fp):
+                    continue
+                try:
+                    with open(fp, "rb") as f:
+                        raw = f.read()
+                    lib_sts.append((fn, raw, os.path.splitext(fn)[0].strip().lower()))
+                except Exception:
+                    continue
+            for sk, hw in hw_sts.items():
+                if not isinstance(hw, dict) or not hw.get("used"):
+                    continue
+                try:
+                    s = int(sk)
+                except ValueError:
+                    continue
+                if not (0 <= s < 10):
+                    continue
+                dst = os.path.join(st_s_dir, f"{s:02d}.clo")
+                if os.path.isfile(dst):
+                    continue
+                hw_nm = str(hw.get("name") or "").strip().lower()
+                if not hw_nm:
+                    continue
+                match = next((x for x in lib_sts if x[2] == hw_nm or hw_nm in x[2] or x[2] in hw_nm), None)
+                if match:
+                    fn, raw, _ = match
+                    blob = raw[:0x1288] if len(raw) >= 0x1288 else raw
+                    with open(dst, "wb") as wf:
+                        wf.write(blob)
+                    meta.setdefault("snaptoneSlots", {})[str(s)] = {
+                        "slot": s,
+                        "block": "AMP" if s < 5 else "DST",
+                        "name": hw.get("name") or os.path.splitext(fn)[0],
+                        "filename": fn,
+                        "size": len(blob),
+                        "source": "auto-match",
+                        "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    }
+
+    def smart_merge_cloud_rig_zip(self, raw_zip_bytes: bytes) -> dict:
+        """Merge Cloud backup with existing local data using Cloud-priority SHA-256 deduplication.
+
+        Rules:
+        - Cloud items are ALWAYS authoritative.
+        - Local files whose SHA-256 (or canonical preset paramHash) already exist in Cloud are deduplicated
+          (duplicate local copies with different filenames are removed so Cloud stays canonical).
+        - Local items NOT present in Cloud are preserved (renamed safely on filename collision) and counted in `added`
+          so the caller can re-upload a clean merged backup to Google Drive.
+        """
+        import hashlib
+        import io
+        import zipfile
+        from .paths import NAM_LIB_DIR, IR_LIB_DIR, SNAPTONE_LIB_DIR, SAVED_PRESETS_DIR
+
+        def _sha(b: bytes) -> str:
+            return hashlib.sha256(b).hexdigest()
+
+        def _unique_local_path(folder: str, fn: str) -> str:
+            stem, ext = os.path.splitext(fn)
+            idx = 1
+            while True:
+                cand = f"{stem}_local{'' if idx == 1 else f'_{idx}'}{ext}"
+                if not os.path.exists(os.path.join(folder, cand)):
+                    return cand
+                idx += 1
+
+        p_dir, s_dir, n_dir = self._vault_dirs()
+        ir_s_dir, st_s_dir, gl_path = self._vault_slot_dirs()
+
+        cloud_nam_hashes: set[str] = set()
+        cloud_nam_names: dict[str, str] = {}
+        cloud_ir_hashes: set[str] = set()
+        cloud_ir_names: dict[str, str] = {}
+        cloud_st_hashes: set[str] = set()
+        cloud_st_names: dict[str, str] = {}
+        cloud_saved_hashes: set[str] = set()
+        cloud_saved_phashes: set[str] = set()
+        cloud_saved_names: dict[str, str] = {}
+        cloud_preset_slots: set[int] = set()
+        cloud_scene_slots: set[int] = set()
+        cloud_nam_slots: set[int] = set()
+        cloud_ir_slots: set[int] = set()
+        cloud_st_slots: set[int] = set()
+        cloud_has_globals = False
+
+        with zipfile.ZipFile(io.BytesIO(raw_zip_bytes), "r") as zf:
+            for member in zf.namelist():
+                if member.endswith("/") or ".." in member:
+                    continue
+                base = os.path.basename(member)
+                if not base or base.startswith("."):
+                    continue
+                if member.startswith("library/nam-library/"):
+                    h = _sha(zf.read(member))
+                    cloud_nam_hashes.add(h)
+                    cloud_nam_names[base] = h
+                elif member.startswith("library/ir-library/"):
+                    h = _sha(zf.read(member))
+                    cloud_ir_hashes.add(h)
+                    cloud_ir_names[base] = h
+                elif member.startswith("library/snaptone-library/"):
+                    h = _sha(zf.read(member))
+                    cloud_st_hashes.add(h)
+                    cloud_st_names[base] = h
+                elif member.startswith("saved-presets/") and base.lower().endswith(".prst"):
+                    raw = zf.read(member)
+                    h = _sha(raw)
+                    cloud_saved_hashes.add(h)
+                    cloud_saved_names[SAVED_PRESETS.sanitize_filename(base)] = h
+                    try:
+                        cloud_saved_phashes.add(SAVED_PRESETS.compute_prst_param_hash(raw))
+                    except Exception:
+                        pass
+                elif member.startswith("presets/") and base.endswith(".prst") and len(base) >= 8 and base[:3].isdigit():
+                    s = int(base[:3])
+                    if 0 <= s <= 255:
+                        cloud_preset_slots.add(s)
+                        try:
+                            raw = zf.read(member)
+                            cloud_saved_hashes.add(_sha(raw))
+                            cloud_saved_phashes.add(SAVED_PRESETS.compute_prst_param_hash(raw))
+                        except Exception:
+                            pass
+                elif member.startswith("scenes/") and base.endswith(".gpscene") and len(base) >= 11 and base[:3].isdigit():
+                    cloud_scene_slots.add(int(base[:3]))
+                elif member.startswith("nams/") and base.endswith((".bin", ".nam")) and len(base) >= 6 and base[:2].isdigit():
+                    cloud_nam_slots.add(int(base[:2]))
+                elif member.startswith("ir-slots/") and base.endswith(".wav") and len(base) >= 6 and base[:2].isdigit():
+                    cloud_ir_slots.add(int(base[:2]))
+                elif member.startswith("snaptone-slots/") and base.endswith(".clo") and len(base) >= 6 and base[:2].isdigit():
+                    cloud_st_slots.add(int(base[:2]))
+                elif member == "globals.json":
+                    cloud_has_globals = True
+
+        deduped = 0
+        added = 0
+
+        # 1. Deduplicate & preserve unique local library files (NAM, IR, SnapTone)
+        def _merge_lib_dir(folder: str, exts: tuple[str, ...], c_hashes: set[str], c_names: dict[str, str]) -> None:
+            nonlocal deduped, added
+            if not os.path.isdir(folder):
+                return
+            for fn in sorted(os.listdir(folder)):
+                if fn.startswith(".") or not fn.lower().endswith(exts):
+                    continue
+                fp = os.path.join(folder, fn)
+                if not os.path.isfile(fp):
+                    continue
+                try:
+                    with open(fp, "rb") as rf:
+                        lh = _sha(rf.read())
+                except Exception:
+                    continue
+                if lh in c_hashes:
+                    # Already present in Cloud: Cloud is authoritative. Remove duplicate copy if filename differs!
+                    deduped += 1
+                    if fn not in c_names or c_names.get(fn) != lh:
+                        try:
+                            os.unlink(fp)
+                        except OSError:
+                            pass
+                else:
+                    # Unique local file not in Cloud -> keep & schedule upload
+                    added += 1
+                    if fn in c_names and c_names[fn] != lh:
+                        new_fn = _unique_local_path(folder, fn)
+                        try:
+                            os.rename(fp, os.path.join(folder, new_fn))
+                        except OSError:
+                            pass
+
+        _merge_lib_dir(NAM_LIB_DIR, (".nam", ".clo", ".bin", ".json"), cloud_nam_hashes, cloud_nam_names)
+        _merge_lib_dir(IR_LIB_DIR, (".wav", ".ir"), cloud_ir_hashes, cloud_ir_names)
+        _merge_lib_dir(SNAPTONE_LIB_DIR, (".clo", ".snt", ".snaptone"), cloud_st_hashes, cloud_st_names)
+
+        # 2. Deduplicate & preserve unique local Saved Presets (.prst)
+        SAVED_PRESETS.ensure_migrated()
+        with SAVED_PRESETS._LOCK:
+            sp_idx = SAVED_PRESETS._load_index()
+            files_map = sp_idx.get("files") or {}
+            idx_changed = False
+            if os.path.isdir(SAVED_PRESETS_DIR):
+                for fn in sorted(os.listdir(SAVED_PRESETS_DIR)):
+                    if not fn.lower().endswith(".prst"):
+                        continue
+                    fp = os.path.join(SAVED_PRESETS_DIR, fn)
+                    if not os.path.isfile(fp):
+                        continue
+                    rec = files_map.get(fn) or {}
+                    # GP-200 slot mirrors are governed by vault slot precedence below
+                    if rec.get("origin") == "gp200" and rec.get("sourceSlot") is not None:
+                        slot_num = int(rec["sourceSlot"])
+                        if slot_num in cloud_preset_slots:
+                            continue
+                    try:
+                        with open(fp, "rb") as rf:
+                            raw = rf.read()
+                        lh = _sha(raw)
+                        ph = SAVED_PRESETS.compute_prst_param_hash(raw)
+                    except Exception:
+                        continue
+                    is_dup = (lh in cloud_saved_hashes) or (ph in cloud_saved_phashes)
+                    if is_dup:
+                        deduped += 1
+                        if fn not in cloud_saved_names or cloud_saved_names.get(fn) != lh:
+                            try:
+                                os.unlink(fp)
+                            except OSError:
+                                pass
+                            if fn in files_map:
+                                del files_map[fn]
+                                idx_changed = True
+                    else:
+                        added += 1
+                        if fn in cloud_saved_names and cloud_saved_names[fn] != lh:
+                            new_fn = _unique_local_path(SAVED_PRESETS_DIR, fn)
+                            try:
+                                os.rename(fp, os.path.join(SAVED_PRESETS_DIR, new_fn))
+                                if fn in files_map:
+                                    files_map[new_fn] = files_map.pop(fn)
+                                    idx_changed = True
+                            except OSError:
+                                pass
+            if idx_changed:
+                SAVED_PRESETS._save_index(sp_idx)
+
+        # 3. Count any local-only Vault slots not present in Cloud (preserved automatically by import_rig_vault_zip!)
+        for fn in os.listdir(p_dir):
+            if fn.endswith(".prst") and len(fn) >= 8 and fn[:3].isdigit() and int(fn[:3]) not in cloud_preset_slots:
+                added += 1
+        for fn in os.listdir(s_dir):
+            if fn.endswith(".gpscene") and len(fn) >= 11 and fn[:3].isdigit() and int(fn[:3]) not in cloud_scene_slots:
+                added += 1
+        for fn in os.listdir(n_dir):
+            if fn.endswith((".bin", ".nam")) and len(fn) >= 6 and fn[:2].isdigit() and int(fn[:2]) not in cloud_nam_slots:
+                added += 1
+        for fn in os.listdir(ir_s_dir):
+            if fn.endswith(".wav") and len(fn) >= 6 and fn[:2].isdigit() and int(fn[:2]) not in cloud_ir_slots:
+                added += 1
+        for fn in os.listdir(st_s_dir):
+            if fn.endswith(".clo") and len(fn) >= 6 and fn[:2].isdigit() and int(fn[:2]) not in cloud_st_slots:
+                added += 1
+        if os.path.isfile(gl_path) and not cloud_has_globals:
+            added += 1
+
+        # 4. Authoritatively import Cloud ZIP (Cloud overwrites matching slots/files; unique local items remain intact)
+        imp = self.import_rig_vault_zip(raw_zip_bytes)
+        return {
+            "ok": True,
+            "deduped": deduped,
+            "added": added,
+            "imported": imp.get("imported") or {},
+            "vault": imp.get("vault"),
+        }
 
     def get_rig_restore_status(self) -> dict:
         with self._rig_restore_lock:
@@ -6622,10 +7859,15 @@ class Gp200Device:
                 for s in range(st_slot, end_slot):
                     pkg = self._read_slot_package_locked(s, include_scenes=inc_sc)
                     doc = pkg["doc"]
+                    raw_prst = doc.to_bytes()
                     with open(os.path.join(p_dir, f"{s:03d}.prst"), "wb") as f:
-                        f.write(doc.to_bytes())
+                        f.write(raw_prst)
                     names[str(s)] = doc.name
                     self._remember_preset_name(s, doc.name)
+                    try:
+                        SAVED_PRESETS.record_gp200_slot_hash(s, raw_prst, sync_into_saved=True, name=doc.name)
+                    except Exception:
+                        pass
                     if pkg.get("mx42_snap"):
                         sc_obj = {
                             "format": "gp200-mx42-scene-v1",
@@ -6703,6 +7945,10 @@ class Gp200Device:
                     str(x["slot"]): {"name": x.get("name") or "", "used": bool(x.get("used"))}
                     for x in st_list
                 }
+            except Exception:
+                pass
+            try:
+                self._auto_match_vault_ir_snaptone_slots(meta)
             except Exception:
                 pass
             self._vault_save_meta(meta)

@@ -197,6 +197,22 @@
             <button class="scene-btn" data-recall="3"><span class="sc-key">D</span></button>
             <button class="scene-cap" data-capture="3" title="Capturar sonido actual en Escena D">●</button>
           </div>
+          <div class="scene-group gpf-scene-eh hidden" data-scene-idx="4">
+            <button class="scene-btn" data-recall="4"><span class="sc-key">E</span></button>
+            <button class="scene-cap" data-capture="4" title="Capturar sonido actual en Escena E (GP Forge v30+)">●</button>
+          </div>
+          <div class="scene-group gpf-scene-eh hidden" data-scene-idx="5">
+            <button class="scene-btn" data-recall="5"><span class="sc-key">F</span></button>
+            <button class="scene-cap" data-capture="5" title="Capturar sonido actual en Escena F (GP Forge v30+)">●</button>
+          </div>
+          <div class="scene-group gpf-scene-eh hidden" data-scene-idx="6">
+            <button class="scene-btn" data-recall="6"><span class="sc-key">G</span></button>
+            <button class="scene-cap" data-capture="6" title="Capturar sonido actual en Escena G (GP Forge v30+)">●</button>
+          </div>
+          <div class="scene-group gpf-scene-eh hidden" data-scene-idx="7">
+            <button class="scene-btn" data-recall="7"><span class="sc-key">H</span></button>
+            <button class="scene-cap" data-capture="7" title="Capturar sonido actual en Escena H (GP Forge v30+)">●</button>
+          </div>
         </div>
 
         <div class="scenes-right">
@@ -388,6 +404,31 @@
               </div>
             </div>
 
+            <!-- GP FORGE v35+ SECOND SPLIT (C/D) AFTER A/B MIX -->
+            <div class="dc-mixer-card hidden" id="dcSplitCdBox" style="margin-top:10px;border-color:rgba(56,189,248,0.32);">
+              <div class="dc-mixer-head">
+                <div class="row-gap" style="gap:8px;">
+                  <label class="switch">
+                    <input type="checkbox" id="dcCdEnabled">
+                    <span class="slider"></span>
+                  </label>
+                  <span class="eyebrow" style="margin:0;">SEGUNDO SPLIT · C / D (GP FORGE v35+)</span>
+                </div>
+                <span class="badge" id="dcCdBadge">OFF</span>
+              </div>
+              <div class="row-gap" style="flex-wrap:wrap;gap:10px;margin-top:8px;align-items:flex-end;">
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;">Inicio C<input type="number" id="dcCdStart" min="1" max="10" value="8" class="dc-num" style="width:62px;"></label>
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;">División C|D<input type="number" id="dcCdSplit" min="1" max="11" value="9" class="dc-num" style="width:62px;"></label>
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;">Fin D<input type="number" id="dcCdEnd" min="2" max="11" value="11" class="dc-num" style="width:62px;"></label>
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;min-width:120px;flex:1;">Blend C↔D (<span id="dcCdBlendVal">50</span>%)<input type="range" id="dcCdBlend" min="0" max="100" step="1" value="50"></label>
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;min-width:90px;">Pan C (<span id="dcCdPanCVal">0</span>)<input type="range" id="dcCdPanC" min="-80" max="75" step="5" value="0"></label>
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;min-width:90px;">Pan D (<span id="dcCdPanDVal">0</span>)<input type="range" id="dcCdPanD" min="-80" max="75" step="5" value="0"></label>
+                <label style="font-size:11px;display:flex;flex-direction:column;gap:3px;min-width:90px;">Delay D (<span id="dcCdDelayVal">0.0</span> ms)<input type="range" id="dcCdDelay" min="0" max="31.5" step="0.5" value="0"></label>
+                <label class="inline-check" style="font-size:11.5px;"><input type="checkbox" id="dcCdInvert"><span>Ø Fase D</span></label>
+                <button type="button" class="btn btn-primary btn-sm" id="btnApplySplitCd">Aplicar C/D</button>
+              </div>
+            </div>
+
             <!-- COLLAPSIBLE ADVANCED NUMERIC CUTS (KEPT CLEANLY OUT OF THE WAY) -->
             <details class="dc-adv-details">
               <summary>Ajuste numérico manual de cortes (Start / Split / End)</summary>
@@ -444,6 +485,25 @@
             <button class="btn btn-ghost btn-sm" id="btnPasteBlock" title="Pegar bloque copiado aquí" disabled><svg class="ui-ico" viewBox="0 0 24 24"><rect x="8" y="2.5" width="8" height="3.5" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> Pegar</button>
             <button class="btn btn-ghost btn-sm" id="btnToggleGearInfo" title="Mostrar u ocultar ficha técnica y emulación"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="10" x2="12" y2="16"/><circle cx="12" cy="7.5" r="0.6"/></svg> Ficha ▾</button>
             <button class="btn" id="inspBypassBtn">ON</button>
+          </div>
+        </div>
+
+        <!-- GP FORGE v30+ DUAL EFFECT IN SAME SLOT / AMP PER SCENE BAR -->
+        <div class="hidden" id="gpfDualSlotBar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;border-radius:12px;border:1px solid rgba(168,85,247,0.34);background:rgba(168,85,247,0.08);">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <span class="badge" style="color:#c084fc;border-color:rgba(168,85,247,0.45);">GP FORGE · 2° EFECTO</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btnGpfViewMain">Principal</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btnGpfViewDual">2° Efecto</button>
+            <span class="hint" id="gpfDualSlotsMeta" style="font-size:11px;">Ranuras: 0/5</span>
+          </div>
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;" id="gpfDualAddWrap">
+            <select id="gpfDualPickSelect" style="max-width:240px;font-size:12px;"></select>
+            <button type="button" class="btn btn-primary btn-sm" id="btnGpfDualAdd">＋ Agregar 2°</button>
+          </div>
+          <div class="row-gap hidden" style="gap:8px;flex-wrap:wrap;" id="gpfDualActiveWrap">
+            <label class="inline-check" style="font-size:11.5px;"><input type="checkbox" id="gpfDualEnabledChk" checked><span>Activo</span></label>
+            <label class="inline-check" style="font-size:11.5px;" title="Toca solo cuando el principal está apagado (ideal para 2 Amplis por Escena)"><input type="checkbox" id="gpfDualAltChk"><span>Alternar (Ampli/Escena)</span></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnGpfDualRemove" style="color:#f87171;">✕ Quitar 2°</button>
           </div>
         </div>
 
@@ -1199,18 +1259,9 @@
               <button type="button" class="btn btn-primary btn-sm" id="btnLibNewOffline">＋ Nuevo</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnLibCloneOffline" title="Clonar sonido actual">⧉ Clonar</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnLibImportPrst" title="Importar archivo .prst o .json"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar</button>
-              <button type="button" class="btn btn-amber btn-sm" id="btnPcVaultSync" title="Leer los 256 presets de tu GP-200 y guardarlos en esta carpeta">↻ Sincronizar GP-200</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcVaultCancel">✕ Cancelar</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btnOfflineShareMulti" title="Compartir presets guardados">Compartir</button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcVaultShare"></button>
             </div>
-          </div>
-
-          <div id="pcVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
-            <div style="height:7px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,0.08));overflow:hidden;">
-              <div id="pcVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .22s;"></div>
-            </div>
-            <div class="hint" id="pcVaultProgText" style="font-size:12px;font-weight:700;">Preparando sincronización...</div>
           </div>
 
           <div class="saved-filters-bar">
@@ -1232,178 +1283,101 @@
           <div class="saved-cards-grid" id="savedPresetsGrid"></div>
         </div>
 
-        <!-- UNIFIED BACKUPS SUB-VIEW INSIDE LIBRERÍA (FULL-WIDTH CLEAN WINDOW) -->
+        <!-- UNIFIED BACKUPS SUB-VIEW INSIDE LIBRERÍA (SINGLE CLEAN CLOUD & SYNC HUB) -->
         <div class="bk-subview hidden" id="libBackupsSubView">
           <div class="bk-sub-top">
             <div>
               <h3 class="bk-sub-title">Respaldos y Nube</h3>
-              <div class="hint">Todo tu rig (256 presets, escenas, NAMs, User IRs, SnapTones y globales) en un solo lugar.</div>
-            </div>
-            <div class="row-gap" style="flex-wrap:wrap;">
-              <span class="badge" id="pcVaultSlotSummary">IR 0/20 · SnapTone 0/10 · Globales —</span>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBackupsHub" title="Actualizar respaldos y estado">↻</button>
+              <div class="hint">Respaldá tu GP-200 y toda tu biblioteca local (presets, escenas, globales, IRs, NAMs y SnapTones) en un solo toque.</div>
             </div>
           </div>
 
-          <!-- SINGLE SIMPLE ACTION BAR + DISCREET "MÁS" MENU -->
-          <div class="bk-action-bar">
-            <button type="button" class="btn btn-primary btn-sm" id="btnFullBackupScenes" title="Respalda los 256 presets junto con sus 4 Escenas (.prst + .gpscene + .zip)"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Respaldar GP-200</button>
-            <button type="button" class="btn btn-amber btn-sm" id="btnPcRigExport" title="Exportar presets, escenas, NAMs, IRs, SnapTones y Globales en un solo .zip"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Rig Completo (.zip)</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreToggle" title="Restaurar en la GP-200 los elementos guardados en tu Bóveda"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg> Restaurar Rig</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnHubImportBackupZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar .zip</button>
-            <input type="file" id="hubImportBackupZipInput" accept=".zip,application/zip" class="hidden">
-            <input type="file" id="pcRigImportInput" accept=".zip,application/zip" class="hidden">
-
-            <details class="bk-more-menu" id="bkMoreMenu">
-              <summary class="btn btn-ghost btn-sm">⋯ Más</summary>
-              <div class="bk-more-pop">
-                <button type="button" class="bk-more-item" id="btnFullBackup" title="Respaldo rápido solo de archivos .prst sin escenas">Solo Presets (256)</button>
-                <button type="button" class="bk-more-item" id="btnPcSnapGlobals" title="Guardar configuración Global, Global EQ y Footswitches actuales en la Bóveda">Guardar Globales</button>
-                <button type="button" class="bk-more-item" id="btnPcRigImport" title="Importar un .zip de Rig Completo a tu Bóveda local">Importar Rig a Bóveda (.zip)</button>
+          <div class="bk-panel" id="pcGdriveBox">
+            <div class="bk-card-head">
+              <div style="min-width:0;flex:1;">
+                <div class="row-gap" style="gap:8px;">
+                  <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                  <strong style="font-size:15px;">Google Drive · Respaldo Completo</strong>
+                  <span class="badge" id="pcGdriveBadge">Sin cuenta</span>
+                </div>
+                <div class="hint" id="pcGdriveSub" style="margin-top:4px;">Sin cuenta vinculada: tus respaldos se guardan localmente y se subirán y fusionarán sin duplicados cuando conectes Google Drive.</div>
               </div>
-            </details>
-          </div>
-
-          <!-- INLINE PROGRESS & RESTORE PANELS -->
-          <div class="lib-backup-box hidden" id="libBackupBox">
-            <div class="lib-backup-head">
-              <div>
-                <strong id="libBackupLabel">Preparando respaldo...</strong>
-                <div class="hint" id="libBackupSub">Guardando archivos .prst y paquetes .gpscene...</div>
-              </div>
-              <div class="row-gap">
-                <span class="lib-backup-pct" id="libBackupPct">0%</span>
-                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLibBackupCancel">Cancelar</button>
-                <button type="button" class="btn btn-accent btn-sm hidden" id="btnLibBackupDownload"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Guardar .zip...</button>
+              <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar Google Drive</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y espacio">↻</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
               </div>
             </div>
-            <div class="fw-progress-track" style="height:8px;">
-              <div class="fw-progress-fill" id="libBackupFill" style="width:0%"></div>
-            </div>
-          </div>
 
-          <div class="lib-bk-card hidden" id="bkRestoreProgressBox" style="padding:12px 14px;border-color:rgba(217,155,67,0.45);">
-            <div class="lib-bk-row" style="align-items:center;">
-              <div style="flex:1;min-width:0;">
-                <strong id="bkRestoreTitle" style="font-size:13px;">Restaurando bancos en la GP-200...</strong>
-                <div class="hint" id="bkRestoreSub" style="margin-top:3px;font-size:12px;">Preparando restauración...</div>
-                <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden;margin-top:8px;">
-                  <div id="bkRestoreBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c97a34,#e5a958);transition:width 0.2s ease;"></div>
-                </div>
+            <div id="pcGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+                <span id="pcGdriveQuotaLs" style="font-weight:700;color:var(--accent-copper,#d99044);">Live Studio: 0 MB</span>
+                <span id="pcGdriveQuotaFree" class="hint" style="font-weight:700;">—</span>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnBkRestoreCancel">✕ Cancelar</button>
-            </div>
-          </div>
-
-          <div id="pcRigRestorePanel" class="hidden bk-restore-drawer">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong>Restaurar Rig Completo en la GP-200</strong>
-              <span class="hint">Elegí qué secciones de la Bóveda escribir en tu pedalera</span>
-            </div>
-            <div class="row-gap" style="flex-wrap:wrap;gap:12px;">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkGlobals" checked> Globales, EQ y Footswitches</label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkIrs" checked> User IR por slot (01–20)</label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkSnaptones" checked> SnapTones por slot (01–10)</label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkNams" checked> Capturas NAM (01–32)</label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkPresets" checked> Presets y Escenas</label>
-            </div>
-            <div id="pcRigRestoreProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
-              <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
-                <div id="pcRigRestoreFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .2s;"></div>
+              <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;">
+                <div id="pcGdriveBarLs" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .25s;"></div>
+                <div id="pcGdriveBarOther" style="height:100%;width:0%;background:rgba(148,163,184,0.35);transition:width .25s;"></div>
               </div>
-              <div class="hint" id="pcRigRestoreText" style="font-size:12px;font-weight:700;">Preparando restauración del Rig...</div>
+              <div class="hint" id="pcGdriveQuotaTotal" style="font-size:11px;">Almacenamiento de Google Drive</div>
             </div>
-            <div class="row-gap" style="gap:8px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnPcRigRestoreStart"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Iniciar Restauración</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcRigRestoreCancel">✕ Cancelar</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreClose">Cerrar</button>
+
+            <div id="pcLocalBackupNote" class="bk-local-pill hidden">
+              <span id="pcLocalBackupText">Respaldo local disponible en este equipo.</span>
+              <span class="badge" id="pcLocalBackupTag" style="color:var(--accent-copper,#e3a857);">Pendiente de nube</span>
             </div>
-          </div>
 
-          <!-- 2-COLUMN CLEAN SUB-LAYOUT: LEFT (GOOGLE DRIVE + SLOT VAULT) · RIGHT (HISTORIAL LOCAL) -->
-          <div class="bk-main-grid">
-            <div class="bk-left-col">
-              <div class="bk-panel" id="pcGdriveBox">
-                <div class="bk-card-head">
-                  <div style="min-width:0;">
-                    <div class="row-gap" style="gap:8px;">
-                      <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-                      <strong style="font-size:14.5px;">Nube · Google Drive</strong>
-                      <span class="badge" id="pcGdriveBadge">Desconectado</span>
-                    </div>
-                    <div class="hint" id="pcGdriveSub" style="margin-top:4px;">Sincronizá tu Rig Completo en tu propio Google Drive.</div>
-                  </div>
-                  <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnPcGdriveConnect"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar Google Drive</button>
-                    <button type="button" class="btn btn-accent btn-sm hidden" id="btnPcGdrivePush" title="Guardar una nueva copia de tu Rig Completo en Google Drive"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Nuevo Backup en Nube</button>
-                    <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveRefresh" title="Actualizar historial y espacio">↻</button>
-                    <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcGdriveDisconnect">Salir</button>
-                  </div>
-                </div>
+            <div class="bk-primary-stack">
+              <button type="button" class="btn btn-primary bk-hero-btn" id="btnPcBackupAll" title="Lee tu GP-200 (presets, escenas, globales, IRs, NAMs, SnapTones) junto con todos tus archivos locales y guarda el respaldo en la nube o localmente">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="12 12 12 17"/><polyline points="9.5 14.5 12 12 14.5 14.5"/></svg>
+                Respaldar datos
+              </button>
+              <button type="button" class="btn btn-amber bk-hero-btn" id="btnPcSyncToGp200" title="Descarga tu último respaldo de Google Drive (o usa tu copia local) y lo sube completo a tu GP-200">
+                <svg class="ui-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                Sincronizar GP-200
+              </button>
+            </div>
 
-                <div id="pcGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
-                  <div style="display:flex;justify-content:space-between;font-size:11.5px;">
-                    <span id="pcGdriveQuotaLs" style="font-weight:700;color:var(--accent-copper,#d99044);">Live Studio: 0 MB</span>
-                    <span id="pcGdriveQuotaFree" class="hint" style="font-weight:700;">—</span>
-                  </div>
-                  <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;display:flex;">
-                    <div id="pcGdriveBarLs" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .25s;"></div>
-                    <div id="pcGdriveBarOther" style="height:100%;width:0%;background:rgba(148,163,184,0.35);transition:width .25s;"></div>
-                  </div>
-                  <div class="hint" id="pcGdriveQuotaTotal" style="font-size:11px;">Almacenamiento de Google Drive</div>
-                </div>
-
-                <div id="pcGdriveProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
-                  <div style="display:flex;justify-content:space-between;font-size:12px;">
-                    <strong id="pcGdriveProgText">Preparando backup...</strong>
-                    <span id="pcGdriveProgPct" style="font-family:ui-monospace,monospace;font-weight:800;color:var(--accent-copper,#d99044);">0%</span>
-                  </div>
-                  <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
-                    <div id="pcGdriveProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .18s;"></div>
-                  </div>
-                </div>
-
-                <div id="pcGdriveHistoryWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
-                    <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
-                  </div>
-                  <div id="pcGdriveHistoryList" class="bk-gdrive-list"></div>
-                </div>
+            <div id="pcGdriveProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;font-size:12px;">
+                <strong id="pcGdriveProgText">Preparando respaldo...</strong>
+                <span id="pcGdriveProgPct" style="font-family:ui-monospace,monospace;font-weight:800;color:var(--accent-copper,#d99044);">0%</span>
               </div>
-
-              <details id="pcSlotVaultDetails" class="bk-panel bk-slot-details">
-                <summary>
-                  <div class="row-gap" style="gap:8px;">
-                    <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    <span>Bóveda por Slots</span>
-                  </div>
-                  <span class="hint" style="font-weight:500;">IR 01–20 · SnapTone 01–10 · NAM 01–32</span>
-                </summary>
-                <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
-                  <div class="row-gap" id="pcSlotVaultTabs" style="gap:6px;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary btn-sm" data-svtab="ir">User IR (01–20)</button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-svtab="snaptone">SnapTone (01–10)</button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-svtab="nam">NAM (01–32)</button>
-                  </div>
-                  <input type="file" id="pcSlotLinkInput" class="hidden">
-                  <div id="pcSlotVaultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:310px;overflow-y:auto;padding-right:2px;"></div>
-                </div>
-              </details>
+              <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
+                <div id="pcGdriveProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .18s;"></div>
+              </div>
             </div>
 
-            <div class="bk-panel" id="libBackupsWrap">
-              <div class="bk-card-head">
-                <div>
-                  <div class="row-gap" style="gap:8px;">
-                    <svg class="ui-ico" viewBox="0 0 24 24" style="color:var(--accent-copper,#e3a857);"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg>
-                    <strong style="font-size:14.5px;">Historial Local</strong>
-                    <span class="badge" id="backupsHubBadge">0</span>
-                  </div>
-                  <div class="hint" style="margin-top:4px;">Backups guardados en esta PC para restaurar completos o preset por preset.</div>
-                </div>
+            <div id="pcRigRestorePanel" class="hidden bk-restore-drawer">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>Subir Respaldo a la GP-200</strong>
+                <span class="hint">Elegí qué querés cargar en tu pedalera</span>
               </div>
-              <div class="lib-backups-list bk-local-list" id="backupsHubList"></div>
+              <div class="row-gap" style="flex-wrap:wrap;gap:12px;">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkGlobals" checked> Globales, EQ y Footswitches</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkIrs" checked> User IR (01–20)</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkSnaptones" checked> SnapTones (01–10)</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkNams" checked> Capturas NAM (01–32)</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pcRigChkPresets" checked> Presets y Escenas</label>
+              </div>
+              <div id="pcRigRestoreProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
+                <div style="height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
+                  <div id="pcRigRestoreFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--accent-green,#10b981));transition:width .2s;"></div>
+                </div>
+                <div class="hint" id="pcRigRestoreText" style="font-size:12px;font-weight:700;">Preparando carga a la GP-200...</div>
+              </div>
+              <div class="row-gap" style="gap:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnPcRigRestoreStart"><svg class="ui-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Iniciar Carga en GP-200</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnPcRigRestoreCancel">✕ Cancelar</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnPcRigRestoreClose">Cerrar</button>
+              </div>
+            </div>
+
+            <div id="pcGdriveHistoryWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="eyebrow" style="margin:0;">HISTORIAL EN LA NUBE</span>
+                <span class="hint" id="pcGdriveHistCount" style="font-size:11px;">0 / 5 copias</span>
+              </div>
+              <div id="pcGdriveHistoryList" class="bk-gdrive-list"></div>
             </div>
           </div>
         </div>
@@ -1585,6 +1559,23 @@
                   <div id="fwStockList" class="fw-list"></div>
                 </div>
               </div>
+            </div>
+          </details>
+
+          <details class="fw-advanced-drawer" id="fwFxLabDrawer">
+            <summary>FX Lab · Efectos personalizados .fxlab (Goaltoday Mod v0.8.4+)</summary>
+            <div class="fw-advanced-body">
+              <div class="hint" id="fxLabStatusText" style="margin-bottom:10px;">Conectá tu GP-200 con Goaltoday Mod v0.8.4+ para ver e instalar efectos personalizados .fxlab por USB sin reflashear el firmware.</div>
+              <div id="fxLabInstalledList" class="fw-list" style="margin-bottom:12px;"></div>
+              <div class="row-gap" style="flex-wrap:wrap;margin-bottom:10px;">
+                <input type="file" id="fxLabFileInput" accept=".fxlab">
+                <select id="fxLabTargetSelect" disabled style="min-width:240px;">
+                  <option value="">Elegí primero un archivo .fxlab...</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" id="btnFxLabInstall" disabled>Instalar .fxlab en GP-200</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnFxLabRefresh">Actualizar catálogo</button>
+              </div>
+              <div class="hint" id="fxLabPkgPreview" style="font-size:12px;"></div>
             </div>
           </details>
 

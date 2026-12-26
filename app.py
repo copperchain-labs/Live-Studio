@@ -28,6 +28,13 @@ from gp200.gdrive_sync import GoogleDriveSync
 from gp200.tone3000 import Tone3000Manager
 from gp200.updater import DesktopUpdater
 from gp200 import saved_presets as SAVED_PRESETS
+if os.environ.get("GP200_ENABLE_AI_TONE", "").strip().lower() in ("1", "true", "yes"):
+    try:
+        from gp200 import ai_tone as AI_TONE  # local-only optional module (hidden by default)
+    except Exception:
+        AI_TONE = None
+else:
+    AI_TONE = None
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(BASE_DIR, "web")
@@ -369,6 +376,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(DEVICE.get_sync_update(since=since))
             if path == "/api/catalog":
                 return self._send_json(DEVICE.catalog.export_families_summary())
+            if path == "/api/ai/config" and AI_TONE is not None and self._is_local():
+                return self._send_json(AI_TONE.public_ai_config())
             if path == "/api/state":
                 if FLASHER.active:
                     return self._send_json({"error": "Actualización de firmware en curso.", "flashing": True}, 503)
@@ -404,6 +413,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_bytes(data, "application/json; charset=utf-8", filename=fname)
             if path == "/api/scenes/footswitches":
                 return self._send_json(DEVICE.get_scene_footswitches())
+            if path == "/api/scenes/names":
+                slot_q = qs.get("slot", [None])[0]
+                return self._send_json(DEVICE.get_lsn1_scene_names(None if slot_q is None else int(slot_q)))
+            if path == "/api/fxlab/status":
+                refresh_q = qs.get("refresh", ["0"])[0] in ("1", "true")
+                return self._send_json(DEVICE.get_fxlab_status(refresh=refresh_q))
             if path == "/api/settings":
                 return self._send_json(DEVICE.get_settings())
             if path == "/api/drum/live":
@@ -705,7 +720,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(GDRIVE.refresh_remote())
             if path == "/api/gdrive/login":
                 login_html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Google Drive · Live Studio</title>
+<title>Google Drive · Live Studio GP-200</title>
 <style>
   body{{background:#0a0b0e;color:#f3f4f6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:18px;box-sizing:border-box;}}
   .card{{background:#14161c;border:1px solid #2b2f3a;border-radius:20px;padding:28px 26px;max-width:440px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55);}}
@@ -884,6 +899,8 @@ btn.addEventListener("click", async () => {{
             ctype = _guess_static_mime(full)
             with open(full, "rb") as f:
                 raw_bytes = f.read()
+            if rel == "index.html" and AI_TONE is not None and self._is_local() and os.path.isfile(os.path.join(WEB_DIR, "ai-tone.js")):
+                raw_bytes = raw_bytes.replace(b"</body>", b'  <script src="/ai-tone.js" defer></script>\n</body>', 1)
             return self._send_bytes(raw_bytes, ctype)
         except FileNotFoundError as e:
             msg = str(e)
@@ -1007,6 +1024,30 @@ btn.addEventListener("click", async () => {{
                 )
             if path == "/api/organizer/undo":
                 return self._send_json(DEVICE.undo_last_organize())
+            if path == "/api/ai/config" and AI_TONE is not None and self._is_local():
+                return self._send_json(AI_TONE.save_ai_config(body))
+            if path == "/api/ai/tone" and AI_TONE is not None and self._is_local():
+                return self._send_json(
+                    AI_TONE.generate_and_apply_tone(
+                        DEVICE,
+                        prompt=str(body.get("prompt") or ""),
+                        guitar=str(body.get("guitar") or "humbucker"),
+                        mode=str(body.get("mode") or "create"),
+                        generate_scenes=bool(body.get("generateScenes", False)),
+                        include_cloud=bool(body.get("includeCloud", True)),
+                        lang=str(body.get("lang") or "es"),
+                    )
+                )
+            if path == "/api/ai/recommend" and AI_TONE is not None and self._is_local():
+                return self._send_json(
+                    AI_TONE.recommend_cloud_presets(
+                        prompt=str(body.get("prompt") or ""),
+                        guitar=str(body.get("guitar") or "humbucker"),
+                        limit=int(body.get("limit") or 6),
+                    )
+                )
+            if path == "/api/ai/undo" and AI_TONE is not None and self._is_local():
+                return self._send_json(AI_TONE.undo_last_ai_tone(DEVICE))
             if path == "/api/preset/general":
                 return self._send_json(
                     DEVICE.set_general(
@@ -1096,6 +1137,51 @@ btn.addEventListener("click", async () => {{
             if path == "/api/scenes/footswitch":
                 return self._send_json(
                     DEVICE.set_scene_footswitch(int(body["slot"]), int(body["action"]))
+                )
+            if path == "/api/scenes/name":
+                slot_v = body.get("slot")
+                return self._send_json(
+                    DEVICE.set_lsn1_scene_name(
+                        scene=int(body["scene"]),
+                        name=str(body.get("name") or ""),
+                        slot=None if slot_v is None else int(slot_v),
+                    )
+                )
+            if path == "/api/fxlab/inspect":
+                raw = base64.b64decode(str(body.get("contentBase64") or ""))
+                return self._send_json(DEVICE.inspect_fxlab_package(raw))
+            if path == "/api/fxlab/install":
+                if not self._is_local():
+                    return self._send_json({"error": "FX Lab solo se puede instalar desde la PC local."}, 403)
+                raw = base64.b64decode(str(body.get("contentBase64") or ""))
+                return self._send_json(DEVICE.install_fxlab_package(raw, int(body["targetKey"])))
+            if path == "/api/gpforge/dual-effect":
+                return self._send_json(
+                    DEVICE.set_gpforge_dual_effect(
+                        module=int(body["module"]),
+                        action=str(body.get("action") or "set"),
+                        family=None if body.get("family") is None else int(body["family"]),
+                        ordinal=None if body.get("ordinal") is None else int(body["ordinal"]),
+                        enabled=None if body.get("enabled") is None else bool(body["enabled"]),
+                        linked=None if body.get("linked") is None else bool(body["linked"]),
+                        alternating=None if body.get("alternating") is None else bool(body["alternating"]),
+                        param_slot=None if body.get("paramSlot") is None else int(body["paramSlot"]),
+                        value=None if body.get("value") is None else float(body["value"]),
+                    )
+                )
+            if path == "/api/gpforge/split-cd":
+                return self._send_json(
+                    DEVICE.set_gpforge_split_cd(
+                        enabled=bool(body.get("enabled", False)),
+                        start=None if body.get("start") is None else int(body["start"]),
+                        split=None if body.get("split") is None else int(body["split"]),
+                        end=None if body.get("end") is None else int(body["end"]),
+                        blend=float(body.get("blend", 50.0)),
+                        pan_c=int(body.get("panC", 0)),
+                        pan_d=int(body.get("panD", 0)),
+                        delay_ms=float(body.get("delayMs", 0.0)),
+                        inverted=bool(body.get("inverted", False)),
+                    )
                 )
             if path == "/api/scenes/import":
                 raw = base64.b64decode(body["contentBase64"])
@@ -1319,6 +1405,10 @@ btn.addEventListener("click", async () => {{
                 return self._send_json(GDRIVE.push_rig(DEVICE))
             if path == "/api/gdrive/push-start":
                 return self._send_json(GDRIVE.start_push_rig(DEVICE))
+            if path == "/api/gdrive/backup-all":
+                return self._send_json(GDRIVE.start_backup_all(DEVICE))
+            if path == "/api/gdrive/smart-sync":
+                return self._send_json(GDRIVE.start_smart_sync(DEVICE))
             if path == "/api/gdrive/pull":
                 return self._send_json(GDRIVE.pull_rig(DEVICE, file_id=body.get("fileId")))
             if path == "/api/gdrive/pull-start":

@@ -63,7 +63,9 @@ def inspect_bin(path: str) -> dict:
         if b"MXE1" in blob or b"NAM1" in blob or b"A2L1" in blob or b"MX42" in blob:
             detected_mod = True
             if any(sig in blob for sig in (b"GPF1", b"GP-PETRUCCI", b"GP GOJIRA", b"EQ - FORTIN", b"DG B7K")):
-                mod_label = "GP Forge Custom Mod (MX42 + 93 efectos GPF1)"
+                mod_label = "GP Forge Custom Mod v38 (MX42 + 96 efectos GPF1)" if b"GP CORY CLEAN" in blob else "GP Forge Custom Mod (MX42 + efectos GPF1)"
+            elif b"JSS 0.8.4" in blob or (b"Drop Tune" in blob and b"Scene H" in blob):
+                mod_label = "Firmware Mod Goaltoday v0.8.4 (FX Lab + 8 Escenas A-H + Drop Tune)"
             else:
                 mod_label = "Firmware Mod Goaltoday (MX42/NAM detectado)"
         elif b"GP-Snap" in blob or b"GPAJ" in blob:
@@ -337,12 +339,12 @@ HOSTED_FW_CATALOG_URL = "https://copperchain-labs.github.io/downloads/firmware/c
 
 _HOSTED_FW_FALLBACK = {
     "gpforge": {
-        "version": "v21",
-        "label": "GP Forge Custom Mod v21 (Neural-style + 32 NAMs)",
-        "filename": "GP200_GPForge_v21.bin",
-        "url": "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v21.bin",
+        "version": "v38",
+        "label": "GP Forge Custom Mod v38 (8 Escenas · 2° Efecto · Split C/D · NAM 3-Band EQ · 96 efectos)",
+        "filename": "GP200_GPForge_v38.bin",
+        "url": "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v38.bin",
         "size": 6519240,
-        "sha256": "b9793e36f41a59784354226d11313f5a6112ddf4420281196d126392639aad37",
+        "sha256": "37c5e3e4be9066e6ef86c791bff696906243d696020ef10d882f539e29ca8b52",
         "baseVersion": "V1.8.2",
     },
     "gpsnap": {
@@ -501,7 +503,7 @@ def get_online_catalog() -> dict:
     latest_gpforge = {
         "onlineReady": True,
         "localReady": bool(local_gpforge),
-        "version": h_gpforge.get("version") or "v21",
+        "version": h_gpforge.get("version") or "v38",
         "filename": (local_gpforge["name"] if local_gpforge else h_gpforge.get("filename")),
         "url": h_gpforge.get("url"),
         "size": (local_gpforge["size"] if local_gpforge else h_gpforge.get("size", 0)),

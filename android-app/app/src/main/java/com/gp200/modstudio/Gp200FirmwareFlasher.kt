@@ -102,9 +102,9 @@ class Gp200FirmwareFlasher(
         private const val GOALTODAY_API_URL = "https://api.github.com/repos/Goaltoday/GP-200-FIRMWARE-MODS/contents"
         private const val VALETON_WPFD_URL = "https://www.valeton.net/wp-admin/admin-ajax.php?juwpfisadmin=false&action=wpfd&task=files.display&view=files&id=131"
         private const val HOSTED_FW_CATALOG_URL = "https://copperchain-labs.github.io/downloads/firmware/catalog.json"
-        private const val GPFORGE_FALLBACK_URL = "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v21.bin"
-        private const val GPFORGE_FALLBACK_FILE = "GP200_GPForge_v21.bin"
-        private const val GPFORGE_FALLBACK_SHA256 = "b9793e36f41a59784354226d11313f5a6112ddf4420281196d126392639aad37"
+        private const val GPFORGE_FALLBACK_URL = "https://copperchain-labs.github.io/downloads/firmware/GP200_GPForge_v38.bin"
+        private const val GPFORGE_FALLBACK_FILE = "GP200_GPForge_v38.bin"
+        private const val GPFORGE_FALLBACK_SHA256 = "37c5e3e4be9066e6ef86c791bff696906243d696020ef10d882f539e29ca8b52"
         private const val GPSNAP_FALLBACK_URL = "https://copperchain-labs.github.io/downloads/firmware/gp-snap-1.0.0-V182.bin"
         private const val GPSNAP_FALLBACK_FILE = "gp-snap-1.0.0-V182.bin"
         private const val GPSNAP_FALLBACK_SHA256 = "22e874d4c90a6bc4824dfbc21dcbedd69f9e1f40fd6e710b437b2ae8c118a35d"
@@ -1338,8 +1338,8 @@ class Gp200FirmwareFlasher(
         var dlUrl = if (k == "gpforge") GPFORGE_FALLBACK_URL else GPSNAP_FALLBACK_URL
         var fileName = if (k == "gpforge") GPFORGE_FALLBACK_FILE else GPSNAP_FALLBACK_FILE
         var expectedSha = if (k == "gpforge") GPFORGE_FALLBACK_SHA256 else GPSNAP_FALLBACK_SHA256
-        var version = if (k == "gpforge") "v21" else "v1.0.0"
-        var label = if (k == "gpforge") "GP Forge (Neural-style)" else "GP-Snap (Groove Gurus)"
+        var version = if (k == "gpforge") "v38" else "v1.0.0"
+        var label = if (k == "gpforge") "GP Forge v38 (8 Escenas · 2° Efecto · Split C/D · 96 efectos)" else "GP-Snap (Groove Gurus)"
 
         onMsg("Consultando catálogo oficial de $label...")
         try {

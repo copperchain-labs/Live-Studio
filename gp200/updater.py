@@ -78,7 +78,7 @@ def _validate_update_url(url: str) -> str:
 
 
 def _read_version_json(base_dir: str) -> tuple[str, int]:
-    ver, build = "2.1.0", 126
+    ver, build = "2.1.0", 132
     vpath = os.path.join(base_dir, "version.json")
     try:
         if os.path.isfile(vpath):

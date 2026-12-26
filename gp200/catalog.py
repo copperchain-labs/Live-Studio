@@ -55,6 +55,10 @@ class Mx42Catalog:
         self.active_mod_profile: str = ""
         self.mod_overrides: dict[int, dict] = {}
         self.mod_extra_by_fam_ord: dict[tuple[int, int], tuple[int, dict]] = {}
+        self.pre_32_mode: bool = False
+        self.fxlab_generation: int = 0
+        self.fxlab_by_id: dict[int, dict] = {}
+        self.fxlab_by_slot: dict[tuple[int, int], dict | None] = {}
         self.nam_labels: list[str] = [f"NAM {i+1:02d} · vacío" for i in range(32)]
         self.nam_names_raw: list[str] = ["" for _ in range(32)]
 
@@ -109,10 +113,12 @@ class Mx42Catalog:
         self.has_device_cab_map = False
 
     def catalog_revision(self) -> str:
-        """Short stable hash of dynamic catalog state (mod profile + CAB order/User IR names + NAM names)."""
+        """Short stable hash of dynamic catalog state (mod profile + PRE32 + FX Lab + CAB order/User IR + NAM)."""
         h = hashlib.sha1()
         h.update(self.active_mod_profile.encode("utf-8"))
         h.update(b"|1|" if self.has_device_cab_map else b"|0|")
+        h.update(b"|P32|" if self.pre_32_mode else b"|P31|")
+        h.update(f"|FXL{self.fxlab_generation}:{len(self.fxlab_by_id)}|".encode("utf-8"))
         for i in range(self.counts[5]):
             a = self.algorithms.get((5, i))
             if a:
@@ -120,6 +126,46 @@ class Mx42Catalog:
         for nm in self.nam_labels:
             h.update(f"{nm}|".encode("utf-8", errors="ignore"))
         return h.hexdigest()[:12]
+
+    @staticmethod
+    def _drop_tune_entry() -> dict:
+        """Goaltoday Custom 0.8.4 native Drop Tune (PRE ordinal 31, nativeCode 0x0400F084, universal 0xE9000020)."""
+        return {
+            "family": 0,
+            "familyName": "PRE",
+            "ordinal": 31,
+            "nativeCode": 0x0400F084,
+            "name": "Drop Tune",
+            "resourceName": "drop_tune",
+            "parameters": [
+                {"slot": 0, "name": "Drop", "min": 0.0, "max": 12.0, "step": 1.0, "default": 2.0, "kind": "Knob", "unit": "st", "menus": []},
+                {"slot": 1, "name": "Tracking", "min": 0.0, "max": 100.0, "step": 1.0, "default": 75.0, "kind": "Knob", "unit": "", "menus": []},
+                {"slot": 2, "name": "Tone", "min": 0.0, "max": 100.0, "step": 1.0, "default": 100.0, "kind": "Knob", "unit": "", "menus": []},
+                {"slot": 3, "name": "Mix", "min": 0.0, "max": 100.0, "step": 1.0, "default": 100.0, "kind": "Knob", "unit": "", "menus": []},
+            ],
+        }
+
+    def set_pre_32_mode(self, enabled: bool) -> None:
+        """Enable or disable Goaltoday 0.8.4 32-model PRE profile (Drop Tune at ord 31, PRE NONE at ord 32)."""
+        want = bool(enabled)
+        self.pre_32_mode = want
+        if want:
+            self.algorithms[(0, 31)] = self._drop_tune_entry()
+            self.counts[0] = 32
+        else:
+            self.algorithms.pop((0, 31), None)
+            self.counts[0] = 31
+
+    def set_fxlab_catalog(self, fxlab_data: dict | None) -> None:
+        """Apply Goaltoday 0.8.4 FX Lab installed effects & disabled destinations to catalog."""
+        if not isinstance(fxlab_data, dict) or not fxlab_data.get("supported"):
+            self.fxlab_generation = 0
+            self.fxlab_by_id = {}
+            self.fxlab_by_slot = {}
+            return
+        self.fxlab_generation = int(fxlab_data.get("generation") or 0)
+        self.fxlab_by_id = dict(fxlab_data.get("byId") or {})
+        self.fxlab_by_slot = dict(fxlab_data.get("bySlot") or {})
 
     def resolve_ordinal(self, family: int, ordinal: int, native_code: int | None = None) -> int:
         """Prefer exact nativeCode match when provided so stale client caches can never pick the wrong CAB/FX."""
@@ -176,6 +222,31 @@ class Mx42Catalog:
 
     def identity(self, physical_slot: int, code: int) -> dict:
         prefix = (code >> 24) & 0xFF
+        # Goaltoday 0.8.4 FX Lab installed wire ID (0xEBxxxxxx)
+        if prefix == 0xEB:
+            fx = self.fxlab_by_id.get(code)
+            if fx is not None:
+                fam = int(fx["family"])
+                return {
+                    "slot": physical_slot,
+                    "family": fam,
+                    "familyName": FAMILIES[fam] if 0 <= fam < len(FAMILIES) else "FX",
+                    "ordinal": int(fx["ordinal"]),
+                    "code": code,
+                    "isNone": False,
+                    "known": True,
+                    "fxLab": True,
+                }
+            return {
+                "slot": physical_slot,
+                "family": physical_slot,
+                "familyName": FAMILIES[physical_slot],
+                "ordinal": -1,
+                "code": code,
+                "isNone": False,
+                "known": False,
+                "fxLabMissing": True,
+            }
         if prefix == 0xEA:
             ordinal = code & 0xFFFF
             ok = (code & 0xFFFF0000) == 0xEA0B0000 and ordinal <= 32
@@ -197,6 +268,24 @@ class Mx42Catalog:
                     ordinal = 7
                 elif ordinal == 7:
                     ordinal = 6
+            # Goaltoday 0.8.4 PRE 32-model universal swap: 0xE900001F stays PRE NONE (ord 32), 0xE9000020 is Drop Tune (ord 31)
+            if fam == 0:
+                if self.counts[0] == 32:
+                    if ordinal == 31:
+                        ordinal = 32
+                    elif ordinal == 32:
+                        ordinal = 31
+                elif ordinal == 32:
+                    # Offline/legacy file containing 0.8.4 universal Drop Tune (0xE9000020)
+                    return {
+                        "slot": physical_slot,
+                        "family": 0,
+                        "familyName": "PRE",
+                        "ordinal": 31,
+                        "code": code,
+                        "isNone": False,
+                        "known": True,
+                    }
             has_ext = (fam, ordinal) in self.mod_extra_by_fam_ord
             ok = (code & 0x00F00000) == 0 and fam < 12 and (ordinal <= self.counts[fam] or has_ext)
             return {
@@ -207,6 +296,17 @@ class Mx42Catalog:
                 "code": code,
                 "isNone": ok and ordinal == self.counts[fam] and not has_ext,
                 "known": ok,
+            }
+        # Goaltoday 0.8.4 native Drop Tune (0x0400F084) even when viewing offline .prst
+        if code == 0x0400F084:
+            return {
+                "slot": physical_slot,
+                "family": 0,
+                "familyName": "PRE",
+                "ordinal": 31,
+                "code": code,
+                "isNone": False,
+                "known": True,
             }
         # Direct match against mod_overrides extended ordinals (e.g. GP Forge v12 GP MORELLO)
         ov_direct = self.mod_overrides.get(code)
@@ -259,6 +359,12 @@ class Mx42Catalog:
     def wire_code(self, physical_slot: int, family: int, ordinal: int) -> int:
         if not (0 <= physical_slot <= 10 and 0 <= family <= 11):
             raise ValueError("Slot o familia fuera de rango")
+        # Goaltoday 0.8.4 FX Lab replacement overrides built-in wire ID on EVERY physical owner 0..10
+        if (family, ordinal) in self.fxlab_by_slot:
+            fx = self.fxlab_by_slot[(family, ordinal)]
+            if fx is None:
+                raise ValueError("Este efecto está deshabilitado por FX Lab en la GP-200.")
+            return int(fx["id"])
         ext_entry = self.mod_extra_by_fam_ord.get((family, ordinal))
         if ext_entry is not None:
             if family == physical_slot:
@@ -270,26 +376,60 @@ class Mx42Catalog:
             return 0xEA0B0000 | ordinal
         if family == physical_slot and ordinal < self.counts[family]:
             return self.algorithms[(family, ordinal)]["nativeCode"]
-        # Goaltoday 0.8.2 EQ universal swap: Parametric EQ (ord 6) -> 0xE9060007, EQ NONE (ord 7) -> 0xE9060006
+        # Goaltoday 0.8.2 EQ universal swap (6 <-> 7) & 0.8.4 PRE 32-model universal swap (31 <-> 32)
         ext_ord = ordinal
         if family == 6 and self.counts[6] == 7:
             if ordinal == 6:
                 ext_ord = 7
             elif ordinal == 7:
                 ext_ord = 6
+        elif family == 0 and self.counts[0] == 32:
+            if ordinal == 31:
+                ext_ord = 32
+            elif ordinal == 32:
+                ext_ord = 31
         return 0xE9000000 | (family << 16) | ext_ord
 
-    def load_gpforge_overlay(self, enabled: bool):
-        """Enable or disable the GP Forge catalog overlay (refs/data/gpforge-catalog.json, up to v21 / 93 models)."""
+    def load_gpforge_overlay(self, enabled: bool, gpf_ver: int = 0):
+        """Enable or disable the GP Forge catalog overlay (refs/data/gpforge-catalog.json, up to v38 / 96 models + dup table)."""
         if not enabled:
+            self.nam_3band_eq = False
+            self.gpforge_dup = {}
+            self.gpforge_ext = {}
             if self.active_mod_profile == "gpforge":
                 self.apply_mod_profile("", None)
             return
+        self.nam_3band_eq = bool(gpf_ver == 0 or gpf_ver >= 2022)
         fp = os.path.join(self.data_dir, "gpforge-catalog.json")
         if os.path.isfile(fp):
             with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
+            self.gpforge_dup = data.get("dup") or {}
+            self.gpforge_ext = data.get("ext") or {}
             self.apply_mod_profile("gpforge", data)
+
+    def _nam_params_for_active_fw(self, base_params: list[dict]) -> list[dict]:
+        if not getattr(self, "nam_3band_eq", False):
+            return base_params
+        out = [dict(p) for p in base_params[:2]]
+        if len(out) < 2:
+            out = [
+                {"slot": 0, "name": "Input", "min": 0.0, "max": 100.0, "step": 1.0, "default": 50.0, "kind": "Knob", "unit": "", "menus": []},
+                {"slot": 1, "name": "Output", "min": 0.0, "max": 100.0, "step": 1.0, "default": 50.0, "kind": "Knob", "unit": "", "menus": []},
+            ]
+        for k, nm in enumerate(("Bass", "Middle", "Treble")):
+            out.append({
+                "slot": 2 + k,
+                "name": nm,
+                "min": -12.0,
+                "max": 12.0,
+                "step": 1.0,
+                "default": 0.0,
+                "kind": "Knob",
+                "unit": "dB",
+                "menus": [],
+            })
+        return out
 
     def apply_mod_profile(self, name: str, profile: dict | None):
         """Apply an optional third-party mod JSON effect/parameter overlay (e.g. GP Forge v12 / custom mods)."""
@@ -312,6 +452,26 @@ class Mx42Catalog:
 
     def find_algorithm(self, physical_slot: int, code: int) -> dict | None:
         ident = self.identity(physical_slot, code)
+        # Goaltoday 0.8.4 FX Lab installed effect (0xEBxxxxxx)
+        if ident.get("fxLab"):
+            fx = self.fxlab_by_id.get(code)
+            if fx is not None:
+                params = list(fx.get("parameters") or [])
+                if physical_slot == 10:
+                    params = [p for p in params if int(p.get("slot", 0)) < 13]
+                return {
+                    "family": int(fx["family"]),
+                    "familyName": FAMILIES[int(fx["family"])],
+                    "ordinal": int(fx["ordinal"]),
+                    "nativeCode": code,
+                    "code": code,
+                    "name": str(fx["name"]),
+                    "isNone": False,
+                    "fxLab": True,
+                    "fxLabKey": int(fx["targetKey"]),
+                    "customModFx": True,
+                    "parameters": params,
+                }
         override = self.mod_overrides.get(code)
         if not ident["known"]:
             # Safe fallback for unknown effectCodes from third-party/future custom firmware mods
@@ -329,8 +489,13 @@ class Mx42Catalog:
                 "familyName": (override.get("familyName") if override else None) or FAMILIES[fam],
                 "ordinal": -1,
                 "code": code,
-                "name": (override.get("name") if override else None) or f"Mod FX 0x{code:08X}",
+                "name": (
+                    f"FX Lab faltante (0x{code:08X})"
+                    if ident.get("fxLabMissing")
+                    else ((override.get("name") if override else None) or f"Mod FX 0x{code:08X}")
+                ),
                 "isNone": False,
+                "fxLabMissing": bool(ident.get("fxLabMissing")),
                 "customModFx": True,
                 "parameters": params,
             }
@@ -346,6 +511,11 @@ class Mx42Catalog:
                 "isNone": True,
                 "parameters": [],
             }
+        if fam == 0 and ord_idx == 31 and (0, 31) not in self.algorithms:
+            base = self._drop_tune_entry()
+            base["code"] = code
+            base["isNone"] = False
+            return base
         ext_entry = self.mod_extra_by_fam_ord.get((fam, ord_idx))
         if ext_entry is not None and (fam, ord_idx) not in self.algorithms:
             ext_cid, ext_spec = ext_entry
@@ -366,6 +536,7 @@ class Mx42Catalog:
         base["isNone"] = False
         if fam == 11:
             base["name"] = self.nam_labels[ord_idx]
+            base["parameters"] = self._nam_params_for_active_fw(base["parameters"])
         effective_override = override or self.mod_overrides.get(base["nativeCode"])
         if effective_override:
             if effective_override.get("name"):
@@ -392,10 +563,29 @@ class Mx42Catalog:
         for f_idx, f_name in enumerate(FAMILIES):
             items = []
             for i in range(self.counts[f_idx]):
+                if (f_idx, i) in self.fxlab_by_slot:
+                    fx = self.fxlab_by_slot[(f_idx, i)]
+                    if fx is None:
+                        continue  # Hidden disabled FX Lab destination
+                    items.append(
+                        {
+                            "ordinal": i,
+                            "name": str(fx["name"]),
+                            "nativeCode": int(fx["id"]),
+                            "parameters": list(fx.get("parameters") or []),
+                            "customModFx": True,
+                            "fxLab": True,
+                            "fxLabKey": int(fx["targetKey"]),
+                            "replaces": str(self.algorithms[(f_idx, i)]["name"]),
+                        }
+                    )
+                    continue
                 a = self.algorithms[(f_idx, i)]
                 ov = self.mod_overrides.get(a["nativeCode"])
                 nm = self.nam_labels[i] if f_idx == 11 else (str(ov["name"]) if (ov and ov.get("name")) else a["name"])
                 params = ov["parameters"] if (ov and isinstance(ov.get("parameters"), list) and ov["parameters"]) else a["parameters"]
+                if f_idx == 11:
+                    params = self._nam_params_for_active_fw(params)
                 items.append(
                     {
                         "ordinal": i,
@@ -437,6 +627,9 @@ class Mx42Catalog:
             "modules": MODULES,
             "activeModProfile": self.active_mod_profile,
             "catalogRevision": self.catalog_revision(),
+            "nam3BandEq": bool(getattr(self, "nam_3band_eq", False)),
+            "gpforgeDup": getattr(self, "gpforge_dup", None) or {},
+            "gpforgeExt": getattr(self, "gpforge_ext", None) or {},
         }
 
     # --- NAM A2 Lite validation & binary encoding (exact port of A2LiteModel.cs + Mx42NamCodec.cs) ---

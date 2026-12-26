@@ -12,7 +12,44 @@ STANDARD_ACTIONS = [
 
 SCENE_ACTIONS = STANDARD_ACTIONS + [
     "Scene A", "Scene B", "Scene C", "Scene D", "Capture",
+    "Scene E", "Scene F", "Scene G", "Scene H",
 ]
+
+# Goaltoday Custom 0.8.4 SFU2 sparse action table (22 positions: FS1..8 TAP/HOLD + 4 combos + EXT1/EXT2)
+SFU2_POSITIONS = [
+    "FS1 TAP", "FS1 HOLD", "FS2 TAP", "FS2 HOLD",
+    "FS3 TAP", "FS3 HOLD", "FS4 TAP", "FS4 HOLD",
+    "FS5 TAP", "FS5 HOLD", "FS6 TAP", "FS6 HOLD",
+    "FS7 TAP", "FS7 HOLD", "FS8 TAP", "FS8 HOLD",
+    "FS1+FS5", "FS5+FS6", "FS6+FS7", "FS7+FS8",
+    "EXT1", "EXT2",
+]
+
+SFU2_ACTIONS: dict[int, str] = {
+    **{i: name for i, name in enumerate(STANDARD_ACTIONS)},
+    27: "Scene A",
+    28: "Scene B",
+    29: "Scene C",
+    30: "Scene D",
+    31: "Capture",
+    35: "BASE",
+    36: "Block 1",
+    37: "Block 2",
+    38: "Block 3",
+    39: "Block 4",
+    40: "Block 5",
+    41: "Block 6",
+    42: "Block 7",
+    43: "Block 8",
+    44: "Block 9",
+    45: "Block 10",
+    46: "Block 11",
+    47: "Scene E",
+    48: "Scene F",
+    49: "Scene G",
+    50: "Scene H",
+    63: "Inherit",
+}
 
 FOOTSWITCH_COMBOS = ["FS1 + FS5", "FS5 + FS6", "FS6 + FS7", "FS7 + FS8"]
 

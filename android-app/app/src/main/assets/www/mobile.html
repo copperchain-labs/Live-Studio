@@ -304,6 +304,7 @@
       border: none; font-size: 16px; cursor: pointer; flex-shrink: 0;
     }
     .scenes-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 7px; }
+    .scenes-row.is-8scenes { grid-template-columns: repeat(5, 1fr) !important; }
     .sc-btn {
       height: 34px; border-radius: var(--r-pill); background: var(--s2); color: var(--grey);
       border: 1px solid var(--s3); font-family: ui-monospace, monospace; font-weight: 800; font-size: 11.5px; cursor: pointer;
@@ -5500,6 +5501,10 @@
             <button class="sc-btn" data-sc="1" style="min-height:44px;">B</button>
             <button class="sc-btn" data-sc="2" style="min-height:44px;">C</button>
             <button class="sc-btn" data-sc="3" style="min-height:44px;">D</button>
+            <button class="sc-btn m-sc-eh hidden" data-sc="4" style="min-height:44px;">E</button>
+            <button class="sc-btn m-sc-eh hidden" data-sc="5" style="min-height:44px;">F</button>
+            <button class="sc-btn m-sc-eh hidden" data-sc="6" style="min-height:44px;">G</button>
+            <button class="sc-btn m-sc-eh hidden" data-sc="7" style="min-height:44px;">H</button>
             <button type="button" class="sc-btn" id="mStudioTapBtn" title="Tap Tempo" style="min-height:44px;border-color:var(--cc-border-strong);color:var(--fg);font-weight:800;font-size:12.5px;letter-spacing:.04em;display:flex;align-items:center;justify-content:center;gap:4px;">TAP <span id="mStudioTapBpm">120</span></button>
           </div>
         </div>
@@ -6353,9 +6358,9 @@
               <button type="button" class="mfw-src-card" data-mfwsrc="gpforge">
                 <div class="mfw-src-top">
                   <span class="mfw-src-title" style="color:#c084fc;">GP Forge (Neural-style)</span>
-                  <span class="mfw-src-tag" style="color:#c084fc;border-color:rgba(192,132,252,0.45);background:rgba(168,85,247,0.14);">AUTO · v21</span>
+                  <span class="mfw-src-tag" style="color:#c084fc;border-color:rgba(192,132,252,0.45);background:rgba(168,85,247,0.14);">AUTO · v38</span>
                 </div>
-                <span class="mfw-src-desc">Descarga e instala en 1 clic GP Forge v21 (93 amplis/pedales/reverbs Neural DSP + 12 BigSky + 32 NAMs) verificado por SHA-256.</span>
+                <span class="mfw-src-desc">Descarga e instala en 1 clic GP Forge v38 (8 Escenas A–H, 2° Efecto por slot, Split C/D, NAM 3-Band EQ y 96 modelos incl. Cory Wong) verificado por SHA-256.</span>
               </button>
 
               <button type="button" class="mfw-src-card" data-mfwsrc="gpsnap">
@@ -6447,37 +6452,7 @@
 
         <!-- SUB 1: UNIFIED GUARDADOS (OFFLINE · NUBE · GP-200) -->
         <div class="conn-pane active" id="osub-lib">
-          <!-- CARD 1: SYNC COMPACTO DE MI GP-200 -->
-          <div class="card" id="mVaultCard" style="display:flex;flex-direction:column;gap:9px;border-color:var(--cc-border-strong);">
-            <div class="m-card-head">
-              <div class="m-card-head-l">
-                <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="14" r="1.5"/><circle cx="12" cy="14" r="1.5"/><circle cx="16" cy="14" r="1.5"/><line x1="7" y1="8.5" x2="17" y2="8.5"/></svg></span>
-                <div style="min-width:0;">
-                  <strong class="m-card-title">Sincronizar con mi GP-200</strong>
-                  <span class="m-card-sub" id="mVaultSub">Detecta qué presets ya están cargados y guarda tu bóveda local</span>
-                </div>
-              </div>
-              <span class="badge-sync synced" id="mVaultBadge" style="flex-shrink:0;">Vacía</span>
-            </div>
-            <div class="row" style="gap:7px;flex-wrap:nowrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnVaultSync" style="flex:1;height:38px;">↻ Sincronizar GP-200</button>
-              <button type="button" class="btn btn-sm hidden" id="mBtnVaultCancel" style="flex:0.75;height:38px;">✕ Cancelar</button>
-              <button type="button" class="btn btn-sm m-icon-only" id="mBtnVaultShare" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
-            </div>
-            <div id="mVaultProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
-              <div style="height:7px;border-radius:999px;background:var(--bg);border:1px solid var(--s2);overflow:hidden;">
-                <div id="mVaultProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--green,#10b981));transition:width .2s;"></div>
-              </div>
-              <div class="hint" id="mVaultProgText" style="font-size:11px;font-weight:700;">Preparando sincronización...</div>
-            </div>
-            <div class="m-sh-search hidden" id="mVaultSearchWrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="search" id="mVaultSearch" placeholder="Buscar preset guardado de tu GP-200...">
-            </div>
-            <div class="m-vault-list hidden" id="mVaultList"></div>
-          </div>
-
-          <!-- CARD 2: CARPETA UNIFICADA DE GUARDADOS (OFFLINE + NUBE + GP-200 + ETIQUETAS) -->
+          <!-- CARPETA UNIFICADA DE GUARDADOS (OFFLINE + NUBE + GP-200 + ETIQUETAS) -->
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
             <div class="m-card-head">
               <div class="m-card-head-l">
@@ -6489,11 +6464,11 @@
               </div>
               <span class="badge-sync pending" id="mPendingCountBadge" style="flex-shrink:0;">0 pendientes</span>
             </div>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1;min-width:98px;height:38px;">＋ Nuevo</button>
-              <button class="btn btn-sm" id="mBtnImportPrst" style="flex:1;min-width:106px;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar .prst</button>
-              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:0.85;min-width:86px;height:38px;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
-              <button class="btn btn-sm m-icon-only" id="mBtnOffShareMulti" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+            <div class="row" style="gap:6px;flex-wrap:nowrap;">
+              <button class="btn btn-primary btn-sm" id="mBtnNewOffline" style="flex:1;min-width:0;height:38px;padding:0 8px;white-space:nowrap;">＋ Nuevo</button>
+              <button class="btn btn-sm" id="mBtnImportPrst" style="flex:1.15;min-width:0;height:38px;padding:0 8px;white-space:nowrap;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar</button>
+              <button class="btn btn-sm" id="mBtnCloneCurrent" style="flex:0.95;min-width:0;height:38px;padding:0 8px;white-space:nowrap;"><svg class="m-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Clonar</button>
+              <button class="btn btn-sm m-icon-only" id="mBtnOffShareMulti" style="flex-shrink:0;height:38px;width:38px;min-width:38px;padding:0;" title="Compartir presets guardados" aria-label="Compartir"><svg class="m-ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
               <input type="file" id="mPrstImportInput" accept=".prst,application/octet-stream,*/*" multiple class="hidden" />
             </div>
             <div class="m-filter-pills" id="mSavedTypeFilter" role="tablist" aria-label="Filtrar por tipo de preset">
@@ -6635,23 +6610,26 @@
           <div class="m-cloud-list" id="mCloudDlList"></div>
         </div>
 
-        <!-- SUB 4: CENTRO UNIFICADO DE RESPALDOS & NUBE (GOOGLE DRIVE + HISTORIAL + SLOTS + LOCAL) -->
+        <!-- SUB 4: CENTRO UNIFICADO DE RESPALDOS & NUBE (2 ACCIONES LIMPIAS + GOOGLE DRIVE) -->
         <div class="conn-pane" id="osub-backups" style="padding-bottom:92px;">
-          <!-- TARJETA PRINCIPAL: CENTRO DE RESPALDOS EN LA NUBE (GOOGLE DRIVE) -->
-          <div class="card" id="mGdriveBox" style="display:flex;flex-direction:column;gap:11px;border-color:var(--cc-border-strong);">
+          <div class="card" id="mGdriveBox" style="grid-column:1 / -1;display:flex;flex-direction:column;gap:12px;border-color:var(--cc-border-strong);max-width:680px;width:100%;margin:0 auto;">
             <div class="m-card-head" style="align-items:center;">
               <div class="m-card-head-l" style="min-width:0;flex:1;">
                 <span class="m-sh-badge"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
                 <div style="min-width:0;flex:1;">
-                  <strong class="m-card-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Respaldos en la Nube</strong>
-                  <span class="m-card-sub" id="mGdriveSub" style="display:block;white-space:normal;line-height:1.35;">Guardá tu GP-200 en tu Google Drive sin ocupar espacio del teléfono.</span>
+                  <strong class="m-card-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Respaldos y Nube</strong>
+                  <span class="m-card-sub" id="mGdriveSub" style="display:block;white-space:normal;line-height:1.35;">Respaldá tu GP-200 y todos tus archivos locales en Google Drive o localmente.</span>
                 </div>
               </div>
               <div class="row" style="gap:5px;align-items:center;flex-shrink:0;">
-                <span class="badge-sync" id="mGdriveBadge" style="font-size:10px;">Desconectado</span>
+                <span class="badge-sync" id="mGdriveBadge" style="font-size:10px;">Sin cuenta</span>
                 <button type="button" class="btn btn-sm m-icon-only hidden" id="mBtnGdriveRefresh" style="min-height:34px;min-width:34px;padding:0;" title="Actualizar historial y espacio" aria-label="Actualizar"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+                <button type="button" class="btn btn-sm hidden" id="mBtnGdriveDisconnect" style="min-height:34px;padding:0 11px;font-size:11px;">Salir</button>
               </div>
             </div>
+
+            <!-- CONEXIÓN CON GOOGLE DRIVE (CUANDO NO HAY CUENTA VINCULADA) -->
+            <button type="button" class="btn btn-sm" id="mBtnGdriveConnect" style="width:100%;min-height:40px;border-color:var(--cc-border-strong);"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar cuenta de Google Drive</button>
 
             <!-- BARRA DE ALMACENAMIENTO GOOGLE DRIVE -->
             <div id="mGdriveQuotaWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:11px;border:1px solid var(--s2);background:var(--bg);">
@@ -6666,26 +6644,41 @@
               <div class="hint" id="mGdriveQuotaTotal" style="font-size:10.5px;">Almacenamiento de Google Drive</div>
             </div>
 
-            <!-- ACCIÓN PRINCIPAL -->
-            <div class="row" style="gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="mBtnGdriveConnect" style="flex:1;min-height:44px;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar Google Drive</button>
-              <button type="button" class="btn btn-primary btn-sm hidden" id="mBtnGdrivePush" style="flex:1;min-height:44px;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Nuevo Backup en Nube</button>
-              <button type="button" class="btn btn-sm hidden" id="mBtnGdriveDisconnect" style="min-height:44px;padding:0 14px;">Salir</button>
+            <!-- AVISO DE RESPALDO LOCAL PENDIENTE DE NUBE -->
+            <div id="mLocalBackupNote" class="hidden" style="padding:9px 11px;border-radius:11px;border:1px solid rgba(227,168,87,0.35);background:rgba(227,168,87,0.08);font-size:11.5px;line-height:1.4;">
+              <span id="mLocalBackupText">Respaldo local listo. Al vincular Google Drive se subirá y fusionará sin duplicados.</span>
             </div>
 
-            <label id="mGdriveClearLocalRow" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11.5px;padding:2px 2px;">
-              <span class="hint">Liberar copias locales del teléfono al terminar</span>
-              <input type="checkbox" class="m-switch" id="mGdriveClearLocal">
-            </label>
+            <!-- 2 ACCIONES PRINCIPALES APILADAS -->
+            <div style="display:flex;flex-direction:column;gap:9px;">
+              <button type="button" class="btn btn-primary" id="mBtnBackupAll" style="width:100%;min-height:48px;font-size:13.5px;font-weight:800;"><svg class="m-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="12 12 12 17"/><polyline points="9.5 14.5 12 12 14.5 14.5"/></svg> Respaldar datos</button>
+              <button type="button" class="btn" id="mBtnSyncToGp200" style="width:100%;min-height:48px;font-size:13.5px;font-weight:800;border-color:var(--cc-border-strong);background:var(--s2);"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sincronizar GP-200</button>
+              <button type="button" class="btn btn-sm hidden" id="mBtnBackupCancel" style="width:100%;min-height:38px;">✕ Cancelar lectura</button>
+            </div>
 
-            <!-- BARRA DE CARGA EN VIVO -->
+            <!-- BARRA DE PROGRESO EN VIVO -->
             <div id="mGdriveProgWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:11px;border:1px solid var(--cc-border-strong);background:var(--bg);">
               <div class="row" style="justify-content:space-between;align-items:center;font-size:11.5px;">
-                <strong id="mGdriveProgText" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Preparando backup...</strong>
+                <strong id="mGdriveProgText" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Preparando respaldo...</strong>
                 <span id="mGdriveProgPct" style="font-family:ui-monospace,monospace;font-weight:800;color:var(--accent-copper,#d99044);">0%</span>
               </div>
               <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden;">
                 <div id="mGdriveProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent-copper,#d99044),var(--green,#10b981));transition:width .18s;"></div>
+              </div>
+            </div>
+
+            <!-- PANEL SELECTIVO PARA SUBIR RESPALDO A LA GP-200 -->
+            <div id="mRigRestorePanel" class="hidden" style="padding:12px;border-radius:12px;border:1px solid var(--cc-border-strong);background:var(--bg);display:flex;flex-direction:column;gap:10px;">
+              <strong style="font-size:12.5px;">Subir Respaldo a la GP-200</strong>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Globales, EQ y Footswitches</span><input type="checkbox" class="m-switch" id="mRigChkGlobals" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>User IR por slot (01–20)</span><input type="checkbox" class="m-switch" id="mRigChkIrs" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>SnapTones por slot (01–10)</span><input type="checkbox" class="m-switch" id="mRigChkSnaptones" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Capturas NAM (01–32)</span><input type="checkbox" class="m-switch" id="mRigChkNams" checked></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Presets y Escenas</span><input type="checkbox" class="m-switch" id="mRigChkPresets" checked></label>
+              <div id="mRigRestoreProg" class="hidden hint" style="font-size:11.5px;font-weight:700;">Preparando carga en GP-200...</div>
+              <div class="row" style="gap:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:42px;">Iniciar Carga en GP-200</button>
+                <button type="button" class="btn btn-sm" id="mBtnRigRestoreClose" style="min-height:42px;">Cerrar</button>
               </div>
             </div>
 
@@ -6697,86 +6690,7 @@
               </div>
               <div id="mGdriveHistoryList" style="display:flex;flex-direction:column;gap:7px;"></div>
             </div>
-
-            <!-- PANEL SELECTIVO DE RESTAURACIÓN EN GP-200 -->
-            <div id="mRigRestorePanel" class="hidden" style="padding:12px;border-radius:12px;border:1px solid var(--cc-border-strong);background:var(--bg);display:flex;flex-direction:column;gap:10px;">
-              <strong style="font-size:12.5px;">Restaurar Rig Completo en la GP-200</strong>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Globales, EQ y Footswitches</span><input type="checkbox" class="m-switch" id="mRigChkGlobals" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>User IR por slot (01–20)</span><input type="checkbox" class="m-switch" id="mRigChkIrs" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>SnapTones por slot (01–10)</span><input type="checkbox" class="m-switch" id="mRigChkSnaptones" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Capturas NAM (01–32)</span><input type="checkbox" class="m-switch" id="mRigChkNams" checked></label>
-              <label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;"><span>Presets y Escenas</span><input type="checkbox" class="m-switch" id="mRigChkPresets" checked></label>
-              <div id="mRigRestoreProg" class="hidden hint" style="font-size:11.5px;font-weight:700;">Preparando restauración del Rig...</div>
-              <div class="row" style="gap:8px;">
-                <button type="button" class="btn btn-primary btn-sm" id="mBtnRigRestoreStart" style="flex:1;min-height:42px;">Iniciar Restauración</button>
-                <button type="button" class="btn btn-sm" id="mBtnRigRestoreClose" style="min-height:42px;">Cerrar</button>
-              </div>
-            </div>
           </div>
-
-          <!-- SECCIÓN COLAPSABLE 1: BÓVEDA POR SLOTS (IR · SNAPTONE · NAM · GLOBALES) -->
-          <details class="card" id="mSlotVaultDetails" style="padding:12px;">
-            <summary style="cursor:pointer;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px;list-style:none;">
-              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Bóveda por Slots</span>
-              <span class="hint" id="mVaultSlotSummary" style="font-size:11px;white-space:nowrap;flex-shrink:0;">IR 0/20 · ST 0/10 ▾</span>
-            </summary>
-            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-              <div class="row" id="mSlotVaultTabs" style="gap:6px;">
-                <button type="button" class="btn btn-primary btn-sm" data-msvtab="ir" style="flex:1;min-height:38px;">User IR</button>
-                <button type="button" class="btn btn-sm" data-msvtab="snaptone" style="flex:1;min-height:38px;">SnapTone</button>
-                <button type="button" class="btn btn-sm" data-msvtab="nam" style="flex:1;min-height:38px;">NAM</button>
-              </div>
-              <button type="button" class="btn btn-sm" id="mBtnSnapGlobals" style="width:100%;min-height:40px;">Guardar Globales y Footswitches</button>
-              <input type="file" id="mSlotLinkInput" class="hidden">
-              <div id="mSlotVaultList" style="display:flex;flex-direction:column;gap:7px;max-height:280px;overflow-y:auto;"></div>
-            </div>
-          </details>
-
-          <!-- SECCIÓN COLAPSABLE 2: RESPALDOS LOCALES Y ARCHIVO .ZIP OFFLINE -->
-          <details class="card" id="mLocalBackupsDetails" style="padding:12px;">
-            <summary style="cursor:pointer;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px;list-style:none;">
-              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Respaldos Locales (.zip)</span>
-              <span class="hint" style="font-size:11px;white-space:nowrap;flex-shrink:0;">Offline ▾</span>
-            </summary>
-            <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
-              <div id="mRigVaultCard" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <button type="button" class="btn btn-sm" id="mBtnRigExport" style="min-height:42px;">Rig .zip</button>
-                <button type="button" class="btn btn-sm" id="mBtnRigImport" style="min-height:42px;">Importar Rig</button>
-                <input type="file" id="mRigImportInput" accept=".zip,application/zip" class="hidden">
-                <button type="button" class="btn btn-amber btn-sm" id="mBtnRigRestoreToggle" style="grid-column:1 / -1;min-height:42px;">Restaurar Rig</button>
-              </div>
-              <div id="mBackupScenesCard" style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--s2);">
-                <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:8px;">
-                  <div style="min-width:0;flex:1;">
-                    <span class="eyebrow">BACKUPS LOCALES DE PRESETS</span>
-                    <div class="hint" style="font-size:11px;">Respaldos locales de tus presets y escenas</div>
-                  </div>
-                  <button type="button" class="btn btn-sm m-icon-only" id="mRefreshBackups" title="Actualizar respaldos" aria-label="Actualizar"><svg class="m-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;">
-                  <button type="button" class="btn btn-primary btn-sm" id="mBtnBackupScenes"><svg class="m-ico" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/></svg> Presets + Escenas</button>
-                  <button type="button" class="btn btn-sm" id="mBtnBackupQuick">Solo Presets</button>
-                  <button type="button" class="btn btn-amber btn-sm" id="mBtnBackupOtgBank" title="Respaldar el banco actual (4 presets .prst en .zip) por USB-C OTG"><svg class="m-ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Banco OTG</button>
-                  <button type="button" class="btn btn-sm" id="mBtnRestoreZip" title="Importar un archivo .zip de respaldo y restaurar todos sus bancos en la GP-200">Restaurar .zip</button>
-                  <input type="file" id="mRestoreZipInput" accept=".zip,application/zip" class="hidden">
-                  <button type="button" class="btn btn-sm hidden" id="mBtnBackupScenesCancel" style="grid-column:1/-1;">Cancelar</button>
-                  <a class="btn btn-ok btn-sm hidden" id="mBtnBackupScenesDl" href="#" download style="grid-column:1/-1;">Descargar .zip</a>
-                </div>
-                <div class="hint hidden" id="mBackupScenesStatus" style="font-size:11.5px;"></div>
-                <div class="hidden" id="mBackupRestoreBox" style="padding:10px;border-radius:12px;background:rgba(217,155,67,0.10);border:1px solid rgba(217,155,67,0.35);">
-                  <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-                    <strong id="mBkRestoreTitle" style="font-size:12px;">Restaurando bancos...</strong>
-                    <button type="button" class="btn btn-sm" id="mBtnBackupRestoreCancel">Cancelar</button>
-                  </div>
-                  <div class="hint" id="mBkRestoreSub" style="font-size:11px;margin-top:3px;">Preparando restauración...</div>
-                  <div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;margin-top:6px;">
-                    <div id="mBkRestoreBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c97a34,#e5a958);transition:width 0.2s ease;"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="m-bk-list" id="mBackupsList"></div>
-            </div>
-          </details>
         </div>
 
         <!-- SUB 5: PC TRANSFER & OTA (KEPT FOR COMPATIBILITY) -->
@@ -7571,6 +7485,7 @@
           haptic();
           if (next !== "dev" && M.transport === "demo") {
             M.settings = null;
+            resetMobileDemoCatalogNames();
             enterOfflineMode(true);
           }
           if (typeof renderStyleModal === "function") renderStyleModal();
@@ -8008,15 +7923,18 @@
       return (0xE9000000 | ((family & 0x0F) << 16) | extOrd) >>> 0;
     }
 
-    function applyMobileModOverlay(profileName) {
-      const target = profileName === "gpforge" && window.__GPFORGE_OVERLAY__?.effects ? "gpforge" : "";
+    function applyMobileModOverlay(profileName, gpfVer = 0) {
+      const wantNamEq = profileName === "gpforge" && (Number(gpfVer || 0) >= 2022 || Number(gpfVer || 0) === 0);
+      const target = profileName === "gpforge" && window.__GPFORGE_OVERLAY__?.effects
+        ? (wantNamEq ? "gpforge:eq3" : "gpforge:base")
+        : "";
       if (M._appliedUsbOverlay === target) return;
       if (!M._baseCat && window.__EMBEDDED_CATALOG__?.families) {
         M._baseCat = JSON.parse(JSON.stringify(window.__EMBEDDED_CATALOG__));
       }
       if (!M._baseCat) return;
       const fresh = JSON.parse(JSON.stringify(M._baseCat));
-      if (target === "gpforge") {
+      if (target.startsWith("gpforge")) {
         const byCode = new Map();
         Object.entries(window.__GPFORGE_OVERLAY__.effects).forEach(([rawCode, spec]) => {
           const cid = Number(rawCode) >>> 0;
@@ -8034,7 +7952,7 @@
             if (ov.replaces) alg.replaces = String(ov.replaces);
             alg.customModFx = true;
           });
-          // Append brand-new mod ordinals beyond Stock counts (e.g. GP Forge v12 GP MORELLO)
+          // Append brand-new mod ordinals beyond Stock counts (e.g. GP Forge v12 GP MORELLO, v38 GP CORY CLEAN/SNOB/FUNK)
           const extras = [];
           byCode.forEach((ov, cid) => {
             if (usedCodes.has(cid)) return;
@@ -8055,6 +7973,21 @@
             if (noneIdx >= 0) fam.algorithms.splice(noneIdx, 0, ...extras);
             else fam.algorithms.push(...extras);
           }
+          // GP Forge v22+ (incl. v38): 3-Band EQ inside NAM block (slots 2, 3, 4)
+          if (wantNamEq && fam.id === 11) {
+            const eqParams = Array.isArray(window.__GPFORGE_OVERLAY__?.nam_3band_eq) && window.__GPFORGE_OVERLAY__.nam_3band_eq.length
+              ? window.__GPFORGE_OVERLAY__.nam_3band_eq
+              : [
+                  { slot: 0, name: "Gain", kind: "Knob", min: 0.0, max: 100.0, step: 1.0, default: 50.0, unit: "", menus: [] },
+                  { slot: 1, name: "Level", kind: "Knob", min: 0.0, max: 100.0, step: 1.0, default: 50.0, unit: "", menus: [] },
+                  { slot: 2, name: "Bass", kind: "Knob", min: -12.0, max: 12.0, step: 0.5, default: 0.0, unit: "dB", menus: [] },
+                  { slot: 3, name: "Middle", kind: "Knob", min: -12.0, max: 12.0, step: 0.5, default: 0.0, unit: "dB", menus: [] },
+                  { slot: 4, name: "Treble", kind: "Knob", min: -12.0, max: 12.0, step: 0.5, default: 0.0, unit: "dB", menus: [] },
+                ];
+            (fam.algorithms || []).forEach((alg) => {
+              if (!alg.isNone) alg.parameters = JSON.parse(JSON.stringify(eqParams));
+            });
+          }
         });
         fresh.activeModProfile = "gpforge";
       } else {
@@ -8065,7 +7998,8 @@
     }
 
     function hydrateUsbState(devState) {
-      applyMobileModOverlay(devState?.fwProfile || "");
+      const gpfVer = Number(devState?.gpforge?.version || 0);
+      applyMobileModOverlay(devState?.fwProfile || "", gpfVer);
       if (M.cat) {
         // Apply live hardware CAB map from USB-OTG so ordinals match GP-200 1:1
         if (Array.isArray(devState?.usbCabMap) && devState.usbCabMap.length) {
@@ -8141,7 +8075,15 @@
             paramDefs: Array.from({ length: 15 }, (_, s) => ({ slot: s, name: `Param ${s + 1}`, min: 0, max: 100, step: 1, default: 50, kind: "Knob", unit: "", menus: [] })),
           };
         }
-        return hydrateEffect({ ...ef, module: mod, family: resolved.family, ordinal: resolved.ordinal, __forceHydrate: true });
+        const hydrated = hydrateEffect({ ...ef, module: mod, family: resolved.family, ordinal: resolved.ordinal, __forceHydrate: true });
+        if ((mod === 11 || resolved.family === 11) && devState?.fwProfile === "gpforge" && Array.isArray(hydrated.params) && hydrated.params.length >= 15) {
+          if (Math.abs(Number(hydrated.params[14] || 0) - 18197.0) > 0.5) {
+            hydrated.params[2] = 0.0;
+            hydrated.params[3] = 0.0;
+            hydrated.params[4] = 0.0;
+          }
+        }
+        return hydrated;
       });
       return devState;
     }
@@ -8853,7 +8795,7 @@
           ],
           activeFootswitchMode: 0, scenesSupported: true,
           sceneFootswitches: { actions: [10,0,9,0,1,15,8,7,27,0,28,0,29,0,30,0], revision: 1, status: 0 },
-          standardActions: stdActs, sceneActions: [...stdActs, "Scene A", "Scene B", "Scene C", "Scene D", "Capture"],
+          standardActions: stdActs, sceneActions: [...stdActs, "Scene A", "Scene B", "Scene C", "Scene D", "Capture", "Scene E", "Scene F", "Scene G", "Scene H"],
           comboNames: ["FS1 + FS5", "FS5 + FS6", "FS6 + FS7", "FS7 + FS8"],
           drum: { pattern: 0, tempo: 120, volume: 80, playing: false },
           drumPatterns: ["Classic Rock 1","Classic Rock 2","Hard Rock 1","Post Rock 1","Funk 1","Blues 1","Pop 1","Jazz 1","Latin 1","4/4 Metronome"],
@@ -9166,9 +9108,36 @@
       return { ok: true };
     }
 
+    function resetMobileDemoCatalogNames() {
+      _mDemoData = null;
+      if (M.cat && Array.isArray(M.cat.families)) {
+        const cabFam = M.cat.families.find((f) => f.id === 5);
+        if (cabFam && Array.isArray(cabFam.algorithms)) {
+          cabFam.algorithms.forEach((a) => {
+            const c = Number(a.nativeCode) >>> 0;
+            if (c >= 0x0A100000 && c < 0x0A100014) {
+              const i = c - 0x0A100000;
+              a.name = `User IR ${String(i + 1).padStart(2, "0")}`;
+            }
+          });
+        }
+        const namFam = M.cat.families.find((f) => f.id === 11);
+        if (namFam && Array.isArray(namFam.algorithms)) {
+          namFam.algorithms.forEach((a) => {
+            a.name = `NAM ${String(Number(a.ordinal || 0) + 1).padStart(2, "0")}`;
+          });
+        }
+      }
+      M.namSlots = [];
+      M.userIrs = [];
+      if ($("mNamList")) $("mNamList").innerHTML = "";
+      if ($("mIrList")) $("mIrList").innerHTML = "";
+    }
+
     function toggleMobileDemoMode() {
       if (M.transport === "demo") {
         M.settings = null;
+        resetMobileDemoCatalogNames();
         enterOfflineMode(true);
         renderStyleModal();
         toast("Modo Demostración desactivado");
@@ -9186,7 +9155,7 @@
     }
 
     function autoArchiveSlotOnAndroid(path, body, res) {
-      if (!HAS_ANDROID || !window.GP200Android?.vaultSaveItem || !body) return;
+      if (!HAS_ANDROID || !window.GP200Android?.vaultSaveItem || !body || M.transport === "demo") return;
       try {
         if (path === "/api/ir/upload" && body.contentBase64 != null) {
           const s = Number(body.slot ?? 0);
@@ -9617,15 +9586,18 @@
         $("mScenesRow")?.classList.toggle("scenes-off", !scOn);
         $("mScenesRow")?.classList.toggle("is-gpsnap", scOn && isGs);
         $("mScBase").classList.toggle("active", scOn && sc.activeScene === "BASE");
+        const has8Sc = scOn && Number(sc.maxScenes || 4) >= 8;
+        $("mScenesRow")?.classList.toggle("is-8scenes", has8Sc);
+        document.querySelectorAll(".m-sc-eh").forEach((el) => el.classList.toggle("hidden", !has8Sc));
         document.querySelectorAll(".sc-btn[data-sc]").forEach((b) => {
           const idx = Number(b.dataset.sc);
           b.classList.toggle("active", scOn && sc.activeScene === idx);
-          b.classList.toggle("preset-active", !scOn && idx === curLetter);
+          b.classList.toggle("preset-active", !scOn && idx < 4 && idx === curLetter);
           if (scOn && isGs) {
             const nm = String(sc.sceneNames?.[idx] || "").trim();
-            b.textContent = nm || "ABCD"[idx];
+            b.textContent = nm || "ABCDEFGH"[idx];
           } else {
-            b.textContent = "ABCD"[idx];
+            b.textContent = "ABCDEFGH"[idx] || String(idx + 1);
           }
         });
       } else {
@@ -14547,8 +14519,10 @@
           <label class="m-fs-row"><span>HOLD</span><select class="m-fs-hold"></select></label>
         `;
         const fill = (sel, slotIdx, cur) => {
-          sel.innerHTML = actions.map((an, ai) => `<option value="${ai}">${esc(an)}</option>`).join("")
-            + (cur >= actions.length ? `<option value="${cur}">Custom (${cur})</option>` : "");
+          const allowUserRef = isScene && !!M.dev?.gpforge?.fsScenes8;
+          sel.innerHTML = (allowUserRef ? `<option value="255">Igual al modelo User</option>` : "")
+            + actions.map((an, ai) => `<option value="${ai}">${esc(an)}</option>`).join("")
+            + (cur >= actions.length && !(allowUserRef && cur === 255) ? `<option value="${cur}">${cur === 255 ? "Igual al modelo User" : `Custom (${cur})`}</option>` : "");
           sel.value = String(cur);
           sel.addEventListener("change", async () => {
             const act = Number(sel.value);
@@ -14561,7 +14535,7 @@
                 renderMobileFootswitches(M.settings);
               }
               haptic();
-              toast(`${M_FS_LABELS[i]} (${slotIdx % 2 === 0 ? "TAP" : "HOLD"}) → ${actions[act] || act}`);
+              toast(`${M_FS_LABELS[i]} (${slotIdx % 2 === 0 ? "TAP" : "HOLD"}) → ${act === 255 ? "Igual al modelo User" : (actions[act] || act)}`);
             } catch (e) { toast(e.message, true); }
           });
         };
@@ -15417,7 +15391,7 @@
       const desc = _mFwSelectedSrc === "mod"
         ? "Goaltoday Custom Mod (última versión desde GitHub)"
         : _mFwSelectedSrc === "gpforge"
-          ? "GP Forge v21 (Neural-style + 32 NAMs · SHA-256 verificado)"
+          ? "GP Forge v38 (8 Escenas · 2° Efecto · Split C/D · 96 modelos · SHA-256 verificado)"
           : _mFwSelectedSrc === "gpsnap"
             ? "GP-Snap v1.0.0 (Groove Gurus · Escenas A–D + CTRLs · SHA-256 verificado)"
             : (_mFwSelectedSrc === "stock" ? "Firmware Oficial Valeton Stock V1.8.2" : "la imagen .bin local verificada");
@@ -16031,7 +16005,7 @@
             setMobileLiveDirty(true);
             renderChainAndHeader();
             renderKnobDeck();
-            toast(`● Escena ${"ABCD"[idx]} capturada · Recordá Guardar en GP-200`);
+            toast(`● Escena ${"ABCDEFGH"[idx] || String(idx + 1)} capturada · Recordá Guardar en GP-200`);
           } catch (e) { toast(e.message, true); }
         }, 550);
       });
@@ -16051,7 +16025,7 @@
         haptic();
         if (M.dev?.scenes) { M.dev.scenes.enabled = true; M.dev.scenes.activeScene = idx; }
         renderChainAndHeader();
-        enqueueGigOp({ kind: "scene", body: { action: "recall", scene: idx }, msg: `Escena ${"ABCD"[idx]}` });
+        enqueueGigOp({ kind: "scene", body: { action: "recall", scene: idx }, msg: `Escena ${"ABCDEFGH"[idx] || String(idx + 1)}` });
       });
     });
 
@@ -17574,7 +17548,7 @@
               }
             } else {
               const idx = Number(g);
-              const letter = "ABCD"[idx] || String(idx + 1);
+              const letter = "ABCDEFGH"[idx] || String(idx + 1);
               b.classList.remove("preset-mode", "dimmed");
               if (scenesOn) {
                 const isAct = act !== "BASE" && act != null && idx === Number(act);
@@ -18909,7 +18883,7 @@
       $("mBtnRigRestoreToggle")?.addEventListener("click", () => $("mRigRestorePanel")?.classList.toggle("hidden"));
       $("mBtnRigRestoreClose")?.addEventListener("click", () => $("mRigRestorePanel")?.classList.add("hidden"));
       $("mBtnRigRestoreStart")?.addEventListener("click", async () => {
-        if (!isHardwareLive()) return toast("Conectá tu GP-200 por USB-C OTG o a tu PC por Wi-Fi primero.", true);
+        if (!isHardwareLive() || M.transport === "demo") return toast("Conectá tu GP-200 real por USB-C OTG o a tu PC por Wi-Fi primero (desactivá el Modo Demo).", true);
         if (!(await mConfirm("Restaurar Rig en GP-200", "¿Restaurar las secciones seleccionadas desde la Bóveda en tu GP-200? Esto sobrescribirá esos slots en la pedalera.", "Restaurar", "danger"))) return;
         const prog = $("mRigRestoreProg");
         const startBtn = $("mBtnRigRestoreStart");
@@ -19035,10 +19009,110 @@
           if (status >= 400 || data.error) throw new Error(data.error || "Error Google Drive");
           return data;
         }
-        const map = { status: "/api/gdrive/status", refresh: "/api/gdrive/refresh", config: "/api/gdrive/config", start_auth: "/api/gdrive/auth", push: "/api/gdrive/push", pull: "/api/gdrive/pull", delete: "/api/gdrive/delete", disconnect: "/api/gdrive/disconnect" };
+        const map = { status: "/api/gdrive/status", refresh: "/api/gdrive/refresh", config: "/api/gdrive/config", start_auth: "/api/gdrive/auth", push: "/api/gdrive/push", pull: "/api/gdrive/pull", smart_sync: "/api/gdrive/smart-sync", backup_all: "/api/gdrive/backup-all", delete: "/api/gdrive/delete", disconnect: "/api/gdrive/disconnect" };
         const ep = map[action];
         const isPost = !["status", "refresh"].includes(action);
         return api(ep, { method: isPost ? "POST" : "GET", body: isPost ? (body || {}) : undefined, timeout: timeoutMs });
+      }
+      let _mGdriveSt = null;
+      let _mBackupCancel = false;
+      $("mBtnBackupCancel")?.addEventListener("click", () => {
+        _mBackupCancel = true;
+        setMobileGdriveProgress(true, 50, "Cancelando al terminar el bloque actual...");
+      });
+      async function readLiveGp200IntoAndroidVault(onProg) {
+        _mBackupCancel = false;
+        const fw = getMobileFwTagAndMode();
+        if (M.transport === "usb" && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+          const CHUNK = 16;
+          const TOTAL = 256;
+          for (let start = 0; start < TOTAL; start += CHUNK) {
+            if (_mBackupCancel) break;
+            const count = Math.min(CHUNK, TOTAL - start);
+            const isLast = (start + count) >= TOTAL;
+            const pct = 5 + Math.round((start / TOTAL) * 55);
+            onProg(pct, isLast
+              ? `Leyendo GP-200: ${start + 1}–${start + count}/${TOTAL} + NAMs...`
+              : `Leyendo GP-200: presets ${start + 1}–${start + count}/${TOTAL} (con escenas)...`);
+            await api("/api/vault/sync", {
+              method: "POST",
+              body: { start, count, includeScenes: true, includeNams: isLast },
+              timeout: 90000,
+            });
+            renderOfflineLibrary();
+          }
+          if (!_mBackupCancel) {
+            try {
+              onProg(62, "Leyendo Globales, EQ, Footswitches y ajustes de mod...");
+              const gl = await api("/api/settings", { timeout: 9000 });
+              const snap = { format: "gp200-globals-v1", savedAt: Date.now(), firmwareTag: fw.tag, firmwareMode: fw.mode, globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
+              if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
+              window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
+            } catch (_) {}
+          }
+          renderOfflineLibrary();
+          return !_mBackupCancel;
+        }
+        if (isPcConnected() && M.transport !== "demo" && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
+          onProg(6, "Leyendo GP-200 vía PC...");
+          let vs = await api("/api/vault/status", { timeout: 8000 });
+          for (let start = 0; start < 256; start += 32) {
+            if (_mBackupCancel) break;
+            const isLast = (start + 32) >= 256;
+            onProg(8 + Math.round((start / 256) * 28), `PC leyendo GP-200: ${start + 1}–${start + 32}/256...`);
+            vs = await api("/api/vault/sync", { method: "POST", body: { start, count: 32, includeScenes: true, includeNams: isLast }, timeout: 90000 });
+          }
+          const plist = vs.presets || [];
+          const nlist = vs.nams || [];
+          const totalItems = Math.max(1, plist.length + nlist.length);
+          let doneItems = 0;
+          for (const p of plist) {
+            if (_mBackupCancel) break;
+            try {
+              const it = await api(`/api/vault/item?cat=presets&key=${p.slot}`, { timeout: 8000 });
+              if (it?.base64) window.GP200Android.vaultSaveItem("presets", String(p.slot), p.name, it.base64);
+              if (p.hasScene) {
+                const sc = await api(`/api/vault/item?cat=scenes&key=${p.slot}`, { timeout: 8000 }).catch(() => null);
+                if (sc?.base64) window.GP200Android.vaultSaveItem("scenes", String(p.slot), p.name, sc.base64);
+              }
+            } catch (_) {}
+            doneItems++;
+            if (doneItems % 12 === 0 || doneItems === plist.length) {
+              onProg(36 + Math.round((doneItems / totalItems) * 26), `Guardando presets en el dispositivo (${doneItems}/${plist.length})...`);
+            }
+          }
+          for (const n of nlist) {
+            if (_mBackupCancel) break;
+            try {
+              const it = await api(`/api/vault/item?cat=nams&key=${n.slot}`, { timeout: 8000 });
+              if (it?.base64) window.GP200Android.vaultSaveItem("nams", String(n.slot), n.name, it.base64);
+            } catch (_) {}
+            doneItems++;
+          }
+          for (const s of (vs.irSlots || []).filter((x) => x.archived)) {
+            if (_mBackupCancel) break;
+            try {
+              const it = await api(`/api/vault/item?cat=ir-slots&key=${s.slot}`, { timeout: 8000 });
+              if (it?.base64) window.GP200Android.vaultSaveItem("ir-slots", String(s.slot), `${s.name}|${s.filename}|${s.checksum || 0}`, it.base64);
+            } catch (_) {}
+          }
+          for (const s of (vs.snaptoneSlots || []).filter((x) => x.archived)) {
+            if (_mBackupCancel) break;
+            try {
+              const it = await api(`/api/vault/item?cat=snaptone-slots&key=${s.slot}`, { timeout: 8000 });
+              if (it?.base64) window.GP200Android.vaultSaveItem("snaptone-slots", String(s.slot), `${s.name}|${s.filename}`, it.base64);
+            } catch (_) {}
+          }
+          if (vs.hasGlobals && !_mBackupCancel) {
+            try {
+              const gl = await api("/api/vault/item?cat=globals&key=0", { timeout: 8000 });
+              if (gl?.base64) window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", gl.base64);
+            } catch (_) {}
+          }
+          renderOfflineLibrary();
+          return !_mBackupCancel;
+        }
+        return true;
       }
       async function runMobileGdrivePull(fileId = null, openRestoreAfter = false) {
         setMobileGdriveProgress(true, 6, "Conectando con Google Drive...");
@@ -19079,15 +19153,16 @@
       }
       function renderMobileGdrive(st) {
         if (!st) return;
+        _mGdriveSt = st;
         const badge = $("mGdriveBadge");
         const sub = $("mGdriveSub");
         const cBtn = $("mBtnGdriveConnect");
-        const pushBtn = $("mBtnGdrivePush");
         const discBtn = $("mBtnGdriveDisconnect");
         const refBtn = $("mBtnGdriveRefresh");
         const qWrap = $("mGdriveQuotaWrap");
         const hWrap = $("mGdriveHistoryWrap");
-        const clrRow = $("mGdriveClearLocalRow");
+        const localNote = $("mLocalBackupNote");
+        const localTxt = $("mLocalBackupText");
         if (st.connected) {
           if (badge) badge.classList.add("hidden");
           const backups = Array.isArray(st.backups) ? st.backups : [];
@@ -19098,10 +19173,9 @@
               : `<span style="color:#34d399;font-weight:700;">● Conectado a Google Drive</span>`;
           }
           cBtn?.classList.add("hidden");
-          pushBtn?.classList.remove("hidden");
           discBtn?.classList.remove("hidden");
           refBtn?.classList.remove("hidden");
-          clrRow?.classList.remove("hidden");
+          localNote?.classList.add("hidden");
           // Storage quota bar
           const q = st.quota;
           if (qWrap && q) {
@@ -19174,15 +19248,26 @@
             }
           }
         } else {
-          if (badge) { badge.classList.remove("hidden"); badge.textContent = "Desconectado"; badge.classList.remove("synced"); }
-          if (sub) sub.textContent = "Guardá tu GP-200 en tu Google Drive sin ocupar espacio del teléfono.";
+          if (badge) { badge.classList.remove("hidden"); badge.textContent = "Sin cuenta"; badge.classList.remove("synced"); }
+          if (sub) sub.textContent = "Sin cuenta vinculada: tus respaldos se guardan localmente y se subirán y fusionarán sin duplicados al conectar Google Drive.";
           cBtn?.classList.remove("hidden");
-          pushBtn?.classList.add("hidden");
           discBtn?.classList.add("hidden");
           refBtn?.classList.add("hidden");
           qWrap?.classList.add("hidden");
           hWrap?.classList.add("hidden");
-          clrRow?.classList.add("hidden");
+          const v = getAndroidVaultSummary();
+          const hasLocal = !!(v?.hasLocalBackup || v?.presetCount > 0 || v?.namCount > 0 || v?.irCount > 0 || st?.localBackup?.exists);
+          if (localNote && hasLocal) {
+            localNote.classList.remove("hidden");
+            const parts = [];
+            if (v?.presetCount) parts.push(`${v.presetCount} presets`);
+            if (v?.scenesCount) parts.push(`${v.scenesCount} escenas`);
+            if (v?.namCount) parts.push(`${v.namCount} NAM`);
+            if (v?.irCount) parts.push(`${v.irCount} IR`);
+            if (localTxt) localTxt.textContent = `Respaldo local guardado${parts.length ? ` (${parts.join(" · ")})` : ""}. Al vincular Google Drive se subirá y fusionará automáticamente sin duplicados.`;
+          } else {
+            localNote?.classList.add("hidden");
+          }
         }
       }
       async function loadMobileGdrive(refreshRemote = false) {
@@ -19195,6 +19280,40 @@
           }
         } catch (_) {}
       }
+      let _mSmartSyncRunning = false;
+      async function runMobileGdriveSmartSync() {
+        if (_mSmartSyncRunning) return;
+        _mSmartSyncRunning = true;
+        const b1 = $("mBtnBackupAll");
+        const b2 = $("mBtnSyncToGp200");
+        if (b1) b1.disabled = true;
+        if (b2) b2.disabled = true;
+        setMobileGdriveProgress(true, 6, "Analizando respaldos locales y en Google Drive...");
+        try {
+          syncPhoneOfflineToVault();
+          const r = await mGdriveCall("smart_sync", {}, 180000);
+          if (r?.status) renderMobileGdrive(r.status);
+          restorePhoneOfflineFromVault(true);
+          renderOfflineLibrary();
+          const mode = r?.mode || "";
+          if (mode === "uploaded_local") {
+            toast("✓ Tu respaldo local se subió a Google Drive");
+          } else if (mode === "restored_cloud") {
+            toast("✓ Tu respaldo de Google Drive se restauró en este dispositivo");
+          } else if (mode === "merged_uploaded") {
+            toast(`✓ Sincronizado con prioridad Nube: ${r.deduped || 0} duplicado(s) limpiado(s) y ${r.added || 0} archivo(s) nuevo(s) subido(s)`);
+          } else if (mode === "merged_clean") {
+            toast(`✓ Sincronizado con la Nube${r.deduped ? ` (${r.deduped} duplicado(s) limpiado(s))` : ""}`);
+          }
+        } catch (err) {
+          toast(err.message || "Error sincronizando con Google Drive", true);
+        } finally {
+          _mSmartSyncRunning = false;
+          if (b1) b1.disabled = false;
+          if (b2) b2.disabled = false;
+          setTimeout(() => setMobileGdriveProgress(false), 1400);
+        }
+      }
       window.__onGDriveAuth = (rawRes) => {
         let res = rawRes;
         if (typeof res === "string") {
@@ -19203,7 +19322,7 @@
         if (res && res.ok) {
           toast(`✓ Conectado a Google Drive${res.email ? ` (${res.email})` : ""}`);
           if (res.status) renderMobileGdrive(res.status);
-          void loadMobileGdrive(true);
+          void runMobileGdriveSmartSync();
         } else {
           toast(res?.error || "Error conectando Google Drive", true);
         }
@@ -19212,54 +19331,99 @@
         toast("Actualizando historial y espacio de Drive...");
         void loadMobileGdrive(true);
       });
-      $("mBtnGdriveCfgToggle")?.addEventListener("click", () => $("mGdriveCfgPanel")?.classList.toggle("hidden"));
-      $("mBtnGdriveSaveCfg")?.addEventListener("click", async () => {
-        try {
-          const st = await mGdriveCall("config", { clientId: ($("mGdriveClientId")?.value || "").trim() }, 8000);
-          renderMobileGdrive(st);
-          $("mGdriveCfgPanel")?.classList.add("hidden");
-          toast("✓ Configuración de Google Drive guardada");
-        } catch (err) { toast(err.message, true); }
-      });
       $("mBtnGdriveConnect")?.addEventListener("click", async () => {
         try {
           const r = await mGdriveCall("start_auth", {}, 10000);
           if (!HAS_ANDROID && r?.authUrl) window.open(r.authUrl, "_blank");
         } catch (err) {
-          $("mGdriveCfgPanel")?.classList.remove("hidden");
           toast(err.message, true);
         }
       });
-      $("mBtnGdrivePush")?.addEventListener("click", async () => {
-        const b = $("mBtnGdrivePush");
-        if (b) b.disabled = true;
-        setMobileGdriveProgress(true, 4, "Preparando backup completo...");
+      $("mBtnBackupAll")?.addEventListener("click", async () => {
+        const b1 = $("mBtnBackupAll");
+        const b2 = $("mBtnSyncToGp200");
+        const cBtn = $("mBtnBackupCancel");
+        if (b1) b1.disabled = true;
+        if (b2) b2.disabled = true;
+        setMobileGdriveProgress(true, 4, "Iniciando respaldo completo...");
         try {
           syncPhoneOfflineToVault();
-          // If GP-200 is live and Vault has no presets yet, snapshot globals quickly before uploading
           const fw = getMobileFwTagAndMode();
-          if (isHardwareLive() && HAS_ANDROID && window.GP200Android?.vaultSaveItem) {
-            try {
-              setMobileGdriveProgress(true, 8, "Leyendo Ajustes Globales de la GP-200...");
-              const gl = await api("/api/settings", { timeout: 8000 });
-              const snap = { format: "gp200-globals-v1", savedAt: Date.now(), firmwareTag: fw.tag, firmwareMode: fw.mode, globalsMap: gl.globalsMap || {}, eqMap: gl.eqMap || {}, footswitchTemplates: gl.footswitchTemplates || [], sceneFootswitches: gl.sceneFootswitches || null, drum: gl.drum || {}, tunerConfig: gl.tunerConfig || null };
-              if (fw.tag) window.GP200Android.vaultSetFirmwareMeta?.(fw.tag, fw.mode);
-              window.GP200Android.vaultSaveItem("globals", "globals", "globals.json", btoa(unescape(encodeURIComponent(JSON.stringify(snap)))));
-            } catch (_) {}
+          if (isHardwareLive() && M.transport !== "demo" && HAS_ANDROID) {
+            cBtn?.classList.remove("hidden");
+            const okRead = await readLiveGp200IntoAndroidVault((pct, txt) => setMobileGdriveProgress(true, pct, txt));
+            cBtn?.classList.add("hidden");
+            if (!okRead) {
+              toast("Lectura de GP-200 cancelada");
+              return;
+            }
+          } else if (!HAS_ANDROID && isPcConnected() && M.transport !== "demo") {
+            await api("/api/gdrive/backup-all", { method: "POST", body: {} });
+            while (true) {
+              await new Promise((r) => setTimeout(r, 300));
+              const op = await api("/api/gdrive/op-status", { timeout: 5000 });
+              setMobileGdriveProgress(true, op.pct || 0, op.stage || "Respaldando...");
+              if (!op.running) {
+                if (op.error) throw new Error(op.error);
+                if (op.result?.status) renderMobileGdrive(op.result.status);
+                toast(op.result?.uploadedToCloud ? "✓ Respaldo guardado en Google Drive" : "✓ Respaldo guardado localmente");
+                return;
+              }
+            }
           }
-          const clearLocalAfter = !!$("mGdriveClearLocal")?.checked;
-          const r = await mGdriveCall("push", { clearLocalAfter, firmwareTag: fw.tag, firmwareMode: fw.mode }, 180000);
-          if (r?.status) renderMobileGdrive(r.status);
-          if (clearLocalAfter) renderMobileVaultCard();
-          toast(`✓ Backup guardado en Google Drive (${fmtBytesHuman(r.size || 0)})`);
+          syncPhoneOfflineToVault();
+          if (_mGdriveSt?.connected) {
+            setMobileGdriveProgress(true, 68, "Subiendo respaldo completo a Google Drive...");
+            const r = await mGdriveCall("push", { firmwareTag: fw.tag, firmwareMode: fw.mode }, 180000);
+            if (r?.status) renderMobileGdrive(r.status);
+            renderOfflineLibrary();
+            haptic();
+            toast(`✓ Respaldo completo guardado en Google Drive (${fmtBytesHuman(r.size || 0)})`);
+          } else {
+            setMobileGdriveProgress(true, 85, "Guardando respaldo local...");
+            const r = await mGdriveCall("save_local", { firmwareTag: fw.tag, firmwareMode: fw.mode }, 60000);
+            setMobileGdriveProgress(true, 100, "✓ Respaldo guardado localmente");
+            renderMobileGdrive(_mGdriveSt || { connected: false });
+            renderOfflineLibrary();
+            haptic();
+            toast(`✓ Respaldo guardado localmente (${fmtBytesHuman(r.size || 0)}) · Conectá Google Drive para subirlo a la nube`);
+          }
         } catch (err) {
-          toast(err.message, true);
+          toast(err.message || "Error respaldando datos", true);
         } finally {
-          if (b) b.disabled = false;
-          setTimeout(() => setMobileGdriveProgress(false), 1400);
+          cBtn?.classList.add("hidden");
+          if (b1) b1.disabled = false;
+          if (b2) b2.disabled = false;
+          setTimeout(() => setMobileGdriveProgress(false), 1500);
         }
       });
-      $("mBtnGdrivePull")?.addEventListener("click", () => void runMobileGdrivePull(null, true));
+      $("mBtnSyncToGp200")?.addEventListener("click", async () => {
+        const b2 = $("mBtnSyncToGp200");
+        if (b2) b2.disabled = true;
+        try {
+          if (_mGdriveSt?.connected) {
+            const ref = await mGdriveCall("refresh", null, 15000).catch(() => null);
+            if (ref?.status) renderMobileGdrive(ref.status);
+            const backups = _mGdriveSt?.backups || [];
+            if (backups.length > 0) {
+              await runMobileGdrivePull(backups[0].id, true);
+              return;
+            }
+          }
+          const v = getAndroidVaultSummary();
+          const hasLocal = !!(v?.presetCount > 0 || v?.namSlotCount > 0 || v?.irSlotCount > 0 || v?.snaptoneSlotCount > 0 || v?.hasGlobals);
+          if (!hasLocal) {
+            toast("Todavía no tenés un respaldo guardado. Tocá «Respaldar datos» primero.", true);
+            return;
+          }
+          $("mRigRestorePanel")?.classList.remove("hidden");
+          $("mRigRestorePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (err) {
+          toast(err.message || "Error preparando sincronización de GP-200", true);
+        } finally {
+          if (b2) b2.disabled = false;
+        }
+      });
       $("mBtnGdriveDisconnect")?.addEventListener("click", async () => {
         try {
           const st = await mGdriveCall("disconnect", {}, 10000);

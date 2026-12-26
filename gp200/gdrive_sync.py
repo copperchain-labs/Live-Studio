@@ -235,6 +235,42 @@ class GoogleDriveSync:
             self._save(d)
         return self.status()
 
+    @staticmethod
+    def _local_backup_path() -> str:
+        os.makedirs(VAULT_DIR, exist_ok=True)
+        return os.path.join(VAULT_DIR, "local_rig_backup.zip")
+
+    def _save_local_backup_snapshot(
+        self,
+        zip_bytes: bytes,
+        fw_tag: str,
+        fw_mode: str,
+        counts: dict,
+        pending_cloud: bool,
+        read_from_hw: bool = False,
+    ) -> dict:
+        fp = self._local_backup_path()
+        tmp = f"{fp}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "wb") as f:
+            f.write(zip_bytes)
+        atomic_replace(tmp, fp)
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        info = {
+            "exists": True,
+            "savedAt": now_iso,
+            "size": len(zip_bytes),
+            "firmwareTag": str(fw_tag or "STK").strip().upper(),
+            "firmwareMode": str(fw_mode or "").strip(),
+            "counts": counts,
+            "pendingCloudSync": bool(pending_cloud),
+            "readFromHardware": bool(read_from_hw),
+        }
+        with self._lock:
+            d = self._load()
+            d["localBackup"] = info
+            self._save(d)
+        return info
+
     def status(self) -> dict:
         d = self._load()
         cid, _ = self._client_creds(d)
@@ -242,6 +278,13 @@ class GoogleDriveSync:
         tok = d.get("token") or {}
         connected = bool(tok.get("refresh_token") or (tok.get("access_token") and float(tok.get("expires_at", 0)) > time.time()))
         user = d.get("user") or {}
+        lb = dict(d.get("localBackup") or {})
+        lb_path = self._local_backup_path()
+        if os.path.isfile(lb_path):
+            lb["exists"] = True
+            lb.setdefault("size", os.path.getsize(lb_path))
+        else:
+            lb["exists"] = False
         return {
             "ok": True,
             "configured": True,
@@ -261,6 +304,7 @@ class GoogleDriveSync:
             "remote": d.get("remoteCache"),
             "backups": d.get("backupsCache") or [],
             "quota": d.get("quotaCache"),
+            "localBackup": lb,
         }
 
     def start_auth(self, port: int | None = None) -> dict:
@@ -557,16 +601,21 @@ class GoogleDriveSync:
             self._save(d)
         return {"ok": True, "remote": remote, "backups": backups, "quota": quota, "status": self.status()}
 
-    def push_rig(self, device: Any, progress_cb: Callable[[int, str], None] | None = None) -> dict:
+    def _upload_rig_bytes(
+        self,
+        device: Any,
+        zip_bytes: bytes,
+        progress_cb: Callable[[int, str], None] | None = None,
+        pct_start: int = 25,
+        pct_end: int = 90,
+        read_from_hw: bool = False,
+    ) -> dict:
         def report(pct: int, stage: str) -> None:
             if progress_cb:
                 progress_cb(pct, stage)
 
-        report(8, "Autenticando con Google Drive...")
         token = self._valid_access_token()
         folder_id = self._ensure_folder(token)
-        report(20, "Empaquetando Rig Completo (presets, escenas, NAMs, IRs, Globales)...")
-        _, zip_bytes = device.export_rig_vault_zip()
         vs = device.get_vault_status()
         fw_tag, fw_mode = device.current_firmware_tag() if hasattr(device, "current_firmware_tag") else ("STK", "")
         fw_tag = str(fw_tag or "STK").strip().upper()
@@ -579,6 +628,9 @@ class GoogleDriveSync:
             "nams": vs.get("namCount", 0),
             "irSlots": vs.get("irSlotCount", 0),
             "snaptoneSlots": vs.get("snaptoneSlotCount", 0),
+            "namLib": vs.get("namLibCount", 0),
+            "irLib": vs.get("irCount", 0),
+            "snaptoneLib": vs.get("snaptoneCount", 0),
             "globals": bool(vs.get("hasGlobals")),
         }
         meta_desc = json.dumps({
@@ -590,14 +642,17 @@ class GoogleDriveSync:
             "counts": counts,
         }, ensure_ascii=False)
 
+        self._save_local_backup_snapshot(zip_bytes, fw_tag, fw_mode, counts, pending_cloud=False, read_from_hw=read_from_hw)
+
+        span = max(1, pct_end - pct_start)
         def on_up(sent: int, total: int) -> None:
             frac = sent / max(1, total)
-            pct = 25 + int(round(frac * 60))
+            pct = pct_start + int(round(frac * span))
             kb_s = sent // 1024
             kb_t = max(1, total // 1024)
-            report(pct, f"Subiendo a Google Drive... {kb_s}/{kb_t} KB")
+            report(min(pct_end, pct), f"Subiendo a Google Drive... {kb_s}/{kb_t} KB")
 
-        report(25, "Subiendo backup a Google Drive...")
+        report(pct_start, "Subiendo backup a Google Drive...")
         uploaded = self._upload_resumable(
             token,
             folder_id,
@@ -609,7 +664,7 @@ class GoogleDriveSync:
         )
 
         # Auto-rotate: keep latest MAX_CLOUD_BACKUPS (5) snapshots
-        report(90, "Actualizando historial y cuota de Google Drive...")
+        report(min(96, pct_end + 3), "Actualizando historial y cuota de Google Drive...")
         backups = self._list_folder_backups(token, folder_id)
         if len(backups) > MAX_CLOUD_BACKUPS:
             for stale in backups[MAX_CLOUD_BACKUPS:]:
@@ -645,7 +700,258 @@ class GoogleDriveSync:
             }
             self._save(d)
         report(100, "✓ Backup guardado en Google Drive")
-        return {"ok": True, "size": len(zip_bytes), "counts": counts, "backups": backups, "quota": quota, "status": self.status()}
+        return {
+            "ok": True,
+            "uploadedToCloud": True,
+            "savedLocally": True,
+            "readFromHardware": read_from_hw,
+            "size": len(zip_bytes),
+            "counts": counts,
+            "backups": backups,
+            "quota": quota,
+            "status": self.status(),
+        }
+
+    def push_rig(self, device: Any, progress_cb: Callable[[int, str], None] | None = None) -> dict:
+        def report(pct: int, stage: str) -> None:
+            if progress_cb:
+                progress_cb(pct, stage)
+
+        report(8, "Autenticando con Google Drive...")
+        report(18, "Empaquetando Rig Completo (presets, escenas, NAMs, IRs, bibliotecas y Globales)...")
+        _, zip_bytes = device.export_rig_vault_zip()
+        return self._upload_rig_bytes(device, zip_bytes, progress_cb=progress_cb, pct_start=25, pct_end=90)
+
+    def backup_all(self, device: Any, progress_cb: Callable[[int, str], None] | None = None) -> dict:
+        """Unified backup: reads live GP-200 if connected + packages all local libraries/presets + saves locally + uploads to Drive if signed in."""
+        def report(pct: int, stage: str) -> None:
+            if progress_cb:
+                progress_cb(pct, stage)
+
+        read_from_hw = False
+        is_demo = bool(getattr(device, "demo_enabled", False))
+        is_hw_live = bool(getattr(device, "connected", False)) and not bool(getattr(device, "offline_mode", False)) and not is_demo
+        if is_hw_live:
+            chunk = 32
+            total_slots = 256
+            for start in range(0, total_slots, chunk):
+                cnt = min(chunk, total_slots - start)
+                is_last = (start + cnt) >= total_slots
+                pct = 4 + int(round((start / total_slots) * 56))
+                if is_last:
+                    report(pct, f"Leyendo GP-200: presets {start + 1}–{start + cnt}/256 + escenas, NAMs, IRs y Globales...")
+                else:
+                    report(pct, f"Leyendo GP-200: presets {start + 1}–{start + cnt} de 256 (con escenas)...")
+                device.sync_vault_from_device(start=start, count=cnt, include_scenes=True, include_nams=is_last)
+            read_from_hw = True
+        else:
+            report(15, "GP-200 no conectada · recopilando presets, capturas e IRs guardados localmente...")
+
+        report(66, "Empaquetando presets, escenas, capturas NAM, IRs, SnapTones y ajustes...")
+        _, zip_bytes = device.export_rig_vault_zip()
+        vs = device.get_vault_status()
+        fw_tag, fw_mode = device.current_firmware_tag() if hasattr(device, "current_firmware_tag") else ("STK", "")
+        fw_tag = str(fw_tag or "STK").strip().upper()
+        counts = {
+            "presets": vs.get("presetCount", 0),
+            "scenes": vs.get("scenesCount", 0),
+            "nams": vs.get("namCount", 0),
+            "irSlots": vs.get("irSlotCount", 0),
+            "snaptoneSlots": vs.get("snaptoneSlotCount", 0),
+            "namLib": vs.get("namLibCount", 0),
+            "irLib": vs.get("irCount", 0),
+            "snaptoneLib": vs.get("snaptoneCount", 0),
+            "globals": bool(vs.get("hasGlobals")),
+        }
+
+        st_now = self.status()
+        if st_now.get("connected"):
+            return self._upload_rig_bytes(
+                device,
+                zip_bytes,
+                progress_cb=progress_cb,
+                pct_start=72,
+                pct_end=95,
+                read_from_hw=read_from_hw,
+            )
+
+        report(86, "Guardando copia de seguridad local...")
+        self._save_local_backup_snapshot(zip_bytes, fw_tag, fw_mode, counts, pending_cloud=True, read_from_hw=read_from_hw)
+        report(100, "✓ Respaldo guardado localmente (conectá Google Drive para subirlo a la nube)")
+        return {
+            "ok": True,
+            "uploadedToCloud": False,
+            "savedLocally": True,
+            "readFromHardware": read_from_hw,
+            "size": len(zip_bytes),
+            "counts": counts,
+            "status": self.status(),
+        }
+
+    def start_backup_all(self, device: Any) -> dict:
+        with self._op_lock:
+            if self._op_state.get("running"):
+                return dict(self._op_state)
+            self._op_state = {"running": True, "done": False, "kind": "backup_all", "pct": 3, "stage": "Iniciando respaldo completo...", "error": None, "result": None}
+
+        def _worker():
+            try:
+                res = self.backup_all(device, progress_cb=lambda p, s: self._set_op(pct=p, stage=s))
+                final_msg = "✓ Respaldo guardado en Google Drive" if res.get("uploadedToCloud") else "✓ Respaldo guardado localmente"
+                self._set_op(running=False, done=True, pct=100, stage=final_msg, result=res)
+            except Exception as e:
+                self._set_op(running=False, done=True, error=str(e), stage=f"Error: {e}")
+
+        threading.Thread(target=_worker, daemon=True, name="gp200-backup-all").start()
+        return self.get_op_status()
+
+    def smart_sync_on_connect(self, device: Any, progress_cb: Callable[[int, str], None] | None = None) -> dict:
+        """Smart Cloud-priority sync & SHA-256 deduplication executed when linking a Google account.
+
+        - Case A (Cloud empty, Local has data): uploads local rig + libraries to Google Drive.
+        - Case B (Cloud has backup, Local empty): downloads & restores Cloud backup locally.
+        - Case C (Both Cloud & Local have data): downloads Cloud, removes local duplicates matching Cloud SHA-256,
+          keeps Cloud authoritative, preserves genuinely new local items, and re-uploads merged backup if any new items existed.
+        """
+        def report(pct: int, stage: str) -> None:
+            if progress_cb:
+                progress_cb(pct, stage)
+
+        report(8, "Verificando respaldos en tu Google Drive...")
+        token = self._valid_access_token()
+        folder_id = self._ensure_folder(token)
+        backups = self._list_folder_backups(token, folder_id)
+        ls_bytes = sum(int(b.get("size") or 0) for b in backups)
+        quota = self._fetch_storage_quota(token, ls_bytes)
+        has_cloud = bool(backups)
+        has_local = bool(device.has_local_rig_data())
+
+        # Case A: Cloud empty + Local has data -> upload local backup to Drive
+        if not has_cloud and has_local:
+            report(20, "Subiendo tu respaldo local a Google Drive...")
+            res = self.push_rig(device, progress_cb=progress_cb)
+            res["mode"] = "uploaded_local"
+            res["deduped"] = 0
+            res["added"] = 1
+            return res
+
+        # Case D: Both empty
+        if not has_cloud and not has_local:
+            with self._lock:
+                d = self._load()
+                d["backupsCache"] = []
+                d["quotaCache"] = quota
+                d["remoteCache"] = {"exists": False, "fileId": None, "name": "", "size": 0, "modifiedTime": None, "meta": None}
+                self._save(d)
+            report(100, "✓ Cuenta vinculada · lista para tu primer respaldo")
+            return {"ok": True, "mode": "empty", "deduped": 0, "added": 0, "status": self.status()}
+
+        # Download latest Cloud backup (Cases B and C)
+        latest = backups[0]
+        target_id = str(latest["id"])
+        expected_size = int(latest.get("size") or 0)
+        report(20, "Descargando tu respaldo de Google Drive...")
+        dl_url = f"{DRIVE_FILES_URL}/{urllib.parse.quote(target_id)}?alt=media"
+        req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}"})
+        chunks = []
+        downloaded = 0
+        with urllib.request.urlopen(req, timeout=180.0) as resp:
+            hdr_len = int(resp.headers.get("Content-Length") or expected_size or 0)
+            while True:
+                buf = resp.read(65536)
+                if not buf:
+                    break
+                chunks.append(buf)
+                downloaded += len(buf)
+                if hdr_len > 0:
+                    pct = 20 + int(round((downloaded / hdr_len) * 35))
+                    report(min(55, pct), f"Descargando respaldo en la nube... {downloaded // 1024}/{max(1, hdr_len // 1024)} KB")
+        raw_cloud_zip = b"".join(chunks)
+
+        # Case B: Cloud has backup + Local empty -> restore directly
+        if not has_local:
+            report(68, "Restaurando tu respaldo de Google Drive en este equipo...")
+            imp = device.import_rig_vault_zip(raw_cloud_zip)
+            fw_tag = str(latest.get("firmwareTag") or "STK")
+            fw_mode = str(latest.get("firmwareMode") or "")
+            self._save_local_backup_snapshot(raw_cloud_zip, fw_tag, fw_mode, latest.get("counts") or {}, pending_cloud=False)
+            with self._lock:
+                d = self._load()
+                d["lastPullAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                d["backupsCache"] = backups
+                d["quotaCache"] = quota
+                d["remoteCache"] = {
+                    "exists": True, "fileId": target_id, "name": latest.get("name"),
+                    "size": latest.get("size"), "modifiedTime": latest.get("modifiedTime"),
+                    "meta": {"counts": latest.get("counts") or {}, "sourceDevice": latest.get("sourceDevice") or ""},
+                }
+                self._save(d)
+            report(100, "✓ Respaldo restaurado desde Google Drive")
+            return {
+                "ok": True,
+                "mode": "restored_cloud",
+                "deduped": 0,
+                "added": 0,
+                "imported": imp.get("imported") or {},
+                "status": self.status(),
+            }
+
+        # Case C: BOTH Cloud and Local have data -> SHA-256 deduplicate & Cloud-priority merge
+        report(62, "Analizando archivos locales y eliminando duplicados (prioridad Nube)...")
+        merged = device.smart_merge_cloud_rig_zip(raw_cloud_zip)
+        deduped = int(merged.get("deduped") or 0)
+        added = int(merged.get("added") or 0)
+
+        if added > 0:
+            report(74, f"Subiendo {added} archivo(s) nuevo(s) al respaldo en la nube...")
+            _, merged_zip = device.export_rig_vault_zip()
+            up_res = self._upload_rig_bytes(device, merged_zip, progress_cb=progress_cb, pct_start=76, pct_end=96)
+            up_res["mode"] = "merged_uploaded"
+            up_res["deduped"] = deduped
+            up_res["added"] = added
+            up_res["imported"] = merged.get("imported") or {}
+            return up_res
+
+        # No new local-only files -> keep Cloud copy as canonical
+        fw_tag = str(latest.get("firmwareTag") or "STK")
+        fw_mode = str(latest.get("firmwareMode") or "")
+        self._save_local_backup_snapshot(raw_cloud_zip, fw_tag, fw_mode, latest.get("counts") or {}, pending_cloud=False)
+        with self._lock:
+            d = self._load()
+            d["lastPullAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            d["backupsCache"] = backups
+            d["quotaCache"] = quota
+            d["remoteCache"] = {
+                "exists": True, "fileId": target_id, "name": latest.get("name"),
+                "size": latest.get("size"), "modifiedTime": latest.get("modifiedTime"),
+                "meta": {"counts": latest.get("counts") or {}, "sourceDevice": latest.get("sourceDevice") or ""},
+            }
+            self._save(d)
+        report(100, "✓ Sincronizado con tu respaldo en Google Drive")
+        return {
+            "ok": True,
+            "mode": "merged_clean",
+            "deduped": deduped,
+            "added": 0,
+            "imported": merged.get("imported") or {},
+            "status": self.status(),
+        }
+
+    def start_smart_sync(self, device: Any) -> dict:
+        with self._op_lock:
+            if self._op_state.get("running"):
+                return dict(self._op_state)
+            self._op_state = {"running": True, "done": False, "kind": "smart_sync", "pct": 4, "stage": "Analizando respaldo local y en la nube...", "error": None, "result": None}
+
+        def _worker():
+            try:
+                res = self.smart_sync_on_connect(device, progress_cb=lambda p, s: self._set_op(pct=p, stage=s))
+                self._set_op(running=False, done=True, pct=100, stage="✓ Sincronización completada", result=res)
+            except Exception as e:
+                self._set_op(running=False, done=True, error=str(e), stage=f"Error: {e}")
+
+        threading.Thread(target=_worker, daemon=True, name="gp200-gdrive-smart-sync").start()
+        return self.get_op_status()
 
     def start_push_rig(self, device: Any) -> dict:
         with self._op_lock:

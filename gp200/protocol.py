@@ -22,6 +22,8 @@ MXE_VERSION = 1
 
 SFU_MARKER = 0x5346
 SFU_MAGIC = 0x31554653
+SFU2_MAGIC = 0x32554653
+MBS2_MAGIC = 0x3253424D
 
 CAP_FLAGS = {
     1: "CoherentActive",
@@ -43,7 +45,9 @@ CAP_FLAGS = {
     131072: "AutoCabMatch",
 }
 
-# Servicio MXE1 del secuenciador de batería (Mod 0.8.1+)
+# Servicios MXE1 del Mod Goaltoday (0.8.1+ / 0.8.4+)
+MXE_SVC_FXLAB = 6
+MXE_SVC_SCENES_V2 = 7
 MXE_SVC_DRUM = 0x44
 
 
@@ -861,8 +865,12 @@ class RawMidiTransport:
         timeout: float | None = None,
     ) -> tuple[int, int, int, int, bytes]:
         if timeout is None:
-            # NAM commit y commit del banco de batería (0.8.1) borran/escriben varios sectores
-            slow_commit = (service == 5 and op == 3) or (service == MXE_SVC_DRUM and op == 6)
+            # NAM commit, FX Lab persistent save (0.8.4) y commit del banco de batería (0.8.1) borran/escriben sectores Flash
+            slow_commit = (
+                (service == 5 and op == 3)
+                or (service == MXE_SVC_FXLAB and op == 6)
+                or (service == MXE_SVC_DRUM and op == 6)
+            )
             timeout = 15.0 if slow_commit else (0.8 if service == 0 else 3.0)
         nonce = 0
         while nonce == 0:
@@ -917,7 +925,7 @@ class RawMidiTransport:
             mk, rop, mg, rnc = struct.unpack_from("<HHII", b, 0)
             if mk != SFU_MARKER or mg != SFU_MAGIC or rnc != nonce or rop != op:
                 return None
-            if b[12] != 1 or b[13] > 3 or b[14] != 16 or b[15] != 31:
+            if b[12] != 1 or b[13] > 3 or b[14] != 16 or b[15] not in (31, 35):
                 raise ValueError("Cabecera SFU1 inválida.")
             if any(b[36:39]):
                 raise ValueError("Bytes reservados SFU1 distintos de cero.")
@@ -927,7 +935,7 @@ class RawMidiTransport:
             rev = struct.unpack_from("<I", b, 16)[0]
             if b[13] != 1 and crc32_bytes(bytes(actions)) != rev:
                 raise ValueError("CRC de tabla SFU1 no coincide.")
-            return {"actions": actions, "revision": rev, "status": b[13]}
+            return {"actions": actions, "revision": rev, "status": b[13], "backend": "sfu1"}
 
         def matches(recs):
             return any(decode_sfu(t, v) is not None for t, v in recs)
@@ -938,3 +946,42 @@ class RawMidiTransport:
             if res is not None:
                 return res
         raise IOError("No se recibió respuesta SFU1.")
+
+    def sfu2_exchange(self, op: int = 0, slot: int = 0, action: int = 0, revision: int = 0) -> dict:
+        """Goaltoday Custom 0.8.4 SFU2 Scene footswitch table (22 positions: FS1..8 TAP/HOLD + 4 combos + EXT1/EXT2)."""
+        nonce = secrets.randbelow(0x7FFFFFFE) + 1
+        req = bytearray(32)
+        struct.pack_into("<HHII", req, 0, SFU_MARKER, op, SFU2_MAGIC, nonce)
+        req[12] = 2
+        req[13] = int(slot) & 0xFF
+        req[14] = int(action) & 0xFF
+        struct.pack_into("<I", req, 16, revision & 0xFFFFFFFF)
+        frames = encode_frames(0x11, [(MXE_RECORD_TYPE, bytes(req))])
+
+        def decode_sfu2(rtype, b):
+            if rtype != MXE_RECORD_TYPE or len(b) != 48:
+                return None
+            mk, rop, mg, rnc = struct.unpack_from("<HHII", b, 0)
+            if mk != SFU_MARKER or mg != SFU2_MAGIC or rnc != nonce or rop != op:
+                return None
+            if b[12] != 2 or b[13] > 3 or b[14] != 22 or b[15] != 63:
+                raise ValueError("Cabecera SFU2 inválida.")
+            if any(b[42:47]):
+                raise ValueError("Bytes reservados SFU2 distintos de cero.")
+            if ((0x09 + 0x10 + 48 + sum(b)) & 0xFF) != 0:
+                raise ValueError("Checksum SFU2 inválido.")
+            actions = list(b[20:42])
+            rev = struct.unpack_from("<I", b, 16)[0]
+            if b[13] != 1 and crc32_bytes(bytes(actions)) != rev:
+                raise ValueError("CRC de tabla SFU2 no coincide.")
+            return {"actions": actions, "revision": rev, "status": b[13], "backend": "sfu2"}
+
+        def matches(recs):
+            return any(decode_sfu2(t, v) is not None for t, v in recs)
+
+        recs = self.exchange_frames(frames, match_fn=matches, timeout=2.0)
+        for t, v in recs:
+            res = decode_sfu2(t, v)
+            if res is not None:
+                return res
+        raise IOError("No se recibió respuesta SFU2.")

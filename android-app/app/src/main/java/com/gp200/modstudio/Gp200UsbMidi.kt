@@ -167,6 +167,9 @@ class Gp200UsbMidi(private val context: Context) {
     private var usbMxeInfo: JSONObject? = null
     private var usbGpForgeActive = false
     private var usbGpForgeVer = 0
+    private var usbMbs2Supported = false
+    private var usbSfu2Supported = false
+    private var usbFxLabSupported = false
     private var usbGpForgeDspPermille = -1
     private var usbGpSnapInfo: JSONObject? = null
     private var usbGpSnapTapTempo = "preset"
@@ -229,6 +232,8 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun inferGoaltodayVersion(mask: Int): String = when {
+        usbMbs2Supported || usbFxLabSupported || usbSfu2Supported -> "0.8.4"
+        (mask and 131072) != 0 -> "0.8.2+"
         (mask and 8192) != 0 -> "0.8.1+"
         (mask and 4096) != 0 -> "0.8.0"
         (mask and 512) != 0 -> "0.7.x"
@@ -904,6 +909,9 @@ class Gp200UsbMidi(private val context: Context) {
         usbMaxChunk = 160
         usbGpForgeActive = false
         usbGpForgeVer = 0
+        usbMbs2Supported = false
+        usbSfu2Supported = false
+        usbFxLabSupported = false
         usbGpForgeDspPermille = -1
         usbGpSnapInfo = null
         usbGpSnapTapTempo = "preset"
@@ -1717,6 +1725,9 @@ class Gp200UsbMidi(private val context: Context) {
         usbMxeInfo = null
         usbGpForgeActive = false
         usbGpForgeVer = 0
+        usbMbs2Supported = false
+        usbSfu2Supported = false
+        usbFxLabSupported = false
         usbGpForgeDspPermille = -1
         usbGpSnapInfo = null
         usbGpSnapTapTempo = "preset"
@@ -1780,6 +1791,32 @@ class Gp200UsbMidi(private val context: Context) {
                             break
                         }
                         try { Thread.sleep(40) } catch (_: Exception) {}
+                    }
+                    // 1b. Goaltoday Custom 0.8.4 probes: MBS2 (7/7), FX Lab (6/9), SFU2 (only when not GP Forge)
+                    if (!usbGpForgeActive) {
+                        if ((flags and 16) != 0) {
+                            val m7 = mxeRequest(7, 7, timeoutMs = 240L)
+                            if (m7 != null && m7.status == 0 && m7.payload.size == 20) {
+                                val mb = ByteBuffer.wrap(m7.payload).order(ByteOrder.LITTLE_ENDIAN)
+                                if (mb.getInt(0) == 0x3253424D && mb.getInt(4) == 6800 && mb.getInt(8) == 380 && mb.getInt(16) == 8) {
+                                    usbMbs2Supported = true
+                                }
+                            }
+                        }
+                        val fx9 = mxeRequest(6, 9, timeoutMs = 220L)
+                        if (fx9 != null && fx9.status == 0 && fx9.arg0 == 0x52333238 && fx9.arg1 == 124 && fx9.payload.isEmpty()) {
+                            usbFxLabSupported = true
+                        }
+                        try {
+                            val s2 = sfu2ExchangeLocked(op = 0)
+                            if (s2.optString("backend") == "sfu2") usbSfu2Supported = true
+                        } catch (_: Exception) {}
+                        if (usbMbs2Supported || usbFxLabSupported || usbSfu2Supported) {
+                            usbMxeInfo?.put("modVersion", "0.8.4")
+                            usbMxeInfo?.put("mbs2", usbMbs2Supported)
+                            usbMxeInfo?.put("sfu2", usbSfu2Supported)
+                            usbMxeInfo?.put("fxLab", usbFxLabSupported)
+                        }
                     }
                     return
                 }
@@ -2000,28 +2037,30 @@ class Gp200UsbMidi(private val context: Context) {
     }
 
     private fun sceneMailboxLocked(slot: Int, volCode: Int, cmd: Int, fast: Boolean = false): Int? {
-        if (cmd != 0) sceneCooldownLocked(if (fast && cmd in 3..6) 110L else 460L)
+        if (cmd != 0 && cmd != 19) sceneCooldownLocked(if (fast && (cmd in 3..6 || cmd in 11..14)) 110L else 460L)
         val v = ByteArray(12)
         v[0] = 10; v[1] = 15
         val magic = 0x53430000 or ((slot and 0xFF) shl 8) or (cmd and 0xFF)
         ByteBuffer.wrap(v).order(ByteOrder.LITTLE_ENDIAN).putInt(4, volCode).putInt(8, magic)
         val recs = exchangeRecords(0x12, listOf(0 to ByteArray(4), 5 to v), 1800) { list ->
             list.any { (t, rv) ->
+                val b8 = if (rv.size == 12) (rv[8].toInt() and 0xFF) else -1
+                val statusOk = if (cmd == 19) ((b8 shr 2) == 8) else (b8 in 0..5 || (b8 shr 2) == 2)
                 t == 5 && rv.size == 12 &&
                     (rv[0].toInt() and 0xFF) == 10 &&
                     (rv[1].toInt() and 0xFF) == 15 &&
                     (rv[9].toInt() and 0xFF) == (slot and 0xFF) &&
                     (rv[11].toInt() and 0xFF) == 0x53 &&
                     ((rv[10].toInt() and 0xFF) == 0x43 || (rv[10].toInt() and 0xFF) == 0x52) &&
-                    (rv[8].toInt() and 0xFF) <= 5
+                    statusOk
             }
         } ?: return null
-        if (cmd != 0) lastSceneCmdAtMs = SystemClock.elapsedRealtime()
+        if (cmd != 0 && cmd != 19) lastSceneCmdAtMs = SystemClock.elapsedRealtime()
         val rv = recs.lastOrNull { (t, r) ->
             t == 5 && r.size == 12 && (r[0].toInt() and 0xFF) == 10 && (r[1].toInt() and 0xFF) == 15
         }?.second ?: return null
         val code = rv[8].toInt() and 0xFF
-        usbSceneStatus = code
+        if (cmd != 19) usbSceneStatus = code
         return code
     }
 
@@ -2266,15 +2305,19 @@ class Gp200UsbMidi(private val context: Context) {
     private fun buildScenesJson(): JSONObject {
         if ((usbCapabilities and 16) != 0) {
             val st = usbSceneStatus ?: 4
+            val maxSc = if (usbMbs2Supported || (usbGpForgeActive && usbGpForgeVer >= 2030)) 8 else 4
             return JSONObject().apply {
                 put("supported", true)
-                put("baseSupported", (usbCapabilities and 64) != 0)
+                put("baseSupported", (usbCapabilities and 64) != 0 || usbMbs2Supported)
+                put("mbs2", usbMbs2Supported)
+                put("maxScenes", maxSc)
                 put("backend", "mx42")
                 put("status", st)
                 put("enabled", st != 4)
                 put("activeScene", when {
                     st == 5 -> "BASE"
                     st in 0..3 -> st
+                    st in 8..11 -> st - 4
                     else -> JSONObject.NULL
                 })
                 put("hasScenes", st != 4)
@@ -2362,6 +2405,13 @@ class Gp200UsbMidi(private val context: Context) {
                 put("gpforge", JSONObject().apply {
                     put("version", usbGpForgeVer)
                     put("dspPermille", usbGpForgeDspPermille)
+                    put("nam3BandEq", usbGpForgeVer >= 2022)
+                    put("scenes8", usbGpForgeVer >= 2030)
+                    put("fsScenes8", usbGpForgeVer >= 2031)
+                    put("dualSlot", usbGpForgeVer >= 2030)
+                    put("splitCd", usbGpForgeVer >= 2035)
+                    put("ampPerScene", usbGpForgeVer >= 2036)
+                    put("noDrum", usbGpForgeVer >= 2034)
                 })
                 if (usbGpForgeDspPermille >= 0) {
                     val pct = Math.round(maxOf(0.0, minOf(100.0, usbGpForgeDspPermille / 10.0)) * 10.0) / 10.0
@@ -2559,7 +2609,7 @@ class Gp200UsbMidi(private val context: Context) {
             val st = b[13].toInt() and 0xFF
             val cnt = b[14].toInt() and 0xFF
             val maxAct = b[15].toInt() and 0xFF
-            if (ver != 1 || st > 3 || cnt != 16 || maxAct != 31) throw IllegalStateException("Cabecera SFU1 inválida.")
+            if (ver != 1 || st > 3 || cnt != 16 || (maxAct != 31 && maxAct != 35)) throw IllegalStateException("Cabecera SFU1 inválida.")
             if (b[36].toInt() != 0 || b[37].toInt() != 0 || b[38].toInt() != 0) throw IllegalStateException("Bytes reservados SFU1 no nulos.")
             var sum = 0x09 + 0x10 + 40
             for (byte in b) sum += (byte.toInt() and 0xFF)
@@ -2568,7 +2618,7 @@ class Gp200UsbMidi(private val context: Context) {
             if (st != 1 && crc32Bytes(b, 20, 16) != rev) throw IllegalStateException("CRC de tabla SFU1 no coincide.")
             val acts = JSONArray()
             for (i in 20 until 36) acts.put(b[i].toInt() and 0xFF)
-            return JSONObject().put("actions", acts).put("revision", rev).put("status", st)
+            return JSONObject().put("actions", acts).put("revision", rev).put("status", st).put("backend", "sfu1")
         }
 
         val recs = exchangeRecords(0x11, listOf(0x1009 to req), 2000L) { list ->
@@ -2579,6 +2629,53 @@ class Gp200UsbMidi(private val context: Context) {
             if (res != null) return res
         }
         throw IllegalStateException("Respuesta SFU1 no encontrada.")
+    }
+
+    private fun sfu2ExchangeLocked(op: Int = 0, slot: Int = 0, action: Int = 0, revision: Int = 0): JSONObject {
+        val nonce = ((Math.random() * 0x7FFFFFFE).toInt() + 1) and 0x7FFFFFFF
+        val req = ByteArray(32)
+        val bb = ByteBuffer.wrap(req).order(ByteOrder.LITTLE_ENDIAN)
+        bb.putShort(0, 0x5346.toShort())
+        bb.putShort(2, op.toShort())
+        bb.putInt(4, 0x32554653) // "SFU2"
+        bb.putInt(8, nonce)
+        req[12] = 2
+        req[13] = slot.toByte()
+        req[14] = action.toByte()
+        bb.putInt(16, revision)
+
+        fun decodeSfu2(rtype: Int, b: ByteArray): JSONObject? {
+            if (rtype != 0x1009 || b.size != 48) return null
+            val rb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+            val mk = rb.getShort(0).toInt() and 0xFFFF
+            val rop = rb.getShort(2).toInt() and 0xFFFF
+            val mg = rb.getInt(4)
+            val rnc = rb.getInt(8)
+            if (mk != 0x5346 || mg != 0x32554653 || rnc != nonce || rop != op) return null
+            val ver = b[12].toInt() and 0xFF
+            val st = b[13].toInt() and 0xFF
+            val cnt = b[14].toInt() and 0xFF
+            val maxAct = b[15].toInt() and 0xFF
+            if (ver != 2 || st > 3 || cnt != 22 || maxAct != 63) throw IllegalStateException("Cabecera SFU2 inválida.")
+            for (z in 42 until 47) if (b[z].toInt() != 0) throw IllegalStateException("Bytes reservados SFU2 no nulos.")
+            var sum = 0x09 + 0x10 + 48
+            for (byte in b) sum += (byte.toInt() and 0xFF)
+            if ((sum and 0xFF) != 0) throw IllegalStateException("Checksum SFU2 inválido.")
+            val rev = rb.getInt(16)
+            if (st != 1 && crc32Bytes(b, 20, 22) != rev) throw IllegalStateException("CRC de tabla SFU2 no coincide.")
+            val acts = JSONArray()
+            for (i in 20 until 42) acts.put(b[i].toInt() and 0xFF)
+            return JSONObject().put("actions", acts).put("revision", rev).put("status", st).put("backend", "sfu2")
+        }
+
+        val recs = exchangeRecords(0x11, listOf(0x1009 to req), 2000L) { list ->
+            list.any { (t, v) -> try { decodeSfu2(t, v) != null } catch (_: Exception) { false } }
+        } ?: throw IllegalStateException("No se recibió respuesta SFU2 de la GP-200.")
+        for ((t, v) in recs) {
+            val res = decodeSfu2(t, v)
+            if (res != null) return res
+        }
+        throw IllegalStateException("Respuesta SFU2 no encontrada.")
     }
 
     private fun readSettingsLocked(): JSONObject {
@@ -2661,7 +2758,27 @@ class Gp200UsbMidi(private val context: Context) {
         } else JSONObject.NULL
 
         val sceneFs: Any = if ((usbCapabilities and 16) != 0) {
-            try { sfuExchangeLocked(op = 0) } catch (_: Exception) { JSONObject.NULL }
+            var res: Any = JSONObject.NULL
+            if (usbSfu2Supported) {
+                try { res = sfu2ExchangeLocked(op = 0) } catch (_: Exception) { res = JSONObject.NULL }
+            }
+            if (res === JSONObject.NULL && usbGpForgeActive && usbGpForgeVer >= 2031) {
+                try {
+                    val r100f = exchangeRecords(0x11, listOf(0x100F to byteArrayOf(3, 0, 0, 0)), 2000L) { rs ->
+                        rs.any { it.first == 0x100F && it.second.size >= 20 && (it.second[0].toInt() and 0xFF) == 3 }
+                    }
+                    val rec = r100f?.firstOrNull { it.first == 0x100F && it.second.size >= 20 && (it.second[0].toInt() and 0xFF) == 3 }?.second
+                    if (rec != null) {
+                        val acts = JSONArray()
+                        for (i in 4 until 20) acts.put(rec[i].toInt() and 0xFF)
+                        res = JSONObject().put("actions", acts).put("revision", 0).put("status", 0).put("backend", "gpforge-100f")
+                    }
+                } catch (_: Exception) {}
+            }
+            if (res === JSONObject.NULL) {
+                try { res = sfuExchangeLocked(op = 0) } catch (_: Exception) { res = JSONObject.NULL }
+            }
+            res
         } else JSONObject.NULL
 
         val ccArr = JSONArray()
@@ -2681,7 +2798,7 @@ class Gp200UsbMidi(private val context: Context) {
             val scenesActiveNow = ((usbCapabilities and 16) != 0 && (usbSceneStatus ?: 4) != 4) || usbGpSnapSceneMode
             put("activeFootswitchMode", if (scenesActiveNow) 3 else fsRawMode)
             put("standardActions", JSONArray(stdActions))
-            put("sceneActions", JSONArray(stdActions + listOf("Scene A", "Scene B", "Scene C", "Scene D", "Capture")))
+            put("sceneActions", JSONArray(stdActions + listOf("Scene A", "Scene B", "Scene C", "Scene D", "Capture", "Scene E", "Scene F", "Scene G", "Scene H")))
             put("comboNames", JSONArray(listOf("FS1 + FS5", "FS5 + FS6", "FS6 + FS7", "FS7 + FS8")))
             put("drum", drumObj)
             put("drumPatterns", JSONArray(drumPatternsList))
@@ -2818,38 +2935,113 @@ class Gp200UsbMidi(private val context: Context) {
                 if (code == null || code == 4) throw IllegalStateException("La GP-200 no confirmó activar Escenas.")
             }
             "recall" -> {
-                if (sceneIdx !in 0..3) throw IllegalArgumentException("Escena inválida (0..3).")
-                // In fast Gig Mode, skip the extra pre-check SysEx round-trip if scenes are already active!
+                val maxSc = if (usbMbs2Supported || (usbGpForgeActive && usbGpForgeVer >= 2030)) 8 else 4
+                if (sceneIdx !in 0 until maxSc) throw IllegalArgumentException("Escena inválida (0..${maxSc - 1}).")
                 val curSt = usbSceneStatus ?: 4
                 if (!fast || curSt == 4) {
                     ensureEnabled()
                 }
-                var code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx, fast = fast)
-                Thread.sleep(settleMs)
-                if (code == 4) {
-                    ensureEnabled()
-                    code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx, fast = fast)
+                if (usbMbs2Supported && sceneIdx >= 4) {
+                    val ccVal = 6 + (sceneIdx - 4) // Goaltoday 0.8.4 CC 80: E=6, F=7, G=8, H=9
+                    sendMidiCcRaw(80, ccVal, 0)
+                    Thread.sleep(if (fast) 70L else 110L)
+                    usbSceneStatus = sceneIdx + 4
+                } else {
+                    val recCmd = if (sceneIdx < 4) (3 + sceneIdx) else (7 + sceneIdx)
+                    val wantSt = if (sceneIdx < 4) sceneIdx else (sceneIdx + 4)
+                    var code = sceneMailboxLocked(activeSlot, volCode, recCmd, fast = fast)
                     Thread.sleep(settleMs)
+                    if (code == 4) {
+                        ensureEnabled()
+                        code = sceneMailboxLocked(activeSlot, volCode, recCmd, fast = fast)
+                        Thread.sleep(settleMs)
+                    }
+                    if (code != wantSt && sceneIdx >= 4) {
+                        // GP Forge v30+: E-H scenes do not exist until captured at least once (cmd 15..18).
+                        val capCmd = 11 + sceneIdx
+                        sceneCooldownLocked(320)
+                        code = sceneMailboxLocked(activeSlot, volCode, capCmd, fast = false)
+                        Thread.sleep(settleMs)
+                    }
+                    if (code != wantSt) {
+                        sceneCooldownLocked(380)
+                        code = sceneMailboxLocked(activeSlot, volCode, recCmd, fast = false)
+                        Thread.sleep(settleMs)
+                    }
+                    if (code != wantSt) throw IllegalStateException("La GP-200 no confirmó el cambio a Escena ${'A' + sceneIdx}.")
                 }
-                if (code != sceneIdx) {
-                    sceneCooldownLocked(380)
-                    code = sceneMailboxLocked(activeSlot, volCode, 3 + sceneIdx, fast = false)
-                    Thread.sleep(settleMs)
-                }
-                if (code != sceneIdx) throw IllegalStateException("La GP-200 no confirmó el cambio a Escena ${'A' + sceneIdx}.")
             }
             "capture" -> {
-                if (sceneIdx !in 0..3) throw IllegalArgumentException("Escena inválida (0..3).")
-                ensureEnabled()
-                val code = sceneMailboxLocked(activeSlot, volCode, 7 + sceneIdx)
-                Thread.sleep(100)
-                if (code != sceneIdx) throw IllegalStateException("La GP-200 no confirmó la captura en Escena ${'A' + sceneIdx}.")
+                val maxSc = if (usbMbs2Supported || (usbGpForgeActive && usbGpForgeVer >= 2030)) 8 else 4
+                if (sceneIdx !in 0 until maxSc) throw IllegalArgumentException("Escena inválida (0..${maxSc - 1}).")
+                if (usbMbs2Supported && sceneIdx >= 4) {
+                    ensureEnabled()
+                    // Read full 6800B MBS2 snapshot (7/0 + 7/1), copy LIVE into target E..H slot, write back (7/2..7/4)
+                    var r0 = mxeRequest(7, 0, timeoutMs = 1500)
+                    if (r0 == null || r0.status != 0 || r0.arg0 != 6800 || r0.arg1 == 0) {
+                        sceneMailboxLocked(activeSlot, volCode, 7)
+                        Thread.sleep(100)
+                        r0 = mxeRequest(7, 0, timeoutMs = 1500)
+                    }
+                    if (r0 == null || r0.status != 0 || r0.arg0 != 6800 || r0.arg1 == 0) {
+                        throw IllegalStateException("No se pudo leer el banco MBS2 de 8 escenas (0.8.4).")
+                    }
+                    val destRev = r0.revision
+                    val tok = r0.arg1
+                    val snap = ByteArray(6800)
+                    val chSz = if (usbMaxChunk >= 1024) 1024 else usbMaxChunk
+                    var off = 0
+                    while (off < 6800) {
+                        val c = mxeRequest(7, 1, revision = destRev, arg0 = off, arg1 = tok, timeoutMs = 1800)
+                        val exp = minOf(chSz, 6800 - off)
+                        if (c == null || c.status != 0 || c.payload.size != exp) throw IllegalStateException("Error leyendo MBS2 en offset $off.")
+                        System.arraycopy(c.payload, 0, snap, off, exp)
+                        off += exp
+                    }
+                    val sb = ByteBuffer.wrap(snap).order(ByteOrder.LITTLE_ENDIAN)
+                    val pres = sb.getInt(24)
+                    if (pres != 255) {
+                        for (ei in 4..7) System.arraycopy(snap, 5472, snap, 160 + ei * 664, 664)
+                    }
+                    System.arraycopy(snap, 6136, snap, 160 + sceneIdx * 664, 664)
+                    sb.putInt(24, 255)
+                    sb.putInt(28, sceneIdx)
+                    sb.putInt(36, 0)
+                    sb.putInt(36, crc32Bytes(snap))
+                    val w0 = mxeRequest(7, 2, revision = destRev, arg0 = 6800, timeoutMs = 1800)
+                    if (w0 == null || w0.status != 0 || w0.arg1 == 0) throw IllegalStateException("GP-200 rechazó escritura MBS2 (7/2).")
+                    val wTok = w0.arg1
+                    off = 0
+                    while (off < 6800) {
+                        val len = minOf(chSz, 6800 - off)
+                        val part = snap.copyOfRange(off, off + len)
+                        val wc = mxeRequest(7, 3, revision = destRev, arg0 = off, arg1 = wTok, payload = part, timeoutMs = 1800)
+                        if (wc == null || wc.status != 0) throw IllegalStateException("Chunk MBS2 rechazado en offset $off.")
+                        off += len
+                    }
+                    val wa = mxeRequest(7, 4, revision = destRev, arg0 = 0, arg1 = wTok, timeoutMs = 2500)
+                    if (wa == null || wa.status != 0) throw IllegalStateException("Commit MBS2 (7/4) rechazado (st=${wa?.status}).")
+                    Thread.sleep(100)
+                    usbSceneStatus = sceneIdx + 4
+                } else {
+                    val capCmd = if (sceneIdx < 4) (7 + sceneIdx) else (11 + sceneIdx)
+                    val wantSt = if (sceneIdx < 4) sceneIdx else (sceneIdx + 4)
+                    ensureEnabled()
+                    val code = sceneMailboxLocked(activeSlot, volCode, capCmd)
+                    Thread.sleep(100)
+                    if (code != wantSt) throw IllegalStateException("La GP-200 no confirmó la captura en Escena ${'A' + sceneIdx}.")
+                }
             }
             "base" -> {
-                if ((usbCapabilities and 64) == 0) throw UnsupportedOperationException("Recall BASE no soportado por este firmware.")
+                if ((usbCapabilities and 64) == 0 && !usbMbs2Supported) throw UnsupportedOperationException("Recall BASE no soportado por este firmware.")
                 val curSt = usbSceneStatus ?: 4
                 val cur = if (fast && curSt != 4 && curSt != 5) curSt else ensureEnabled()
                 if (cur != 5) {
+                    if (usbMbs2Supported) {
+                        sendMidiCcRaw(80, 5, 0)
+                        Thread.sleep(if (fast) 70L else 110L)
+                        usbSceneStatus = 5
+                    } else {
                     // Retry MXE1 (2,0)+(2,5) with progressive backoff because MX42 returns status=4 (BUSY) right after scene recall
                     var okBase = false
                     for (waitMs in longArrayOf(if (fast) 220L else 460L, 360L, 500L)) {
@@ -2886,6 +3078,7 @@ class Gp200UsbMidi(private val context: Context) {
                             val mb = sceneMailboxLocked(activeSlot, volCode, 0)
                             usbSceneStatus = if (mb != null && mb != 4) mb else 5
                         }
+                    }
                     }
                 }
             }
@@ -3121,9 +3314,19 @@ class Gp200UsbMidi(private val context: Context) {
                     }
                     val value = body.getDouble("value").toFloat()
                     val code = if (body.has("code")) body.getLong("code").toInt() else activeCodes[mod]
+                    val recs = ArrayList<Pair<Int, ByteArray>>()
+                    recs.add(0 to ByteArray(4))
+                    // GP Forge v22+: activate NAM 3-band EQ by stamping NAMEQM (18197.0) at slot 14
+                    if (usbGpForgeActive && usbGpForgeVer >= 2022 && ((code ushr 16) and 0xFFFF) == 0xEA0B && slot in 2..4 && activeParams[mod][14] != 18197.0f) {
+                        val vEq = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+                            .put(mod.toByte()).put(14.toByte()).putShort(0).putInt(code).putFloat(18197.0f).array()
+                        recs.add(5 to vEq)
+                        activeParams[mod][14] = 18197.0f
+                    }
                     val v = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
                         .put(mod.toByte()).put(slot.toByte()).putShort(0).putInt(code).putFloat(value).array()
-                    writeRecords(listOf(0 to ByteArray(4), 5 to v))
+                    recs.add(5 to v)
+                    writeRecords(recs)
                     activeParams[mod][slot] = value
                     refreshPollSigLocked()
                     JSONObject().put("ok", true)
@@ -3547,21 +3750,46 @@ class Gp200UsbMidi(private val context: Context) {
                 }
                 "/api/scenes/footswitch" -> {
                     if ((usbCapabilities and 16) == 0) {
-                        throw UnsupportedOperationException("Tu firmware actual no expone tabla SFU1 de footswitches de Escenas.")
+                        throw UnsupportedOperationException("Tu firmware actual no soporta footswitches de Escenas.")
                     }
-                    val slot = body.getInt("slot").coerceIn(0, 15)
-                    val act = body.getInt("action").coerceIn(0, 31)
-                    val cur = sfuExchangeLocked(op = 0)
-                    if (cur.optInt("status", 1) != 0) {
-                        throw IllegalStateException("Tabla SFU1 no disponible en este modo (status=${cur.optInt("status")}).")
+                    if (usbSfu2Supported) {
+                        val slot = body.getInt("slot").coerceIn(0, 21)
+                        val act = body.getInt("action").coerceIn(0, 63)
+                        val cur = sfu2ExchangeLocked(op = 0)
+                        if (cur.optInt("status", 1) != 0) {
+                            throw IllegalStateException("Tabla SFU2 no disponible en este modo (status=${cur.optInt("status")}).")
+                        }
+                        val wr = sfu2ExchangeLocked(op = 1, slot = slot, action = act, revision = cur.getInt("revision"))
+                        if (wr.optInt("status", 1) != 0) {
+                            throw IllegalStateException("La GP-200 rechazó editar el footswitch SFU2 (status=${wr.optInt("status")}).")
+                        }
+                        Thread.sleep(60)
+                        readSettingsLocked()
+                    } else {
+                        val slot = body.getInt("slot").coerceIn(0, 15)
+                        val isGpf31 = usbGpForgeActive && usbGpForgeVer >= 2031
+                        val maxAct = if (isGpf31) 35 else 31
+                        val rawAct = body.getInt("action")
+                        val act = if (rawAct == 255 && isGpf31) 255 else rawAct.coerceIn(0, maxAct)
+                        if (isGpf31) {
+                            val v = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(3).put(slot.toByte()).put(act.toByte()).array()
+                            writeRecords(listOf(0x100F to v))
+                            Thread.sleep(60)
+                            readSettingsLocked()
+                        } else {
+                            val cur = sfuExchangeLocked(op = 0)
+                            if (cur.optInt("status", 1) != 0) {
+                                throw IllegalStateException("Tabla SFU1 no disponible en este modo (status=${cur.optInt("status")}).")
+                            }
+                            val rev = cur.getInt("revision")
+                            val wr = sfuExchangeLocked(op = 1, slot = slot, action = act, revision = rev)
+                            if (wr.optInt("status", 1) != 0) {
+                                throw IllegalStateException("La GP-200 rechazó editar el footswitch de Escenas (status=${wr.optInt("status")}).")
+                            }
+                            Thread.sleep(60)
+                            readSettingsLocked()
+                        }
                     }
-                    val rev = cur.getInt("revision")
-                    val wr = sfuExchangeLocked(op = 1, slot = slot, action = act, revision = rev)
-                    if (wr.optInt("status", 1) != 0) {
-                        throw IllegalStateException("La GP-200 rechazó editar el footswitch de Escenas (status=${wr.optInt("status")}).")
-                    }
-                    Thread.sleep(60)
-                    readSettingsLocked()
                 }
                 "/api/settings/footswitch-reset" -> {
                     val tpl = body.getInt("template").coerceIn(0, 2)

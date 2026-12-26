@@ -621,6 +621,32 @@ class DemoDeviceProxy:
         self._settings["sceneFootswitches"] = slots
         return {"supported": True, "slots": slots}
 
+    def get_lsn1_scene_names(self, slot=None):
+        if not self.demo_enabled:
+            return self._real.get_lsn1_scene_names(slot=slot)
+        return {"supported": False, "slot": None, "names": [None] * 8}
+
+    def set_lsn1_scene_name(self, scene: int, name: str, slot=None):
+        if not self.demo_enabled:
+            return self._real.set_lsn1_scene_name(scene=scene, name=name, slot=slot)
+        raise RuntimeError("No disponible en Modo Demo.")
+
+    def get_fxlab_status(self, refresh: bool = False):
+        if not self.demo_enabled:
+            return self._real.get_fxlab_status(refresh=refresh)
+        return {"supported": False, "ready": False, "installed": [], "targets": []}
+
+    def inspect_fxlab_package(self, raw: bytes):
+        if not self.demo_enabled:
+            return self._real.inspect_fxlab_package(raw)
+        from . import fxlab as fxlab_mod
+        return {"ok": True, "package": fxlab_mod.inspect_fxlab_package(raw), "compatibleTargets": [], "fxlab": {"supported": False}}
+
+    def install_fxlab_package(self, raw: bytes, target_key: int):
+        if not self.demo_enabled:
+            return self._real.install_fxlab_package(raw, target_key)
+        raise RuntimeError("FX Lab no está disponible en Modo Demo.")
+
     def scene_action(self, action: str, scene=None, name=None, ctrl=None, fast: bool = False):
         if not self.demo_enabled:
             return self._real.scene_action(action, scene, name=name, ctrl=ctrl, fast=fast)
@@ -1106,3 +1132,18 @@ class DemoDeviceProxy:
             "restoreScenes": bool(restore_scenes),
         }
         return dict(self._demo_restore_state)
+
+    def sync_vault_from_device(self, *args, **kwargs) -> dict:
+        if self.demo_enabled:
+            raise RuntimeError("Desactivá el Modo Demostración antes de leer o respaldar una GP-200 real.")
+        return self._real.sync_vault_from_device(*args, **kwargs)
+
+    def vault_snapshot_globals(self, *args, **kwargs) -> dict:
+        if self.demo_enabled:
+            raise RuntimeError("Desactivá el Modo Demostración antes de guardar ajustes globales reales.")
+        return self._real.vault_snapshot_globals(*args, **kwargs)
+
+    def start_rig_restore(self, *args, **kwargs) -> dict:
+        if self.demo_enabled:
+            raise RuntimeError("Desactivá el Modo Demostración y conectá tu GP-200 real para restaurar un respaldo.")
+        return self._real.start_rig_restore(*args, **kwargs)

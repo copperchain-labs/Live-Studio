@@ -754,6 +754,12 @@ window.PedalArt = (() => {
         return { ...base, badge: "INVECTV", realModel: "Peavey Invective Rhythm (Misha)", tolexTop: "#191c24", tolexBot: "#08090d", grille: "#121722", panelTop: "#293040", panelBot: "#11151f", accent: "#60a5fa", jewel: "#3b82f6", knobCol: "#f8fafc", ptrCol: "#111", pattern: "stripes", glow: "#3b82f6" };
       if (/gp\s*misha\s*lead/.test(n))
         return { ...base, badge: "MISHA LD", realModel: "Peavey Invective Lead (Misha)", tolexTop: "#28151d", tolexBot: "#0c0609", grille: "#291018", panelTop: "#4f1a27", panelBot: "#1e090f", accent: "#fb7185", jewel: "#f43f5e", knobCol: "#f8fafc", ptrCol: "#111", pattern: "bars", glow: "#f43f5e" };
+      if (/gp\s*cory\s*clean/.test(n))
+        return { ...base, badge: "CORY CLN", realModel: "Cory Wong Clean Machine", tolexTop: "#1f5a6e", tolexBot: "#0c2833", grille: "#e2d7c1", panelTop: "#f1f5f9", panelBot: "#cbd5e1", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#1e293b", ptrCol: "#ffffff", pattern: "tweed", glow: "#38bdf8" };
+      if (/gp\s*cory\s*snob/.test(n))
+        return { ...base, badge: "AMP SNOB", realModel: "Cory Wong Amp Snob (Dumble)", tolexTop: "#2b241d", tolexBot: "#110e0b", grille: "#b59d74", panelTop: "#e6c982", panelBot: "#9e7e38", accent: "#fbbf24", jewel: "#f59e0b", knobCol: "#18181b", ptrCol: "#fef3c7", pattern: "tweed", glow: "#f59e0b" };
+      if (/gp\s*cory\s*funk/.test(n))
+        return { ...base, badge: "DI FUNK", realModel: "Cory Wong D.I. Funk Console", tolexTop: "#334155", tolexBot: "#0f172a", grille: "#1e293b", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#22d3ee", jewel: "#2dd4bf", knobCol: "#0f172a", ptrCol: "#38bdf8", pattern: "silver", glow: "#2dd4bf" };
       if (/gp\s*mgf/.test(n))
         return { ...base, badge: "FORT CALI", realModel: "Fortin Cali High-Gain (GPF)", tolexTop: "#242922", tolexBot: "#0c0e0b", grille: "#181c16", panelTop: "#3d4539", panelBot: "#1a1e18", accent: "#fbbf24", jewel: "#fbbf24", knobCol: "#111318", ptrCol: "#fbbf24", pattern: "mesh", glow: "#eab308" };
       if (/octopus|parallax/.test(n))
@@ -2442,6 +2448,12 @@ window.PedalArt = (() => {
       if (/octopus|parallax|gp\s*abasi\s*lead|gp\s*soldano/.test(n)) return "#a855f7";
       if (/gp\s*nolly|gp\s*ac20|morgan\s*ac20|gp\s*abasi\s*clean/.test(n)) return "#22d3ee";
       if (/gp\s*petrucci|jp-?2c|gp\s*plini|gp\s*asato\s*3|gp\s*misha|gp\s*nts\s*clean|darkglass|b7k/.test(n)) return "#38bdf8";
+      if (/gp\s*cory\s*clean/.test(n))
+        return { ...base, badge: "CORY CLN", realModel: "Cory Wong Clean Machine", tolexTop: "#1f5a6e", tolexBot: "#0c2833", grille: "#e2d7c1", panelTop: "#f1f5f9", panelBot: "#cbd5e1", accent: "#38bdf8", jewel: "#38bdf8", knobCol: "#1e293b", ptrCol: "#ffffff", pattern: "tweed", glow: "#38bdf8" };
+      if (/gp\s*cory\s*snob/.test(n))
+        return { ...base, badge: "AMP SNOB", realModel: "Cory Wong Amp Snob (Dumble)", tolexTop: "#2b241d", tolexBot: "#110e0b", grille: "#b59d74", panelTop: "#e6c982", panelBot: "#9e7e38", accent: "#fbbf24", jewel: "#f59e0b", knobCol: "#18181b", ptrCol: "#fef3c7", pattern: "tweed", glow: "#f59e0b" };
+      if (/gp\s*cory\s*funk/.test(n))
+        return { ...base, badge: "DI FUNK", realModel: "Cory Wong D.I. Funk Console", tolexTop: "#334155", tolexBot: "#0f172a", grille: "#1e293b", panelTop: "#cbd5e1", panelBot: "#64748b", accent: "#22d3ee", jewel: "#2dd4bf", knobCol: "#0f172a", ptrCol: "#38bdf8", pattern: "silver", glow: "#2dd4bf" };
       if (/gp\s*mgf/.test(n)) return "#eab308";
       if (/juice|orange|ppc|rockerverb|ad30|terror/.test(n)) return "#f97316";
       if (/tweedy|tweed|bellman|bassman|dumb|dumble|^ac$|om$|jumbo|bird|ga$|mandolin|acoustic|taylor|martin/.test(n)) return "#d9a05b";

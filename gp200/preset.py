@@ -561,6 +561,18 @@ class PresetDocument:
             "parameters": params,
         }
 
+    # Goaltoday 0.8.3 / 0.8.4 Delay Input (L / L+R) markers: (family=8, ordinal) -> (input_word, marker_word, marker_u32)
+    _DELAY_INPUT_MARKERS = {
+        8: (5, 6, 0x444C5908),   # Ping Pong
+        13: (7, 8, 0x444C590D),  # M-Echo
+        14: (5, 6, 0x444C590E),  # Sweet Echo
+        15: (5, 6, 0x444C590F),  # 999 Echo
+    }
+
+    def get_effect_raw_words(self, module: int) -> list[int]:
+        _, off, _ = self._find(20, 72, lambda r: self.data[r[1] + 4] == module)
+        return [struct.unpack_from("<I", self.data, off + 12 + i * 4)[0] for i in range(15)]
+
     def to_dict(self, catalog, artwork_resolver=None) -> dict:
         effects = []
         for m in range(11):
@@ -573,9 +585,36 @@ class PresetDocument:
             ef["isNone"] = ident["isNone"]
             ef["algorithmName"] = alg["name"] if alg else f"0x{ef['code']:08X}"
             ef["resourceName"] = alg.get("resourceName", "") if alg else ""
-            pdefs = alg["parameters"] if alg else []
-            # Goaltoday 1.2.6: Parametric EQ on physical owner 10 exposes 13 controls (words 13-14 are CHAIN/BLEND)
-            if m == 10 and ident["family"] == 6 and ident["ordinal"] == 6 and pdefs:
+            if alg and alg.get("fxLab"):
+                ef["fxLab"] = True
+                ef["fxLabKey"] = alg.get("fxLabKey")
+            pdefs = list(alg["parameters"]) if alg else []
+            # GP Forge v22+: NAM 3-band EQ slots 2..4 only valid when param 14 == NAMEQM (18197)
+            if ident["family"] == 11 and getattr(catalog, "nam_3band_eq", False):
+                if ef["parameters"][14] != 18197.0:
+                    ef["parameters"][2] = 0.0
+                    ef["parameters"][3] = 0.0
+                    ef["parameters"][4] = 0.0
+            # Goaltoday 0.8.3 / 0.8.4 stereo delay Input (L / L+R) when verified by raw u32 marker word
+            if ident["family"] == 8 and not (alg and alg.get("fxLab")) and ident["ordinal"] in self._DELAY_INPUT_MARKERS:
+                in_slot, mk_slot, mk_val = self._DELAY_INPUT_MARKERS[ident["ordinal"]]
+                raw_w = self.get_effect_raw_words(m)
+                if raw_w[mk_slot] == mk_val and not any(int(pd.get("slot", -1)) == in_slot for pd in pdefs):
+                    pdefs.append(
+                        {
+                            "slot": in_slot,
+                            "name": "Input",
+                            "min": 0.0,
+                            "max": 1.0,
+                            "step": 1.0,
+                            "default": 0.0,
+                            "kind": "Combox",
+                            "unit": "",
+                            "menus": [{"name": "L", "value": 0.0}, {"name": "L+R", "value": 1.0}],
+                        }
+                    )
+            # Goaltoday 1.2.6 / 1.4.0: owner 10 reserves words 13-14 for CHAIN/BLEND
+            if m == 10 and pdefs and ((ident["family"] == 6 and ident["ordinal"] == 6) or (alg and alg.get("fxLab"))):
                 pdefs = [pd for pd in pdefs if int(pd.get("slot", 0)) < 13]
             ef["paramDefs"] = pdefs
             if artwork_resolver is not None:
@@ -605,4 +644,127 @@ class PresetDocument:
             "quickKnobs": self.quick_knobs,
             "expressions": self.expressions,
             "effects": effects,
+        }
+
+    # --- GP Forge v30-v38 VOL 5-Slot Extensions (0x47 extra params, 0x48 2nd effect/slot, 0x49 Split C/D) ---
+    def get_vol_words(self) -> list[int]:
+        """Read the 10 uint32 words in VOL (module 10) params 1..10 (5 slots x 2 words)."""
+        _, off10, _ = self._find(20, 72, lambda r: self.data[r[1] + 4] == 10)
+        return [struct.unpack_from("<I", self.data, off10 + 16 + 4 * k)[0] for k in range(10)]
+
+    def set_vol_words(self, words: list[int]) -> None:
+        """Patch the 10 uint32 words in VOL (module 10) params 1..10."""
+        _, off10, _ = self._find(20, 72, lambda r: self.data[r[1] + 4] == 10)
+        for k in range(min(10, len(words))):
+            struct.pack_into("<I", self.data, off10 + 16 + 4 * k, int(words[k]) & 0xFFFFFFFF)
+
+    @staticmethod
+    def _dup_bits(mx: int) -> int:
+        return 1 if mx < 2 else int(mx).bit_length()
+
+    def _vol_slot_span(self, words: list[int], j: int, dup_tab: dict, gpf_ver: int) -> int:
+        if not (0 <= j < 5):
+            return 0
+        w = words[2 * j]
+        tag = (w >> 24) & 0xFF
+        if tag == 0x49:
+            return 1 if gpf_ver >= 2035 else 0
+        if tag == 0x48:
+            m = (w >> 20) & 0x0F
+            f = (w >> 14) & 0x0F
+            o = (w >> 7) & 0x7F
+            if m < 10 and f"{f}:{o}" in dup_tab:
+                return 1 + (w & 1)
+            return 0
+        if tag == 0x47:
+            m = (w >> 20) & 0x0F
+            if m < 11:
+                return 1
+        return 0
+
+    def extract_gpforge_extensions(self, catalog, gpf_ver: int) -> dict:
+        """Decode GP Forge v30..v38 2nd-effect slots (0x48) and Split C/D (0x49) from VOL params 1..10."""
+        dup_tab = getattr(catalog, "gpforge_dup", None) or {}
+        if gpf_ver < 2030 or not dup_tab:
+            return {"supported": False, "dualEffects": {}, "splitCd": None, "usedSlots": 0, "maxSlots": 5}
+        try:
+            words = self.get_vol_words()
+        except Exception:
+            return {"supported": True, "dualEffects": {}, "splitCd": None, "usedSlots": 0, "maxSlots": 5}
+
+        dual_effects: dict[str, dict] = {}
+        split_cd = None
+        used = 0
+        j = 0
+        while j < 5:
+            span = self._vol_slot_span(words, j, dup_tab, gpf_ver)
+            if not span:
+                j += 1
+                continue
+            used += span
+            w = words[2 * j]
+            tag = (w >> 24) & 0xFF
+            if tag == 0x48:
+                m = (w >> 20) & 0x0F
+                on = bool((w >> 19) & 1)
+                jun = bool((w >> 18) & 1)
+                f = (w >> 14) & 0x0F
+                o = (w >> 7) & 0x7F
+                alt = bool(gpf_ver >= 2036 and ((w >> 1) & 1))
+                spec = dup_tab.get(f"{f}:{o}") or []
+                x = [0.0] * 15
+                q = 0
+                for item in spec:
+                    pi, lo, st, mx = int(item[0]), float(item[1]), float(item[2]), int(item[3])
+                    bits = self._dup_bits(mx)
+                    val_i = 0
+                    for b in range(bits):
+                        widx = 2 * j + 1 + (q // 30)
+                        if widx < len(words):
+                            val_i |= ((words[widx] >> (q % 30)) & 1) << b
+                        q += 1
+                    x[pi] = round(lo + min(val_i, mx) * st, 6)
+                wc = catalog.wire_code(m, f, o)
+                alg = catalog.find_algorithm(m, wc)
+                dual_effects[str(m)] = {
+                    "volSlot": j,
+                    "slotsUsed": span,
+                    "module": m,
+                    "family": f,
+                    "familyName": catalog.identity(m, wc).get("familyName", ""),
+                    "ordinal": o,
+                    "code": wc,
+                    "algorithmName": alg["name"] if alg else f"FX {f}:{o}",
+                    "enabled": on,
+                    "linked": jun,
+                    "alternating": alt,
+                    "parameters": x,
+                    "paramDefs": alg.get("parameters", []) if alg else [],
+                }
+            elif tag == 0x49 and gpf_ver >= 2035:
+                v = words[2 * j + 1]
+                sg = lambda raw5: 5 * (raw5 - 32 if (raw5 & 16) else raw5)
+                split_cd = {
+                    "volSlot": j,
+                    "start": (w >> 20) & 0x0F,
+                    "split": (w >> 16) & 0x0F,
+                    "end": (w >> 12) & 0x0F,
+                    "inverted": bool((w >> 11) & 1),
+                    "enabled": bool((w >> 10) & 1),
+                    "blend": float(w & 127),
+                    "panC": sg(v & 31),
+                    "panD": sg((v >> 5) & 31),
+                    "delayMs": ((v >> 10) & 63) / 2.0,
+                }
+            j += span
+
+        return {
+            "supported": True,
+            "dualSlotSupported": gpf_ver >= 2030,
+            "ampPerSceneSupported": gpf_ver >= 2036,
+            "splitCdSupported": gpf_ver >= 2035,
+            "dualEffects": dual_effects,
+            "splitCd": split_cd,
+            "usedSlots": used,
+            "maxSlots": 5,
         }

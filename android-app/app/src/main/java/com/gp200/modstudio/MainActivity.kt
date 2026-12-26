@@ -2080,15 +2080,115 @@ class MainActivity : Activity() {
                                 exp.optString("firmwareMode", reqFwMode),
                                 emitProg
                             )
-                            if (body.optBoolean("clearLocalAfter", false)) {
-                                try {
-                                    // Optional: remove local preset/scene/nam copies to keep phone storage lean (cloud holds them!)
-                                    listOf("presets", "scenes", "nams").forEach { sub ->
-                                        vaultDir(sub).listFiles()?.forEach { it.delete() }
-                                    }
-                                } catch (_: Exception) {}
-                            }
+                            vaultSaveLocalBackupMeta(
+                                bytes,
+                                exp.optJSONObject("counts") ?: JSONObject(),
+                                exp.optString("firmwareTag", reqFwTag),
+                                exp.optString("firmwareMode", reqFwMode),
+                                pendingCloud = false
+                            )
                             out
+                        }
+                        "save_local" -> {
+                            val reqFwTag = body.optString("firmwareTag", "").trim().uppercase(java.util.Locale.US)
+                            val reqFwMode = body.optString("firmwareMode", "").trim()
+                            if (reqFwTag.isNotEmpty() || reqFwMode.isNotEmpty()) {
+                                vaultSetFirmwareMeta(reqFwTag, reqFwMode)
+                            }
+                            val exp = JSONObject(vaultExportRigZipInternal(reqFwTag, reqFwMode))
+                            if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error guardando respaldo local"))
+                            val bytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
+                            val countsObj = exp.optJSONObject("counts") ?: JSONObject()
+                            val fwT = exp.optString("firmwareTag", reqFwTag)
+                            val fwM = exp.optString("firmwareMode", reqFwMode)
+                            vaultSaveLocalBackupMeta(bytes, countsObj, fwT, fwM, pendingCloud = true)
+                            JSONObject().apply {
+                                put("ok", true)
+                                put("savedLocally", true)
+                                put("uploadedToCloud", false)
+                                put("size", bytes.size)
+                                put("counts", countsObj)
+                                put("firmwareTag", fwT)
+                                put("firmwareMode", fwM)
+                            }
+                        }
+                        "smart_sync" -> {
+                            val emitProg = { pct: Int, stage: String ->
+                                evalJs("window.__onGDriveProg && window.__onGDriveProg($pct, ${JSONObject.quote(stage)});")
+                            }
+                            emitProg(8, "Verificando respaldos en tu Google Drive...")
+                            val ref = gdriveSync.refreshRemote()
+                            val backups = ref.optJSONArray("backups") ?: JSONArray()
+                            val hasCloud = backups.length() > 0
+                            val hasLocal = hasLocalVaultData()
+                            if (!hasCloud && !hasLocal) {
+                                emitProg(100, "✓ Cuenta vinculada · lista para tu primer respaldo")
+                                JSONObject().put("ok", true).put("mode", "empty").put("deduped", 0).put("added", 0).put("status", gdriveSync.status())
+                            } else if (!hasCloud && hasLocal) {
+                                emitProg(22, "Subiendo tu respaldo local a Google Drive...")
+                                val exp = JSONObject(vaultExportRigZipInternal("", ""))
+                                if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error empaquetando respaldo local"))
+                                val bytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
+                                val countsObj = exp.optJSONObject("counts") ?: JSONObject()
+                                val fwT = exp.optString("firmwareTag", "")
+                                val fwM = exp.optString("firmwareMode", "")
+                                val out = gdriveSync.pushRig(bytes, countsObj, fwT, fwM, emitProg)
+                                vaultSaveLocalBackupMeta(bytes, countsObj, fwT, fwM, pendingCloud = false)
+                                out.put("mode", "uploaded_local").put("deduped", 0).put("added", 1)
+                            } else {
+                                val latest = backups.getJSONObject(0)
+                                val latestId = latest.optString("id", "").ifBlank { null }
+                                emitProg(20, "Descargando tu respaldo de Google Drive...")
+                                val rawZip = gdriveSync.pullRigBytes(latestId) { p, s ->
+                                    emitProg(20 + ((p * 35) / 100), s)
+                                }
+                                if (!hasLocal) {
+                                    emitProg(68, "Restaurando tu respaldo de Google Drive...")
+                                    val b64 = Base64.encodeToString(rawZip, Base64.NO_WRAP)
+                                    val imp = JSONObject(vaultImportRigZip(b64))
+                                    if (!imp.optBoolean("ok", false)) throw IllegalStateException(imp.optString("error", "Error importando respaldo"))
+                                    vaultSaveLocalBackupMeta(rawZip, latest.optJSONObject("counts") ?: JSONObject(), latest.optString("firmwareTag", ""), latest.optString("firmwareMode", ""), pendingCloud = false)
+                                    emitProg(100, "✓ Respaldo restaurado desde Google Drive")
+                                    JSONObject().apply {
+                                        put("ok", true)
+                                        put("mode", "restored_cloud")
+                                        put("deduped", 0)
+                                        put("added", 0)
+                                        put("imported", imp.optJSONObject("imported") ?: JSONObject())
+                                        put("status", gdriveSync.status())
+                                    }
+                                } else {
+                                    emitProg(62, "Analizando archivos locales y eliminando duplicados (prioridad Nube)...")
+                                    val merged = vaultSmartMergeCloudZip(rawZip)
+                                    val deduped = merged.optInt("deduped", 0)
+                                    val added = merged.optInt("added", 0)
+                                    if (added > 0) {
+                                        emitProg(74, "Subiendo $added archivo(s) nuevo(s) al respaldo en la nube...")
+                                        val exp = JSONObject(vaultExportRigZipInternal("", ""))
+                                        if (!exp.optBoolean("ok", false)) throw IllegalStateException(exp.optString("error", "Error empaquetando respaldo fusionado"))
+                                        val mergedBytes = Base64.decode(exp.getString("base64"), Base64.DEFAULT)
+                                        val countsObj = exp.optJSONObject("counts") ?: JSONObject()
+                                        val fwT = exp.optString("firmwareTag", "")
+                                        val fwM = exp.optString("firmwareMode", "")
+                                        val out = gdriveSync.pushRig(mergedBytes, countsObj, fwT, fwM) { p, s ->
+                                            emitProg(76 + ((p * 22) / 100), s)
+                                        }
+                                        vaultSaveLocalBackupMeta(mergedBytes, countsObj, fwT, fwM, pendingCloud = false)
+                                        out.put("mode", "merged_uploaded").put("deduped", deduped).put("added", added).put("imported", merged.optJSONObject("imported") ?: JSONObject())
+                                    } else {
+                                        vaultSaveLocalBackupMeta(rawZip, latest.optJSONObject("counts") ?: JSONObject(), latest.optString("firmwareTag", ""), latest.optString("firmwareMode", ""), pendingCloud = false)
+                                        emitProg(100, "✓ Sincronizado con tu respaldo en Google Drive")
+                                        JSONObject().apply {
+                                            put("ok", true)
+                                            put("mode", "merged_clean")
+                                            put("deduped", deduped)
+                                            put("added", 0)
+                                            put("imported", merged.optJSONObject("imported") ?: JSONObject())
+                                            put("status", gdriveSync.status())
+                                        }
+                                    }
+                                }
+                            }
                         }
                         "pull" -> {
                             val emitProg = { pct: Int, stage: String ->
@@ -2819,11 +2919,17 @@ class MainActivity : Activity() {
                 }
                 val hasGlobals = File(vaultDir(), "globals.json").isFile
                 val hasOfflinePresets = File(vaultDir(), "offline-presets.json").isFile
+                val localBkFile = File(vaultDir(), "local_rig_backup.zip")
                 val phoneNamLibCnt = File(filesDir, "library/nam-library").listFiles()?.count { it.isFile } ?: 0
                 val phoneIrLibCnt = File(filesDir, "library/ir-library").listFiles()?.count { it.isFile } ?: 0
+                val phoneStLibCnt = File(filesDir, "library/snaptone-library").listFiles()?.count { it.isFile } ?: 0
                 JSONObject().apply {
                     put("ok", true)
                     put("syncedAt", meta.optLong("syncedAt", 0L))
+                    put("hasLocalBackup", localBkFile.isFile)
+                    put("localBackupAt", meta.optLong("localBackupAt", 0L))
+                    put("localBackupSize", if (localBkFile.isFile) localBkFile.length() else 0L)
+                    put("pendingCloudSync", meta.optBoolean("pendingCloudSync", false))
                     put("presetCount", pArr.length())
                     put("scenesCount", scCnt)
                     put("namCount", nArr.length() + nlArr.length() + phoneNamLibCnt)
@@ -2831,6 +2937,7 @@ class MainActivity : Activity() {
                     put("irCount", iArr.length() + phoneIrLibCnt)
                     put("irSlotCount", irSlotCnt)
                     put("snaptoneSlotCount", stSlotCnt)
+                    put("snaptoneLibCount", phoneStLibCnt)
                     put("hasGlobals", hasGlobals)
                     put("hasOfflinePresets", hasOfflinePresets)
                     put("globalsSavedAt", if (hasGlobals) meta.optLong("globalsSavedAt", 0L) else 0L)
@@ -3169,6 +3276,252 @@ class MainActivity : Activity() {
                 }.toString()
             } catch (e: Exception) {
                 JSONObject().put("ok", false).put("error", e.message ?: "Error importando Rig").toString()
+            }
+        }
+
+        private fun sha256Hex(bytes: ByteArray): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            return md.digest(bytes).joinToString("") { "%02x".format(it) }
+        }
+
+        private fun vaultSaveLocalBackupMeta(
+            zipBytes: ByteArray,
+            counts: JSONObject,
+            fwTag: String,
+            fwMode: String,
+            pendingCloud: Boolean
+        ) {
+            try {
+                File(vaultDir(), "local_rig_backup.zip").writeBytes(zipBytes)
+                val meta = vaultLoadMeta()
+                meta.put("localBackupAt", System.currentTimeMillis())
+                meta.put("localBackupSize", zipBytes.size.toLong())
+                meta.put("localBackupCounts", counts)
+                meta.put("pendingCloudSync", pendingCloud)
+                if (fwTag.isNotBlank()) meta.put("firmwareTag", fwTag.trim().uppercase(java.util.Locale.US))
+                if (fwMode.isNotBlank()) meta.put("firmwareMode", fwMode.trim())
+                vaultSaveMeta(meta)
+            } catch (_: Exception) {}
+        }
+
+        private fun hasLocalVaultData(): Boolean {
+            if (File(vaultDir(), "local_rig_backup.zip").isFile) return true
+            if (File(vaultDir(), "globals.json").isFile) return true
+            val dirs = listOf(
+                vaultDir("presets"),
+                vaultDir("scenes"),
+                vaultDir("nams"),
+                vaultDir("ir-slots"),
+                vaultDir("snaptone-slots"),
+                File(filesDir, "library/nam-library"),
+                File(filesDir, "library/ir-library"),
+                File(filesDir, "library/snaptone-library")
+            )
+            if (dirs.any { d -> d.listFiles()?.any { it.isFile && !it.name.startsWith(".") } == true }) return true
+            val offF = File(vaultDir(), "offline-presets.json")
+            if (offF.isFile) {
+                try {
+                    val obj = JSONObject(offF.readText(Charsets.UTF_8))
+                    val arr = obj.optJSONArray("presets")
+                    if (arr != null && arr.length() > 0) return true
+                } catch (_: Exception) {}
+            }
+            return false
+        }
+
+        private fun offlinePresetSignature(p: JSONObject): String {
+            val canon = JSONObject().apply {
+                put("name", p.optString("name", "").trim().lowercase(java.util.Locale.US))
+                put("volume", p.optInt("volume", 50))
+                put("tempo", p.optInt("tempo", 120))
+                put("chain", p.optJSONArray("chain")?.toString() ?: "")
+                put("effects", p.optJSONArray("effects")?.toString() ?: "")
+            }
+            return sha256Hex(canon.toString().toByteArray(Charsets.UTF_8))
+        }
+
+        private fun uniqueLocalFilename(dir: File, origName: String): String {
+            val dot = origName.lastIndexOf('.')
+            val stem = if (dot > 0) origName.substring(0, dot) else origName
+            val ext = if (dot > 0) origName.substring(dot) else ""
+            var i = 1
+            while (true) {
+                val cand = "${stem}_local${if (i == 1) "" else "_$i"}$ext"
+                if (!File(dir, cand).exists()) return cand
+                i++
+            }
+        }
+
+        private fun vaultSmartMergeCloudZip(rawZip: ByteArray): JSONObject {
+            val cloudNamHashes = HashSet<String>()
+            val cloudNamNames = HashMap<String, String>()
+            val cloudIrHashes = HashSet<String>()
+            val cloudIrNames = HashMap<String, String>()
+            val cloudStHashes = HashSet<String>()
+            val cloudStNames = HashMap<String, String>()
+            val cloudPresetSlots = HashSet<Int>()
+            val cloudSceneSlots = HashSet<Int>()
+            val cloudNamSlots = HashSet<Int>()
+            val cloudIrSlots = HashSet<Int>()
+            val cloudStSlots = HashSet<Int>()
+            var cloudHasGlobals = false
+            var cloudOfflineBytes: ByteArray? = null
+
+            java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(rawZip)).use { zis ->
+                var e = zis.nextEntry
+                while (e != null) {
+                    if (!e.isDirectory && !e.name.contains("..")) {
+                        val entryName = e.name
+                        val base = File(entryName).name
+                        val bytes = zis.readBytes()
+                        when {
+                            entryName.startsWith("library/nam-library/") && base.isNotEmpty() -> {
+                                val h = sha256Hex(bytes); cloudNamHashes.add(h); cloudNamNames[base] = h
+                            }
+                            entryName.startsWith("library/ir-library/") && base.isNotEmpty() -> {
+                                val h = sha256Hex(bytes); cloudIrHashes.add(h); cloudIrNames[base] = h
+                            }
+                            entryName.startsWith("library/snaptone-library/") && base.isNotEmpty() -> {
+                                val h = sha256Hex(bytes); cloudStHashes.add(h); cloudStNames[base] = h
+                            }
+                            entryName.startsWith("presets/") && base.endsWith(".prst") && base.length >= 8 -> {
+                                base.substring(0, 3).toIntOrNull()?.let { cloudPresetSlots.add(it) }
+                            }
+                            entryName.startsWith("scenes/") && base.endsWith(".gpscene") && base.length >= 11 -> {
+                                base.substring(0, 3).toIntOrNull()?.let { cloudSceneSlots.add(it) }
+                            }
+                            entryName.startsWith("nams/") && (base.endsWith(".bin") || base.endsWith(".nam")) && base.length >= 6 -> {
+                                base.substring(0, 2).toIntOrNull()?.let { cloudNamSlots.add(it) }
+                            }
+                            entryName.startsWith("ir-slots/") && base.endsWith(".wav") && base.length >= 6 -> {
+                                base.substring(0, 2).toIntOrNull()?.let { cloudIrSlots.add(it) }
+                            }
+                            entryName.startsWith("snaptone-slots/") && base.endsWith(".clo") && base.length >= 6 -> {
+                                base.substring(0, 2).toIntOrNull()?.let { cloudStSlots.add(it) }
+                            }
+                            entryName == "globals.json" -> cloudHasGlobals = true
+                            entryName == "offline-presets.json" -> cloudOfflineBytes = bytes
+                        }
+                    }
+                    zis.closeEntry()
+                    e = zis.nextEntry
+                }
+            }
+
+            var deduped = 0
+            var added = 0
+
+            fun mergeLibDir(dir: File, cHashes: Set<String>, cNames: Map<String, String>) {
+                if (!dir.isDirectory) return
+                (dir.listFiles() ?: emptyArray()).forEach { f ->
+                    if (!f.isFile || f.name.startsWith(".")) return@forEach
+                    val lh = try { sha256Hex(f.readBytes()) } catch (_: Exception) { return@forEach }
+                    if (lh in cHashes) {
+                        deduped++
+                        if (cNames[f.name] != lh) {
+                            try { f.delete() } catch (_: Exception) {}
+                        }
+                    } else {
+                        added++
+                        if (f.name in cNames && cNames[f.name] != lh) {
+                            val newName = uniqueLocalFilename(dir, f.name)
+                            try { f.renameTo(File(dir, newName)) } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
+
+            mergeLibDir(File(filesDir, "library/nam-library"), cloudNamHashes, cloudNamNames)
+            mergeLibDir(File(filesDir, "library/ir-library"), cloudIrHashes, cloudIrNames)
+            mergeLibDir(File(filesDir, "library/snaptone-library"), cloudStHashes, cloudStNames)
+
+            // Merge offline-presets.json with Cloud priority & canonical signature deduplication
+            var mergedOfflineJson: String? = null
+            val localOffFile = File(vaultDir(), "offline-presets.json")
+            val localOffObj = if (localOffFile.isFile) {
+                try { JSONObject(localOffFile.readText(Charsets.UTF_8)) } catch (_: Exception) { null }
+            } else null
+            val cloudOffObj = cloudOfflineBytes?.let {
+                try { JSONObject(String(it, Charsets.UTF_8)) } catch (_: Exception) { null }
+            }
+            if (cloudOffObj != null || localOffObj != null) {
+                val mergedPresets = JSONArray()
+                val cloudSigs = HashSet<String>()
+                val mergedTags = JSONObject()
+                val cPresets = cloudOffObj?.optJSONArray("presets") ?: JSONArray()
+                for (i in 0 until cPresets.length()) {
+                    val item = cPresets.optJSONObject(i) ?: continue
+                    mergedPresets.put(item)
+                    cloudSigs.add(offlinePresetSignature(item))
+                }
+                val lTags = localOffObj?.optJSONObject("tags")
+                lTags?.keys()?.forEach { k -> mergedTags.put(k, lTags.get(k)) }
+                val cTags = cloudOffObj?.optJSONObject("tags")
+                cTags?.keys()?.forEach { k -> mergedTags.put(k, cTags.get(k)) }
+
+                val lPresets = localOffObj?.optJSONArray("presets") ?: JSONArray()
+                for (i in 0 until lPresets.length()) {
+                    val item = lPresets.optJSONObject(i) ?: continue
+                    val sig = offlinePresetSignature(item)
+                    if (sig in cloudSigs) {
+                        deduped++
+                    } else {
+                        mergedPresets.put(item)
+                        cloudSigs.add(sig)
+                        added++
+                    }
+                }
+                mergedOfflineJson = JSONObject().apply {
+                    put("format", "live-studio-offline-presets-v1")
+                    put("savedAt", System.currentTimeMillis())
+                    put("presets", mergedPresets)
+                    put("tags", mergedTags)
+                }.toString()
+            }
+
+            // Count any local-only Vault slots not present in Cloud
+            vaultDir("presets").listFiles()?.forEach { f ->
+                if (f.isFile && f.name.endsWith(".prst") && f.name.length >= 8) {
+                    val s = f.name.substring(0, 3).toIntOrNull()
+                    if (s != null && s !in cloudPresetSlots) added++
+                }
+            }
+            vaultDir("scenes").listFiles()?.forEach { f ->
+                if (f.isFile && f.name.endsWith(".gpscene") && f.name.length >= 11) {
+                    val s = f.name.substring(0, 3).toIntOrNull()
+                    if (s != null && s !in cloudSceneSlots) added++
+                }
+            }
+            vaultDir("nams").listFiles()?.forEach { f ->
+                if (f.isFile && (f.name.endsWith(".bin") || f.name.endsWith(".nam")) && f.name.length >= 6) {
+                    val s = f.name.substring(0, 2).toIntOrNull()
+                    if (s != null && s !in cloudNamSlots) added++
+                }
+            }
+            vaultDir("ir-slots").listFiles()?.forEach { f ->
+                if (f.isFile && f.name.endsWith(".wav") && f.name.length >= 6) {
+                    val s = f.name.substring(0, 2).toIntOrNull()
+                    if (s != null && s !in cloudIrSlots) added++
+                }
+            }
+            vaultDir("snaptone-slots").listFiles()?.forEach { f ->
+                if (f.isFile && f.name.endsWith(".clo") && f.name.length >= 6) {
+                    val s = f.name.substring(0, 2).toIntOrNull()
+                    if (s != null && s !in cloudStSlots) added++
+                }
+            }
+            if (File(vaultDir(), "globals.json").isFile && !cloudHasGlobals) added++
+
+            // Authoritatively import Cloud ZIP (unique local files stay intact)
+            val impRes = JSONObject(vaultImportRigZip(Base64.encodeToString(rawZip, Base64.NO_WRAP)))
+            if (mergedOfflineJson != null) {
+                try { File(vaultDir(), "offline-presets.json").writeText(mergedOfflineJson, Charsets.UTF_8) } catch (_: Exception) {}
+            }
+            return JSONObject().apply {
+                put("ok", impRes.optBoolean("ok", true))
+                put("deduped", deduped)
+                put("added", added)
+                put("imported", impRes.optJSONObject("imported") ?: JSONObject())
             }
         }
 

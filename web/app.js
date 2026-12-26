@@ -1064,29 +1064,38 @@ function renderScenes(sc) {
   $("scenesToggle").checked = !!sc.enabled;
   const names = Array.isArray(sc.sceneNames) ? sc.sceneNames : [null, null, null, null];
   const savedMask = Number(sc.savedMask || 0);
+  const hasCustomNames = sc.backend === "gpsnap" || !!sc.customSceneNames;
   let txt = "OFF";
   if (sc.enabled) {
     if (sc.activeScene === "BASE") txt = "BASE";
     else if (typeof sc.activeScene === "number") {
       const nm = names[sc.activeScene];
-      txt = (sc.backend === "gpsnap" && nm) ? nm : `ESCENA ${"ABCD"[sc.activeScene]}`;
+      txt = (hasCustomNames && nm) ? nm : `ESCENA ${"ABCDEFGH"[sc.activeScene] || "?"}`;
     } else txt = "ON";
   }
+  const has8Scenes = Number(sc.maxScenes || 4) >= 8;
+  document.querySelectorAll(".gpf-scene-eh").forEach((el) => el.classList.toggle("hidden", !has8Scenes));
   $("sceneStatusText").textContent = txt;
   $("btnSceneBase").classList.toggle("active", sc.enabled && sc.activeScene === "BASE");
   document.querySelectorAll(".scene-btn[data-recall]").forEach((btn) => {
     const idx = Number(btn.dataset.recall);
-    const letter = "ABCD"[idx];
+    const letter = "ABCDEFGH"[idx] || String(idx + 1);
     const isGpSnap = sc.backend === "gpsnap";
-    const nm = isGpSnap ? names[idx] : null;
+    const nm = hasCustomNames ? names[idx] : null;
     const isSaved = isGpSnap ? Boolean(savedMask & (1 << idx)) : true;
     btn.classList.toggle("active", sc.enabled && sc.activeScene === idx);
     btn.classList.toggle("gs-unsaved", isGpSnap && !isSaved);
     const keyEl = btn.querySelector(".sc-key");
     if (keyEl) {
-      keyEl.textContent = (isGpSnap && nm) ? nm : letter;
+      keyEl.textContent = (hasCustomNames && nm) ? nm : letter;
     }
-    btn.title = isGpSnap ? `Escena ${letter}${nm ? ` · ${nm}` : " (vacía)"}` : `Escena ${letter}`;
+    if (isGpSnap) {
+      btn.title = `Escena ${letter}${nm ? ` · ${nm}` : " (vacía)"}`;
+    } else if (sc.customSceneNames) {
+      btn.title = `${nm || `Scene ${letter}`} (clic derecho o doble clic para renombrar)`;
+    } else {
+      btn.title = `Escena ${letter}`;
+    }
   });
   renderGpSnapLiveCtrls(sc);
 }
@@ -2080,6 +2089,31 @@ function renderDualChain(dc, preset = null) {
   }
 
   renderDualVisualMap(preset || state.device?.preset, dc);
+
+  // GP Forge v35+ Second Split (C/D)
+  const cdBox = $("dcSplitCdBox");
+  const gpfExt = state.device?.gpforgeExt;
+  if (cdBox) {
+    const cdSupp = !!(gpfExt && gpfExt.splitCdSupported);
+    cdBox.classList.toggle("hidden", !cdSupp);
+    if (cdSupp) {
+      const cd = gpfExt.splitCd || { enabled: false, start: Math.min(10, Number(dc.end || 7)), split: Math.min(11, Number(dc.end || 7) + 1), end: 11, blend: 50, panC: 0, panD: 0, delayMs: 0, inverted: false };
+      if ($("dcCdEnabled")) $("dcCdEnabled").checked = !!cd.enabled;
+      if ($("dcCdBadge")) $("dcCdBadge").textContent = cd.enabled ? "ON · C/D" : "OFF";
+      if ($("dcCdStart")) $("dcCdStart").value = cd.start;
+      if ($("dcCdSplit")) $("dcCdSplit").value = cd.split;
+      if ($("dcCdEnd")) $("dcCdEnd").value = cd.end;
+      if ($("dcCdBlend")) $("dcCdBlend").value = Math.round(cd.blend ?? 50);
+      if ($("dcCdBlendVal")) $("dcCdBlendVal").textContent = String(Math.round(cd.blend ?? 50));
+      if ($("dcCdPanC")) $("dcCdPanC").value = cd.panC ?? 0;
+      if ($("dcCdPanCVal")) $("dcCdPanCVal").textContent = String(cd.panC ?? 0);
+      if ($("dcCdPanD")) $("dcCdPanD").value = cd.panD ?? 0;
+      if ($("dcCdPanDVal")) $("dcCdPanDVal").textContent = String(cd.panD ?? 0);
+      if ($("dcCdDelay")) $("dcCdDelay").value = cd.delayMs ?? 0;
+      if ($("dcCdDelayVal")) $("dcCdDelayVal").textContent = Number(cd.delayMs ?? 0).toFixed(1);
+      if ($("dcCdInvert")) $("dcCdInvert").checked = !!cd.inverted;
+    }
+  }
 }
 
 function renderDualVisualMap(p, dc) {
@@ -2131,35 +2165,102 @@ function renderDualVisualMap(p, dc) {
   });
 }
 
+let _gpfViewingDualModule = null;
+
+function renderGpfDualSlotBar(ef) {
+  const bar = $("gpfDualSlotBar");
+  if (!bar) return;
+  const ext = state.device?.gpforgeExt;
+  const supported = !!(ext && ext.dualSlotSupported && ef.module < 10 && !state.device?.offlineMode);
+  bar.classList.toggle("hidden", !supported);
+  if (!supported) {
+    _gpfViewingDualModule = null;
+    return null;
+  }
+  const dual = (ext.dualEffects || {})[String(ef.module)] || null;
+  if (!dual && _gpfViewingDualModule === ef.module) _gpfViewingDualModule = null;
+  const viewingDual = !!(dual && _gpfViewingDualModule === ef.module);
+
+  if ($("gpfDualSlotsMeta")) $("gpfDualSlotsMeta").textContent = `Ranuras: ${ext.usedSlots || 0}/${ext.maxSlots || 5}`;
+  $("btnGpfViewMain")?.classList.toggle("btn-primary", !viewingDual);
+  $("btnGpfViewMain")?.classList.toggle("btn-ghost", viewingDual);
+  const bDual = $("btnGpfViewDual");
+  if (bDual) {
+    bDual.classList.toggle("hidden", !dual);
+    if (dual) {
+      bDual.textContent = `2° · ${dual.algorithmName}${dual.alternating ? " (Alt)" : ""}`;
+      bDual.classList.toggle("btn-primary", viewingDual);
+      bDual.classList.toggle("btn-ghost", !viewingDual);
+    }
+  }
+  $("gpfDualAddWrap")?.classList.toggle("hidden", !!dual);
+  $("gpfDualActiveWrap")?.classList.toggle("hidden", !dual);
+  if (dual) {
+    if ($("gpfDualEnabledChk")) $("gpfDualEnabledChk").checked = !!dual.enabled;
+    if ($("gpfDualAltChk")) {
+      $("gpfDualAltChk").checked = !!dual.alternating;
+      $("gpfDualAltChk").disabled = !ext.ampPerSceneSupported;
+    }
+  } else {
+    const sel = $("gpfDualPickSelect");
+    const dupMap = state.catalog?.gpforgeDup || {};
+    if (sel && !sel.dataset.builtRev || (sel && sel.dataset.builtRev !== String(state.catalog?.catalogRevision || ""))) {
+      sel.innerHTML = "";
+      (state.catalog?.families || []).forEach((fam) => {
+        const compat = (fam.algorithms || []).filter((a) => !a.isNone && dupMap[`${fam.id}:${a.ordinal}`]);
+        if (!compat.length) return;
+        const og = document.createElement("optgroup");
+        og.label = fam.name;
+        compat.forEach((a) => {
+          const opt = document.createElement("option");
+          opt.value = `${fam.id}:${a.ordinal}`;
+          opt.textContent = a.name;
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      });
+      sel.dataset.builtRev = String(state.catalog?.catalogRevision || "");
+    }
+  }
+  return viewingDual ? dual : null;
+}
+
 function renderInspector(p) {
   const ef = p.effects[state.selectedModule];
   if (!ef || !state.catalog) return;
 
+  const activeDual = renderGpfDualSlotBar(ef);
+  const shownEf = activeDual
+    ? { ...activeDual, physicalName: `${ef.physicalName} · 2° Efecto`, __isGpfDual: true }
+    : ef;
+
   const accent = (window.PedalArt && typeof window.PedalArt.skinColor === "function")
-    ? window.PedalArt.skinColor(ef, pedalArtMode())
-    : (FAMILY_ACCENT[ef.familyName] || "#5b8cff");
+    ? window.PedalArt.skinColor(shownEf, pedalArtMode())
+    : (FAMILY_ACCENT[shownEf.familyName] || "#5b8cff");
   document.documentElement.style.setProperty("--glow-color", accent + "2b");
 
   const pill = $("inspFamilyPill");
-  pill.textContent = ef.familyName;
-  pill.className = `fam-pill fam-pill-btn fam-${ef.familyName}`;
-  $("inspTitle").textContent = ef.algorithmName;
-  $("inspSub").textContent = `Slot ${ef.module + 1} · ${ef.physicalName}`;
+  pill.textContent = shownEf.familyName;
+  pill.className = `fam-pill fam-pill-btn fam-${shownEf.familyName}`;
+  $("inspTitle").textContent = shownEf.algorithmName;
+  $("inspSub").textContent = activeDual
+    ? `Slot ${ef.module + 1} · 2° Efecto (${activeDual.alternating ? "Alterna con principal / Ampli por Escena" : "En serie después del principal"})`
+    : `Slot ${ef.module + 1} · ${ef.physicalName}`;
 
   const byp = $("inspBypassBtn");
-  byp.textContent = ef.enabled ? "● ACTIVO" : "○ BYPASS";
-  byp.className = "btn btn-sm " + (ef.enabled ? "btn-primary" : "btn-ghost");
+  byp.textContent = shownEf.enabled ? "● ACTIVO" : "○ BYPASS";
+  byp.className = "btn btn-sm " + (shownEf.enabled ? "btn-primary" : "btn-ghost");
 
   const showcase = $("pedalShowcase");
-  showcase.className = `pedal-showcase fam-${ef.familyName}` + (ef.enabled ? "" : " bypassed");
+  showcase.className = `pedal-showcase fam-${shownEf.familyName}` + (shownEf.enabled ? "" : " bypassed");
   showcase.style.setProperty("--sc-accent", accent);
   const svgWrap = $("inspSvgWrap");
   if (window.PedalArt) {
-    svgWrap.innerHTML = window.PedalArt.render(ef, pedalArtMode());
+    svgWrap.innerHTML = window.PedalArt.render(shownEf, pedalArtMode());
   }
 
-  renderParams(ef, accent);
-  renderGearInfo(ef);
+  renderParams(shownEf, accent);
+  renderGearInfo(shownEf);
   requestAnimationFrame(positionInspectorPointer);
 }
 
@@ -2415,7 +2516,15 @@ async function _flushParamQueue() {
       const [[key, item]] = _paramPending.entries();
       _paramPending.delete(key);
       _paramLastSentAt = performance.now();
-      await api("/api/effect/param", { method: "POST", body: item });
+      if (item.isDual) {
+        const upd = await api("/api/gpforge/dual-effect", {
+          method: "POST",
+          body: { module: item.module, action: "update", paramSlot: item.slot, value: item.value },
+        });
+        if (upd && upd.preset) state.device = upd;
+      } else {
+        await api("/api/effect/param", { method: "POST", body: item });
+      }
     }
   } catch (err) {
     toast(err.message, "error");
@@ -2429,8 +2538,9 @@ async function _flushParamQueue() {
 }
 
 function sendParamDebounced(module, slot, value, immediate) {
-  const key = `${module}:${slot}`;
-  _paramPending.set(key, { module, slot, value });
+  const isDual = _gpfViewingDualModule === module;
+  const key = `${isDual ? "d:" : ""}${module}:${slot}`;
+  _paramPending.set(key, { module, slot, value, isDual });
   clearTimeout(_paramFlushTimer);
   const elapsed = performance.now() - _paramLastSentAt;
   if (immediate || (!_paramInFlight && elapsed >= 18)) {
@@ -2439,6 +2549,101 @@ function sendParamDebounced(module, slot, value, immediate) {
     _paramFlushTimer = setTimeout(_flushParamQueue, Math.max(8, 18 - elapsed));
   }
 }
+
+// GP Forge v38 UI Controls (2nd Effect per Slot / Amp per Scene + Split C/D)
+(() => {
+  $("btnGpfViewMain")?.addEventListener("click", () => {
+    _gpfViewingDualModule = null;
+    if (state.device?.preset) renderInspector(state.device.preset);
+  });
+  $("btnGpfViewDual")?.addEventListener("click", () => {
+    _gpfViewingDualModule = state.selectedModule;
+    if (state.device?.preset) renderInspector(state.device.preset);
+  });
+  $("btnGpfDualAdd")?.addEventListener("click", async () => {
+    const val = $("gpfDualPickSelect")?.value || "";
+    const [fStr, oStr] = val.split(":");
+    if (!fStr || !oStr) return;
+    try {
+      const updated = await api("/api/gpforge/dual-effect", {
+        method: "POST",
+        body: { module: state.selectedModule, action: "set", family: Number(fStr), ordinal: Number(oStr) },
+      });
+      state.device = updated;
+      _gpfViewingDualModule = state.selectedModule;
+      renderAll();
+      toast("✓ 2° efecto agregado en este slot", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("btnGpfDualRemove")?.addEventListener("click", async () => {
+    try {
+      const updated = await api("/api/gpforge/dual-effect", {
+        method: "POST",
+        body: { module: state.selectedModule, action: "remove" },
+      });
+      state.device = updated;
+      _gpfViewingDualModule = null;
+      renderAll();
+      toast("2° efecto quitado del slot", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("gpfDualEnabledChk")?.addEventListener("change", async (e) => {
+    try {
+      const updated = await api("/api/gpforge/dual-effect", {
+        method: "POST",
+        body: { module: state.selectedModule, action: "update", enabled: !!e.target.checked },
+      });
+      state.device = updated;
+      renderAll();
+    } catch (err) { toast(err.message, "error"); }
+  });
+  $("gpfDualAltChk")?.addEventListener("change", async (e) => {
+    try {
+      const updated = await api("/api/gpforge/dual-effect", {
+        method: "POST",
+        body: { module: state.selectedModule, action: "update", alternating: !!e.target.checked },
+      });
+      state.device = updated;
+      renderAll();
+      toast(e.target.checked ? "✓ Modo Ampli por Escena / Alternar activado" : "Modo en serie activado", "ok");
+    } catch (err) { toast(err.message, "error"); }
+  });
+
+  const syncCdReadouts = () => {
+    if ($("dcCdBlendVal") && $("dcCdBlend")) $("dcCdBlendVal").textContent = $("dcCdBlend").value;
+    if ($("dcCdPanCVal") && $("dcCdPanC")) $("dcCdPanCVal").textContent = $("dcCdPanC").value;
+    if ($("dcCdPanDVal") && $("dcCdPanD")) $("dcCdPanDVal").textContent = $("dcCdPanD").value;
+    if ($("dcCdDelayVal") && $("dcCdDelay")) $("dcCdDelayVal").textContent = Number($("dcCdDelay").value || 0).toFixed(1);
+  };
+  ["dcCdBlend", "dcCdPanC", "dcCdPanD", "dcCdDelay"].forEach((id) => $(id)?.addEventListener("input", syncCdReadouts));
+
+  async function applySplitCd(overrideEnabled = null) {
+    try {
+      const updated = await api("/api/gpforge/split-cd", {
+        method: "POST",
+        body: {
+          enabled: overrideEnabled === null ? !!$("dcCdEnabled")?.checked : !!overrideEnabled,
+          start: Number($("dcCdStart")?.value || 8),
+          split: Number($("dcCdSplit")?.value || 9),
+          end: Number($("dcCdEnd")?.value || 11),
+          blend: Number($("dcCdBlend")?.value || 50),
+          panC: Number($("dcCdPanC")?.value || 0),
+          panD: Number($("dcCdPanD")?.value || 0),
+          delayMs: Number($("dcCdDelay")?.value || 0),
+          inverted: !!$("dcCdInvert")?.checked,
+        },
+      });
+      state.device = updated;
+      renderAll();
+      toast(updated?.gpforgeExt?.splitCd?.enabled ? "✓ Split C/D aplicado" : "Split C/D apagado", "ok");
+    } catch (err) {
+      toast(err.message, "error");
+      if (state.device?.dualChain) renderDualChain(state.device.dualChain, state.device.preset);
+    }
+  }
+  $("dcCdEnabled")?.addEventListener("change", (e) => void applySplitCd(!!e.target.checked));
+  $("btnApplySplitCd")?.addEventListener("click", () => void applySplitCd(null));
+})();
 
 /* ==================== PATCH SETTINGS MODAL (CTRL, EXP 1/2, QUICK & LOOP) ==================== */
 function buildParamOptionsHtml(p, includeSpecialQuick = false) {
@@ -3202,6 +3407,10 @@ function actionGlowColor(name, fsIdx = -1) {
   if (/^Scene\s*B/i.test(n)) return "#f472b6";
   if (/^Scene\s*C/i.test(n)) return "#fbbf24";
   if (/^Scene\s*D/i.test(n)) return "#34d399";
+  if (/^Scene\s*E/i.test(n)) return "#a78bfa";
+  if (/^Scene\s*F/i.test(n)) return "#fb7185";
+  if (/^Scene\s*G/i.test(n)) return "#38bdf8";
+  if (/^Scene\s*H/i.test(n)) return "#a3e635";
   if (/Scene|Capture/i.test(n)) return "#f59e0b";
   if (/^Looper/i.test(n)) return "#ef4444";
   if (/^Drum/i.test(n)) return "#e879f9";
@@ -3327,9 +3536,9 @@ async function executeFootswitchAction(actionName, fsIdx, gesture = "TAP") {
       toast(`FS ${fsIdx + 1} · EXP1 ${_fsToggleState.expB ? "B" : "A"}`, "ok");
       return;
     }
-    const sm = act.match(/^Scene\s*([ABCD])$/i);
+    const sm = act.match(/^Scene\s*([ABCDEFGH])$/i);
     if (sm) {
-      const idx = "ABCD".indexOf(sm[1].toUpperCase());
+      const idx = "ABCDEFGH".indexOf(sm[1].toUpperCase());
       state.device = await api("/api/scenes/action", { method: "POST", body: { action: "recall", scene: idx } });
       renderAll();
       return;
@@ -3338,6 +3547,19 @@ async function executeFootswitchAction(actionName, fsIdx, gesture = "TAP") {
       state.device = await api("/api/scenes/action", { method: "POST", body: { action: "base" } });
       renderAll();
       return;
+    }
+    const blkM = act.match(/^Block\s*(\d{1,2})$/i);
+    if (blkM && state.device?.preset?.effects) {
+      const visIdx = Number(blkM[1]) - 1;
+      const chain = state.device.preset.chain || [];
+      const physMod = chain[visIdx];
+      const ef = state.device.preset.effects.find((e) => e.module === physMod);
+      if (ef) {
+        state.device = await api("/api/preset/bypass", { method: "POST", body: { module: ef.module, enabled: !ef.enabled } });
+        renderAll();
+        toast(`FS ${fsIdx + 1} · ${ef.familyName} ${!ef.enabled ? "ON" : "OFF"}`, "ok");
+        return;
+      }
     }
     toast(`FS ${fsIdx + 1} · ${act}`, "ok");
   } catch (err) {
@@ -3367,9 +3589,16 @@ function renderGlobalSettings() {
   grid.dataset.offlineRendered = "";
   grid.innerHTML = "";
   const isSceneMode = mode === 3;
+  const isSfu2 = isSceneMode && s.sceneFootswitches?.backend === "sfu2" && s.sfu2Actions;
   const actionsList = isSceneMode ? s.sceneActions : s.standardActions;
+  const sfu2Map = isSfu2 ? s.sfu2Actions : null;
+  const actionLabel = (val) => {
+    if (isSfu2 && sfu2Map) return sfu2Map[String(val)] || (val === 63 ? "Inherit" : `Acción ${val}`);
+    if (val === 255) return "Igual a User";
+    return actionsList[val] || `Acción ${val}`;
+  };
   const tplData = isSceneMode
-    ? (s.sceneFootswitches?.actions || new Array(16).fill(0))
+    ? (s.sceneFootswitches?.actions || new Array(isSfu2 ? 22 : 16).fill(0))
     : (s.footswitchTemplates?.[mode] || new Array(20).fill(0));
   const savedColors = getSavedFsLedColors();
   const curSlot = state.device?.preset?.index;
@@ -3379,8 +3608,8 @@ function renderGlobalSettings() {
     const holdSlot = i * 2 + 1;
     const tapVal = tplData[tapSlot] ?? 0;
     const holdVal = tplData[holdSlot] ?? 0;
-    const tapName = actionsList[tapVal] || `Acción ${tapVal}`;
-    const holdName = actionsList[holdVal] || "None";
+    const tapName = actionLabel(tapVal);
+    const holdName = holdVal === 0 ? "None" : actionLabel(holdVal);
     const glow = actionGlowColor(tapName, i);
     const isUnassigned = !tapName || tapName === "None";
     const isCurPatch = /^Patch\s*([ABCD])$/i.test(tapName) && typeof curSlot === "number" && "ABCD"[curSlot % 4] === tapName.slice(-1).toUpperCase();
@@ -3466,17 +3695,42 @@ function renderGlobalSettings() {
     stompBtn.addEventListener("pointercancel", () => releaseStomp(false));
 
     const fillSel = (sel, slotIdx, curVal) => {
-      actionsList.forEach((aname, aidx) => {
-        const o = document.createElement("option");
-        o.value = aidx;
-        o.textContent = aname;
-        sel.appendChild(o);
-      });
-      if (curVal >= actionsList.length) {
-        const o = document.createElement("option");
-        o.value = curVal;
-        o.textContent = `Custom (${curVal})`;
-        sel.appendChild(o);
+      if (isSfu2 && sfu2Map) {
+        Object.entries(sfu2Map)
+          .sort((a, b) => Number(a[0]) - Number(b[0]))
+          .forEach(([k, label]) => {
+            const code = Number(k);
+            if (code === 31 && slotIdx >= 16) return;
+            const o = document.createElement("option");
+            o.value = code;
+            o.textContent = label;
+            sel.appendChild(o);
+          });
+        if (!(String(curVal) in sfu2Map)) {
+          const o = document.createElement("option");
+          o.value = curVal;
+          o.textContent = `Custom (${curVal})`;
+          sel.appendChild(o);
+        }
+      } else {
+        if (isSceneMode && state.device?.gpforge?.fsScenes8) {
+          const ou = document.createElement("option");
+          ou.value = 255;
+          ou.textContent = "Igual al modelo User";
+          sel.appendChild(ou);
+        }
+        actionsList.forEach((aname, aidx) => {
+          const o = document.createElement("option");
+          o.value = aidx;
+          o.textContent = aname;
+          sel.appendChild(o);
+        });
+        if (curVal >= actionsList.length && !(isSceneMode && curVal === 255 && state.device?.gpforge?.fsScenes8)) {
+          const o = document.createElement("option");
+          o.value = curVal;
+          o.textContent = curVal === 255 ? "Igual al modelo User" : `Custom (${curVal})`;
+          sel.appendChild(o);
+        }
       }
       sel.value = curVal;
       sel.addEventListener("change", async () => {
@@ -3492,7 +3746,8 @@ function renderGlobalSettings() {
             });
             renderGlobalSettings();
           }
-          toast(`FS ${i + 1} (${slotIdx % 2 === 0 ? "TAP" : "HOLD"}) → ${actionsList[act] || act}`, "ok");
+          const lbl = actionLabel(act);
+          toast(`FS ${i + 1} (${slotIdx % 2 === 0 ? "TAP" : "HOLD"}) → ${lbl}`, "ok");
         } catch (err) { toast(err.message, "error"); }
       });
     };
@@ -4776,12 +5031,29 @@ function syncNamSlotToolbar() {
   }
 }
 
+function clearCachedHardwareSlots() {
+  state.namSlots = [];
+  state.userIrs = [];
+  if ($("namBadge")) $("namBadge").textContent = "0/32";
+  if ($("namRenameInput")) $("namRenameInput").value = "";
+  if ($("namStatusBox")) $("namStatusBox").textContent = "Conectá tu GP-200 por USB para leer los 32 slots NAM reales.";
+  if ($("namGrid")) renderNamGrid();
+  try { if (typeof renderUserIrGrid === "function") renderUserIrGrid(); } catch (_) {}
+}
+
 function renderNamGrid() {
   const grid = $("namGrid");
   const sel = $("namSlotSelect");
+  if (!grid || !sel) return;
   const prevSel = sel.value || "0";
   grid.innerHTML = "";
   sel.innerHTML = "";
+
+  if (!state.namSlots.length) {
+    if ($("namRenameInput")) $("namRenameInput").value = "";
+    syncNamSlotToolbar();
+    return;
+  }
 
   state.namSlots.forEach((s) => {
     const o = document.createElement("option");
@@ -7357,7 +7629,7 @@ function updateFwFlashButtonState() {
     const v = fwFlasher.catalog?.latestMod?.name ? fwFlasher.catalog.latestMod.name.replace(/\.html$/i, "") : "Mod";
     btn.innerHTML = `${uiIco("bolt")} Actualizar a ${escHtml(v)}`;
   } else if (fwFlasher.mode === "gpforge") {
-    const v = fwFlasher.catalog?.latestGpForge?.version || "v21";
+    const v = fwFlasher.catalog?.latestGpForge?.version || "v38";
     btn.innerHTML = `${uiIco("bolt")} Instalar GP Forge ${escHtml(v)}`;
   } else if (fwFlasher.mode === "gpsnap") {
     const v = fwFlasher.catalog?.latestGpSnap?.version || "1.0.0";
@@ -7616,6 +7888,7 @@ function switchTab(name) {
     loadLocalFirmware();
     loadFwOnlineCatalog();
     startFwFlasherPoll();
+    loadFxLabStatus(false);
   }
   if (typeof window.__onPcTabSwitch === "function") window.__onPcTabSwitch(name);
 }
@@ -8185,7 +8458,9 @@ function wireEvents() {
       state.device = updated;
       rememberSnapshot(updated);
       renderAll();
-      if (successMsg) toast(successMsg, "ok");
+      if (updated?.scenes?.ehJustCreated) {
+        toast("Escenas E–H activadas en este preset · Recordá pulsar 'Guardar en GP-200'.", "ok");
+      } else if (successMsg) toast(successMsg, "ok");
     } catch (err) {
       if (state.device?.scenes) renderScenes(state.device.scenes);
       toast(err.message, "error");
@@ -8201,10 +8476,50 @@ function wireEvents() {
   $("btnSceneBase").addEventListener("click", () => {
     runSceneAction({ action: "base" }, "Escena BASE cargada");
   });
+  async function promptRenameCustomScene(idx) {
+    const sc = state.device?.scenes;
+    if (!sc?.customSceneNames) return;
+    const letter = "ABCDEFGH"[idx] || String(idx + 1);
+    const cur = (Array.isArray(sc.sceneNames) && sc.sceneNames[idx]) ? sc.sceneNames[idx] : "";
+    const next = window.prompt(
+      `Nombre para Escena ${letter} (máx. 15 caracteres ASCII; vacío vuelve a "Scene ${letter}"):`,
+      cur
+    );
+    if (next === null) return;
+    try {
+      const res = await api("/api/scenes/name", {
+        method: "POST",
+        body: { scene: idx, name: next.trim().slice(0, 15) },
+      });
+      if (res?.device) {
+        state.device = res.device;
+        renderAll();
+      } else if (state.device?.scenes) {
+        state.device.scenes.sceneNames = res.sceneNames || state.device.scenes.sceneNames;
+        renderScenes(state.device.scenes);
+      }
+      toast(res?.name ? `Escena ${letter} → "${res.name}" guardada en GP-200` : `Escena ${letter} restaurada a "Scene ${letter}"`);
+    } catch (err) {
+      toast(err.message || "Error al renombrar escena", "error");
+    }
+  }
+
   document.querySelectorAll(".scene-btn[data-recall]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.recall);
       runSceneAction({ action: "recall", scene: idx });
+    });
+    btn.addEventListener("dblclick", (e) => {
+      if (!state.device?.scenes?.customSceneNames) return;
+      e.preventDefault();
+      e.stopPropagation();
+      promptRenameCustomScene(Number(btn.dataset.recall));
+    });
+    btn.addEventListener("contextmenu", (e) => {
+      if (!state.device?.scenes?.customSceneNames) return;
+      e.preventDefault();
+      e.stopPropagation();
+      promptRenameCustomScene(Number(btn.dataset.recall));
     });
   });
   document.querySelectorAll(".scene-cap[data-capture]").forEach((btn) => {
@@ -8214,7 +8529,7 @@ function wireEvents() {
         window.openGpSnapCaptureDialog(idx);
         return;
       }
-      runSceneAction({ action: "capture", scene: idx }, `Escena ${"ABCD"[idx]} capturada. Recordá pulsar "Guardar en GP-200".`);
+      runSceneAction({ action: "capture", scene: idx }, `Escena ${"ABCDEFGH"[idx] || idx} capturada. Recordá pulsar "Guardar en GP-200".`);
     });
   });
 
@@ -9017,6 +9332,7 @@ function wireEvents() {
         toast("Modo Demostración activado · GP-200 Virtual (MX42)", "ok");
       } else {
         state.settings = null;
+        clearCachedHardwareSlots();
         await connectAndSync();
         toast("Modo Demostración desactivado", "ok");
       }
@@ -9039,7 +9355,7 @@ function wireEvents() {
         const next = localStorage.getItem("gp200_dev_mode_v1") === "1" ? "0" : "1";
         try { localStorage.setItem("gp200_dev_mode_v1", next); } catch (_) {}
         if (next !== "1" && state.device?.demoMode) {
-          try { await api("/api/demo/toggle", { method: "POST", body: { enabled: false } }); await connectAndSync(); } catch (_) {}
+          try { await api("/api/demo/toggle", { method: "POST", body: { enabled: false } }); clearCachedHardwareSlots(); await connectAndSync(); } catch (_) {}
         }
         renderAppearanceStudio();
         toast(next === "1" ? "Modo Desarrollador activado (Modo Demo disponible en Ajustes)" : "Modo Desarrollador desactivado", "ok");
@@ -10742,19 +11058,23 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     const refBtn = $("btnPcGdriveRefresh");
     const qWrap = $("pcGdriveQuotaWrap");
     const hWrap = $("pcGdriveHistoryWrap");
+    const localNote = $("pcLocalBackupNote");
+    const localTxt = $("pcLocalBackupText");
+    const lb = st.localBackup || {};
     if (st.connected) {
       if (badge) { badge.textContent = st.email || "Conectado"; badge.style.color = "#34d399"; }
       const backups = Array.isArray(st.backups) ? st.backups : [];
       const maxB = Number(st.maxBackups || 5);
       if (sub) {
         sub.textContent = backups.length
-          ? `Sincronizado con tu Google Drive · Se conservan las últimas ${maxB} copias.`
-          : "Conectado a tu Google Drive · Tocá «Nuevo Backup en Nube» para guardar tu primer Rig Completo.";
+          ? `Sincronizado con tu Google Drive · Se conservan las últimas ${maxB} copias en la nube.`
+          : "Conectado a Google Drive · Tocá «Respaldar datos» para guardar tu GP-200 y tu biblioteca local.";
       }
       cBtn?.classList.add("hidden");
       pushBtn?.classList.remove("hidden");
       discBtn?.classList.remove("hidden");
       refBtn?.classList.remove("hidden");
+      localNote?.classList.add("hidden");
       const q = st.quota;
       if (qWrap && q) {
         qWrap.classList.remove("hidden");
@@ -10830,14 +11150,28 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
         }
       }
     } else {
-      if (badge) { badge.textContent = "Desconectado"; badge.style.color = ""; }
-      if (sub) sub.textContent = "Sincronizá tu Rig Completo (presets, escenas, NAMs, IRs, SnapTones y Globales) en tu propio Google Drive.";
+      if (badge) { badge.textContent = "Sin cuenta"; badge.style.color = ""; }
+      if (sub) sub.textContent = "Sin cuenta vinculada: tus respaldos se guardan localmente y se subirán y fusionarán sin duplicados cuando conectes Google Drive.";
       cBtn?.classList.remove("hidden");
       pushBtn?.classList.add("hidden");
       discBtn?.classList.add("hidden");
       refBtn?.classList.add("hidden");
       qWrap?.classList.add("hidden");
       hWrap?.classList.add("hidden");
+      if (localNote && lb.exists) {
+        localNote.classList.remove("hidden");
+        const c = lb.counts || {};
+        const parts = [];
+        if (c.presets) parts.push(`${c.presets} presets`);
+        if (c.scenes) parts.push(`${c.scenes} escenas`);
+        if (c.nams) parts.push(`${c.nams} NAM`);
+        if (c.irSlots) parts.push(`${c.irSlots} IR`);
+        if (c.snaptoneSlots) parts.push(`${c.snaptoneSlots} ST`);
+        const dtStr = lb.savedAt ? fmtShortDatePc(lb.savedAt) : "";
+        if (localTxt) localTxt.textContent = `Respaldo local guardado${dtStr ? ` (${dtStr})` : ""}${parts.length ? ` · ${parts.join(" · ")}` : ""}. Al vincular Google Drive se subirá y fusionará automáticamente.`;
+      } else {
+        localNote?.classList.add("hidden");
+      }
     }
   }
   async function loadPcGdriveStatus(refreshRemote = false) {
@@ -10862,6 +11196,40 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
       toast("✓ Configuración de Google Drive guardada", "ok");
     } catch (err) { toast(err.message, "error"); }
   });
+  let _pcGdriveSmartSyncRunning = false;
+  async function runPcGdriveSmartSync() {
+    if (_pcGdriveSmartSyncRunning) return;
+    _pcGdriveSmartSyncRunning = true;
+    const b1 = $("btnPcBackupAll");
+    const b2 = $("btnPcSyncToGp200");
+    if (b1) b1.disabled = true;
+    if (b2) b2.disabled = true;
+    setPcGdriveProg(true, 6, "Analizando respaldos locales y en Google Drive...");
+    try {
+      await api("/api/gdrive/smart-sync", { method: "POST", body: {} });
+      const r = await pollPcGdriveOp();
+      if (r?.status) renderPcGdriveStatus(r.status);
+      await loadPcVaultStatus();
+      window.refreshSavedPresetsUnified?.();
+      const mode = r?.mode || "";
+      if (mode === "uploaded_local") {
+        toast("✓ Tu respaldo local se subió a Google Drive", "ok");
+      } else if (mode === "restored_cloud") {
+        toast("✓ Tu respaldo de Google Drive se restauró en este equipo", "ok");
+      } else if (mode === "merged_uploaded") {
+        toast(`✓ Sincronizado con prioridad Nube: ${r.deduped || 0} duplicado(s) limpiado(s) y ${r.added || 0} archivo(s) nuevo(s) subido(s)`, "ok");
+      } else if (mode === "merged_clean") {
+        toast(`✓ Sincronizado con tu respaldo en la Nube${r.deduped ? ` (${r.deduped} duplicado(s) limpiado(s))` : ""}`, "ok");
+      }
+    } catch (err) {
+      toast(err.message || "Error sincronizando con Google Drive", "error");
+    } finally {
+      _pcGdriveSmartSyncRunning = false;
+      if (b1) b1.disabled = false;
+      if (b2) b2.disabled = false;
+      setTimeout(() => setPcGdriveProg(false), 1400);
+    }
+  }
   let _pcGdrivePollTimer = null;
   function _startGdriveLoginPoll() {
     clearInterval(_pcGdrivePollTimer);
@@ -10875,7 +11243,7 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
           clearInterval(_pcGdrivePollTimer);
           renderPcGdriveStatus(st);
           toast(`✓ Conectado a Google Drive${st.email ? ` (${st.email})` : ""}`, "ok");
-          void loadPcGdriveStatus(true);
+          void runPcGdriveSmartSync();
         }
       } catch (_) {}
     }, 1500);
@@ -10884,8 +11252,6 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     const b = $("btnPcGdriveConnect");
     if (b) b.disabled = true;
     try {
-      // Always open OAuth / login in the real system browser (RFC 8252 loopback Desktop OAuth with refresh_token,
-      // or Firebase fallback if no Desktop client is configured; avoids embedded WebView user-agent blocks)
       await api("/api/gdrive/open-login", { method: "POST", body: {} });
       toast("Se abrió Google en tu navegador · Completá el inicio de sesión ahí", "ok");
       _startGdriveLoginPoll();
@@ -10899,21 +11265,60 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     toast("Actualizando historial y cuota de Google Drive...");
     void loadPcGdriveStatus(true);
   });
-  $("btnPcGdrivePush")?.addEventListener("click", async () => {
-    const b = $("btnPcGdrivePush");
-    if (b) b.disabled = true;
-    setPcGdriveProg(true, 4, "Iniciando backup en la nube...");
+  $("btnPcBackupAll")?.addEventListener("click", async () => {
+    const b1 = $("btnPcBackupAll");
+    const b2 = $("btnPcSyncToGp200");
+    if (b1) b1.disabled = true;
+    if (b2) b2.disabled = true;
+    setPcGdriveProg(true, 4, "Iniciando respaldo completo...");
     try {
-      await api("/api/gdrive/push-start", { method: "POST", body: {} });
+      await api("/api/gdrive/backup-all", { method: "POST", body: {} });
       const r = await pollPcGdriveOp();
       if (r?.status) renderPcGdriveStatus(r.status);
-      toast(`✓ Backup guardado en Google Drive (${fmtBytesPc(r.size || 0)})`, "ok");
-    } catch (err) { toast(err.message, "error"); }
-    finally {
-      if (b) b.disabled = false;
-      setTimeout(() => setPcGdriveProg(false), 1400);
+      await loadPcVaultStatus();
+      window.refreshSavedPresetsUnified?.();
+      if (r?.uploadedToCloud) {
+        toast(`✓ Respaldo completo guardado en Google Drive (${fmtBytesPc(r.size || 0)})`, "ok");
+      } else {
+        toast("✓ Respaldo guardado localmente · Conectá Google Drive para subirlo a la nube", "ok");
+      }
+    } catch (err) {
+      toast(err.message || "Error respaldando datos", "error");
+    } finally {
+      if (b1) b1.disabled = false;
+      if (b2) b2.disabled = false;
+      setTimeout(() => setPcGdriveProg(false), 1600);
     }
   });
+  $("btnPcSyncToGp200")?.addEventListener("click", async () => {
+    const b2 = $("btnPcSyncToGp200");
+    if (b2) b2.disabled = true;
+    try {
+      if (_pcGdriveSt?.connected) {
+        const ref = await api("/api/gdrive/refresh", { timeout: 15000 }).catch(() => null);
+        if (ref?.status) renderPcGdriveStatus(ref.status);
+        const backups = _pcGdriveSt?.backups || [];
+        if (backups.length > 0) {
+          await runPcGdrivePull(backups[0].id, true);
+          $("pcRigRestorePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          return;
+        }
+      }
+      await loadPcVaultStatus();
+      const hasLocal = (_pcVaultCache?.presetCount || 0) > 0 || (_pcVaultCache?.namCount || 0) > 0 || (_pcVaultCache?.irSlotCount || 0) > 0 || !!_pcVaultCache?.hasGlobals;
+      if (!hasLocal) {
+        toast("Todavía no tenés un respaldo guardado. Tocá «Respaldar datos» primero.", "error");
+        return;
+      }
+      $("pcRigRestorePanel")?.classList.remove("hidden");
+      $("pcRigRestorePanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (err) {
+      toast(err.message || "Error preparando sincronización de GP-200", "error");
+    } finally {
+      if (b2) b2.disabled = false;
+    }
+  });
+  $("btnPcGdrivePush")?.addEventListener("click", () => $("btnPcBackupAll")?.click());
   $("btnPcGdrivePull")?.addEventListener("click", () => void runPcGdrivePull(null, true));
   $("btnPcGdriveDisconnect")?.addEventListener("click", async () => {
     try {
@@ -10925,8 +11330,9 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
   window.addEventListener("message", (ev) => {
     if (ev?.data?.type === "gdrive-callback") {
       if (ev.data.ok) {
+        clearInterval(_pcGdrivePollTimer);
         toast(ev.data.msg || "✓ Conectado a Google Drive", "ok");
-        void loadPcGdriveStatus(true);
+        void runPcGdriveSmartSync();
       } else {
         toast(ev.data.msg || "Error conectando Google Drive", "error");
       }
@@ -10990,3 +11396,118 @@ connectAndSync().then(() => loadRemoteStatus().catch(() => {}));
     }
   });
 })();
+
+/* ==================== GOALTODAY 0.8.4 FX LAB PANEL ==================== */
+let _fxLabPendingB64 = "";
+let _fxLabPendingPkg = null;
+
+async function loadFxLabStatus(refresh = false) {
+  const stEl = $("fxLabStatusText");
+  const listEl = $("fxLabInstalledList");
+  const fileEl = $("fxLabFileInput");
+  const selEl = $("fxLabTargetSelect");
+  const btnEl = $("btnFxLabInstall");
+  if (!stEl || !listEl) return;
+  try {
+    const res = await api(`/api/fxlab/status${refresh ? "?refresh=1" : ""}`);
+    if (!res?.supported) {
+      stEl.textContent = "Conectá tu GP-200 con Goaltoday Mod v0.8.4+ para ver e instalar efectos personalizados .fxlab por USB.";
+      listEl.innerHTML = "";
+      if (btnEl) btnEl.disabled = true;
+      if (selEl) selEl.disabled = true;
+      return;
+    }
+    const inst = Array.isArray(res.installed) ? res.installed : [];
+    stEl.textContent = `FX Lab v0.8.4 activo (gen #${res.generation || 0}) · ${inst.length} efecto(s) personalizado(s) instalado(s) · ${res.targets?.length || 0} destinos disponibles.`;
+    if (!inst.length) {
+      listEl.innerHTML = '<div class="hint">Todavía no hay efectos .fxlab instalados en tu GP-200.</div>';
+    } else {
+      listEl.innerHTML = inst
+        .map(
+          (fx) =>
+            `<div class="fw-item"><div><strong>${escHtml(fx.name)}</strong> <span class="badge">FX LAB</span><div class="hint">Destino #${fx.targetKey} · ID ${escHtml(fx.idHex)} · ${(fx.parameters || []).length} parámetros</div></div></div>`
+        )
+        .join("");
+    }
+    if (fileEl && !fileEl.dataset.fxlabWired) {
+      fileEl.dataset.fxlabWired = "1";
+      fileEl.addEventListener("change", async () => {
+        const f = fileEl.files?.[0];
+        const pv = $("fxLabPkgPreview");
+        if (!f) return;
+        _fxLabPendingB64 = "";
+        _fxLabPendingPkg = null;
+        if (btnEl) btnEl.disabled = true;
+        if (selEl) {
+          selEl.disabled = true;
+          selEl.innerHTML = '<option value="">Analizando .fxlab...</option>';
+        }
+        try {
+          const b64 = await fileToBase64(f);
+          const insp = await api("/api/fxlab/inspect", { method: "POST", body: { contentBase64: b64 } });
+          const pkg = insp.package;
+          const compat = insp.compatibleTargets || [];
+          _fxLabPendingB64 = b64;
+          _fxLabPendingPkg = pkg;
+          if (pv) {
+            pv.textContent = `Paquete válido: "${pkg.name}" · ${pkg.length} B (requiere ${pkg.required} B) · CRC ${pkg.revisionHex} · ${compat.length} destinos compatibles.`;
+          }
+          if (selEl) {
+            selEl.innerHTML = compat.length
+              ? compat
+                  .map(
+                    (t) =>
+                      `<option value="${t.key}">#${t.key} · ${escHtml(t.familyName)}: ${escHtml(t.stockName)} (${t.capacity} B)${t.installed ? ` [actual: ${escHtml(t.installed.name)}]` : ""}</option>`
+                  )
+                  .join("")
+              : '<option value="">No hay destinos libres con capacidad suficiente</option>';
+            selEl.disabled = compat.length === 0;
+          }
+          if (btnEl) btnEl.disabled = compat.length === 0;
+        } catch (err) {
+          if (pv) pv.textContent = `Error: ${err.message}`;
+          toast(err.message || "Archivo .fxlab inválido", "error");
+        }
+      });
+    }
+    const refBtn = $("btnFxLabRefresh");
+    if (refBtn && !refBtn.dataset.fxlabWired) {
+      refBtn.dataset.fxlabWired = "1";
+      refBtn.addEventListener("click", () => loadFxLabStatus(true));
+    }
+    if (btnEl && !btnEl.dataset.fxlabWired) {
+      btnEl.dataset.fxlabWired = "1";
+      btnEl.addEventListener("click", async () => {
+        const targetKey = Number(selEl?.value || 0);
+        if (!_fxLabPendingB64 || !targetKey) return toast("Elegí un archivo .fxlab y un destino primero", "error");
+        const ok = await window.showConfirmModal?.({
+          title: "Instalar efecto FX Lab",
+          message: `¿Instalar "${_fxLabPendingPkg?.name || "FX Lab"}" en el destino #${targetKey} de tu GP-200? Mantené el USB y la alimentación conectados durante la escritura (5–15 s).`,
+          confirmLabel: "Instalar por USB",
+        });
+        if (ok === false) return;
+        btnEl.disabled = true;
+        try {
+          toast("Subiendo y guardando efecto FX Lab en Flash...", "ok");
+          const out = await api("/api/fxlab/install", {
+            method: "POST",
+            body: { contentBase64: _fxLabPendingB64, targetKey },
+          });
+          state.catalog = await api("/api/catalog");
+          if (out.state) {
+            state.device = out.state;
+            renderAll();
+          }
+          await loadFxLabStatus(false);
+          toast(`✓ FX Lab "${out.name}" instalado en destino #${out.targetKey} (${out.wireIdHex})`, "ok");
+        } catch (err) {
+          toast(err.message || "Error instalando paquete FX Lab", "error");
+        } finally {
+          btnEl.disabled = false;
+        }
+      });
+    }
+  } catch (err) {
+    stEl.textContent = `FX Lab no disponible: ${err.message}`;
+  }
+}

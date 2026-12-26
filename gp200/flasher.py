@@ -286,7 +286,10 @@ def inspect_frmw_image(raw: bytes, filename: str = "firmware.bin") -> FrmwImage:
     if is_stock_182:
         label = "Valeton GP-200 Stock oficial V1.8.2 (SHA-256 verificado)"
     elif has_gpforge_sig:
-        label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + 93 efectos GPF1)"
+        if digest == "37c5e3e4be9066e6ef86c791bff696906243d696020ef10d882f539e29ca8b52" or b"GP CORY CLEAN" in raw:
+            label = f"GP Forge Custom Mod v38 (base {version_pretty} · 8 Escenas · 2° Efecto · Split C/D · 96 efectos GPF1)"
+        else:
+            label = f"GP Forge Custom Mod (base {version_pretty} · MX42 + efectos GPF1)"
     elif has_goaltoday_sig:
         label = f"Goaltoday Custom Firmware Mod (base {version_pretty} · MXE1/NAM detectado)"
     elif has_gpsnap_sig:
