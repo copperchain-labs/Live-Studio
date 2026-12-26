@@ -183,6 +183,18 @@ def check_goaltoday_updates(force: bool = False) -> dict:
                 for it in items
                 if it.get("type") == "file" and it["name"].lower().endswith(".html")
             ]
+        # If Goaltoday temporarily removes the root Custom_*.html while rotating a release, fall back to _OLD/
+        if not any(f["name"].lower().startswith("custom") for f in html_files):
+            try:
+                old_items = json.loads(_http_get_bytes(f"{GOALTODAY_API}/_OLD", timeout=15).decode("utf-8"))
+                if isinstance(old_items, list):
+                    for it in old_items:
+                        if it.get("type") == "file" and it["name"].lower().endswith(".html"):
+                            html_files.append(
+                                {"name": it["name"], "size": it["size"], "downloadUrl": it["download_url"]}
+                            )
+            except Exception:
+                pass
     except Exception:
         # Fallback 1 (no GitHub API rate limit): parse real root file list from github.com repo page
         try:
@@ -193,22 +205,25 @@ def check_goaltoday_updates(force: bool = False) -> dict:
         except Exception:
             pass
 
-        # Fallback 2: probe highest Custom0.x.y.html versions mentioned in README.md directly on raw.githubusercontent.com
+        # Fallback 2: probe highest Custom0.x.y.html versions mentioned in README.md directly on raw.githubusercontent.com (root + _OLD/)
         if not html_files and readme_txt:
             vers = sorted(set(re.findall(r"\b(0\.\d+(?:\.\d+)?)\b", readme_txt)), key=_version_tuple, reverse=True)
-            for v in vers[:4]:
-                for cand in (f"Custom_{v}.html", f"Custom{v}.html"):
-                    try:
-                        from .netsec import _default_ssl_context
+            for v in vers[:5]:
+                for prefix in ("", "_OLD/"):
+                    for cand in (f"Custom_{v}.html", f"Custom{v}.html"):
+                        try:
+                            from .netsec import _default_ssl_context
 
-                        req = urllib.request.Request(f"{GOALTODAY_RAW}/{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.0"})
-                        with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
-                            if r.status == 200:
-                                cl = int(r.headers.get("Content-Length") or 0)
-                                html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{cand}"})
-                                break
-                    except Exception:
-                        continue
+                            req = urllib.request.Request(f"{GOALTODAY_RAW}/{prefix}{cand}", method="HEAD", headers={"User-Agent": "Live-Studio/2.1"})
+                            with urllib.request.urlopen(req, timeout=8, context=_default_ssl_context()) as r:
+                                if r.status == 200:
+                                    cl = int(r.headers.get("Content-Length") or 0)
+                                    html_files.append({"name": cand, "size": cl, "downloadUrl": f"{GOALTODAY_RAW}/{prefix}{cand}"})
+                                    break
+                        except Exception:
+                            continue
+                    if html_files:
+                        break
                 if html_files:
                     break
         if not html_files and readme_txt:
@@ -246,9 +261,11 @@ def download_patcher(filename: str) -> dict:
     clean = os.path.basename(filename)
     if not re.match(r"^[A-Za-z0-9._-]+\.html$", clean):
         raise ValueError("Nombre de patcher inválido.")
-    url = f"{GOALTODAY_RAW}/{clean}"
     dest = os.path.join(PATCHER_DIR, clean)
-    data = _http_get_bytes(url, timeout=60)
+    try:
+        data = _http_get_bytes(f"{GOALTODAY_RAW}/{clean}", timeout=60)
+    except Exception:
+        data = _http_get_bytes(f"{GOALTODAY_RAW}/_OLD/{clean}", timeout=60)
     with open(dest, "wb") as f:
         f.write(data)
     return {"ok": True, "name": clean, "path": dest, "size": len(data)}
