@@ -1,0 +1,25 @@
+Live Studio — Proprietary Software License
+Copyright (c) 2026 CopperChain Labs / Live Stage Labs. All rights reserved.
+
+1. Grant of Use
+Permission is granted to download and use the compiled binary distributions
+of Live Studio (Windows, macOS, Linux, and Android) free of charge for
+personal or live performance use.
+
+2. Restrictions
+The source code of Live Studio is proprietary and confidential.
+Without prior written permission from the copyright holder, you may NOT:
+  - Copy, modify, adapt, translate, or create derivative works of the source code
+    or binaries;
+  - Decompile, reverse engineer, disassemble, or attempt to extract the source
+    code from any compiled distribution, except to the extent expressly permitted
+    by applicable law;
+  - Redistribute, sell, lease, sublicense, or publish the software or its source
+    code as your own product or under an open-source license.
+
+3. Disclaimer of Warranty
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.
